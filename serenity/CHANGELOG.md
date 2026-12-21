@@ -4855,7 +4855,7 @@ expected values in this repository's tests come from running the release's modul
 - Commands `model.edit=class:<sel>|<cls>|<status>`, lang keys `bc.*` and `mrep.*` in en and es-MX (Spanish written for
   this port), tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` plus the IFC export
   checks. Plan and the remaining slices: `docs/forward-port-modelcraft-0.14.md`.
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router the reroute planner, the steel stair build, the MEP run model read/write and the MEP run layout engine and the pipe-spec/family model store, MEP-against-structure openings, the run part writer geometry/types, its element/pset/port writer, the port plumbing, the planning/fingerprint/write loop, regenMep, the run operations, run schedules and the drainage/slope modules and the drain plan/sizing/reslope wrappers, the Connections check, fuel-gas sizing and the flex/standard/loose-fittings modules, spool sheets, the model's spool sheets and photometry with the duct cut list of the model, the shared PCF interop crate PCF in and out of the pipe runs, and the calculation units, the MEP results as Problems and cable fills with carrier problems, HVAC line sets with capacities and routing, the HVAC equipment pack, the plant pack with its property sets, line-set planning, the underfloor-loop read half with the loose-loop check, the UFH geometry core and the UFH loop planner, gravity drainage, the domestic water supply, the refrigerant lines, the route-systems adapter, fee against time, the heating manifold zone, the 3D MEP router adapter, the 2D drawing import, the PV yearly yield, the PV shading, the fire weather index, the future climate EPW morphing and the climate futures data pack (FP14.bimcraft.1–104)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router the reroute planner, the steel stair build, the MEP run model read/write and the MEP run layout engine and the pipe-spec/family model store, MEP-against-structure openings, the run part writer geometry/types, its element/pset/port writer, the port plumbing, the planning/fingerprint/write loop, regenMep, the run operations, run schedules and the drainage/slope modules and the drain plan/sizing/reslope wrappers, the Connections check, fuel-gas sizing and the flex/standard/loose-fittings modules, spool sheets, the model's spool sheets and photometry with the duct cut list of the model, the shared PCF interop crate PCF in and out of the pipe runs, and the calculation units, the MEP results as Problems and cable fills with carrier problems, HVAC line sets with capacities and routing, the HVAC equipment pack, the plant pack with its property sets, line-set planning, the underfloor-loop read half with the loose-loop check, the UFH geometry core and the UFH loop planner, gravity drainage, the domestic water supply, the refrigerant lines, the route-systems adapter, fee against time, the heating manifold zone, the 3D MEP router adapter, the 2D drawing import, the PV yearly yield, the PV shading, the fire weather index, the future climate EPW morphing and the climate futures data pack (FP14.bimcraft.1–104, 201–234)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -5156,6 +5156,74 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 195 passed (1 new).
 - **Frame analysis charts** (FP14.bimcraft.104): `cc_bim::frame_chart` (`line_chart`, `bar_chart`, `thin`); checked against the Node oracle of `app/frame/frame-chart.js`.
   Tests: `cc_bim --lib` 196 passed (1 new).
+- **Guide lines** (FP14.bimcraft.201): `cc_bim::arch_guides` (`clean_guides`, line maths, clip/snap, view/plane guides, style, grips).
+  Tests: `cc_bim --lib` 170 passed (2 new).
+- **Room acoustics** (FP14.bimcraft.202): `cc_bim::ctx_acoustics` (Sabine/Eyring octave-band reverberation, ISO 9613-1 air absorption, materials/furnishings, `rt_problems`).
+  Tests: `cc_bim --lib` 172 passed (2 new).
+- **Planting placement** (FP14.bimcraft.203): `cc_bim::arch_planting` (mulberry32, `plant_area`/`plant_line`, keep-outs, pinned, `count_by`).
+  Tests: `cc_bim --lib` 174 passed (2 new).
+- **Rooms and building outline geometry** (FP14.bimcraft.204): `cc_bim::arch_rooms` (`plan_loops`, `loop_at`, `ceiling_loop`, area/perimeter/centroid/label points).
+  Tests: `cc_bim --lib` 176 passed (2 new).
+- **Floor by outline** (FP14.bimcraft.205): `cc_bim::arch_floor_outline` (`resolve_face`, `wall_edge`, `join_edges`, `outline_of`, `check_outline`).
+  Tests: `cc_bim --lib` 178 passed (2 new).
+- **Permit package** (FP14.bimcraft.206): `cc_bim::doc_permit_package` (`review_comments`, `problem_comments`, `permit_markdown`, `comments_csv`, `package_entries`, `package_files`).
+  Tests: `cc_bim --lib` 180 passed (2 new).
+- **Trim profiles** (FP14.bimcraft.207): `cc_bim::arch_profiles` (`flatten_loop`, `validate_profile`, `clean_profiles`, `starting_profiles`, `triangulate`, `profile_text`/`profile_from_text`).
+  Tests: `cc_bim --lib` 182 passed (2 new).
+- **Floor falls to drains** (FP14.bimcraft.208): `cc_bim::arch_floor_falls` (`clean_falls`, `on_floor`/`drain_on_floor`, `nearest`/`height_at`, `falls_mesh` with ridges/arrows/stats, `parse_fall`/`ratio_text`/`percent_text`).
+  Tests: `cc_bim --lib` 184 passed (2 new).
+- **Sweeps along paths** (FP14.bimcraft.209): `cc_bim::arch_sweeps` (`wall_face`, `chain_segments`, `loop_run`, `gaps_for`, `cut_run`, `sweep_mesh`, `plan_outlines`).
+  Tests: `cc_bim --lib` 186 passed (2 new).
+- **Room impulse response** (FP14.bimcraft.210): `cc_bim::ctx_acoustics_ir` (`fft`, `band_filter`, `synth_ir`, `measure_rt`, `dry_sample`, `convolve`, `listen`, `wav_bytes`).
+  Tests: `cc_bim --lib` 188 passed (2 new).
+- **Markdown blocks and DOCX** (FP14.bimcraft.211): `cc_bim::doc_docx` (`inline`, `parse_markdown`, `doc_docx` WordprocessingML zip parts).
+  Tests: `cc_bim --lib` 190 passed (2 new).
+- **Document templates and field registry** (FP14.bimcraft.212): `cc_bim::doc_templates` (`templates`, `template_tags`, `missing_tags`, `DocFields` registry/figures, `md_escape`/`md_table`).
+  Tests: `cc_bim --lib` 192 passed (2 new).
+- **Guides on the project** (FP14.bimcraft.213): `cc_bim::guides_model` (`read_guide_set`/`read_guides`, `save_guides`, `CadCraft_Guides` pset with `guides.err.*` refusals).
+  Tests: `cc_bim --lib` 194 passed (2 new).
+- **Furnish rooms** (FP14.bimcraft.214): `cc_bim::ctx_furnish` (`plan_furnish`, `furnish_problems`, `footprint`/`boxes_overlap`/`room_edges`/`door_zones`/`window_zones`).
+  Tests: `cc_bim --lib` 196 passed (2 new).
+- **Furniture fit check** (FP14.bimcraft.215): `cc_bim::ctx_fit_check` (`check_fit`, `will_it_fit`, `passes_door`, `fit_problems`).
+  Tests: `cc_bim --lib` 198 passed (2 new).
+- **Point-cloud crop box** (FP14.bimcraft.216): `cc_bim::ctx_cloud_crop` (`normalize_crop`, `keeps`, `box_to_model`/`model_to_box`, `fit_bounds`/`union_bounds`, `move_face`, `encode_crop`/`decode_crop`).
+  Tests: `cc_bim --lib` 199 passed (1 new).
+- **Point-cloud slice and square-up** (FP14.bimcraft.217): `cc_bim::ctx_cloud_slice` (`plan_matrix`, `slice_points`, `SliceGrid`, `square_angle`, `floor_z`, `rot_z`/`move_z`/`plan_adjust`).
+  Tests: `cc_bim --lib` 201 passed (2 new).
+- **Curtain roof cut** (FP14.bimcraft.218): `cc_bim::arch_curtain_roof_cut` (`top_line`, `cut_curtain`, sliver join, heads/horizontals/uprights, totals).
+  Tests: `cc_bim --lib` 203 passed (2 new).
+- **Sheet marks** (FP14.bimcraft.219): `cc_bim::doc_sheet_marks` (revision clouds/arcs/items, revision rows/table, scale bar, north mark, hull, key plan).
+  Tests: `cc_bim --lib` 205 passed (2 new).
+- **Query language and evaluator** (FP14.bimcraft.220): `cc_bim::doc_query` (kinds, parser/describe, resolver, joins, conditions/units, aggregates/grouping/ordering, CSV, completions, kept reports).
+  Tests: `cc_bim --lib` 207 passed (2 new).
+- **Sheet keynotes, standard notes and saved view positions** (FP14.bimcraft.221): `cc_bim::doc_keynotes` (keynote file, legend, text, wrapped layout and items), `cc_bim::doc_sheet_notes` (clean, pick, height, items), `cc_bim::doc_sheet_positions` (clean, area/anchor, make, apply).
+  Tests: `cc_bim --lib` 210 passed (3 new).
+- **Plan symbol sets** (FP14.bimcraft.222): `cc_bim::arch_symbol_sets` (readSet, registry/search, problems, bounds/plan/svg, favourites).
+  Tests: `cc_bim --lib` 212 passed (1 new).
+- **Collada 1.4.1 writer** (FP14.bimcraft.223): `cc_bim::export_collada` (escaping/numbers/names, geometry/instance/node, effects/materials, geo extra, document parts and text, KML).
+  Tests: `cc_bim --lib` 213 passed (1 new).
+- **Sheet sets, publish receipts and file names** (FP14.bimcraft.224): `cc_bim::doc_sheet_sets` (set cleaning/operations, file-name patterns, unique names, byte print, receipts and issue matching, advice, project pset read/save).
+  Tests: `cc_bim --lib` 214 passed (2 new).
+- **Issue fields, views and made issues** (FP14.bimcraft.225): `cc_bim::doc_issue_fields` (closed/late, lists, filterSort, editTopic, views, IDS/clash items, mergeMade).
+  Tests: `cc_bim --lib` 216 passed (2 new).
+- **View folders (model half)** (FP14.bimcraft.226): `cc_bim::doc_view_folders` (cleanFolders, folderTree, add/rename/delete/move, dropViewsIn/placeBesideIn, psets).
+  Tests: `cc_bim --lib` 218 passed (2 new).
+- **View browser schemes** (FP14.bimcraft.227): `cc_bim::doc_view_schemes` (cleanScheme/cleanProps, ready-made, save/delete/setViewProps, passes/groupViews).
+  Tests: `cc_bim --lib` 220 passed (2 new).
+- **Shared issue history** (FP14.bimcraft.228): `cc_bim::doc_issue_history` (revisions, prints, cleaning, pack/compare, plan/changes/records, changelog table/CSV/Markdown, JSON/merge/fromSheetIssues).
+  Tests: `cc_bim --lib` 221 passed (1 new).
+- **Ready looks, colour schemes and view looks** (FP14.bimcraft.229): `cc_bim::doc_view_looks` (kindOf, lookBy white/pastel × light/dark, scheme read/apply, fill, faces far-to-near, resolver; view keys, cleanSpec, CadCraft_ViewLooks pset read/save/copy).
+  Tests: `cc_bim --lib` 223 passed (2 new).
+- **Linked models and link looks** (FP14.bimcraft.230): `cc_bim::model_links` (cleanTable/cleanLook/lookFor/isAsIs/kindOfClass/paleMix/penOf, `CadCraft_LinkLooks` per-view looks, readLinks/addLink/changeLink/removeLink, mapMatrix/pairsMatrix/sceneAdjust/fileOfScene).
+  Tests: `cc_bim --lib` 225 passed (2 new).
+- **Pin core and drawn floors (read half)** (FP14.bimcraft.231): `cc_bim::pin_core` (PIN_PSET, pinKindOf, isPinned, pinnedAmong, pinWho, pinGuard) and `cc_bim::model_floors` (polyProblem, inside, ptsOf/ptsText, readDrawnFloors with voided openings and area).
+  Tests: `cc_bim --lib` 227 passed (2 new).
+- **Floor finish with falls (model half)** (FP14.bimcraft.232): `cc_bim::floor_falls_model` (readFalls, fallsOf, setFalls with IfcCovering/mesh/pset/QTO and refusals, rigidMap, syncFloorFalls).
+  Tests: `cc_bim --lib` 229 passed (2 new).
+- **People rooms and furnishing room rows** (FP14.bimcraft.233): `cc_bim::people_model` (UNOCCUPIED, namedRooms, roomCounts) and `cc_bim::furnish_model` (guessKind, levelRooms).
+  Tests: `cc_bim --lib` 231 passed (2 new).
+- **Acoustics rooms from the model** (FP14.bimcraft.234): `cc_bim::acoustics_model` (MODEL_FINISH, DEFAULT_FINISHES, furnishings, acousticsRooms with model finishes/openings/people/furniture and reverb results).
+  Tests: `cc_bim --lib` 232 passed (1 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Underground utility networks from OpenStreetMap** (`FP14.civilcraft.136`, C12): new `cc_civil::utilnet` (utilnet.js) — `ATTRIBUTION`, `services` (`SERVICES`: the six services with layer / ACI / cable), `NODE_KINDS`, `layer_defs` (`LAYER_DEFS`), `defaults` (`DEFAULTS`: the placeholder depths, size, clearance, minClear), `empty_utilities`, `clean_utilities` (`cleanUtilities`: the untrusted network — `ur…` runs of two points or more and `un…` nodes with a service and a kind, ids unique across both, every text cleaned and bounded, the depths / sizes defaulted, the OSM attribution block), `run_length` (`runLength`), `diameter_mm` (`diameterMm`: mm unless the tag says in / " / ft / \' / cm / m), `from_overpass` (`fromOverpass`: the Overpass answer — hydrant / manhole / valve nodes, pipeline / power / telecom / drain ways with their diameter and depth from the tags, the `skipped` counters, the `nextId` ids), `crossings` (`crossings`: where two runs cross in plan, the clear height between the lower one\'s top and the upper one\'s bottom from `zAt`, flagged under minClear, the levels), `crossings_along` (`crossingsAlong`), `trench` (`trench`: diameter + clearance each side, side slope, area, volume), `scene_items` (`sceneItems`: the run and node layers, the 1.4 mm node squares, the names, the OSM attribution text) and `ifc_model` (`ifcModel`); 1 more test (`utilnet.rs`, against the reference JS in Node).
