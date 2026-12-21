@@ -511,6 +511,8 @@ version = "0.15.0"
 dependencies = [
  "cc-cad",
  "cc-civil",
+ "cc-clock",
+ "cc-interop",
  "cc-io-dwg",
  "cc-io-ifc",
  "cc-io-skp",
@@ -646,6 +648,10 @@ dependencies = [
 
 [[package]]
 name = "cc-geom"
+version = "0.15.0"
+
+[[package]]
+name = "cc-interop"
 version = "0.15.0"
 
 [[package]]

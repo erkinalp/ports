@@ -242,7 +242,9 @@ pub fn read_ports(w: &mut W, reg: Option<&SpecRegistry>) -> R<Vec<Port>> {
             }
             _ => None,
         };
-        let storey = el.and_then(|e| so.get(&(e as u64)).copied()).or_else(|| run_id.and_then(|r| so.get(&(r as u64)).copied()));
+        let storey = el
+            .and_then(|e| so.get(&cc_io_ifc::model::id_key(e)).copied())
+            .or_else(|| run_id.and_then(|r| so.get(&cc_io_ifc::model::id_key(r)).copied()));
         let st_lp = match storey {
             Some(st) => lp_of(w, st)?,
             None => None,

@@ -568,6 +568,119 @@ pub fn fill_min(a: f64, b: f64) -> f64 {
     min(a, b)
 }
 
+/// `runInfo[run]` for `fillByRun`: what kind of carrier a run is and its size.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RunInfo {
+    /// "tray" | "conduit"
+    pub kind: String,
+    pub width_mm: f64,
+    pub depth_mm: f64,
+    pub r#type: String,
+    pub size: String,
+    pub label: String,
+    pub mode: Option<String>,
+    pub max_pct: Option<f64>,
+    pub id_mm: Option<f64>,
+}
+
+/// The fill of one carrier run, in one shape for both a conduit and a tray.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FillOut {
+    /// "area" | "layer" for a tray; empty for a conduit
+    pub mode: String,
+    pub ok: bool,
+    pub pct: f64,
+    pub limit_pct: f64,
+    pub count: f64,
+    pub too_wide: bool,
+    pub sum_od_mm: Option<f64>,
+    pub width_mm: f64,
+}
+
+/// `fillByRun`'s row: the run, its kind and label, the cables on it, its fill and (for a conduit) the next size that holds
+/// them.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FillByRun {
+    pub run: String,
+    pub kind: &'static str,
+    pub label: String,
+    pub cables: Vec<String>,
+    pub fill: FillOut,
+    pub bigger: Option<ConduitChoice>,
+}
+
+/// `fillByRun(cables, routes, runInfo, { limits, trayPct })`: the fill of every carrier run that a routed cable passes
+/// through, in the order the cables name the runs. A run with no `runInfo`, or a cable with no route, adds nothing.
+pub fn fill_by_run(
+    cables: &[Cable],
+    routes: &BTreeMap<String, Route>,
+    run_info: &BTreeMap<String, RunInfo>,
+    limits: ConduitLimits,
+    tray_pct: f64,
+) -> Vec<FillByRun> {
+    let mut per: Vec<(String, Vec<&Cable>)> = Vec::new();
+    for c in cables {
+        let Some(r) = routes.get(&c.tag) else { continue };
+        for rl in &r.runs {
+            match per.iter_mut().find(|(k, _)| *k == rl.run) {
+                Some((_, list)) => list.push(c),
+                None => per.push((rl.run.clone(), vec![c])),
+            }
+        }
+    }
+    let mut out: Vec<FillByRun> = Vec::new();
+    for (run, list) in &per {
+        let Some(info) = run_info.get(run) else { continue };
+        let list: Vec<Cable> = list.iter().map(|c| (*c).clone()).collect();
+        let tags: Vec<String> = list.iter().map(|c| c.tag.clone()).collect();
+        if info.kind == "conduit" {
+            let d = conduit_size(&info.r#type, &info.size);
+            let id_mm = d.map(|d| d.id).unwrap_or(info.id_mm.unwrap_or(0.0));
+            let cf = conduit_fill(id_mm, &list, limits);
+            let label = if info.label.is_empty() { info.size.clone() } else { info.label.clone() };
+            out.push(FillByRun {
+                run: run.clone(),
+                kind: "conduit",
+                label,
+                cables: tags,
+                fill: FillOut {
+                    mode: String::new(),
+                    ok: cf.ok,
+                    pct: cf.pct,
+                    limit_pct: cf.limit_pct,
+                    count: cf.count,
+                    too_wide: cf.too_wide,
+                    sum_od_mm: None,
+                    width_mm: 0.0,
+                },
+                bigger: conduit_for(&info.r#type, &list, limits),
+            });
+        } else {
+            let mode = info.mode.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| "area".to_string());
+            let max_pct = info.max_pct.unwrap_or(tray_pct);
+            let tf = tray_fill(info.width_mm, info.depth_mm, &list, &mode, max_pct);
+            out.push(FillByRun {
+                run: run.clone(),
+                kind: "tray",
+                label: info.label.clone(),
+                cables: tags,
+                fill: FillOut {
+                    mode: tf.mode,
+                    ok: tf.ok,
+                    pct: tf.pct,
+                    limit_pct: tf.limit_pct,
+                    count: tf.count,
+                    too_wide: false,
+                    sum_od_mm: tf.sum_od_mm,
+                    width_mm: tf.width_mm,
+                },
+                bigger: None,
+            });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

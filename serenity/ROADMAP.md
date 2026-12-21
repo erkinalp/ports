@@ -848,6 +848,54 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.civilcraft.72: the template binding check and named values — binding_check (the draft's bound params and problems), clean_named / named_value_at / named_at (ramp / hold / point rows, untrusted cleaning); 2 node-oracle tests.
 - 2026-12-20 FP14.civilcraft.71: the best-route window and command — civil.route / civil.route.csv, the eg71 prefs, the eg-route tool, the window over the .70 model; 4 UI command tests; UI check pending (not built on this host).
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open (landed in .71); UI check crashed (rustc SIGSEGV), pending.
+- 2026-12-20 FP14.bimcraft.58: steel stair build (`cc_bim::steel_stair`; parts/welds/flights/landings/rails/steps, stringer end cuts and post base plates, cut list/CSV, tread detail, BIM element); cc-bim --lib 139 tests green.
+- 2026-12-20 FP14.bimcraft.59: MEP run model read/write (`cc_bim::mep_model`; readRuns/writeDef/relabel/setRunIn, sectionOf, inlineFits, okEnds/okInstruments/okPoints, runDefaults/drainMinimum, syncMepData); cc-bim --lib 142 tests green.
+- 2026-12-20 FP14.bimcraft.60: MEP run layout engine (`cc_bim::mep_layout`; mepLayout segments/elbows/tees/wyes/reducers/valves with ports, runVertices, bendR, refusals with detail); cc-bim --lib 144 tests green.
+- 2026-12-20 FP14.bimcraft.61: MEP pipe-spec and family use/save in the model (`cc_bim::pipe_specs_model`; specUse/familyUse, saveSpecs/saveFamily/removeFamily with in-use refusals and project psets); cc-bim --lib 146 tests green.
+- 2026-12-20 FP14.bimcraft.62: MEP against the structure (`cc_bim::mep_structure`; clash sets, soft clearances, openings, CSV and BCF topics); cc-bim --lib 147 tests green.
+- 2026-12-20 FP14.bimcraft.63: MEP run part writer geometry and types (`cc_bim::mep_write`; profileFor, outlinePts, bodyOf, inlineBody, loft, typeOf, specSegmentType, inlineDef, portsOfParts); cc-bim --lib 148 tests green.
+- 2026-12-20 FP14.bimcraft.64: MEP run part writer (`cc_bim::mep_write::write_part`; element lines, placement, Body/Axis reps, styles, types, materials, psets, QTO, ports/nests); cc-bim --lib 149 tests green.
+- 2026-12-20 FP14.bimcraft.65: MEP port plumbing and run along (`cc_bim::mep_write`; connectedPorts, portAt/portOwner, placeIn, readFixturePorts, linkTouching, joinPorts, connectPorts, along/runLength); cc-bim --lib 150 tests green.
+- 2026-12-20 FP14.bimcraft.66: MEP planning, fingerprint and writeChanged (`cc_bim::mep_write`; planLayout, refuseLayout, fingerprint, writeChanged with spool psets and systems); cc-bim --lib 151 tests green.
+- 2026-12-20 FP14.bimcraft.67: MEP regenMep (`cc_bim::mep_write`; equipment-fixed ends, follow/reroute, open-end notes, makeRunElement); cc-bim --lib 152 tests green.
+- 2026-12-20 FP14.bimcraft.68: MEP run operations (`cc_bim::mep_write`; placeRunIn, changeRun, removeRuns, addValve/setRegulatorKpa/removeValve/replaceValve); cc-bim --lib 153 tests green.
+- 2026-12-20 FP14.bimcraft.69: MEP run schedules (`cc_bim::mep_write::run_schedules`; pipe/duct/fitting rows, pipeSize records, lengths and duct areas); cc-bim --lib 154 tests green.
+- 2026-12-20 FP14.bimcraft.70: MEP drainage and slope modules (`cc_bim::mep_drainage`, `cc_bim::mep_slope`; capacity/smallestSize/drainNetwork/upstreamFirst, slope helpers and reslope); cc-bim --lib 156 tests green.
+- 2026-12-20 FP14.bimcraft.71: MEP drain plan, sizeDrains, planReslope and reslopeDrains (`cc_bim::mep_write`); cc-bim --lib 157 tests green.
+- 2026-12-20 FP14.bimcraft.72: MEP Connections check with the run side (`cc_bim::mep_check::check_connections`); cc-bim --lib 158 tests green.
+- 2026-12-20 FP14.bimcraft.73: Fuel-gas pipe sizing (`cc_bim::mep_gas`; equations, presets, sizeGas zones/proposals); cc-bim --lib 159 tests green.
+- 2026-12-20 FP14.bimcraft.74: Flexible-duct limit, plumbing standard and loose fittings (`cc_bim::mep_flex`, `mep_standard`, `mep_loose`; flex-long and loose wired into `mep_check`); cc-bim --lib 163 tests green.
+- 2026-12-20 FP14.bimcraft.75: Spool sheets as PDF and CSV (`cc_bim::mep_spool_sheet`; spoolPdf, spoolCsvRows); cc-bim --lib 164 tests green.
+- 2026-12-20 FP14.bimcraft.76: Spool sheets of the model (`cc_bim::mep_spools::spool_sheet`, `sheets_for`); cc-bim --lib 165 tests green.
+- 2026-12-20 FP14.bimcraft.77: Photometry (IES/EULUMDAT parsing, candela, grid, checks, CSV/heat map) and `duct_cut_list_of`; cc-bim --lib 167 tests green.
+- 2026-12-20 FP14.bimcraft.78: Shared PCF interop in the new `lib/interop` crate `cc-interop` (read_pcf, write_pcf, connect, length_of, fmt); cc-interop --lib 1 test green, cc-bim --lib 167 green.
+- 2026-12-20 FP14.bimcraft.79: PCF in and out of the pipe runs (`cc_bim::mep_pcf`: export_pcf, import_pcf, dn_of_nps, nps_of_dn) over cc-interop; cc-bim --lib 168 tests green.
+- 2026-12-20 FP14.bimcraft.80: Calc units and the MEP results as Problems (`cc_bim::mep_calc_units`, `cc_bim::mep_problems`); cc-bim --lib 170 tests green.
+- 2026-12-20 FP14.bimcraft.81: Cable fills by carrier run (`mep_carrier::fill_by_run`) and `carrier_problems`; cc-bim --lib 171 tests green.
+- 2026-12-20 FP14.bimcraft.82: HVAC line sets, capacities and routing (`cc_bim::mep_hvac`); cc-bim --lib 172 tests green.
+- 2026-12-20 FP14.bimcraft.83: HVAC equipment pack (seven kinds in `cc_bim::mep_equipment`); cc-bim --lib 173 tests green.
+- 2026-12-20 FP14.bimcraft.84: Plant pack (chillers and heat pump, flows/waterSize/clearances/plantSets, pack psets wired); cc-bim --lib 175 tests green.
+- 2026-12-20 FP14.bimcraft.85: Line-set planning between two placed pieces (`cc_bim::mep_hvac::plan_line_set`); cc-bim --lib 176 tests green.
+- 2026-12-20 FP14.bimcraft.86: UFH loops reading half (mep_ufh_model) and the `ufh-loose` check in mep_check; cc-bim --lib 178 tests green.
+- 2026-12-20 FP14.bimcraft.87: UFH geometry core (`cc_bim::mep_ufh_geom`: areas, bends/fillet, path clash); cc-bim --lib 179 tests green.
+- 2026-12-20 FP14.bimcraft.88: UFH planner (`cc_bim::mep_ufh_geom::plan_ufh`); cc-bim --lib 180 tests green.
+- 2026-12-20 FP14.bimcraft.89: gravity drainage (`cc_bim::mep_route_gravity`: `plan_drainage`, `gravity_tree`), Node-oracle compared; cc-bim --lib 181 tests green.
+- 2026-12-20 FP14.bimcraft.90: domestic water supply (`cc_bim::mep_route_water`: `plan_water`, `boxes_of_runs`, `hot_from`), Node-oracle compared; cc-bim --lib 182 tests green.
+- 2026-12-20 FP14.bimcraft.91: refrigerant lines (`cc_bim::mep_route_refrigerant`: `plan_refrigerant`, `offset_path`, `lateral0`, `port_lateral`), Node-oracle compared; cc-bim --lib 183 tests green.
+- 2026-12-20 FP14.bimcraft.92: route systems adapter (`cc_bim::mep_route_systems`: `plan_drain`, `plan_water_systems`, `plan_refrigerant`); cc-bim --lib 184 tests green.
+- 2026-12-20 FP14.bimcraft.93: fee against time (`cc_bim::fee_time`, `app/fee-time.js`, over `cc-clock`); cc-bim --lib 185 tests green.
+- 2026-12-20 FP14.bimcraft.94: heating manifold zone (`cc_bim::mep_manifold`: `plan_manifold`, `radiators_for`, `generators_for`); cc-bim --lib 186 tests green.
+- 2026-12-21 FP14.bimcraft.95: 3D MEP router adapter (`cc_bim::mep_autoroute`: `plan_ducts`, `obstacles_from`, `to_plan_of`, `loads_of`; duct network vs Node oracle); cc-bim --lib 187 tests green.
+- 2026-12-21 FP14.bimcraft.96: build 3D from a CadCraft MEP drawing (`cc_bim::mep_from2d`: `plan_from2d`, `record_of`, `entities_from_json`, the 2D equip/port/symbol tables), Node-oracle compared; cc-bim --lib 188 tests green.
+- 2026-12-21 FP14.bimcraft.97: PV array yearly yield (`cc_bim::pv_yield`: `yield_of`, `cell_temperature`, `module_dc`, `sky_year`), Node-oracle compared; cc-bim --lib 189 tests green.
+- 2026-12-21 FP14.bimcraft.98: PV array shading (`cc_bim::pv_shade`: `shade_grid`, `blocked`, `sample_points`, `beam_loss`, `obstructions`), Node-oracle compared; cc-bim --lib 190 tests green.
+- 2026-12-21 FP14.bimcraft.99: fire weather index (`cc_bim::climate_fwi`: `fwi_day`, `fwi_series`, the Canadian FWI system), Node-oracle compared; cc-bim --lib 191 tests green.
+- 2026-12-21 FP14.bimcraft.100: future climate EPW morphing (`cc_bim::climate_morph`: `morph_epw`, `epw_columns`, `monthly_stats`, `dew_point`), Node-oracle compared; cc-bim --lib 192 tests green.
+- 2026-12-21 FP14.bimcraft.101: future-climate data pack (`cc_bim::climate_pack`: `read_pack_json`, `read_pack_str`, `future_at`, `nearest`, `distance_km`), Node-oracle compared; cc-bim --lib 193 tests green.
+- 2026-12-21 FP14.bimcraft.102: ASCE 7 design response spectrum (`cc_bim::frame_spectrum`: `design_spectrum`, `spectrum_points`), Node-oracle compared; cc-bim --lib 194 tests green.
+- 2026-12-21 FP14.bimcraft.103: beams cut back at columns (`cc_bim::beam_cuts`: `column_span`, `beam_pieces`, `near_miss`), Node-oracle compared; cc-bim --lib 195 tests green.
+- 2026-12-21 FP14.bimcraft.104: frame analysis charts (`cc_bim::frame_chart`: `line_chart`, `bar_chart`, `thin`), Node-oracle compared; cc-bim --lib 196 tests green.
+- 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
 - 2026-12-15 FP14.civilcraft.67: the template file model — templatesFile / readTemplatesFile (format/version, clean + source file, notfile/newer/dropped notes); 2 tests.

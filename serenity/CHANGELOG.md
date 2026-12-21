@@ -4855,7 +4855,7 @@ expected values in this repository's tests come from running the release's modul
 - Commands `model.edit=class:<sel>|<cls>|<status>`, lang keys `bc.*` and `mrep.*` in en and es-MX (Spanish written for
   this port), tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` plus the IFC export
   checks. Plan and the remaining slices: `docs/forward-port-modelcraft-0.14.md`.
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router and the reroute planner (FP14.bimcraft.1–57)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router the reroute planner, the steel stair build, the MEP run model read/write and the MEP run layout engine and the pipe-spec/family model store, MEP-against-structure openings, the run part writer geometry/types, its element/pset/port writer, the port plumbing, the planning/fingerprint/write loop, regenMep, the run operations, run schedules and the drainage/slope modules and the drain plan/sizing/reslope wrappers, the Connections check, fuel-gas sizing and the flex/standard/loose-fittings modules, spool sheets, the model's spool sheets and photometry with the duct cut list of the model, the shared PCF interop crate PCF in and out of the pipe runs, and the calculation units, the MEP results as Problems and cable fills with carrier problems, HVAC line sets with capacities and routing, the HVAC equipment pack, the plant pack with its property sets, line-set planning, the underfloor-loop read half with the loose-loop check, the UFH geometry core and the UFH loop planner, gravity drainage, the domestic water supply, the refrigerant lines, the route-systems adapter, fee against time, the heating manifold zone, the 3D MEP router adapter, the 2D drawing import, the PV yearly yield, the PV shading, the fire weather index, the future climate EPW morphing and the climate futures data pack (FP14.bimcraft.1–104)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -4996,7 +4996,166 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **MEP reroute** (FP14.bimcraft.57): `cc_bim::mep_reroute` (`mep/reroute.js`: networkOf/openEnds over run
   ends, planReroute with the 13 router variants, fixed port ends (source/terminals/unsupported), kept sizes and old-run
   chain/items/drop, valve filtering, layout callback with new-run guids).
-  Tests: `cc_bim --lib` 131 passed (90 new).
+- **Steel stair build** (FP14.bimcraft.58): `cc_bim::steel_stair` (`app/steelstair/steelstair.js`: `build` parts, welds,
+  flights, landings, rails, steps and stats; stringer floor/plumb end-cut planes; landing posts on base plates with
+  anchor holes; `cutList`/`cutListCsv`; `treadDetail`; `bimElement`).
+  Tests: `cc_bim --lib` 139 passed (93 new).
+- **MEP run model read/write** (FP14.bimcraft.59): `cc_bim::mep_model` (`app/mep-model.js`: `readRuns` over
+  `CadCraft_MepRun` with untrusted JSON checked, `writeDef`/`instText`/`relabel`/`setRunIn`, `sectionOf` with flexible
+  round duct and carrier minimum, `carrierOf`/`ductTypeOf`/`inlineFits`, `runDefaults`/`drainMinimum`, `syncMepData` of
+  the project's pipe specs and families).
+  Tests: `cc_bim --lib` 142 passed (101 new).
+- **MEP run layout engine** (FP14.bimcraft.60): `cc_bim::mep_layout` (`app/mep-model.js`: `mepLayout` segments,
+  elbows, tees/wyes, reducers, valves and their ports; `runVertices` with slope; width sides and bend radius;
+  `mep.err.points`/`back`/`short` with `detail`/`valve`).
+  Tests: `cc_bim --lib` 144 passed (103 new).
+- **Pipe specs and families in the model** (FP14.bimcraft.61): `cc_bim::pipe_specs_model`
+  (`app/mep/pipe-specs-model.js`: `specUse`/`familyUse` counts, `saveSpecs`/`saveFamily`/`removeFamily` with the
+  in-use refusals, the project's `CadCraft_MepPipeSpecs` psets and the storeys to remake). Also fixes the `storey_of`
+  lookups in the MEP reads (`mep_model`, `mep_equipment`, `mep_ports`, `res_elec`): they used `id as u64` against the
+  map's `id_key` keys, so run and equipment storeys were always null.
+  Tests: `cc_bim --lib` 146 passed (105 new).
+- **MEP against the structure** (FP14.bimcraft.62): `cc_bim::mep_structure` (`app/mep/structure.js`: clash sets and
+  `setKeys`, soft `clearances` from triangles, `openings` where a run's centre line crosses walls and slabs,
+  `openingsCsv` and BCF `openingTopics`).
+  Tests: `cc_bim --lib` 147 passed (106 new).
+- **MEP run part writer: geometry and types** (FP14.bimcraft.63): `cc_bim::mep_write` (`app/mep-model.js` writer half:
+  `profileFor`/`ovalOutline`/`outlinePts`, `bodyOf`/`inlineBody`/`loft` swept solids and meshes, `typeOf`,
+  `specSegmentType`, `inlineDef`, `portsOfParts`, `sameSec`, `hexRgb`).
+  Tests: `cc_bim --lib` 148 passed (107 new).
+- **MEP run part writer** (FP14.bimcraft.64): `cc_bim::mep_write::write_part` (`app/mep-model.js` `writePart`: element
+  lines in IFC4/IFC2X3, placement under the storey, Body/Axis representations, surface style, type/spec-type relation,
+  material, `CadCraft_Pipe`/`Duct`/`Valve`/`MepFitting` and spec psets, QTO, distribution ports and nests).
+  Tests: `cc_bim --lib` 149 passed (108 new).
+- **MEP port plumbing and `along`** (FP14.bimcraft.65): `cc_bim::mep_write` (`connectedPorts`, `portAt`/`portOwner`,
+  `placeIn`, `readFixturePorts` over `CadCraft_Connector`, `linkTouching`, `joinPorts`, `connectPorts`, `along`,
+  `runLength`).
+  Tests: `cc_bim --lib` 150 passed (109 new).
+- **MEP run planning, fingerprint and writeChanged** (FP14.bimcraft.66): `cc_bim::mep_write` (`planLayout` with spool
+  cuts/breaks, `refuseLayout` with `mep.err.short.at` fills, `fingerprint` as the JS JSON string hashed FNV-1a,
+  `writeChanged` writing changed runs' parts/aggregates/spool psets/QTO/Layout/system assignment).
+  Tests: `cc_bim --lib` 151 passed (110 new).
+- **MEP regenMep** (FP14.bimcraft.67): `cc_bim::mep_write` (`regen_mep`: equipment-fixed ends moved to their ports via
+  `mep_follow` or re-routed via `mep_reroute`, open ends with `OpenWhy` and notes, `take_mep_notes`, `make_run_element`).
+  Tests: `cc_bim --lib` 152 passed (111 new).
+- **MEP run operations** (FP14.bimcraft.68): `cc_bim::mep_write` (`place_run_in`, `change_run`, `remove_runs`, `add_valve`,
+  `set_regulator_kpa`, `remove_valve`, `replace_valve`; `run_from_json`/`apply_run_json`; `regen_mep_opt`).
+  Tests: `cc_bim --lib` 153 passed (112 new).
+- **MEP run schedules** (FP14.bimcraft.69): `cc_bim::mep_write::run_schedules` (pipe, duct and fitting rows with counts,
+  lengths, duct areas, `pipeSize` records and part ids).
+  Tests: `cc_bim --lib` 154 passed (113 new).
+- **MEP drainage and slope modules** (FP14.bimcraft.70): `cc_bim::mep_drainage` (`capacity`, `smallest_size`,
+  `drain_network`, `upstream_first`, `MAIN_MIN_DN`) and `cc_bim::mep_slope` (`horiz_len`, `vertex_heights`,
+  `end_heights`, `slope_of_ends`, `with_slope`, `with_end_heights`, `height_along`, `reslope`).
+  Tests: `cc_bim --lib` 156 passed (115 new).
+- **MEP drain plan, sizing and reslope wrappers** (FP14.bimcraft.71): `cc_bim::mep_write` (`drain_plan`, `size_drains`,
+  `plan_reslope`, `reslope_drains`).
+  Tests: `cc_bim --lib` 157 passed (116 new).
+- **MEP Connections check with the run side** (FP14.bimcraft.72): `cc_bim::mep_check::check_connections` (open ports and
+  ends with the move's reason, kind/system/size, fixed-gone, spec-fitting, family-gone/family-size, no-source).
+  Tests: `cc_bim --lib` 158 passed (117 new).
+- **Fuel-gas pipe sizing** (FP14.bimcraft.73): `cc_bim::mep_gas` (flow equations, presets and gas factor, `TYPICAL`, and
+  `size_gas` with zones behind regulators, longest-length sizing, path pressures, problems and proposals).
+  Tests: `cc_bim --lib` 159 passed (118 new).
+- **Flexible-duct limit, plumbing standard and loose fittings** (FP14.bimcraft.74): `cc_bim::mep_flex` (`flex_max`,
+  `save_flex_max`), `cc_bim::mep_standard` (`read_model_standard`, `save_model_standard`), `cc_bim::mep_loose`
+  (`find_loose`, `read_loose`, `remove_loose`), and `flex-long`/`loose` raised by `mep_check::check_connections`.
+  Tests: `cc_bim --lib` 163 passed (122 new).
+- **Spool sheets as PDF and CSV** (FP14.bimcraft.75): `cc_bim::mep_spool_sheet` (`spool_pdf`, `spool_csv_rows`).
+  Tests: `cc_bim --lib` 164 passed (123 new).
+- **Spool sheets of the model** (FP14.bimcraft.76): `cc_bim::mep_spools::spool_sheet` and `sheets_for` (cuts, fittings,
+  welds, bill of materials and centre lines per spool).
+  Tests: `cc_bim --lib` 165 passed (124 new).
+- **Photometry and the model's duct cut list** (FP14.bimcraft.77): `cc_bim::mep_photometry` (IES LM-63 and EULUMDAT
+  files, candela, direct illuminance, grid, statistics, target checks, CSV/heat map, lighting report) and
+  `cc_bim::mep_spools::duct_cut_list_of`.
+  Tests: `cc_bim --lib` 167 passed (126 new).
+- **Shared PCF interop** (FP14.bimcraft.78): new shared crate `lib/interop` (`cc-interop`, layer 3):
+  `cc_interop::pcf` (`read_pcf`, `write_pcf`, `connect`, `length_of`, `component_rule`, `clean`, `fmt`, the PCF model).
+  Tests: `cc_interop --lib` 1 passed; `cc_bim --lib` 167 passed (unchanged).
+- **PCF in and out of the pipe runs** (FP14.bimcraft.79): `cc_bim::mep_pcf` (`export_pcf`, `import_pcf`, `dn_of_nps`,
+  `nps_of_dn`) over `cc-interop`.
+  Tests: `cc_bim --lib` 168 passed (127 new); `cc_interop --lib` 1 passed (unchanged).
+- **Calc units and MEP problems** (FP14.bimcraft.80): `cc_bim::mep_calc_units` (value, mark, show, field, read,
+  duct_size_text) and `cc_bim::mep_problems` (network, pipe, duct and lighting problems, the lighting note, the
+  sprinkler helper).
+  Tests: `cc_bim --lib` 170 passed (129 new).
+- **Cable fills by carrier run and carrier problems** (FP14.bimcraft.81): `cc_bim::mep_carrier::fill_by_run` and
+  `cc_bim::mep_problems::carrier_problems`.
+  Tests: `cc_bim --lib` 171 passed (130 new).
+- **HVAC line sets, capacities and routing** (FP14.bimcraft.82): `cc_bim::mep_hvac` (the line-set table and its
+  clean-up, capacities, tube choices, roleOf and routeBetween).
+  Tests: `cc_bim --lib` 172 passed (131 new).
+- **HVAC equipment pack** (FP14.bimcraft.83): the seven HVAC kinds (split-wall, split-cassette, split-ducted,
+  split-outdoor, vrf-outdoor, refnet, fancoil) in `cc_bim::mep_equipment`.
+  Tests: `cc_bim --lib` 173 passed (132 new).
+- **Plant pack** (FP14.bimcraft.84): `cc_bim::mep_plant` (flows, pipe_for, water_size, clearances_of, plant_info,
+  plant_sets) and `chiller-air`/`chiller-water`/`heatpump-aw` in `cc_bim::mep_equipment` with their property sets (and
+  the VRF unit's `CadCraft_HvacPlant`).
+  Tests: `cc_bim --lib` 175 passed (134 new).
+- **Line-set planning** (FP14.bimcraft.85): `cc_bim::mep_hvac::plan_line_set` (the liquid and gas runs between two
+  placed pieces: port pairing, downstream size, ACR class, route, refusals).
+  Tests: `cc_bim --lib` 176 passed (135 new).
+- **UFH loop reading half and the loose-loop check** (FP14.bimcraft.86): `cc_bim::mep_ufh_model` (`read_loops`,
+  `pipe_of_size`, `size_text`, `ufh_defaults`) and `ufh-loose` in `cc_bim::mep_check`.
+  Tests: `cc_bim --lib` 178 passed (137 new).
+- **UFH geometry core** (FP14.bimcraft.87): `cc_bim::mep_ufh_geom` (in_poly, poly_area/room_area, clip_band/
+  band_area, rect_seg_dist, tidy_path, bends_of, fillet_path, path_clash).
+  Tests: `cc_bim --lib` 179 passed (138 new).
+- **UFH planner** (FP14.bimcraft.88): `cc_bim::mep_ufh_geom::plan_ufh` (grid, flood, planar order, heap route
+  search, lead offsets, feature lines, coil blocks/tree/cycle, join, retry loop, refusals; deterministic budget unit
+  for the JS time budget).
+  Tests: `cc_bim --lib` 180 passed (139 new).
+- **Gravity drainage** (FP14.bimcraft.89): `cc_bim::mep_route_gravity` (`plan_drainage`, `gravity_tree`, `arc_of`,
+  `slope_rise`) over `mep_route_network`; compared with the Node oracle of `mep-route/gravity.js`. Also fixes a
+  parallel-test race in `mep_hvac` (the process-global line-set table).
+  Tests: `cc_bim --lib` 181 passed (140 new).
+- **Domestic water supply** (FP14.bimcraft.90): `cc_bim::mep_route_water` (`plan_water`, `boxes_of_runs`, `hot_from`)
+  over `mep_route_network` and `mep_route`; compared with the Node oracle of `mep-route/water.js` (plain supply and
+  recirculation loop).
+  Tests: `cc_bim --lib` 182 passed (141 new).
+- **Refrigerant lines** (FP14.bimcraft.91): `cc_bim::mep_route_refrigerant` (`plan_refrigerant` with branch kits,
+  lengths, checks and heights; `lateral0`, `stacked_lateral`, `offset_path`, `lateral_at`, `port_lateral`) over
+  `mep_route_network`; compared with the Node oracle of `mep-route/refrigerant.js`.
+  Tests: `cc_bim --lib` 183 passed (142 new).
+- **Route systems adapter** (FP14.bimcraft.92): `cc_bim::mep_route_systems` (`plan_drain`, `plan_water_systems`,
+  `plan_refrigerant`, `drain_fixtures`, `water_fixtures`, `hot_ports`, `size_table`, `joint_spec`).
+  Tests: `cc_bim --lib` 184 passed (143 new).
+- **Fee against time** (FP14.bimcraft.93): `cc_bim::fee_time` (`Clock`, `totals`, `by_day`, `add_edit`, `to_csv`,
+  `from_csv`, `merge_records`, `clean_record`, `day_of` over `cc-clock`); `cc-bim` depends on `cc-clock`.
+  Tests: `cc_bim --lib` 185 passed (144 new).
+- **Heating manifold zone** (FP14.bimcraft.94): `cc_bim::mep_manifold` (`plan_manifold`, `radiators_for`,
+  `generators_for`; `connectManifold` waits on the model-ops layer).
+  Tests: `cc_bim --lib` 186 passed (145 new).
+- **3D MEP router adapter** (FP14.bimcraft.95): `cc_bim::mep_autoroute` (`plan_ducts`, `obstacles_from`,
+  `to_plan_of`, `loads_of`; `place_network` waits on the model-ops layer); the duct network is checked against the
+  Node oracle of `mep-route/network.js`.
+  Tests: `cc_bim --lib` 187 passed (146 new).
+- **Build 3D from a 2D drawing** (FP14.bimcraft.96): `cc_bim::mep_from2d` (`plan_from2d`, `record_of`,
+  `entities_from_json`, `map_eq`, `ifc_guid`; `build_from2d` and `entities_from_model` wait on the model-ops layer and
+  a DXF model reader); the plan is checked against the Node oracle of `app/mep/from2d.js`.
+  Tests: `cc_bim --lib` 188 passed (147 new).
+- **PV array yearly yield** (FP14.bimcraft.97): `cc_bim::pv_yield` (`yield_of`, `cell_temperature`, `module_dc`,
+  `sky_year`, `sun_grid_of`); three cases checked against the Node oracle of `app/pv-yield.js`.
+  Tests: `cc_bim --lib` 189 passed (148 new).
+- **PV array shading** (FP14.bimcraft.98): `cc_bim::pv_shade` (`shade_grid`, `blocked`, `sample_points`,
+  `beam_loss`, `obstructions`); checked against the Node oracle of `app/pv-shade.js`.
+  Tests: `cc_bim --lib` 190 passed (149 new).
+- **Fire weather index** (FP14.bimcraft.99): `cc_bim::climate_fwi` (`fwi_day`, `fwi_series`, the Canadian FWI
+  system); checked against the Node oracle of `app/climate/fwi.js`.
+  Tests: `cc_bim --lib` 191 passed (150 new).
+- **Future climate EPW morphing** (FP14.bimcraft.100): `cc_bim::climate_morph` (`morph_epw`, `epw_columns`,
+  `monthly_stats`, `dew_point`); checked against the Node oracle of `app/climate/morph.js`.
+  Tests: `cc_bim --lib` 192 passed (151 new).
+- **Future-climate data pack** (FP14.bimcraft.101): `cc_bim::climate_pack` (`read_pack_json`, `read_pack_str`,
+  `future_at`, `nearest`, `distance_km`); checked against the Node oracle of `app/climate/pack.js`.
+  Tests: `cc_bim --lib` 193 passed (152 new).
+- **ASCE 7 design response spectrum** (FP14.bimcraft.102): `cc_bim::frame_spectrum` (`design_spectrum`, `spectrum_points`); checked against the Node oracle of `app/frame/spectrum-asce7.js`.
+  Tests: `cc_bim --lib` 194 passed (1 new).
+- **Beams cut back at columns** (FP14.bimcraft.103): `cc_bim::beam_cuts` (`column_span`, `beam_pieces`, `near_miss`); checked against the Node oracle of `app/beam-cuts.js`.
+  Tests: `cc_bim --lib` 195 passed (1 new).
+- **Frame analysis charts** (FP14.bimcraft.104): `cc_bim::frame_chart` (`line_chart`, `bar_chart`, `thin`); checked against the Node oracle of `app/frame/frame-chart.js`.
+  Tests: `cc_bim --lib` 196 passed (1 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Underground utility networks from OpenStreetMap** (`FP14.civilcraft.136`, C12): new `cc_civil::utilnet` (utilnet.js) — `ATTRIBUTION`, `services` (`SERVICES`: the six services with layer / ACI / cable), `NODE_KINDS`, `layer_defs` (`LAYER_DEFS`), `defaults` (`DEFAULTS`: the placeholder depths, size, clearance, minClear), `empty_utilities`, `clean_utilities` (`cleanUtilities`: the untrusted network — `ur…` runs of two points or more and `un…` nodes with a service and a kind, ids unique across both, every text cleaned and bounded, the depths / sizes defaulted, the OSM attribution block), `run_length` (`runLength`), `diameter_mm` (`diameterMm`: mm unless the tag says in / " / ft / \' / cm / m), `from_overpass` (`fromOverpass`: the Overpass answer — hydrant / manhole / valve nodes, pipeline / power / telecom / drain ways with their diameter and depth from the tags, the `skipped` counters, the `nextId` ids), `crossings` (`crossings`: where two runs cross in plan, the clear height between the lower one\'s top and the upper one\'s bottom from `zAt`, flagged under minClear, the levels), `crossings_along` (`crossingsAlong`), `trench` (`trench`: diameter + clearance each side, side slope, area, volume), `scene_items` (`sceneItems`: the run and node layers, the 1.4 mm node squares, the names, the OSM attribution text) and `ifc_model` (`ifcModel`); 1 more test (`utilnet.rs`, against the reference JS in Node).
