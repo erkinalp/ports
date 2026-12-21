@@ -4065,6 +4065,23 @@ baseline is listed here.
   for both flips, misc upFlip / placeOf / angleGap, inlays, uses; gear consts incl. 10 defaults and 10 field lists,
   8 fieldsShown, 57 reads, deps 4, uses 9); 1 test; 190 cc-part tests. Open: the feature mesh / kernel builders, the
   parameter field registrations, `gear-math.js` and `gear-mesh.js`.
+- **P9.5, helix and coil model, maths and reader (FP14.partcraft.111).** `cc_part::helix` ports `helix.js`: the
+  constants (`HELIX_TYPES`, `HELIX_BASE`, `HELIX_ICONS`, `HELIX_HANDS`, `HELIX_BY`, `COIL_ENDS`, `END_GAP`,
+  `GROUND_DEPTH`, `END_DEFAULTS`), `helix_defaults` / `helix_default_pairs` (the helix and coil objects in field order),
+  `coil_ends`, the closed / ground end path `coil_path` (the end rise g = wire + END_GAP, the zone and smoothstep
+  blend, total turns by height, centre-line height, `rise_at`, errors `coil.err.end_pitch` / `end_turns` / `end_blend`
+  with their args), `coil_lengths` (active, total, free, solid — null for a taper), `helix_dims` (by height / turns,
+  taper / angle defaults, hand and sign), `helix_problem` (positive, taper, taper closes), `helix_frame`,
+  `helix_point`, `helix_polyline`, `helix_length` (straight closed form, tapered polyline sum, closed-end rise sum),
+  `circle_loop`, `coil_volume` (Pappus) and the untrusted reader `read_helix` (radius / pitch / by / turns / height /
+  angle / hand / taper, coil helix ref to a helix, profile, wire, op, profile sketch, ends, closedTurns / blendTurns,
+  the axis / start references with `helix.file.bad.*` / `helix.file.in.*`, coil-only fields and the end keys kept in
+  file order), `helix_deps`, `uses_helix`, `uses_coil_ends`. Both types join `part::TYPES` (43), `base_name`,
+  `defaults`, `depends_on`, `file_version` (`uses_helix` → 3) and `read_part`; `readers::ref_deps_each` exposes the
+  dependency walker for them. Checked against the JS under Node by `tests/asm_part_helix_oracle.mjs` (19 FNV-1a hashes:
+  consts, coilEnds, coilPath, coilLengths, dims, problems, frame, points, polyline, lengths, rise lengths, circle,
+  volume, readHelix 19 cases, readCoil 19 cases, readWith, deps, uses, partDefaults); 4 tests; 195 cc-part tests. Open:
+  `ear_clip` / `coil_mesh` (`coilMesh`), the kernel coil builder and `helix-mesh.js`.
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
   and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same

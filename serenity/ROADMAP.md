@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-21 FP14.partcraft.111: P9 helix and coil model, centre-line maths, closed / ground ends and file reader (`helix`; types, defaults, deps, file version and part reader); 4 tests (195 cc-part tests) and 19 Node-oracle hashes (`tests/asm_part_helix_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.110: orientation and plate core of asm-print-plate.js (`asm_print_plate`: downRot, suggestDown, orientMesh, boxOf, layPlates, meshVolumeOf); 1 test (191 cc-part tests) and 5 Node-oracle hashes (`tests/asm_print_plate_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.109: P9 emboss and gear models/readers (`emboss` with its wrap mapping and inlays, `gear` with every kind / field / optional 0.14 field, fields, defaults and deps; types, defaults and the part reader); 1 test (190 cc-part tests) and 13 Node-oracle hashes (`tests/asm_part_emboss_gear_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.108: P9 model/readers for dome, knurl, scaleface, corner relief and defeature (`dome`, `knurl`, `scaleface`, `corner_relief`, `defeature_model`; types, defaults and the part reader); 1 test (189 cc-part tests) and 9 Node-oracle hashes (`tests/asm_part_p9_oracle.mjs`).

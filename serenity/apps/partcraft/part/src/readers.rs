@@ -252,6 +252,11 @@ fn ref_deps(r: Option<&Value>, add: &mut dyn FnMut(&str), depth: u32) {
     }
 }
 
+/// `refDeps(r, add, nameFeatures)` for other readers (helix / coil references).
+pub fn ref_deps_each(r: Option<&Value>, add: &mut dyn FnMut(&str)) {
+    ref_deps(r, add, 0);
+}
+
 /// `designDeps(f)`.
 pub fn design_deps(f: &Value) -> Vec<String> {
     let mut d: Vec<String> = Vec::new();

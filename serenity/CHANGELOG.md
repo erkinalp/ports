@@ -4495,6 +4495,15 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Helix and coil features** (FP14.partcraft.111): new `cc_part::helix` ports `helix.js` — the constants and defaults
+  (`HELIX_TYPES` / `HELIX_BASE` / `HELIX_HANDS` / `HELIX_BY` / `HELIX_ICONS`, `helix_defaults`), `coil_ends`, the
+  closed / ground end path `coil_path` (total turns, centre-line rise, `rise_at`, errors `end_pitch` / `end_turns` /
+  `end_blend`), `coil_lengths`, `helix_dims`, `helix_problem`, `helix_frame`, `helix_point`, `helix_polyline`,
+  `helix_length` (closed form, tapered sum, closed-end rise sum), `circle_loop`, `coil_volume` (Pappus) and
+  `read_helix` / `helix_deps` / `uses_helix` / `uses_coil_ends`; both types join `part::TYPES` (43), `base_name`,
+  `defaults`, `depends_on`, `file_version` (`uses_helix`) and the part reader; `readers::ref_deps_each`; checked
+  against the JS under Node by `tests/asm_part_helix_oracle.mjs` (19 hashes); 4 tests. Open: `earClip` / `coilMesh` (the
+  mesh kernel builder) and the kernel call.
 - **Print-plate orientation and plate core** (FP14.partcraft.110): new `cc_part::asm_print_plate` ports the pure core of
   `asm-print-plate.js` — `downRot` (the shortest turn taking a face normal to −Z, the Z-up turn and the quarter turns),
   `suggestDown` (flat-face normals clustered on a 1° grid by normal and offset, the largest supporting face, else the

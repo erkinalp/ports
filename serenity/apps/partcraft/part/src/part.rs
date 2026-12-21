@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 41] = [
+pub const TYPES: [&str; 43] = [
     "sketch",
     "extrude",
     "revolve",
@@ -77,6 +77,8 @@ pub const TYPES: [&str; 41] = [
     "sheetflange",
     "rib",
     "thread",
+    "helix",
+    "coil",
     "cornerrelief",
     "knurl",
     "dome",
@@ -159,6 +161,8 @@ fn base_name(ty: &str) -> &'static str {
         "sheetflange" => "EdgeFlange",
         "rib" => "Rib",
         "thread" => "Thread",
+        "helix" => "Helix",
+        "coil" => "Coil",
         "cornerrelief" => "CornerRelief",
         "knurl" => "Knurl",
         "dome" => "Dome",
@@ -302,6 +306,8 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
             ("clearance", n(crate::threads::DEFAULT_CLEARANCE)),
             ("hand", "right".into()),
         ],
+        "helix" => crate::helix::helix_default_pairs("helix"),
+        "coil" => crate::helix::helix_default_pairs("coil"),
         "dome" => vec![("faces", arr0()), ("height", n(3.0)), ("shape", "round".into()), ("crown", n(0.5))],
         "knurl" => vec![
             ("faces", arr0()),
@@ -543,6 +549,9 @@ pub fn depends_on(f: &Value) -> Vec<String> {
     for x in crate::gear::gear_deps(f) {
         add(&x);
     }
+    for x in crate::helix::helix_deps(f) {
+        add(&x);
+    }
     for x in crate::corner_relief::relief_deps(f) {
         if let Some(s) = x.as_str() {
             add(s);
@@ -702,6 +711,7 @@ pub fn file_version(part: &Value) -> f64 {
         || has_configs(part)
         || uses_rib(part)
         || uses_thread(part)
+        || crate::helix::uses_helix(part)
     {
         3.0
     } else {
@@ -1352,6 +1362,9 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             }
             "gear" => {
                 crate::gear::read_gear(f, &mut g, &c)?;
+            }
+            "helix" | "coil" => {
+                crate::helix::read_helix(f, &mut g, &c)?;
             }
             "shell" => {
                 need(jv::as_arr(f.get("faces")).is_some_and(|a| a.len() <= 500), "model.file.bad.its_face_list")?;
