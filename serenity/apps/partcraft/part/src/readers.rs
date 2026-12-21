@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 pub struct Ctx<'a> {
     pub ids: &'a HashSet<String>,
     pub types: &'a HashMap<String, String>,
-    /// assembly.js: `{ has: (id) => /^f\d{1,9}$/.test(id) }` — any feature id is let through
+    /// assembly.js: `{ has: (id) => /^f\d{1,16}$/.test(id) }` — any feature id is let through
     pub any_id: bool,
 }
 impl Ctx<'_> {
@@ -25,7 +25,7 @@ impl Ctx<'_> {
         v.and_then(Value::as_str).is_some_and(|s| self.has_str(s))
     }
     fn has_str(&self, s: &str) -> bool {
-        if self.any_id { re::feature_id(s) } else { self.ids.contains(s) }
+        if self.any_id { re::feature_id16(s) } else { self.ids.contains(s) }
     }
     fn ty(&self, v: Option<&Value>) -> Option<&str> {
         v.and_then(Value::as_str).and_then(|s| self.types.get(s)).map(String::as_str)
@@ -45,6 +45,10 @@ pub fn vec3(v: Option<&Value>) -> bool {
             && a.iter().all(|x| num_d(Some(x)))
             && js::hypot(&a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect::<Vec<_>>()) <= 1e9
     })
+}
+/// The mesh-feature readers' `vec3`: three finite numbers, each within ±1e9.
+pub fn vec3_abs(v: Option<&Value>) -> bool {
+    jv::as_arr(v).is_some_and(|a| a.len() == 3 && a.iter().all(|x| jv::finite(Some(x)).is_some_and(|f| f.abs() <= 1e9)))
 }
 /// surface.js `vec3` (±1e7).
 fn vec3s(v: Option<&Value>) -> bool {
@@ -246,6 +250,11 @@ fn ref_deps(r: Option<&Value>, add: &mut dyn FnMut(&str), depth: u32) {
     if !has_kind && jv::truthy(r.get("point")) {
         ref_deps(r.get("point"), add, depth.saturating_add(1));
     }
+}
+
+/// `refDeps(r, add, nameFeatures)` for other readers (helix / coil references).
+pub fn ref_deps_each(r: Option<&Value>, add: &mut dyn FnMut(&str)) {
+    ref_deps(r, add, 0);
 }
 
 /// `designDeps(f)`.
@@ -1334,6 +1343,9 @@ pub fn read_thread(f: &Value, g: &mut Value, c: &Ctx) -> Result<bool, String> {
     ] {
         jv::set(g, k, v);
     }
+    if f.get("followClearance") == Some(&Value::Bool(true)) {
+        jv::set(g, "followClearance", true.into());
+    }
     Ok(true)
 }
 
@@ -1352,6 +1364,9 @@ pub fn read_hole_thread(f: &Value, g: &mut Value) -> Result<(), String> {
             "clearance",
             f.get("clearance").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| jv::num(crate::threads::DEFAULT_CLEARANCE)),
         );
+        if f.get("followClearance") == Some(&Value::Bool(true)) {
+            jv::set(g, "followClearance", true.into());
+        }
     }
     Ok(())
 }

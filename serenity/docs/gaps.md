@@ -3404,10 +3404,9 @@ baseline is listed here.
   mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
   5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
   round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
-  (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
+  (sub-assemblies, couplings, groups, contact sets, hole sets, states, print / pack, numbering,
   templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
-  and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` / `csvText`, contact pair faces and
-  the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
+  and update, contact pair faces and the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
   `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
   `contactset.need_two`, the next `c<n>`, parts null = all), `rename_set`, `set_set_on`, `delete_set`, `drop_from_sets`
   (a set under two parts goes) and `read_contact_sets` (ids `c\d{1,6}` unique, parts null or two or more existing
@@ -3492,11 +3491,479 @@ baseline is listed here.
   `pack_volume` / `pack_volume_with` (volume sort, `toobig` / `full` / `time`, `now` / `stop` / `on_progress`),
   `restore_packer` (saved `placed` + cell override) and `fill_with`; checked against the JS under Node by
   `tests/asm_pack_oracle.mjs` (16 FNV-1a hashes: block and shaped packs, too-big / full, time / stop / progress,
-  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. Open:
-  the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
-  blocks, `fileHash` /
-  `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
-  `csvText`, contact pairs / job, other `asm-*` modules.
+  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. FP14.partcraft.65:
+  `cc_part::asm_holeset` ports `asm-holeset-read.js` — `HOLE_SET` limits 200 / 500, `hole_set_of`, `forget_hole_set`,
+  `hole_set_drop` (the host instance or a repeated part's source takes every item's screws with it; a screw removed alone
+  leaves the set and its item's signature clears), `place_hole_sets` (each item's relative matrices applied to the host's
+  world place, world map and instance places) and `read_hole_sets` (`h\d{1,9}` ids, seed at / n with normalised n,
+  holes `pattern` / `face`, `off` words, `read_opts`, items of equal `insts` / `rel` lists up to 8, reused / `pat` / `mir`
+  instances refused, `repeat: { source }` with a single-item check, the `hs` marks); `read_assembly` reads `holeSets` and
+  it left the verbatim list; `remove_instance` removes the dropped ids recursively and `place_all` skips pattern / mirror /
+  hole-set copies and calls `place_hole_sets_world`; checked against the JS under Node by `tests/asm_holeset_oracle.mjs`
+  (10 FNV-1a hashes: sets, dropped count, marks, opts, `hole_set_of`, placed world, item / host / repeat-source drops and
+  forget); 2 tests; 144 cc-part tests. FP14.partcraft.66: `cc_part::asm_slow` ports `asm-slow.js` — `tris_of` (the
+  kernel's recorded triangle count, else the mesh indices / 3, else null), `slow_report` (per-part rows: name, feature
+  count, build ms, triangles each and for every copy, imported, shares of the build time and of all triangles, the
+  first `HEAVY_ROWS` marked heavy, sorted by the larger share then `localeCompare` on the name; totals parts / copies /
+  triangles / buildMs / placeMs; the fixed advice rules `many-tris-many-copies`, `slow-build`, `detail-in-copies`
+  (the six `DETAIL_TYPES`), `loose-copies` (not held by a pattern), `joints-open` (problems without `free`),
+  `lightweight-off`, else `nothing`), `pct` and the plain `table` / `csv` (dash, one-place percent, quoted cells,
+  trailing newline; `MAX_TABLE_ROWS` 300); checked against the JS under Node by `tests/asm_slow_oracle.mjs`
+  (10 FNV-1a hashes: report, table, csv, custom dash, light, no builds, empty, trisOf, pct, constants); 1 test;
+  145 cc-part tests. FP14.partcraft.67: `cc_part::asm_rest` ports `assembly.js`'s rest position helpers (`rest_of`,
+  `rest_problem`, `read_rest` / `read_rest_safe`, `rest_problems`, `away_from_rest`) and `asm-rest.js` (`rest_targets`
+  with ids / skip, `drag_returns` against a before map, `apply_targets` returning the target count, `away_count`); the
+  joint DOF / limits / clamp rules, the 1e-6 away tolerance, the 1e-9 limit and drag tolerances, value caps 3600 deg /
+  1e6 mm, the shape-only file read, the `asm.rest.err_outside` / `err_bad` / `err_name` messages and the
+  `model.assembly.joint_problem` rest rows; `read_assembly` keeps `rest` / `restReturn` only when `read_rest_safe`
+  accepts them; checked against the JS under Node by `tests/asm_rest_oracle.mjs` (16 FNV-1a hashes: restOf,
+  restProblem, readRest, readRestSafe, restProblems, awayFromRest, restTargets / ids / empty ids / skip, dragReturns /
+  skip / none, apply, awayCount / empty; the oracle loads the app's `lang/en.json` into `i18n.js`); 1 test; 146 cc-part
+  tests. FP14.partcraft.68: `cc_part::asm_config` ports `asm-config-read.js` — `read_entry_cfg` (object, string name /
+  family, the 16 lowercase hex family, `saved.vars` object with the first 2000 keys `[A-Za-z_]\w{0,63}` and
+  `__proto__` dropped, string expressions at most 2000 UTF-16 units, cleaned active name or null, optional `feat` object
+  of the first 2000 `f\d{1,16}` boolean entries), `label_of` ("Bracket (M8)"), `restore_saved` (var expressions,
+  feature suppression set / cleared, configs active when a row has the name, then `params_part::apply_part_params`),
+  `base_of`, `has_name` (case-sensitive row lookup) and `missing_configs`; `read_assembly` cleans `cfg`, restores the
+  saved part when its configuration name is gone, keeps `handedOf` only for a mirrored part with a `p\d{1,9}` reference
+  and orders `box` / `cfg` / `link` / `handedOf` as the JS does; checked against the JS under Node by
+  `tests/asm_config_oracle.mjs` (8 FNV-1a hashes: readEntryCfg, big vars, slice-before-filter, labelOf, restoreSaved,
+  baseOf, hasName, missingConfigs); 1 test; 147 cc-part tests. FP14.partcraft.69: `cc_part::asm_tree` ports
+  `asm-tree.js` — `family_name` (the copy number `(\d{1,6})` / `<\d{1,6}>` with JS whitespace stripped and the
+  `|| String(name)` fallback), `asm_rows` (the flat sub-assembly rows nested, patterns gathered under one `pattern`
+  row, rigid groups under one `rigid` row when all parts are on the level, copies folded into `family` rows unless the
+  whole level is one family, recursive `find` with the search text trimmed and lowercased keeping the groups above and
+  their `all` members, open / closed from the flipped set — family closed by default, sub / pattern / rigid open — and
+  every group open while searching, rows `{ kind, id, name, depth, path, insts, open? }`) and `reveal_flips` (the flips
+  that open every group above an instance: delete sub / pattern / rigid, add family); checked against the JS under Node
+  by `tests/asm_tree_oracle.mjs` (21 FNV-1a hashes: familyName, rows1 / sub closed / family open / both flips / query
+  injector / bolt / none / nut, rows2 / closed / query washer / bolt / missing copy, rows3 / closed / query bolt / one /
+  both, empty, reveal); 1 test; 148 cc-part tests. FP14.partcraft.70: `cc_part::asm_pack_ops` ports `asm-pack-ops.js`
+  — `pack_opts` (the worker options as the `Packer` constructor reads them: `box` default 200³, `gap`, `wallGap`
+  undefined → gap, `turn`, `tighten` (`!== false`), `timeMs` > 0) and `op_pack_volume` (pieces `{ id, copy, positions,
+  indices }` → `pack_volume_with`, the progress message `{ done, total, cell, placed: [{ id, copy, rot, pos }] }`, and
+  the answer `{ placed: [{ id, copy, rot, pos }], notFitted, cell }`); checked against the JS `OPS.packVolume` of
+  `worker-ops.js` under Node by `tests/asm_pack_ops_oracle.mjs` (8 FNV-1a hashes: pair, shaped, toobig, full, empty,
+  defaults, wall / tighten, copy sort); 1 test; 149 cc-part tests. FP14.partcraft.71: `cc_part::asm_simplify` ports
+  `asm-simplify.js` — `PICTURE` 512, `MIN_PIXELS` 4, `WELD` 1e-3, `directions` (the 26 unit cube directions), `box_of`
+  (bounds of the vertices the triangles use), `seen_from` (the orthographic look: camera basis, half-open pixel-centre
+  fill into an `f32` depth buffer and owner map with `eps = diag·2e-7`, pixel counts and the `MIN_PIXELS` test,
+  `resolves = diag / size`), `weld` (hash cells with the neighbour cells the tolerance reaches, vertex merge map,
+  collapsed triangles dropped, `cancel_flaps` opposite-facing pairs), `inner_shells` (edge `is_open`, `shells_of` by
+  shared vertices with signed volume about a shell point and box, `within` tolerance, `in_shell` skew-ray test, compact
+  reindex; closed hollows and shells floating inside them dropped, open meshes returned as given, weld:false / drop:false
+  paths), `simplify` / `simplify_steps` (`smallerThan`, hidden pass calling `keep_outermost` for the six extreme box
+  faces, hollows, `stats` with bbox before / after, triangle counts, hollows, open, resolves, looked) and `joined`
+  through `cc-manifold` (union of the closed kept solids, `mergeFromVert` / `mergeToVert` merged, inner shells, positive
+  shells and total volume; `not-solid` with the bad names); checked against the JS under Node by
+  `tests/asm_simplify_oracle.mjs` (12 FNV-1a hashes: consts, boxOf, seenFrom 64 / 32 / 16 / empty, weld, innerShells,
+  simplify, steps hidden / not hidden / empty); `joined` is tested in Rust (the JS takes the manifold-3d module as an
+  argument); 1 test; 150 cc-part tests. FP14.partcraft.72: `cc_part::asm_clash` ports `asm-clearance.js`'s check —
+  `TOUCH_TOL` 1e-3, the `bvh.js` `BoxTree` (median split, `select`, `walk` visiting order, `find_box`) kept locally,
+  `closest_points` (facets from the build mesh with its vertices rounded to `f32` and placed by the world matrix, boxes
+  per triangle, the BVH search with the growing reach and the `point_tri` / `seg_seg` pairs, `distance` and
+  `pointA` / `pointB` or null), `check_clearance` (pairs from the `pairs` option or every instance pair, `only` filter,
+  insertion-ordered ids, `skipped` for no mesh / no place, `interference` with touch at tolerance 1e-6 and `TOUCH_TOL`
+  over the asked instances, filtered to the asked pairs; solids by mesh merge and world transform, box-gap prefilter,
+  `min_gap`, rows where `TOUCH_TOL < d < gap` with closest points, sorted by distance; `{ rows, touching, checked,
+  skipped }`), `view_clearance` (`clashFilter.pairs` and `filter_clashes`, hidden count), `clash_points` (touch: closest
+  point; else the middle of the intersection box; `at` null without both solids) and `csv_text` (translated header and
+  kind, `n6` six decimals plain, names through the caller, formula-guard cells, UTF-8 BOM and CRLF); checked against
+  the JS under Node by `tests/asm_clash_oracle.mjs` (5 FNV-1a hashes: `TOUCH_TOL`, closest points 9 cases, view
+  clearance, CSV plain / named); `check_clearance` and `clash_points` are tested in Rust with `cc-manifold` (the JS
+  takes manifold-3d as its M argument) — gap row and distance, too small gap, touching faces, overlap middle, skipped
+  instance, pairs option, view; 1 test; 151 cc-part tests. FP14.partcraft.73: `cc_part::asm_path` ports `asm-path.js` —
+  `curve_of` (one unbroken run of the sketch's non-construction curves through `thin_region::chains_of`: lines and arcs /
+  circles in closed form, splines (and ellipses / conics) by five-point Gauss quadrature on 64 pieces per knot span with
+  Newton's method and the cusp tangent fallback, `at(s)` clamped or wrapped on a closed run; error words
+  `mw232.path.err_empty` / `err_several`), `world_path` (sketch feature in a part of the assembly, its frame from the
+  build's `frames`, world matrix or the instance's place, normal from frame x × y and the world point / unit tangent),
+  `path_choices` (instances skipped when a copy / mirror / hole-set copy or in `skip`, per part the non-suppressed sketch
+  features with a frame and a readable curve, `used` when another feature's `sketch` / `profile` names it, listed unused
+  first and stable), `fit_count` (closed and open formulas) and `turn_between`; checked against the JS under Node by
+  `tests/asm_path_oracle.mjs` (9 FNV-1a hashes: curves line / polyline / closed square / circle / arc / arc + line /
+  control spline, the three errors, worldPath 7 cases, worldPath nulls, pathChoices / skip / null builds, fitCount,
+  turnBetween); 1 test; 152 cc-part tests. FP14.partcraft.74: `cc_part::asm_pattern` ports `asm-pattern.js` — the
+  limits `MAX_COUNT` 500 / `MAX_PATTERNS` 200, `axes`, `pattern_of`, `pattern_qty`, `step_of`, `other_axis`, `rows_of`,
+  `grid_total`, `cells_of` (grid places after the source minus `skip`), `path_fit`, `path_at` (the `pathStations` equal /
+  distance stations the path layout needs), `pattern_matrix` (linear with the second direction, circular rotation,
+  path move + turning / reverse from `worldPath` and `pathAt`) and `check` with every refusal (`mw9.err_count`,
+  `err_dir`, `err_spacing`, `err_axis`, `err_angle`, `err_on_axis`, `err_kind`, `mw557.err_parallel`, `err_skip`,
+  `err_skip_all`, `mw232.path.err_none` / `err_own`); `add_pattern` (validations, defaults, default names, copies with
+  `hidden` / `color`), `edit_pattern` (spread merge, second-direction keys dropped when unused, skip dedupe / sort /
+  filter, name empty refusal, copies added / removed, copy names and places refreshed), `sync_path_patterns`,
+  `break_pattern`, `delete_pattern`, `pattern_drop` (a source takes its copies; a grid copy leaves its place in `skip`;
+  linear / circular count follows copies; a spaced path copy leaves the count asked for), `place_patterns` (world map
+  and instance places; copies of a gone path stay where they were), `read_patterns` (unknown kinds dropped and counted,
+  ids through `take`, every rule checked, copies marked `pat`, stale marks cleared, a source that is a copy refused) and
+  `is_copy`; wired into `asm::remove_instance` (pattern drop first, as the JS does) and `read_assembly` (reads
+  `patterns`, removed from the verbatim list; `asm_path::world_path_lookup` added for placement); checked against the
+  JS under Node by `tests/asm_pattern_oracle.mjs` (19 FNV-1a hashes: helpers, addLinear, addGrid, addCircular,
+  addPath, addErrors, editLinear, editGrid, editDropCount2, editErrors, breakDelete, drops, place, placePath,
+  placePathPlain, placePathGone, syncPath, read, readErrors); 1 test; 153 cc-part tests. FP14.partcraft.75: `cc_part::asm_mirror` ports
+  `asm-mirror.js` — `MAX_MIRRORS` 500, `SYM_TOL` 1e-3, `FLIP_X`, `mirror_of`, `det3`, `symmetry_plane` (surface area
+  moments about the area centre, Jacobi eigenvectors, candidate normals from the three axes / eigenvectors / face plane
+  normals and axes, the local `bvh.js` `BoxTree` sampling with `dist_tri` and the normal-direction test, tolerance
+  `max(1e-3, SYM_TOL · diagonal)`, near-zero cleaning), `sync_mirrors` (opposite-hand part remade or re-pointed, unused
+  hand part dropped, material copied, `bare` part comparison, `handedOf` cleared when no mirror copies the hand part),
+  `add_mirror` (source rules, plane check, hand part or same part, `insertPart` copy with `mir` / colour, `m<n>` id,
+  `sym` / `set`), `mirror_set_of`, `add_mirror_sub` (members, `left` names, `auto` symmetry per part, `ms<n>` set),
+  `break_mirror_set`, `delete_mirror_set`, `break_mirror` (mir removed, `handedOf` cleared when unused), `delete_mirror`,
+  `mirror_drop`, `world_plane` (base axis / offset; face through `asm::plane_frame` and the world matrix), `mirror_place`
+  (R·W·S), `place_mirrors` (world and copy places, `sym` refreshed from the build, `lost_symmetry` and `plane_gone`
+  problems), `read_mirrors` (first 500, every rule, plane through `readers::read_plane` with feature ids, `sym` and set
+  / sub kept, copies marked `mir`, bad records dropped and counted); wired into `asm::remove_instance` (`mirror_drop`
+  with the hole-set drop; also the JS drop hooks `prune_couplings`, `drop_from_subs`, `drop_from_groups`,
+  `drop_from_sets`, `drop_instance_from_states`, `asm_clearance::drop_instance` and `stackups[].links[].inst = null` now
+  run there as in the JS) and `read_assembly` (reads `mirrors`, removed from the verbatim list); the local `bvh.js`
+  `BoxTree` in `asm_clash` is `pub(crate)` for reuse; checked against the JS under Node by
+  `tests/asm_mirror_oracle.mjs` (13 FNV-1a hashes: helpers det / mirrorPlace, symmetryPlane 5 builds, addHand, addSame,
+  addErrors 12 cases, breakDelete, sets with auto / hand / break / delete / errors, place, placeSame, placeFace,
+  placeGone, sync, read with 11 records and the mirrorOf / set queries); 1 test; 154 cc-part tests. FP14.partcraft.76:
+  `asm::place_all_mut(asm, builds, builds_json)` is the mutable placement entry point: the joint walk (`place_walk`, the
+  old `place_all` keeps its world-only hole-set sign) followed by `asm_pattern::place_patterns`,
+  `asm_mirror::place_mirrors` (problems collected) and `asm_holeset::place_hole_sets`, which write the copies' places
+  into the assembly as the JS `placeAll` does; tested in `asm::tests::place_all_mut_places_patterns_and_mirrors`
+  (pattern copies, mirror copy, world and instance places, the free-instance problem); 155 cc-part tests. FP14.partcraft.77:
+  `cc_part::named_views` ports `named-views.js` — `MAX_VIEWS` 100, `NAME_MAX` 80, `MAX_HIDDEN` 50000, `clean_name`,
+  `list_views`, `find_view`, `unique_name` (case-insensitive taken names, `name 2` … kept inside 80), `default_name`,
+  `good_cam` (finite vectors, positive half, lens, eye away from target, up not along the line), `add_view`, `rename_view`,
+  `update_view`, `move_view`, `remove_view` (key dropped with the last), `clean_views`, `read_views` (whole list refused as
+  `{ views: [], bad: true }` on a bad id / duplicate id / bad name / bad cam / bad hide, ids `v[1-9]\d{0,8}`, duplicate names
+  made unique) and `cam_frame`; `blendFrame` waits on viewcube's `slerpView`. `cc_part::motion_trace_read` ports
+  `motion-trace-read.js` — `MAX_TRACES` 50, `MAX_TRACE_POINTS` 5000, `read_traces` (id through `take`, `point` / `study` /
+  `relativeTo` / `frame` / `pts` / `t` / `hidden` / `stale`, stop fields, `maxRef` from the instance and joint numbers;
+  a trace whose part or joint is gone stays). `cc_part::asm_motion` ports `assembly.js`'s `read_motion_spec` (joint in
+  the joint ids, clamped numbers, key / law patterns, tracks filtered and `at` checked, `stopSets` / `stopIgnore` when
+  `stop` is true). Wired into `read_assembly`: `savedViews` (cleaned against instance ids), `motion`, `traces` (with
+  `seq = max(maxN, maxRef) + 1`) and `pins` (unique joint ids); those keys left the verbatim list, and `mirrors` was
+  removed from it too (a `.75` wiring miss where the raw file block was still copied after `read_mirrors`); checked
+  against the JS under Node by `tests/asm_preserved_oracle.mjs` (10 FNV-1a hashes: consts, cleanName, goodCam, readViews,
+  ops, unique, removeLast, camFrame, motion, traces); `read_assembly` test
+  `preserved_views_motion_traces_and_pins_read_cleaned`; 2 tests; 157 cc-part tests. FP14.partcraft.78: `cc_part::asm_place`
+  starts `asm-place.js` with `read_grids` (`readGrids`): `MAX_POSITIONS` 2000, `MAX_GRIDS` 100, ids `g\d{1,9}` unique through
+  `take`, the instance in the assembly, `o` within ±1e9, `x` / `y` within ±1.000001, `sx` / `sy` in 1e-3…1e6, `nx` / `ny`
+  integers 1…2000 with `nx · ny ≤ 2000`, the plane through `readers::read_plane` (feature ids up to 16 digits), the name
+  with controls below 0x20 stripped and cut to 60 (or the id), the `read` flag and the cleaned fields; wired into
+  `read_assembly` (`grids` read, out of the verbatim list). `re::feature_id16` added and `Ctx::has_str` (any_id) and the
+  joint axis feature test use it, as the JS assembly readers do (`/^f\d{1,16}$/`); note the part-level `re::feature_id`
+  still allows 9 digits where part.js `ID` allows 16 — a remaining gap. Checked against the JS under Node by
+  `tests/asm_grids_oracle.mjs` (6 FNV-1a hashes: consts, empty, valid 5 with a 10-digit feature, invalid 16, dup,
+  bounds); `read_assembly` test extended with a good and a bad grid; 1 test; 158 cc-part tests. FP14.partcraft.79:
+  `cc_part::stackup` starts `stackup.js` with `LIMITS` (50 stacks / 100 links / 1e6 mm / 1e4 tol / 80 label / 60 name /
+  8 outputs), `SOURCES`, `unit`, `is_vector` and `read_stackups` (`readStackups`: per stack a direction or outputs, links
+  with nominal / up / lo / sign / sens / source / ref / dir / ang, output and stack specs with partial bounds and the
+  min > max refusal, ids `l\d{1,6}` / `o\d{1,6}` / `s\d{1,6}` or renumbered, `gap`, names cut and defaulted, instance
+  membership, at most 100 links / 8 outputs / 50 stacks); wired into `read_assembly` (`stackups` read; `grids` was still
+  in the verbatim list after `.78` and is now removed too, so a wholly invalid block leaves no key behind); checked
+  against the JS under Node by `tests/asm_stackups_oracle.mjs` (4 FNV-1a hashes: consts, unit, isVector, read with 5
+  cases); the `read_assembly` test now covers a good and a bad stack-up and the all-invalid blocks; 1 test; 159 cc-part
+  tests. FP14.partcraft.80: `cc_part::viewcube` starts `viewcube.js` with `basis`, `slerp_view` and `view_angle` (the
+  frame quaternion from the basis, the eased shortest-arc slerp, `qrot`, the degenerate up fallback) and
+  `named_views::blend_frame` (`blendFrame`) is ported on top of it (the turn from `slerpView`, the target slid with the
+  same eased `s`, the half height scaled by `pow(b.half / a.half, s)`; `t ≥ 1` copies b whole); the part-level
+  feature-id width gap is closed: `re::feature_id`, `face_name` and `body_id` now allow 1–16 digits as `part.js` `ID` /
+  `NAME_RE` and `brep.js` / `bodies.js` do (`feature_id16` delegates to `feature_id`, the re test updated; the assembly
+  readers' `has` and the joint axis check were already 16). Checked against the JS under Node by
+  `tests/asm_viewcube_oracle.mjs` (5 FNV-1a hashes: basis on 7 frames incl. the up-along-sight fallback, slerp 11 turns
+  incl. opposite and identical, viewAngle 4, blendFrame 8, camFrame 3); 1 test; 160 cc-part tests. FP14.partcraft.81:
+  `cc_part::code_template` starts `code-template.js` — `KIND`, `TARGETS`, the limits (`MAX_TEMPLATE` 200000, `MAX_FIELDS`
+  60, `MAX_OPTIONS` 2000, `MAX_CODE` 200, `MAX_DEPTH` 3, `MAX_TEMPLATES` 40), `check_template` (text or object; `too_big`,
+  `not_json`, `shape`, `not_template`, `version`, `no_name`, `bad_target`, `no_fields`; standard family, generator
+  generator / script (`lang: 'craft'`, text ≤ 100000), partfile file and part as text or compact JSON ≤ 150000; fields:
+  `field_shape`, `too_many_fields`, `bad_kind`, text ≤ 80 non-empty, number (`sets` regex, min / max / step / scale,
+  decimals / digits 0…12, unit ≤ 12, min > max), choice (`sets`, 1…2000 options, code ≤ 40 non-empty, string or finite
+  number value, `dup_code`), group (depth < 3, non-empty fields, optional default true); cleaned template key order) and
+  `read_templates` (array, first 40, valid, unique names) — wired into `read_assembly` (`codeTemplates` read, out of the
+  verbatim list). Open in that module: `readCode` / `writeCode` / `matchCode` / `readCodePart` / `flatFields`; the part
+  reader's `codeTemplates` is not wired yet. Checked against the JS under Node by `tests/asm_code_template_oracle.mjs`
+  (4 FNV-1a hashes: consts, top 52 cases, fields with shape / number / choice / group / tooMany / text60 / nestedShape,
+  readTemplates 6 cases); `read_assembly` test extended; 1 test; 161 cc-part tests. FP14.partcraft.82: `cc_part::laser`
+  starts `laser/laser-model.js` — `FORMAT`, `VERSION`, `MODES`, `ORDER`, `MAX_MORE`, `MORE_MODES`, `KERF_SIDES`,
+  `TAB_LENGTH`, `LEADS`, `DIRS`, `DITHER_NAMES`, `DEFAULTS` (all seven modes), `default_machine`, `new_layer`,
+  `clean_lines` (laser-controllers) and `clean_job` with `clean_op`: the JS `Number`-coercing `fin`, `txt` controls to
+  spaces; per mode cut (kerf / kerfSide / tabs / leadIn / leadOut / pierce / overcut / perf), score (leads, overcut),
+  engrave, fill / offsetfill (interval, angle, bidirectional, overscan; crosshatch), image (dither, threshold, gamma,
+  invert, levels, minPower, skipGap, the halftone / newsprint screens' lpi / screenAngle / spot, mask, depth), zOffset /
+  zStep; `more` operations (up to 3, allowed modes, `together`); machine (defaults, zAxis fields, plasma fields and
+  touchOff, controllers marlin / smoothie / plain sMax fallback, startLines / endLines, rotary roller / chuck); layers
+  (500, named unique), origin, starts, tabAt, order, place and register. Wired into `read_assembly` (`laser` read when its
+  layers are non-empty, out of the verbatim list; the part reader's `laser` is not wired yet). Open in that module:
+  laser-plan / laser-gcode / laser-image (its DITHER/SCREEN constants are embedded in `laser`). Checked
+  against the JS under Node by `tests/asm_laser_oracle.mjs` (7 FNV-1a hashes: consts, newLayer, defaultMachine, basic,
+  machine 15 cases, layers 22 cases, extras 12 cases); `read_assembly` test extended; 1 test; 162 cc-part tests. FP14.partcraft.83:
+  the part reader (`part::read_part`) now reads `codeTemplates` through `code_template::read_templates` (after material,
+  before bodyInfo, as `part.js` does) and `laser` through `laser::clean_job` (before rollback), each written only when
+  non-empty after cleaning; tested in `part::tests::part_reader_reads_code_templates_and_laser` (good and all-invalid
+  blocks). Other `part.js` file blocks still not read by `part::read_part` (`props`, `mate`, `stdPart`, `codePart`,
+  `addonBodies` / `addonData`, `refpics`, `fileColours`, `exportVisibleOnly`, `folders`, `expects`, `link` — `stock` is now
+  read); the
+  relative read order of the existing optional keys also still differs in places from `part.js`. 1 test; 163 cc-part
+  tests. FP14.partcraft.84: `cc_part::laser` now covers the rest of `laser-model.js` — `job_for` (`jobFor`), `s_value`
+  (`sValue`, with the controller forms' `sRange`: smoothie's thousandths, the machine's own `sMax` else), `rotary_scale`
+  (`rotaryScale`, JS number coercion for diameters), `rotary_circumference`, `layer_ops` / `set_layer_ops`,
+  `burn_order` (`burnOrder`: listed order first, then each layer's earliest mode rank and the drawing order, NaN order
+  differences falling through), `move_in_order`, `settings_of`, `paste_settings` (SHARED / LINES keys, mixed modes,
+  `noOps`, a picture layer's own mask removed), `sent_state`, `turn_all_off`, `put_back` (memory only when an off layer
+  is in it; else cut layers unless `keepOff`) and `only_this` (the earlier layers remembered; an off target restored or
+  made a cut layer). Checked against the JS under Node by `tests/asm_laser_rest_oracle.mjs` (10 FNV-1a hashes: jobFor,
+  sValue 9, rotary 10, ops 3, order 10, settings 4, paste 8, sent 4, allOff 9, onlyThis 11); 1 test; 164 cc-part tests.
+  FP14.partcraft.85: `cc_part::code_template` is complete for `code-template.js` — `flat_fields`, `read_code` (the
+  template cleaned or raw when it does not check; text pieces with the flex whitespace rule and case folding; the NUM
+  prefix with `fix` to 12 significant digits × scale; min / max / step; choice alternatives longest code first with
+  backtracking; optional groups present then absent; the deepest-or-latest failure `at` as a UTF-16 offset;
+  `expect_text` / `bad_number` / `out_of_range` / `bad_step` / `bad_choice` / `extra_text` / `empty`; text longer than
+  `MAX_CODE · 4` refused), `write_code` (missing values undefined / null / empty; optional groups left out when a value
+  is missing; `number_text` with scale, `decimals` and zero-padded `digits`; strict value match for a choice;
+  `missing_value` / `out_of_range` / `bad_step` / `no_code`), `match_code` and `read_code_part` (code ≤ 200, template
+  checked, values kept only for SETS keys and finite numbers or strings ≤ 200). Checked against the JS under Node by
+  `tests/asm_code_template_code_oracle.mjs` (5 FNV-1a hashes: flat, read 32 cases, write 20, match 5, part 8); 1 test;
+  165 cc-part tests. FP14.partcraft.86: `cc_part::topo_refs` starts `topo-refs.js` with `MAX_REFS` 20, `KINDS`,
+  `clean_ref` (NAME `[A-Za-z0-9_.:@~#|?-]{1,400}`, point within ±1e7, the kind check, `r6` rounding, sorted edge faces
+  joined as the name, vertex), `kind_of_ref` and `features_of` (`re::name_features`); `cc_part::part_notes` starts
+  `part-notes.js` with the limits (text 2000, notes 2000, replies 20), `clean_on` (sketch feature `f\d+` and item
+  `[A-Za-z0-9_.-]{1,40}`; face / edge / point through `topo_refs::clean_ref`, point → vertex; `inst` cut to 40),
+  `clean_notes` (broken notes dropped; id `[A-Za-z0-9_-]{1,24}` unique, n positive integer unique, text controls below
+  0x20 except tab / newline to spaces cut to 2000, at rounded to 6 places, by 60, date `YYYY-MM-DD`, `done` / `lost`
+  truthiness, `ai` only when true, replies up to 20 with trimmed text / by 60 / ISO time; clashing ids `n<seq>` and
+  numbers renumbered) and `clean_asm_notes` (a note's `on` must carry a truthy `inst`); wired into `read_assembly`
+  (`notes` read, out of the verbatim list — `stock` and `drawing` remain verbatim) and `part::read_part` (`notes` before
+  `laser`); both reader tests extended with good and bad notes. Open in those modules: following a rebuild — done in FP14.partcraft.96. Checked against the JS under Node by
+  `tests/asm_notes_oracle.mjs` (5 FNV-1a hashes: consts, cleanRef 17 cases, on 22 cases, notes 9 cases, asmNotes 4
+  cases); 1 test; 166 cc-part tests. FP14.partcraft.87: `cc_part::part_notes` gains the editing helpers — `by_id` (id or
+  number, strict), `add_note` (text cleaned and trimmed, `notes.err.empty` / `notes.err.many` / `notes.err.where`; next
+  `n<seq>` id and next number; `at` rounded to 6 places; by 60; date as `YYYY-MM-DD` or today UTC; `done` / `lost` false;
+  `ai` when truthy; appended to a fresh notes array), `edit_note` (text / done / ai, empty text refused, ai off removes the
+  key), `add_reply` (trimmed text, 20 replies limit, by 60, date or now UTC, appended), `remove_note` (key removed with the
+  last note), `renumber` (stable by number, 1…n, returns the count), `counts` (open / done / lost / all plus `extra`),
+  `state_of` and `filtered` (filter `all` / `open` / `done` / `lost`, a non-string or null filter lets nothing through;
+  query trimmed and lowercased against text, by, the number text and `partName`; own notes sorted by number, `extra`
+  after in its own order). The UTC `today()` / `now_time()` helpers are implemented locally. Checked against the JS under
+  Node by `tests/asm_notes_edit_oracle.mjs` (8 FNV-1a hashes: byId, add, edit, reply, remove, renumber, counts, filtered
+  14 cases); 1 test; 167 cc-part tests. FP14.partcraft.88: `cc_part::part_notes` gains `nearest_on` (`nearestOn`: vertex
+  at; face projection onto its plane with `n`, else at; edge circle nearest with the zero-radius fallback and the
+  `q / l · r` arithmetic order; segment clamped `u` with the degenerate `L2 < 1e-18` → 0) and `sketch_holds`
+  (`sketchHolds`: a sketch feature id + type, an absent / falsy item or `O` holds; a missing sketch or a non-array
+  `entities` holds; an entity or text id equal to the item holds). Checked against the JS under Node by
+  `tests/asm_notes_follow_oracle.mjs` (2 FNV-1a hashes: nearest 13 cases, holds 11 cases); 1 test; 168 cc-part tests.
+  FP14.partcraft.89: `cc_part::stackup` gains the analysis of `stackup.js` — `GDT_CHAR`, `ISO2768` (ranges and the f / m /
+  c / v tables), `normal_tail` (the erfc coefficients), `analyze` (sign × sensitivity, mean and ± tolerance, worst case
+  and RSS, per-row shares and rank sorted by RSS share then worst-case share, spec with missing sides as ±∞: `wcOk` /
+  `rssOk` within 1e-12, `below` / `above` / `ppm`, and the zero-sigma rules), `from_picks` / `from_picks3` (default and
+  given part / interface labels, the instance kept when the pick is on one part or null, 1e-9 rounding, 3-D direction),
+  `directions_for` (string letters, degrees, arrays, names, the axis map, an unknown letter's direction left out),
+  `projected` (unit directions, sensitivity · d, a swing link per angle with its axis, nominal, up / lo and label),
+  `analyze_vector` (gap vector, default xy outputs, the resultant gap output when its length > 1e-9, every output
+  analyzed) and `from_gdt` (JS number coercion for the tolerance, half the zone, the `stack.gdt.*` words and the bonus
+  word for M / L). `general_tol` too (ISO 2768 class with the word-boundary / `H K L` rules and tables, ±, `+u/-l`,
+  the unicode minus and comma, limits). Checked against the JS under Node by `tests/asm_stackup_analysis_oracle.mjs` (10
+  FNV-1a hashes: consts, normalTail 8, analyze 9 cases, fromPicks 5, directions 8, projected 5, analyzeVector 4,
+  fromPicks3 4, gdt 24, generalTol 44 cases); 1 test; 169 cc-part tests. FP14.partcraft.90: `cc_part::stackup` is complete
+  for `stackup.js` — `csv` and `csv_vector` (`csv`, `csvVector`) with `csv_cell` (the `= + - @ tab CR` guard and RFC 4180
+  quoting), `f4` (`+v.toFixed(4)`, non-finite empty), the `stack.csv.*` / `stack.r.*` / `stack.source.*` / `stack.col.swing`
+  / `stack.out.gap` catalog texts, the default and given instance-name callback, the BOM and CRLF endings, and the vector
+  rows with each link's raw direction, swing half range `(up − lo) / 2` and per-direction WC / RSS blocks. Checked against
+  the JS under Node by `tests/asm_stackup_csv_oracle.mjs` (6 FNV-1a hashes: csv, csvCustom, vector, vectorCustom,
+  vectorGap, csvEmpty); 1 test; 170 cc-part tests. FP14.partcraft.91: `cc_part::nest` starts `nest.js` with the geometry
+  helpers `flatten` (arcs as chords by sag, the centre and step count), `loop_area` (bulges exact) and `region_area`
+  (outline less holes); `cc_part::nest_stock` starts `nest/nest-stock.js` with `STOCK_FORMAT`, `STOCK_VERSION`, `STATUSES`,
+  the limits (20000 items, 40 loops, 20000 points, 80 text), `new_stock`, `stock_id` (`R-` and four-digit padding) and
+  `clean_stock` (the stock format check; unique integer numbers 1…9999999; loops cleaned with the JS `Number` rule
+  accepting numeric strings and null as 0, bulge default 0 within ±1e3, 3…20000 points; region area > 0; the outline's
+  box from `flatten` with sag 1e-3 and the loops moved to the lower left origin; material / thickness / created /
+  source job, sheet floor, parent integer / status whitelist / usedIn / note; `next = max(max + 1, floor(next or 1))`).
+  Wired into `read_assembly` (`stock` read when its items are non-empty, out of the verbatim list — only `drawing` stays
+  verbatim) and `part::read_part` (`stock` before `laser`), tested in `asm::tests::stock_reads_in_assembly_and_part` and
+  `nest_stock::tests::stock_matches_the_js_under_node`; checked against the JS under Node by `tests/asm_stock_oracle.mjs`
+  (4 FNV-1a hashes: consts, flatten 9 cases, areas 9, stock 17 cases); 2 tests; 172 cc-part tests. FP14.partcraft.92:
+  `cc_part::asm_drag` starts `asm-drag-solve.js` with `DRAG_TOL` 1e-4, `DRAG_MAX_ITER` 60, `DRAG_MAX_MS` 60,
+  `read_pins` (strings in the joint set, once each, in order), `is_pinned` / `set_pinned` (strict id match; a repeated pin
+  not added; the key goes with the last pin), and `path_joints` (from `asm::joint_tree`'s parent / child / joint records,
+  the child map's last entry wins, the path prepended parent-first, null when the chain does not end at the grounded
+  instance, an empty list for the grounded part itself and the empty-assembly case). Checked against the JS under Node
+  by `tests/asm_drag_pins_oracle.mjs` (5 FNV-1a hashes: consts, readPins 5 cases, pinned 9 states, paths 6 cases, the
+  assembly fixture); 1 test; 173 cc-part tests. FP14.partcraft.93: `cc_part::asm_links` gains the `asm-links.js` core —
+  `file_hash` (`fileHash`: the part cleaned through `readPart(toJSON(…))` with `seq` / `formatVersion` removed, then
+  `hash_of`), `link_of`, `is_edited` (a truthy `local` and a hash that differs), `list_links` (rows by file in first-seen
+  order: file, name, pids, instance copies, edited, state ranked current < unchecked < noaccess < missing < changed; the
+  first pid sets the state, later ones only raise it), `touch_link` with the private `stamp` (file cut to 300, hash /
+  local, a truthy `at` cut to 40, `size` only when a finite number; each option falls back to the old value when nullish),
+  `break_link` (link deleted, false when there is none) and `seen_of` (the file text read back to `{ hash, part }`, else
+  `{ missing, bad }`). Open in that module: the replace / relink / link-instance plans (`planLinkUpdate`,
+  `applyLinkUpdate`, `relink`, `planLinkInstance`, `applyLinkInstance`, `linkAsIs`, `insertLinkedPart`) which wait on
+  `asm-replace.js`. Checked against the JS under Node by `tests/asm_links_oracle.mjs` (10 FNV-1a hashes: hashes, links,
+  edited, listNoSeen, listSeen, listEmpty, listOther, touch 7 values, break, seen 6 cases); 1 test; 174 cc-part tests.
+  FP14.partcraft.94: `cc_part::laser` also covers the whole of `laser/laser-controllers.js` — `CONTROLLERS`, `FORMS` (with
+  `forms_json`), `form_of` (the controller form or grbl), `is_grbl`, `s_range` public (smoothie in thousandths, else the
+  machine's `sMax`), `power_word` (smoothie `toFixed(3)` trimmed, else `String(s)`), `top_power` (`word` / `range`), `can_do`
+  (`ctl-no-dynamic` / `ctl-no-lasermode` / `ctl-no-frame`) and `clean_lines` (already shared with `cleanJob`). Checked
+  against the JS under Node by `tests/asm_laser_controllers_oracle.mjs` (8 FNV-1a hashes: consts, formOf 8 cases, isGrbl
+  6, sRange 5, powerWord 20, topPower 5, canDo 16, cleanLines 10); 1 test; 175 cc-part tests. FP14.partcraft.95:
+  `cc_part::topo_refs` is complete for `topo-refs.js` — `tables(regen)` (face records with type / area / n / axis / r,
+  edge records with sorted face names, a / b / at rounded to 6 places, len / type / circ, the vertex table merging edge
+  ends within `POINT_Q` 1e-4 named by the faces around them with their edges), `ref_of` (the error message for a bad
+  kind), `find` (the same name, nearest `at`, strict `<` so a tie keeps the first), `nearest` (within, `≤` so a tie keeps
+  the later), `describe` (face / edge / vertex records with the optional fields as the JS omits or includes them) and
+  `resolve_list` (feature ids mapped to the last index; early only when every feature id the name needs is present and
+  before `ownIndex`; a resolved record is merged into `{ ref, found, ...describe }`; otherwise `{ ref, found: false }`
+  with `later: true` when not early). Checked against the JS under Node by `tests/asm_topo_refs_oracle.mjs` (6 FNV-1a
+  hashes: tables, empty 3 cases, refOf 4, find + nearest 10, describe 6, resolve 6); 1 test; 176 cc-part tests. FP14.partcraft.96:
+  `cc_part::part_notes` is complete for `part-notes.js` — `resolve_items` (sketch notes through `sketch_holds`; geometry
+  through `topo_refs::tables` / `find` and `nearest_on` rounded to 6; `lost` strict comparison on the sketch branch but
+  truthiness on the missing-record branch; found records clear `lost`, move `at` and set `on.ref.at` to the record's
+  `at`; nothing judged when no face is named), `resolve_notes` (only the notes without `on.inst`, `only` indexing that
+  filtered own list), `resolve_asm_notes` (the `buildOf` callback gives `{ part, regen }` or null; a gone instance or
+  missing `on.inst` loses the note; `regen` null or nameless skips geometry; sketch notes checked on the built part),
+  `part_notes_in` (read-only rows with `on.inst`, `ro`, `inst`, `key`, `partName` = instance name or entry name,
+  `label`), `on_label` (`notes.on.*` with the feature name or its type, the edge's first face feature) and `notes_csv`
+  (sorted by `n`, `extra` appended, the `= + - @ tab CR` guard and quoting, `notes.csv.*` / `notes.state.*` texts, CRLF
+  and no BOM). Checked against the JS under Node by `tests/asm_notes_resolve_oracle.mjs` (11 FNV-1a hashes: resolve,
+  resolveOnly, resolveNoRegen, resolveNoNames, resolveEmpty 3 cases, items incl. an `only` subset, asmNotes 3 cases,
+  partNotes, onLabel 9 cases, csv, csvEmpty); 1 test; 177 cc-part tests. FP14.partcraft.97: `part::read_part` reads four
+  more small keys — `fileColours` (kept only when exactly `false`), `exportVisibleOnly` (kept only when exactly `true`),
+  `measureUnits` (`read_units`; stored even for plain mm, unlike `sizeUnits`, placed before it) and `nozzle` (a strict
+  finite number 0.1…2, placed before `rollback`); `fileColours` and `exportVisibleOnly` sit after `bodyInfo`. Checked
+  against the JS under Node by `tests/asm_part_extra_oracle.mjs` (7 FNV-1a hashes: base, fileColours 6 raw files, export
+  6, nozzle 10, measure 12, size 5, all combined); 1 test; 178 cc-part tests. FP14.partcraft.98: `part::read_part` reads
+  `combView` (after `resolution`: a truthy object or array; `len` clamped 0.02…0.5, default 0.1; `dens` rounded 8…256,
+  default 64), `mirrored` (only `true`), and after `sizeUnits` four keep-validators in the JS file order: `webPage`
+  (`clean_web_page`: `mode` sliders / configs, up to three picks with a non-empty name (controls removed, 80), finite
+  `min` / `max` with |x| ≤ 1e12 and integer `steps` 2…12, up to 500 non-empty configs; null when nothing usable),
+  `paramSweep` (`clean_param_sweep`: specs with a non-empty name, at most two, name 40 / start 40 / end 40 / steps 6 /
+  list 2000 texts with controls removed and `?? ''` for null, safe text for other values, `mode` list else range; null
+  when none), `deleted` (`clean_deleted`: the last 50 entries; id `d` + 1…9 digits unique; `at` a string of at most 40
+  UTF-16 units parsed as an ISO date or date-time (Z or ±HH:MM, date-only is UTC) and written back as JS
+  `toISOString` with milliseconds and Z; 1…500 items, each feature an object with id `f` + 1…16 digits and string type
+  and name, its JSON text at most 400000 UTF-16 units, `after` a valid f-id or null, `index` an integer 0…99999 or 0;
+  a bad item drops the whole entry) and `exportOnSave` (`clean_export_on_save`: object, not array; formats kept in the
+  canonical step / stl / 3mf / pdf / dxf order once each; pattern with `\`, `/` and controls removed, trimmed, 120;
+  `{name}` unless it holds `{name}` or `{sheet}`; `on` only when true and a format is kept; stored only when on).
+  Checked against the JS under Node by `tests/asm_part_keep_oracle.mjs` (7 FNV-1a hashes: combView 12 raw files,
+  mirrored 5, webPage 10, sweep 7, exportOnSave 13, deleted 8 (including the 52-entry last-50 window and every
+  validation), all combined); 1 test; 179 cc-part tests. FP14.partcraft.99: `part::read_part` reads `savedViews` between
+  `paramSweep` and `deleted` — through `named_views::read_views` (a list that is not right is left out; the UI note is not
+  kept on the part), a non-empty list is set and cleaned with `clean_views`, whose body filter keeps a body id only when
+  every `re::body_features` id it names is a feature of the file and whose sketch filter keeps only feature ids (the
+  hide lists of each view lose what is gone). Checked against the JS under Node by `tests/asm_part_views_oracle.mjs`
+  (6 FNV-1a hashes: views, two views, duplicate names, all-hidden, 11 raw list cases, combined key order
+  webPage → paramSweep → savedViews → deleted → exportOnSave); 1 test; 180 cc-part tests. FP14.partcraft.100:
+  `part::read_part` reads `codePart` (through `code_template::read_code_part`, before `codeTemplates`), each feature's
+  `buildWhen` (`clean_when`: a string only, controls incl. 0x7f as spaces, trimmed, cut to `LIMITS.expr` 1000; stored after
+  `suppressed`) and `printFindings` (`clean_kept`: `height` with the JS numeric coercion so a numeric string passes and the
+  raw value is kept, 0 < height ≤ 1e4; `items` an array, up to 100 kept; kinds island / tip / lift / weak / bridge with
+  their fields all strict numbers 0…1e12; a tip's reason tall or outside; each item `{ kind, z, reason?, fields… }` in
+  KEPT_FIELDS order; placed after `exportOnSave` and before `notes`). Checked against the JS under Node by
+  `tests/asm_part_more_oracle.mjs` (4 FNV-1a hashes: codePart 9 raw files, buildWhen 8 features, printFindings 13 raw
+  files, all combined with `nozzle`); 1 test; 181 cc-part tests. FP14.partcraft.101: new `cc_part::expect` starts
+  `expect.js` with the constants (`EXPECT_KINDS` eight, `EXPECT_OPS` six, `MAX_EXPECTS` 100, `MAX_NOTE` 200,
+  `DEFAULT_TOL` 1e-6) and `clean_expects` (the clean list; the warnings are UI words and are not kept on the part): an
+  array only, at most 100 kept, kind and op whitelists, `side` = a trimmed non-empty `expr` (≤ 1000 UTF-16 units,
+  `expr::parse` with no names) else a strict finite number with |x| ≤ 1e12, `between` needs both sides, keys in order
+  `id, kind, op, value | expr, [value2 | expr2], [tol], [note]`, `tol` only on `=` when present and not null (strict
+  finite 0…1e12, else the entry is dropped), `note` cleaned with controls as spaces, trimmed, 200, explicit ids matching
+  `/^[A-Za-z0-9_-]{1,24}$/` and unique, unnamed ones `e1`, `e2`, … skipping taken ids. `part::read_part` reads `expects`
+  before `notes` and stores a non-empty list. Measuring / checking / `shown` / `describe` in expect.js are still open.
+  Checked against the JS under Node by `tests/asm_part_expects_oracle.mjs` (9 FNV-1a hashes: basic 6 raw files, valid 11
+  expectations, dropped 20, exprs 11, notes 5, many 105 → 100, ids 9, partial 3, none); 1 test; 182 cc-part tests. FP14.partcraft.102:
+  `cc_part::expect` gains the checking half of `expect.js` — `shown` (8 significant digits, else 10, with the 1e-9 slack),
+  `describe` (the right side as typed; `?` when a variable cannot be worked out; `expect.between` for ranges and
+  `expect.within` for `=` with a tolerance), `check_expects(expects, values, vars)` (an unmeasured or null value gives
+  `ok: null` with `expect.nm.mass` / `expect.nm.wall` / `expect.nm.solid`; an unresolvable side gives `ok: false` and
+  `expect.text.cannot`; `<`, `<=`, `>`, `>=` with the 1e-9 slack on the right, `=` with the given tolerance or
+  `max(DEFAULT_TOL, DEFAULT_TOL · |a|)`, `between` on the sorted limits ± 1e-9 · max(1, |lo|, |hi|); texts
+  `expect.text.ok` / `expect.text.fail` carry `formatNumber(shown(value))`), `failed` (`ok === false`) and
+  `side_from_text` (`String(text ?? '').trim()`, `expect.err.empty`, a literal (finite, |x| ≤ 1e12, else `expect.err.big`),
+  an expression parsed with the given names or `{ error }`). Still open in expect.js: `measureFor`, `wallOf` and
+  `evaluateExpects` (they wait on the solid's stats and print-walls.js). Checked against the JS under Node by
+  `tests/asm_expect_check_oracle.mjs` (6 FNV-1a hashes: shown 12 values, describe 3 × 8, check 7 calls, checkMore 3,
+  failed, sideFromText 17 cases); 1 test; 183 cc-part tests. FP14.partcraft.103: two small whole modules and their part keys —
+  `cc_part::sheet_limits` (sheet-limits.js complete: `default_rows` with the three starting rows, `default_limits`,
+  `clean_sheet_check` — rows up to 40 with `r` 0…100 and `f` / `h` 0…1000 strict numbers, `name` with controls 0x00–0x1f
+  as spaces cut to 60, no rows → null, `stock` `{ w, h }` each 0.01…1e6 strict or null, `use` an integer in the rows or
+  0 — `limits_of` and `row_of`) and `cc_part::make_rules` (make-rules.js complete: `DIR_KEYS`, `dirs_json`,
+  `default_sets` Machining / Molding general, `clean_limits` with the JS `Number` coercion and clamped ranges (molding:
+  `pull` a known direction else `+z`, draft 0…45, wallMin 0…1000, wallMax at least wallMin up to 10000, radius 0…1000;
+  machining: cutter 0.01…1000, reach 0.01…10000, wall 0…1000, depthRatio 0.1…1000, `dirs` = `'fewest'` or the known
+  names once each in order, else the six; any non-molding kind takes the machining branch), `clean_sets` (object entries,
+  kind molding / machining, name controls as spaces trimmed 80, unique per kind, at most 40), `all_sets` and
+  `set_by_name`). `part::read_part` reads `sheetCheck` and `makeRules` after `expects` (before `notes`). Checked against
+  the JS under Node by `tests/asm_part_sheet_rules_oracle.mjs` (10 FNV-1a hashes: sheetConsts, sheetClean 19 raw files,
+  sheetHelpers 6, rulesConsts, limits 15, sets 6, allSets 6, partSheet 6, partRules 7, partAll with `codePart` +
+  `expects`); 1 test; 184 cc-part tests. FP14.partcraft.104: print clearance and the follow fields of `threads.js` —
+  `cc_part::threads` gains `PRINT_CLEARANCE_MAX` (2), `good_print_clearance` (strict number 0…2), `followers` (features
+  with a truthy `followClearance`, less those with a params link on `<id>.clearance`), `hole_followers` (type `hole`,
+  `followHole === true`, kind not `tapped`), `hole_made` (`d` and each numeric `cboreD` / `csinkD` / `farD` / `nutAF`
+  larger by twice `holeGap` when it follows with a positive gap; the same feature otherwise), `made_size`,
+  `read_hole_gap` (`followHole` not true ignored; else `holeGap` strict 0…2 or `thread.file.bad.clearance`; sets
+  `followHole` and `holeGap`), `sync_clearance` (`value` falls back to `part.printClearance`, `hole_value` to `value`;
+  strict number compares; sets `clearance` and `holeGap`; counts changes) and `set_print_clearance` (None removes, 0 when
+  absent, else deletes and syncs `DEFAULT_CLEARANCE` with holeGap 0; a number must be finite 0…2 or `Bad print clearance
+  <n>`). The readers now keep `followClearance === true` on threads and modelled holes and `read_hole_gap` runs after
+  `read_hole_thread` in the hole branch. `part::read_part` reads `printClearance` (good, 0…2) after `nozzle` and syncs
+  the features. Checked against the JS under Node by `tests/asm_part_clearance_oracle.mjs` (13 FNV-1a hashes: consts,
+  goodPrintClearance 11, holeMade 9, madeSize 5, followers / holeFollowers lists, followersLink 3, readHoleGap 8, sync 6,
+  setPrintClearance 8, partClear 9 raw files, partLink, partHoleGapBad error, partThread); 1 test; 185 cc-part tests.
+  FP14.partcraft.105: new `cc_part::print_lists` starts `print-lists.js` with `MAX` (200), `KINDS` (eight), `clean_printer`
+  (name `String(name ?? '')` with controls 0x00–0x1f and 0x7f as spaces, trimmed, 60; a bed of three strict 10…5000
+  numbers; kind resin else filament; shape round else rect; origin centre else frontleft; nozzles strict 0.1…2, first
+  eight then once each; nozzle = the given number when it is in the list, else the first, omitted when none; key order
+  name, bed, shape, origin, nozzles, [nozzle], kind), `clean_material` (name; density 100…30000 required; kind
+  whitelisted else other; price 0…100000 else 0, shrink 0…20 else 0, wall 0.1…10 else 0.8), `clean_choice` (object, not
+  array; the printer without its nozzle; `nozzle` from the raw value 0.1…2 else the printer's; the material; `bodies` an
+  object, at most 2000 entries, ids `/^[\w.:-]{1,40}$/` with a clean material each; nothing → null) and `choice_nozzle`
+  (`nozzle` ?? printer.nozzle ?? printer.nozzles[0] ?? null). `part::read_part` reads `printChoice` after `nozzle`
+  and before `printClearance`, storing a non-null result. The rest of print-lists.js (lists file, lists clean/load/save,
+  keepChoice / choiceState / updateChoice, bed fit, masses and costs, weights, list edits) is still open. Checked against
+  the JS under Node by `tests/asm_part_print_choice_oracle.mjs` (7 FNV-1a hashes: consts, cleanPrinter 29 raw entries,
+  cleanMaterial 19, cleanChoice 17, choiceNozzle 8, partChoice 7 raw files, partAll with a following thread + `nozzle` +
+  `printChoice` + `printClearance`); 1 test; 186 cc-part tests. FP14.partcraft.106: `cc_part::print_lists` is complete
+  for `print-lists.js` — `LISTS_KEY`, `MY_PRINTER`, `clean_lists` (input first 1000 entries, names unique by lowercase
+  name, at most `MAX` 200 each), `lists_file_text` (the pack with format `partcraft-printers`, version 1, one-space
+  pretty JSON and a final newline), `read_lists_file` (a string of at most 400000 UTF-16 units, parsed and format
+  checked, cleaned, `"bad"` / `"empty"` errors, the file's entries first then existing ones not the same, `n`), `load_lists`
+  / `save_lists` (through storage callbacks: a missing storage, a missing getter or a refusing setter stands for the JS
+  thrown error → empty lists / false), `keep_choice` (printer by lowercase name without its nozzle, `nozzles` copied,
+  `nozzle` = the asked value when it is in the list else the printer's default, material copied; `{}` when nothing
+  found), `choice_state` (none / missing / same / differs comparing the stored and listed entries without the nozzle
+  through sorted-key JSON), `update_choice`, `effective_bed`, `body_material`, `body_own_material`, `group_by_material`
+  (first-met material groups), `mass_and_cost` (`r6` grams and cost, null when no material or bad volume; unknown
+  density / price give NaN written as null), `fits_bed` (rect either way round, round by the footprint diagonal, 1e-6
+  slack), `weights` (rows `{ material, volume, grams, cost }`; bodies all with finite volume else the total fallback;
+  body own material else the part's else null), `migrate_bed`, `add_entry` / `change_entry` / `remove_entry` (put: one
+  entry per lowercase name, unchanged when a repeated name is added, capped at 200; removal case-insensitive). Checked
+  against the JS under Node by `tests/asm_print_lists_oracle.mjs` (16 FNV-1a hashes: consts, cleanLists 10 raw lists,
+  fileText 3, readFile 11, keep 8, choiceState 7, updateChoice 3, beds 3, bodies 8, groups 3, mass 8, fits 11, weights
+  10, migrate 6, edits 12, storage loads 5 + saved 6); 1 test; 187 cc-part tests. FP14.partcraft.107: `cc_part::mate_read`
+  ports `mate-read.js` — `MATE_INTO` (hole / shaft), `MATE_JOINTS` (rigid / revolute / cylindrical), `read_mate` (into and
+  joint in the lists, dmin / dmax in 1e-3..1e6 with dmax ≥ dmin, the face through `readers::read_plane`, angle in
+  −3600..3600 else 0, offset in ±1e6 else 0, axis `f\d{1,16}` with a whole index 0..9999 else `at` of three numbers
+  within ±1e9, thread 1e-3..1e5) and `read_std_part` (family `[a-z0-9-]{1,30}`, size a string of at most 30 UTF-16
+  units, length 1e-3..1e5, `thread: 'modelled'` with clearance 0..5, `check` through `clean_check`); `cc_part::fastener_check`
+  starts `fastener-check.js` (`CLASSES.metric` / `.inch`, `CONDITIONS`, `SHARE`, `PROOF_OF_YIELD`, `WRENCH`,
+  `MIN_ENGAGE_D`, `SHEAR`, `KSI`, `TAPS`, `default_class`, `series_of_class`, `class_data` for the metric grades (the
+  `([1-9]|1[0-2])\.([1-9])` rule fixed for 10.9 / 12.9) and stainless A2 / A4, `stress_area`, `clean_check`; `check_screw`
+  open); `cc_part::refpic` (`MAX_PICS` 24, `MAX_PIC_BYTES` 3 MB, `MAX_TOTAL_BYTES` 7 MB, `MAX_SIDE` 8192, `plane_frame`,
+  `clean_pics` — ids `[A-Za-z0-9_-]{1,32}`, data URLs png / jpeg / webp, pixel sides, plane, numbers, opacity 0.05–1,
+  names cut to 80, the `dropped` reasons `shape` / `count` / `data` / `size` / `pixels` / `plane` / `numbers`; the rest of
+  `lib/refpic` open) and `cc_part::refpic_file` (`uses_ref_pics`, `pics_of`, `set_pics`, `read_ref_pics` reading at most
+  48 data entries, duplicate ids / missing images / bad data counted, and `take_dropped`, the JS module counter as an
+  atomic); `part::read_part` reads `mate` and `stdPart` (ORS4.16) and `refpics` / `refpicData` (MW.206); checked against
+  the JS under Node by `tests/asm_part_mate_refpic_oracle.mjs` (11 FNV-1a hashes: consts, mate 31 raw, std 27,
+  planeFrame 9, cleanPics 10, refFileHelpers, refFileRead 8 cases, take, partMate 6 files, partRefpics 4, partCombined);
+  1 test; 188 cc-part tests. FP14.partcraft.110: `cc_part::asm_print_plate` ports the pure core of `asm-print-plate.js` —
+  `down_rot` (norm, the identity / half-turn / shortest turn about n × −Z with the skew matrix, rotZ quarter turns
+  including negative and > 4 turns), `suggest_down` (triangle normals and areas clustered by rounded 60 × normal and
+  offset within max(diag·1e-4, 1e-5), cosine ≥ cos 1°, clusters by area then supporting plane extent, best height,
+  fallback directions [0,−1,0] … [1,0,0], `mw62.reason.flat` / `.box`), `orient_mesh` (rotZ(extraTurns) × rot, shifted
+  to zero, f32 positions), `box_of`, `lay_plates` (W / D less the edges, fits / turned, count | 0 at least 1, sort by d,
+  w, id, copy, shelves with EPS 1e-9, gap between items, new shelves and plates, `tooBig`) and `mesh_volume_of`; checked
+  against the JS under Node by `tests/asm_print_plate_oracle.mjs` (5 FNV-1a hashes: downRot 56 cases, suggestDown 7
+  meshes, orientMesh 5 cases + boxes, layPlates 7 cases, volume 6 meshes); 1 test; 191 cc-part tests. Open:
+  `printParts`, `plate3mf`, `partsZip` and `readPrint` (readPrint is already in `asm_print`), the packing window.
+  Open:
+  the packing window and its plate files,
+  the other preserved blocks, `fileHash` /
+  `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
 
 - **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
   (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /
@@ -3554,6 +4021,112 @@ baseline is listed here.
   `tests/text_font_oracle.mjs` (run it with the js-apps `text-font.js` path and a font directory); 1 test; 120 cc-part
   tests. Open: the remembered text defaults (`textDefaults`), the `kern_none` note, the rest of P10.
 
+- **P9.3, dome, knurl, scale face, corner relief and defeature models and readers (FP14.partcraft.108).** New modules:
+  `cc_part::dome` (`DOME_SHAPES` round / flat, `dome_problem` shape / height ±1e5 and not zero / crown ?? 0 in 0..0.9,
+  `dome_profile` the quarter ellipse, `dome_share` the flat crown scale, `read_dome` the ≤ 500 face list with `at`
+  positions within ±1e9 each, height / shape / crown ?? 0 and `dome.file.bad.size`, `uses_dome`); `cc_part::knurl`
+  (`KNURL_STYLES`, `knurl_problem` pitch 1e-3..1e3, depth 1e-4..1e3, diamond helix 5..75, chamfer ?? 0 0..1e3, `groove_count`
+  = max(3, round(π d / pitch)), `read_knurl` with helix ?? 30 / chamfer ?? 0 and `knurl.file.bad.size`, `uses_knurl`);
+  `cc_part::scaleface` (`SCALEFACE_MODES`, `SCALEFACE_AXES`, `scaleface_problem` factor > 0, mode one factor2 / dir in
+  the axes or a non-zero vector, about a 3-number vector; `read_scaleface` with ≤ 1 face, factor2 ?? 1, dir ?? 'x', about
+  omitted unless truthy; `uses_scaleface`); `cc_part::corner_relief` (`RELIEF_STYLES`, `RELIEF_SIDES`, `relief_problem`
+  dia 0..1000 and > 0, style, side, clearance 0..dia/2 exclusive; `read_corner_relief` with `from` null or an earlier
+  feature id (`corner.file.bad.from`), dia / style / side, clearance ?? 0; `uses_corner_relief` counting a Manufacture
+  operation's `reliefs` option; `relief_deps`; `tool_diameters` from the study or the starter list, drills / face /
+  chamfer tools skipped, sorted unique); `cc_part::defeature_model` (`DEFEATURE_KINDS`, `read_defeature` — the inline
+  part.js case with faces, shared `vec3` positions, limit 1e-6..1e5, find === true, holes / bosses / fillets / chamfers
+  !== false; `uses_defeature`). The five types join `part::TYPES` (39), `base_name`, `defaults` and the part reader's
+  match, and `depends_on` adds a corner relief's `from`; `readers::vec3_abs` is the per-number ±1e9 `vec3` the JS
+  mesh-feature readers use. Checked against the JS under Node by `tests/asm_part_p9_oracle.mjs` (9 FNV-1a hashes:
+  consts incl. defaults / labels, dome problems / profile / share / 14 reads, knurl problems / grooves / 11 reads,
+  scaleface problems / 10 reads, relief problems / deps / tools / uses / 11 reads, defeature 11 reads, the read bundle,
+  addFeature defaults and dependsOn); 1 test; 189 cc-part tests. Open: the mesh-kernel builders (dome-mesh.js,
+  knurl-mesh.js, scaleface-mesh.js, corner-relief-mesh.js, defeature-mesh.js), the parameter field registrations.
+- **P9.4, emboss and gear models and readers (FP14.partcraft.109).** `cc_part::emboss` ports `emboss.js`:
+  `EMBOSS_MODES` (raised / cut / flush), `EMBOSS_METHODS` (project / wrap), `EMBOSS_WAYS` (tube / ring),
+  `hex_colour` (`#rrggbb`, /i), `emboss_problem` (mode, method, fillColor only when given, way only when given, boolean
+  mirrored / chain when given, depth 1e-4..1e3, angle ?? 0 ±3600, shift ?? 0 ±1e5), `read_emboss` (≤ 500 faces with
+  `at` within ±1e9 each, mode, fillColor lowercased when given, depth, method, angle ?? 0, shift ?? 0, centre !== false,
+  mirrored === true, way ?? 'tube', chain === true, `emboss.file.bad.size`), `inlays_of` (one inlay per built Flush
+  face with the feature's name, a valid hex colour lowercased else `#d93025`, positions / indices / volume, ids
+  `<fid>:<i>`), `uses_emboss`, `ref_axes`, `wrap_map` (cylinder: `angle_of` u, `at`, `normal`; cone: developed
+  rho / phi, normal away from the axis, sigma and flip; JS trig / hypot / atan2 wrappers), `up_flip`, `place_of`,
+  `angle_gap` (wrapped angles, largest gap, middle step; gap 2π for fewer than two). `cc_part::gear` ports the data
+  half of `gear.js`: the constants, `GEAR_KINDS` (10 incl. bevel / crown / worm / wheel), `BORE_SHAPES`, `gear_fields`
+  (the per-kind field lists) and `gear_fields_shown`, `usual_shafts`, `gear_defaults` (per kind, the conditional
+  bevel shaft / crown base / worm and wheel starts + wormDia + wheel throat and the later base override), `read_gear`
+  (kind, op, at, angle, plane through `read_plane` with `gear.file.bad.plane`'s name + problem fill, module / teeth /
+  pressure / width / bore / backlash / rim, boreShape / flat / boreClear, helix, hand, face-coupling teeth and fields,
+  form / roll / shaft / starts / wormDia / throat / pair / mate, the defaults with `fnum ?? default`, the assignment
+  order and the optional fields written only when present), `gear_deps` (a face plane's feature and name features),
+  `uses_gear`, `uses_gear_bore`, `uses_gear_more`. Both join `part::TYPES` (41), `base_name`, `defaults` and the part
+  reader (emboss reads its sketch first; gear's plane face is a dependency). Checked against the JS under Node by
+  `tests/asm_part_emboss_gear_oracle.mjs` (13 FNV-1a hashes: emboss consts, 16 problems, 22 reads, refAxes 5, wrap maps
+  for both flips, misc upFlip / placeOf / angleGap, inlays, uses; gear consts incl. 10 defaults and 10 field lists,
+  8 fieldsShown, 57 reads, deps 4, uses 9); 1 test; 190 cc-part tests. Open: the feature mesh / kernel builders, the
+  parameter field registrations, `gear-math.js` and `gear-mesh.js`.
+- **P9.8, lip and groove model and reader (FP14.partcraft.114).** `cc_part::lipgroove` ports `lipgroove.js`:
+  `LIP_MODES`, `LIP_SIDES`, `LIP_FITS` (the boxlid fit table), `MAX_TAPER` 10, `MIN_WALL_LEFT` 0.4, `SIZE_KEYS`,
+  `LIPGROOVE_BASE`, `LIPGROOVE_ICONS`, `lipgroove_defaults` / `lipgroove_default_pairs`, `lipgroove_problem` (mode,
+  side, positive width / height, gap 0..100, taper 0..10 with `max`, chamfer ≥ 0, the lip's chamfer < height and tip
+  width, the groove's tip with depth = height + gap; toFixed(4) values), `cut_sizes`, `wall_beside` (groove cuts the
+  gap from the wall; inner / outer / middle), `sizes_of`, `good_sizes`, `read_lipgroove` (one face with its name and
+  optional `at` ref checks, then mode and the six sizes copied in `SIZE_KEYS` order; `lipgroove.file.bad.rim` /
+  `.size`, `model.file.bad.a_face_reference` / `.a_face_position`) and `uses_lipgroove`. `lipgroove` joins
+  `part::TYPES` (47), `base_name`, `defaults` and `read_part`. Checked against the JS under Node by
+  `tests/asm_part_lipgroove_oracle.mjs` (9 FNV-1a hashes: consts, 20 problems, cutSizes, wallBeside 7, sizesOf,
+  goodSizes 9, read 23 cases, uses, deps); 2 tests; 204 cc-part tests. Open: `lipgroove-mesh.js` and the kernel call.
+- **P9.7, cutter from outline model and reader (FP14.partcraft.113).** `cc_part::cutter` ports `cutter.js`:
+  `CUTTER_SIDES`, `CUTTER_BASE`, `CUTTER_ICONS`, `cutter_defaults` / `cutter_default_pairs` (the nested bridges),
+  `field_key` (edgeHeight → `cutter.field.edge_height`), `in_poly`, `nest_of` (depth and the smallest holder by
+  |area|), `nearest_on` (loop index, arc length, distance), `clean_cutter` (bridges count / width / finite point
+  pairs filled in), `cutter_problem` (side, positive sizes + finite non-negative edgeHeight, bridges count 0–12 /
+  width / at list, edge over wall and edgeHeight over height with toPrecision(6)), `cutter_facts` (outside / inside /
+  centre walls, ring, full wall and the Simpson-exact taper), `read_cutter` (five sizes and edgeHeight, side, bridges
+  count / width and at ≤ 200 points within ±1e9, the copy, then `cutter_problem`) and `uses_cutter`. `cutter` joins
+  `part::TYPES` (46), `base_name`, `defaults` and `read_part` (its sketch is checked first by `sketch_ref`; its
+  dependency is part.js's `sketch`). Checked against the JS under Node by `tests/asm_part_cutter_oracle.mjs` (10 FNV-1a
+  hashes: consts, inPoly, nestOf, nearestOn, cleanCutter, problems, facts, read 30 cases, uses, deps); 2 tests;
+  202 cc-part tests. Open: `cutter-mesh.js`, `cutter-handles.js` and the kernel call.
+- **P9.6, kerf bend and deform models, maths and readers (FP14.partcraft.112).** `cc_part::kerfbend` ports `kerfbend.js`:
+  `KERF_KINDS`, `KERF_SIZE_BY`, `MAX_CUTS` 500 / `MAX_SLOTS` 3000 / `THIN_LAND`, `kerfbend_default_pairs`,
+  `kerfbend_problem` (kind, start, bend angle, saw sizeBy / kerf / skin / radius or length, slots slotKerf / the four
+  sizes, `rows_touch` and `zone_narrow` with `kerf` = toPrecision(6)), `saw_numbers` (skin vs thickness, depth, the
+  per-cut closing angle, cuts, zone length, radius, spacing, land, minimum radius, `thin`, errors `length_short` /
+  `radius_small` / `too_many_cuts` / `skin_thick`), `saw_centers`, `slot_layout` (row centres, staggered slots clipped
+  to the margins, `tooMany`), `wrap_point`, `bent_triangles` (clip at the zone cuts, fan, wrap, to flat positions),
+  `read_kerfbend` (one face through `face_ref`, edge through `edge_ref`, `across` / `flip` only when true, the 12
+  defaults when absent, the sizeBy / range check and `kerfbend_problem`; `kerfbend.file.bad`) and `uses_kerfbend`.
+  `cc_part::deform_body` ports `deform-body.js`: `DEFORM_KINDS`, `DEFORM_DEFAULTS` / `deform_defaults`,
+  `DEFORM_MAX_TRIS` 400000, `deform_amount` (`DEFORM_AMOUNT`), `deform_problem` (limits, order, per-kind amount
+  range with `deform.err.angle` / `factor_<kind>`, turn, fineness), `read_deform` (dir through `read_dir`, the fields
+  with `??` defaults, `deform.file.bad.values`), `uses_deform`, `deform_deps`, `deform_frame`, `DeformMap` (twist,
+  taper, bulge, stretch, bend; symmetric modes; the arc; the two developer errors), `deform_points` (flat points),
+  `bend_reach`, `refine` (edges split at `lo` / `hi` and midpoints, the `key` dedupe, the triangle splits with parent,
+  `RefineErr` with the triangle count), `auto_fineness` and `face_axis_dir`. Both join `part::TYPES` (45), `base_name`,
+  `defaults`, `depends_on` and `read_part`. Checked against the JS under Node by
+  `tests/asm_part_kerfbend_deform_oracle.mjs` (24 FNV-1a hashes: kerfbend consts, problems, saw numbers, saw centres,
+  slot layout, wrap, bent triangles, read 24 cases, deps / uses; deform consts, problems, frames, maps 10 cases,
+  map errors, points, reach, refine 3 cases + too many, fineness, face axis, read 17 cases, deps, part deps, uses);
+  5 tests; 200 cc-part tests. Open: `kerfbend-mesh.js`, `deform-mesh.js` and their kernel calls, nested point-list
+  input to `deform_points` (the flat form is ported).
+- **P9.5, helix and coil model, maths and reader (FP14.partcraft.111).** `cc_part::helix` ports `helix.js`: the
+  constants (`HELIX_TYPES`, `HELIX_BASE`, `HELIX_ICONS`, `HELIX_HANDS`, `HELIX_BY`, `COIL_ENDS`, `END_GAP`,
+  `GROUND_DEPTH`, `END_DEFAULTS`), `helix_defaults` / `helix_default_pairs` (the helix and coil objects in field order),
+  `coil_ends`, the closed / ground end path `coil_path` (the end rise g = wire + END_GAP, the zone and smoothstep
+  blend, total turns by height, centre-line height, `rise_at`, errors `coil.err.end_pitch` / `end_turns` / `end_blend`
+  with their args), `coil_lengths` (active, total, free, solid — null for a taper), `helix_dims` (by height / turns,
+  taper / angle defaults, hand and sign), `helix_problem` (positive, taper, taper closes), `helix_frame`,
+  `helix_point`, `helix_polyline`, `helix_length` (straight closed form, tapered polyline sum, closed-end rise sum),
+  `circle_loop`, `coil_volume` (Pappus) and the untrusted reader `read_helix` (radius / pitch / by / turns / height /
+  angle / hand / taper, coil helix ref to a helix, profile, wire, op, profile sketch, ends, closedTurns / blendTurns,
+  the axis / start references with `helix.file.bad.*` / `helix.file.in.*`, coil-only fields and the end keys kept in
+  file order), `helix_deps`, `uses_helix`, `uses_coil_ends`. Both types join `part::TYPES` (43), `base_name`,
+  `defaults`, `depends_on`, `file_version` (`uses_helix` → 3) and `read_part`; `readers::ref_deps_each` exposes the
+  dependency walker for them. Checked against the JS under Node by `tests/asm_part_helix_oracle.mjs` (19 FNV-1a hashes:
+  consts, coilEnds, coilPath, coilLengths, dims, problems, frame, points, polyline, lengths, rise lengths, circle,
+  volume, readHelix 19 cases, readCoil 19 cases, readWith, deps, uses, partDefaults); 4 tests; 195 cc-part tests. Open:
+  `ear_clip` / `coil_mesh` (`coilMesh`), the kernel coil builder and `helix-mesh.js`.
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
   and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same
