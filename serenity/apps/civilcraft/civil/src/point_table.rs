@@ -6,10 +6,10 @@
 //! hooks are storage details of the page Worker; the blocks here are BLOCK-row slices of the same table.
 
 use crate::js::{jnum, len16, num_to_string, truthy};
-use std::collections::BTreeMap;
 use crate::points::Pt;
 use crate::project::js_stringify;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// Rows a block (`BLOCK`).
 pub const BLOCK: usize = 4096;
@@ -58,10 +58,8 @@ fn js_pretty(v: &Value, indent: usize) -> String {
             if o.is_empty() {
                 return "{}".to_string();
             }
-            let items: Vec<String> = o
-                .iter()
-                .map(|(k, x)| format!("{}{}: {}", pad(indent + 1), json_str(k), js_pretty(x, indent + 1)))
-                .collect();
+            let items: Vec<String> =
+                o.iter().map(|(k, x)| format!("{}{}: {}", pad(indent + 1), json_str(k), js_pretty(x, indent + 1))).collect();
             format!("{{\n{}\n{}}}", items.join(",\n"), pad(indent))
         }
         _ => js_stringify(v),
@@ -83,7 +81,9 @@ impl PointTable {
     }
     /// `t.get(i)`: the row, or None out of range.
     pub fn get(&self, i: i64) -> Option<Pt> {
-        if i < 0 { return None; }
+        if i < 0 {
+            return None;
+        }
         self.points.get(usize::try_from(i).ok()?).cloned()
     }
     /// `t.at(i)`: `Math.trunc(i) || 0`, a negative index from the end.
@@ -202,7 +202,14 @@ impl PointTable {
                         Some(v) if v.is_finite() => num_text(v),
                         _ => "null".to_string(),
                     };
-                    format!("[\n   {},\n   {},\n   {},\n   {},\n   {}\n  ]", json_str(&p.n), num_text(p.x), num_text(p.y), z, json_str(&p.d))
+                    format!(
+                        "[\n   {},\n   {},\n   {},\n   {},\n   {}\n  ]",
+                        json_str(&p.n),
+                        num_text(p.x),
+                        num_text(p.y),
+                        z,
+                        json_str(&p.d)
+                    )
                 }
             })
             .collect()

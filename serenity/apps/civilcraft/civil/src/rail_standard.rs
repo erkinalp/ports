@@ -6,9 +6,8 @@ use crate::js::{slice16_range, truthy};
 use serde_json::{Map, Value, json};
 
 /// `CITE_KEYS`: the limits that take a clause.
-pub const CITE_KEYS: [&str; 12] = [
-    "cant", "deficiency", "excess", "gradient", "rate", "turnout", "gauge", "grade", "vertical", "radius", "element", "defrate",
-];
+pub const CITE_KEYS: [&str; 12] =
+    ["cant", "deficiency", "excess", "gradient", "rate", "turnout", "gauge", "grade", "vertical", "radius", "element", "defrate"];
 
 /// `STANDARDS`: `{ none, eu }` → `{ id, docs: [{ key, ref, title, for }] }` (document names only).
 pub fn standards() -> Value {
@@ -54,11 +53,7 @@ pub fn clean_cites(o: Option<&Value>) -> Value {
 /// `citeOf(rail, key)` → `{ std, clause, placeholder: true }`.
 pub fn cite_of(rail: Option<&Value>, key: &str) -> Value {
     let std = clean_std(rail.and_then(|r| r.get("std")));
-    let clause = rail
-        .and_then(|r| r.get("cites"))
-        .and_then(|c| c.get(key))
-        .filter(|v| truthy(Some(v)))
-        .cloned()
-        .unwrap_or_else(|| json!(""));
+    let clause =
+        rail.and_then(|r| r.get("cites")).and_then(|c| c.get(key)).filter(|v| truthy(Some(v))).cloned().unwrap_or_else(|| json!(""));
     json!({ "std": std, "clause": clause, "placeholder": true })
 }

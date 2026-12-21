@@ -91,13 +91,21 @@ fn parse_attrs(tag: &str, attrs: &mut BTreeMap<String, String>) {
             let mut j = i;
             while j < bytes.len() {
                 let c = tag[j..].chars().next().unwrap_or('\0');
-                if c.is_whitespace() { j += c.len_utf8(); } else { break; }
+                if c.is_whitespace() {
+                    j += c.len_utf8();
+                } else {
+                    break;
+                }
             }
             if j < bytes.len() && bytes[j] == b'=' {
                 j += 1;
                 while j < bytes.len() {
                     let c = tag[j..].chars().next().unwrap_or('\0');
-                    if c.is_whitespace() { j += c.len_utf8(); } else { break; }
+                    if c.is_whitespace() {
+                        j += c.len_utf8();
+                    } else {
+                        break;
+                    }
                 }
                 if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
                     let q = bytes[j];
@@ -157,7 +165,10 @@ pub fn parse_xml(s: &str) -> XmlNode {
         }
         let rest = &s[lt..];
         if rest.starts_with("<!--") {
-            i = match s[lt..].find("-->") { Some(e) => lt + e + 3, None => bytes.len() };
+            i = match s[lt..].find("-->") {
+                Some(e) => lt + e + 3,
+                None => bytes.len(),
+            };
             continue;
         }
         if rest.starts_with("<![CDATA[") {
@@ -179,7 +190,10 @@ pub fn parse_xml(s: &str) -> XmlNode {
         }
         let b1 = bytes.get(lt + 1).copied();
         if b1 == Some(b'?') || b1 == Some(b'!') {
-            i = match s[lt..].find('>') { Some(e) => lt + e + 1, None => bytes.len() };
+            i = match s[lt..].find('>') {
+                Some(e) => lt + e + 1,
+                None => bytes.len(),
+            };
             continue;
         }
         let Some(gtrel) = s[lt..].find('>') else { break };
@@ -244,11 +258,32 @@ pub fn e57_contents(xml: &str) -> Option<Value> {
                 let pose = kid(s, "pose");
                 let r = kid_opt(pose, "rotation");
                 let tr = kid_opt(pose, "translation");
-                let rot: Vec<Value> = ["w", "x", "y", "z"].iter().map(|a| jnum(match r { Some(r) => num_node(kid(r, a)), None => if *a == "w" { 1.0 } else { 0.0 } })).collect();
-                let trans: Vec<Value> = ["x", "y", "z"].iter().map(|a| jnum(match tr { Some(tr) => num_node(kid(tr, a)), None => 0.0 })).collect();
-                let fields: Vec<Value> = kid_opt(pts, "prototype")
-                    .map(|p| p.kids.iter().map(|k| Value::String(k.name.clone())).collect())
-                    .unwrap_or_default();
+                let rot: Vec<Value> = ["w", "x", "y", "z"]
+                    .iter()
+                    .map(|a| {
+                        jnum(match r {
+                            Some(r) => num_node(kid(r, a)),
+                            None => {
+                                if *a == "w" {
+                                    1.0
+                                } else {
+                                    0.0
+                                }
+                            }
+                        })
+                    })
+                    .collect();
+                let trans: Vec<Value> = ["x", "y", "z"]
+                    .iter()
+                    .map(|a| {
+                        jnum(match tr {
+                            Some(tr) => num_node(kid(tr, a)),
+                            None => 0.0,
+                        })
+                    })
+                    .collect();
+                let fields: Vec<Value> =
+                    kid_opt(pts, "prototype").map(|p| p.kids.iter().map(|k| Value::String(k.name.clone())).collect()).unwrap_or_default();
                 json!({
                     "name": kid(s, "name").map(|n| n.text.trim().to_string()).unwrap_or_default(),
                     "points": jnum(attr_num(pts, "recordCount")),
@@ -372,7 +407,13 @@ fn pose_of(pose: Option<&XmlNode>) -> Option<DPose> {
     let tr = kid(pose, "translation");
     let rot = ["w", "x", "y", "z"].map(|a| match r {
         Some(r) => num_node(kid(r, a)),
-        None => if a == "w" { 1.0 } else { 0.0 },
+        None => {
+            if a == "w" {
+                1.0
+            } else {
+                0.0
+            }
+        }
     });
     let trans = ["x", "y", "z"].map(|a| match tr {
         Some(tr) => num_node(kid(tr, a)),
@@ -400,7 +441,8 @@ fn parse_detail(xml: &str) -> Result<Option<Detail>, E57Error> {
                 offset: attr_num(pts, "fileOffset"),
                 fields,
                 pose: pose_of(kid(s, "pose")),
-                color_limits: cl.map(|cl| ["Red", "Green", "Blue"].map(|c| limits_of(cl, &format!("color{c}Minimum"), &format!("color{c}Maximum")))),
+                color_limits: cl
+                    .map(|cl| ["Red", "Green", "Blue"].map(|c| limits_of(cl, &format!("color{c}Minimum"), &format!("color{c}Maximum")))),
                 intensity_limit: il.and_then(|il| limits_of(il, "intensityMinimum", "intensityMaximum")),
             });
         }
@@ -690,11 +732,7 @@ impl E57Read {
 
 /// `decodeE57Native(bytes, budget, report)`: the whole read of an E57's bytes, in-process, with no library.
 /// `budget` thins the points evenly (a scan's own order); `report(fraction)` as the packets are read.
-pub fn decode_e57_native(
-    bytes: &[u8],
-    budget: f64,
-    mut report: Option<&mut dyn FnMut(f64)>,
-) -> Result<E57Read, E57Error> {
+pub fn decode_e57_native(bytes: &[u8], budget: f64, mut report: Option<&mut dyn FnMut(f64)>) -> Result<E57Read, E57Error> {
     let f = open_paged(bytes)?;
     let xml_bytes = f.read(to_logical(f.xml_offset), f.xml_length)?;
     let xml = String::from_utf8_lossy(&xml_bytes).to_string();
@@ -832,7 +870,15 @@ pub fn decode_e57_native(
             let size: Vec<usize> = s
                 .fields
                 .iter()
-                .map(|q| if q.kind == "f64" { 64 } else if q.kind == "f32" { 32 } else { q.bits as usize })
+                .map(|q| {
+                    if q.kind == "f64" {
+                        64
+                    } else if q.kind == "f32" {
+                        32
+                    } else {
+                        q.bits as usize
+                    }
+                })
                 .collect();
             let mut n = left;
             for j in 0..nf {
@@ -871,9 +917,7 @@ pub fn decode_e57_native(
                 }
                 out
             };
-            let c_vec = |i: i64| -> Option<Vec<f64>> {
-                if i >= 0 { Some(col(i as usize)) } else { None }
-            };
+            let c_vec = |i: i64| -> Option<Vec<f64>> { if i >= 0 { Some(col(i as usize)) } else { None } };
             let cx = if cart { c_vec(ix) } else { None };
             let cy = if cart { c_vec(iy) } else { None };
             let cz = if cart { c_vec(iz) } else { None };
@@ -921,12 +965,24 @@ pub fn decode_e57_native(
                     z += t[2];
                 }
                 read += 1.0;
-                if x < min_b[0] { min_b[0] = x; }
-                if x > max_b[0] { max_b[0] = x; }
-                if y < min_b[1] { min_b[1] = y; }
-                if y > max_b[1] { max_b[1] = y; }
-                if z < min_b[2] { min_b[2] = z; }
-                if z > max_b[2] { max_b[2] = z; }
+                if x < min_b[0] {
+                    min_b[0] = x;
+                }
+                if x > max_b[0] {
+                    max_b[0] = x;
+                }
+                if y < min_b[1] {
+                    min_b[1] = y;
+                }
+                if y > max_b[1] {
+                    max_b[1] = y;
+                }
+                if z < min_b[2] {
+                    min_b[2] = z;
+                }
+                if z > max_b[2] {
+                    max_b[2] = z;
+                }
                 acc += rate;
                 if acc >= 1.0 && kept < cap_us {
                     acc -= 1.0;
@@ -984,7 +1040,8 @@ pub fn decode_e57_native(
             let len = min(p.length, hlen);
             let data = f.read(to_logical(p.offset) + 16.0, len).ok()?;
             let is_jpeg = data.first() == Some(&0xff) && data.get(1) == Some(&0xd8);
-            let is_png = data.first() == Some(&0x89) && data.get(1) == Some(&0x50) && data.get(2) == Some(&0x4e) && data.get(3) == Some(&0x47);
+            let is_png =
+                data.first() == Some(&0x89) && data.get(1) == Some(&0x50) && data.get(2) == Some(&0x4e) && data.get(3) == Some(&0x47);
             if (p.mime == "image/jpeg" && !is_jpeg) || (p.mime == "image/png" && !is_png) {
                 return None;
             }
@@ -1046,4 +1103,3 @@ pub fn decode_e57_native(
         notes,
     })
 }
-

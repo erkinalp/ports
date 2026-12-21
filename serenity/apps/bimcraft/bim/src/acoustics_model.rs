@@ -307,7 +307,9 @@ pub fn acoustics_rooms(w: &mut W<'_>, settings: &J) -> R<Vec<J>> {
         if from_model {
             let fl = floors
                 .iter()
-                .find(|f| f.storey == Some(lv.id) && f.seed[0].is_finite() && f.seed[1].is_finite() && in_poly(f.seed[0], f.seed[1], &r.poly))
+                .find(|f| {
+                    f.storey == Some(lv.id) && f.seed[0].is_finite() && f.seed[1].is_finite() && in_poly(f.seed[0], f.seed[1], &r.poly)
+                })
                 .or_else(|| floors.iter().find(|f| f.storey == Some(lv.id) && f.mode == "building"));
             if let Some(fl) = fl.filter(|_| !defaults_only) {
                 let kind = if fl.kind == "concrete" { "concrete" } else { "wood-floor" };
@@ -443,7 +445,9 @@ pub fn acoustics_rooms(w: &mut W<'_>, settings: &J) -> R<Vec<J>> {
         }
         let pieces: Vec<&J> = things
             .iter()
-            .filter(|f| f.get("storey").and_then(J::as_f64) == Some(lv.id) && in_poly(js_number(f.get("x")), js_number(f.get("y")), &r.poly))
+            .filter(|f| {
+                f.get("storey").and_then(J::as_f64) == Some(lv.id) && in_poly(js_number(f.get("x")), js_number(f.get("y")), &r.poly)
+            })
             .collect();
         if !pieces.is_empty() {
             let mut sum = [0.0_f64; 6];
@@ -508,11 +512,8 @@ pub fn acoustics_rooms(w: &mut W<'_>, settings: &J) -> R<Vec<J>> {
                 reverb_json(&reverb(&room, &env_of(settings)))
             }
         };
-        let at_source = if r.centroid[0].is_finite() && r.centroid[1].is_finite() {
-            r.centroid
-        } else {
-            [(minx + maxx) / 2.0, (miny + maxy) / 2.0]
-        };
+        let at_source =
+            if r.centroid[0].is_finite() && r.centroid[1].is_finite() { r.centroid } else { [(minx + maxx) / 2.0, (miny + maxy) / 2.0] };
         let mut boxm = Map::new();
         boxm.insert("lx".into(), jnum((maxx - minx) / 1000.0));
         boxm.insert("ly".into(), jnum((maxy - miny) / 1000.0));

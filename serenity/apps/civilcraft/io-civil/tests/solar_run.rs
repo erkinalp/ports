@@ -27,7 +27,8 @@ fn the_region_middle_is_taken_to_lon_lat() {
     assert_eq!(one["lon"].as_f64(), Some(10.12346));
     // the local frame maps project coordinates to the grid before the projection
     p.change("local", &mut |s: &mut Value| {
-        s["crs"] = json!({ "proj4": "+proj=longlat +datum=WGS84", "local": { "from": [0, 0], "to": [-105, 40], "rotation": 0, "scale": 1 } });
+        s["crs"] =
+            json!({ "proj4": "+proj=longlat +datum=WGS84", "local": { "from": [0, 0], "to": [-105, 40], "rotation": 0, "scale": 1 } });
     });
     let l = crs_site(&p, Some(&json!([{ "x": 0, "y": 0 }, { "x": 0, "y": 0 }, { "x": 0, "y": 0 }])));
     assert_eq!(l["lon"].as_f64(), Some(-105.0), "the local origin maps to the grid origin");

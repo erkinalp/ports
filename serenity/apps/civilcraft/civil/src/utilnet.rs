@@ -566,7 +566,8 @@ pub fn scene_items(u: &Value, mm_per_unit: f64) -> Value {
     let runs: &[Value] = u.get("runs").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
     let nodes: &[Value] = u.get("nodes").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
     for r in runs {
-        items.push(json!({ "layer": layer_of(run_service(r), "RUN"), "kind": "poly", "pts": r.get("pts").cloned().unwrap_or(Value::Null) }));
+        items
+            .push(json!({ "layer": layer_of(run_service(r), "RUN"), "kind": "poly", "pts": r.get("pts").cloned().unwrap_or(Value::Null) }));
     }
     for n in nodes {
         let s = 1.4 * k;

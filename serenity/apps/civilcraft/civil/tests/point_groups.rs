@@ -3,11 +3,11 @@
 
 use cc_civil::i18n::{self, F};
 use cc_civil::point_groups::{
-    add_group, bulk_edit, clean_group, clean_groups, delete_group, group_count, has_rules, member_names, members, parse_ranges,
-    pnezd_csv, point_source, ranges_text, rename_group, report_csv, report_rows, update_group, MAX_GROUPS,
+    MAX_GROUPS, add_group, bulk_edit, clean_group, clean_groups, delete_group, group_count, has_rules, member_names, members, parse_ranges,
+    pnezd_csv, point_source, ranges_text, rename_group, report_csv, report_rows, update_group,
 };
 use cc_civil::points::Pt;
-use cc_civil::project::{js_stringify, Project};
+use cc_civil::project::{Project, js_stringify};
 use serde_json::{Value, json};
 
 fn same(got: &Value, want: &Value, m: &str) {
@@ -143,7 +143,8 @@ fn the_point_group_rules_and_matcher() {
     }
     // numeric point numbers: String(p.n) is the group number
     let num_pts = vec![json!({ "n": 2, "x": 0, "y": 0, "z": 10, "d": "EP" }), json!({ "n": 10, "x": 0, "y": 0, "z": 10, "d": "EP" })];
-    let num_names: Vec<String> = members(&num_pts, &json!({ "rules": { "numbers": "2" } })).iter().map(|p| cc_civil::js::to_js_string(&p["n"])).collect();
+    let num_names: Vec<String> =
+        members(&num_pts, &json!({ "rules": { "numbers": "2" } })).iter().map(|p| cc_civil::js::to_js_string(&p["n"])).collect();
     assert_eq!(num_names, vec!["2"]);
 }
 
@@ -172,7 +173,11 @@ fn the_reports_and_the_project_editing() {
         "the report rows in point-number order",
     );
     let cell = |s: &str| if s.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
-    let header = ["pg.c.n", "pg.c.y", "pg.c.x", "pg.c.z", "pg.c.d", "pg.c.source"].iter().map(|k| cell(&i18n::t(k, &[]))).collect::<Vec<_>>().join(",");
+    let header = ["pg.c.n", "pg.c.y", "pg.c.x", "pg.c.z", "pg.c.d", "pg.c.source"]
+        .iter()
+        .map(|k| cell(&i18n::t(k, &[])))
+        .collect::<Vec<_>>()
+        .join(",");
     let want_csv = format!(
         "{header}\r\n2,20.00,1.00,,\"EP, \"\"x\"\"\",survey\r\n3,0.00,3.00,103.00,plain,survey\r\n10,10.00,2.00,102.00,CURB,survey\r\nA5,0.00,4.00,104.00,'=SUM(1),design\r\n"
     );

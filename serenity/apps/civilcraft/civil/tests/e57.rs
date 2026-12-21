@@ -1,7 +1,7 @@
 //! e57.js (0.6 PF.1 / 0.8 PF.1): the E57 XML section (parse_xml, e57Contents, e57Detail) and our own in-process reader
 //! (decodeE57Native: the paged file, data packets, the bit-packed codecs, poses, colours / intensity, pictures).
 
-use cc_civil::e57::{decode_e57_native, e57_contents, e57_detail, parse_xml, E57Error, E57_MAX_POINTS};
+use cc_civil::e57::{E57_MAX_POINTS, E57Error, decode_e57_native, e57_contents, e57_detail, parse_xml};
 use cc_civil::project::js_stringify;
 use serde_json::{Value, json};
 
@@ -141,8 +141,10 @@ fn the_e57_xml_contents_and_detail() {
     assert!(e57_contents("<x/>").is_none());
     assert!(e57_detail("<x/>").expect("no error").is_none());
     // an unknown field type is refused as unsupported
-    let err: E57Error = e57_detail(r#"<e57Root><data3D><vectorChild><points><prototype><q type="Complex"/></prototype></points></vectorChild></data3D></e57Root>"#)
-        .expect_err("unsupported");
+    let err: E57Error = e57_detail(
+        r#"<e57Root><data3D><vectorChild><points><prototype><q type="Complex"/></prototype></points></vectorChild></data3D></e57Root>"#,
+    )
+    .expect_err("unsupported");
     assert_eq!(err.code, "unsupported");
     assert_eq!(err.detail.as_deref(), Some("field type Complex"));
 }
@@ -348,12 +350,8 @@ fn the_e57_native_reader() {
     assert_eq!(ra.to_json()["reader"], json!("native"));
     assert_eq!(ra.to_json()["kept"].as_f64(), Some(2.0));
     // the B file: spherical coordinates + an integer intensity 0..100 (7 bits)
-    let streams_b = vec![
-        f64s(&[10.0, 10.0, 0.0]),
-        f64s(&[0.0, std::f64::consts::FRAC_PI_2, 0.0]),
-        f64s(&[0.0, 0.0, 0.0]),
-        pack_bits(&[0, 50, 100], 7),
-    ];
+    let streams_b =
+        vec![f64s(&[10.0, 10.0, 0.0]), f64s(&[0.0, std::f64::consts::FRAC_PI_2, 0.0]), f64s(&[0.0, 0.0, 0.0]), pack_bits(&[0, 50, 100], 7)];
     let file_b = build(XML_B_TMPL, &streams_b, None);
     let rb = decode_e57_native(&file_b, 100.0, None).expect("read B");
     assert_eq!((rb.count, rb.kept), (3.0, 3));

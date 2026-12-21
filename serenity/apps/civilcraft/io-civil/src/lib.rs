@@ -22,9 +22,9 @@
 pub mod basemap;
 pub mod block_points;
 pub mod cad_linework;
+pub mod civil_ops;
 pub mod cloud_e57;
 pub mod cloud_las;
-pub mod civil_ops;
 pub mod crs;
 pub mod crs_ops;
 pub mod crs_pick;

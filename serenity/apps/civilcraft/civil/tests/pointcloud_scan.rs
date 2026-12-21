@@ -3,7 +3,7 @@
 //! pc.nan / pc.read_short notes.
 
 use cc_civil::i18n::{self, F};
-use cc_civil::pointcloud::{pcd_info, ply_info, scan_pcd, scan_ply, Bounds, Keeper};
+use cc_civil::pointcloud::{Bounds, Keeper, pcd_info, ply_info, scan_pcd, scan_ply};
 use cc_civil::project::js_stringify;
 use serde_json::{Value, json};
 
@@ -33,7 +33,11 @@ fn the_ply_and_pcd_scan_loaders() {
     let read = scan_ply(&bytes, &info, &mut keep, &mut box_b, &mut notes);
     assert_eq!(read, 3.0);
     assert_eq!(notes.len(), 0);
-    same(&json!({ "min": box_b.min, "max": box_b.max, "n": box_b.n }), &json!({ "min": [1, 2, 3], "max": [7, 8, 9], "n": 3 }), "plyA bounds");
+    same(
+        &json!({ "min": box_b.min, "max": box_b.max, "n": box_b.n }),
+        &json!({ "min": [1, 2, 3], "max": [7, 8, 9], "n": 3 }),
+        "plyA bounds",
+    );
     assert_eq!(&keep.x[..keep.n], &[1.0, 4.0, 7.0]);
     assert_eq!(&keep.y[..keep.n], &[2.0, 5.0, 8.0]);
     assert_eq!(&keep.z[..keep.n], &[3.0, 6.0, 9.0]);
@@ -60,14 +64,11 @@ fn the_ply_and_pcd_scan_loaders() {
     let mut box_b = Bounds::new();
     let mut notes: Vec<Value> = Vec::new();
     assert_eq!(scan_ply(&bytes, &info, &mut keep, &mut box_b, &mut notes), 2.0);
-    same(
-        &Value::Array(notes.clone()),
-        &json!([i18n::t("pc.nan", &[("n", F::from(1.0)), ("count", F::from("1"))])]),
-        "plyC notes",
-    );
+    same(&Value::Array(notes.clone()), &json!([i18n::t("pc.nan", &[("n", F::from(1.0)), ("count", F::from("1"))])]), "plyC notes");
     assert_eq!(&keep.x[..keep.n], &[1.0, 6.0]);
     // ---- plyD: a short ascii vertex list → pc.nan and pc.read_short
-    let ply_d = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nend_header\n1 2 3\ngarbage line\n";
+    let ply_d =
+        "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nend_header\n1 2 3\ngarbage line\n";
     let bytes = enc(ply_d);
     let info = ply_info("d.ply", bytes.len() as f64, &bytes).expect("ply info");
     let mut keep = Keeper::new(10.0, 1.0, false, false, false);
@@ -83,7 +84,9 @@ fn the_ply_and_pcd_scan_loaders() {
         "plyD notes",
     );
     // ---- plyE: binary little endian, float xyz, uchar rgb, ushort intensity
-    let mut ply_e = enc("ply\nformat binary_little_endian 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nproperty ushort intensity\nend_header\n");
+    let mut ply_e = enc(
+        "ply\nformat binary_little_endian 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nproperty ushort intensity\nend_header\n",
+    );
     for (x, y, z, r, g, b, i) in [(1.5f32, 2.5f32, 3.5f32, 255u8, 0u8, 128u8, 40000u16), (4.0, 5.0, 6.0, 0, 255, 0, 0)] {
         ply_e.extend_from_slice(&x.to_le_bytes());
         ply_e.extend_from_slice(&y.to_le_bytes());
@@ -115,7 +118,8 @@ fn the_ply_and_pcd_scan_loaders() {
         "a cut-off binary PLY notes the short read",
     );
     // ---- plyF: binary big endian
-    let mut ply_f = enc("ply\nformat binary_big_endian 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\nend_header\n");
+    let mut ply_f =
+        enc("ply\nformat binary_big_endian 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\nend_header\n");
     for v in [1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0] {
         ply_f.extend_from_slice(&v.to_be_bytes());
     }
@@ -146,7 +150,11 @@ fn the_ply_and_pcd_scan_loaders() {
         &json!([i18n::t("pc.nan", &[("n", F::from(1.0)), ("count", F::from("1"))])]),
         "pcdA notes: the bad coordinate and the short row",
     );
-    same(&json!({ "min": box_b.min, "max": box_b.max, "n": box_b.n }), &json!({ "min": [1, 2, 3], "max": [7, 8, 9], "n": 3 }), "pcdA bounds");
+    same(
+        &json!({ "min": box_b.min, "max": box_b.max, "n": box_b.n }),
+        &json!({ "min": [1, 2, 3], "max": [7, 8, 9], "n": 3 }),
+        "pcdA bounds",
+    );
     assert_eq!(&keep.x[..keep.n], &[1.0, 4.0, 7.0]);
     assert_eq!(&keep.rgb.clone().unwrap()[..keep.n * 3], &[246, 0, 0, 246, 0, 0, 246, 0, 0], "123.0's float bits are 0x42F60000");
     assert_eq!(&keep.inten.clone().unwrap()[..keep.n], &[0.5, 1.0, 2.0]);

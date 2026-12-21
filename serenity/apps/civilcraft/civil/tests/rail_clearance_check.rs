@@ -4,7 +4,7 @@
 use cc_civil::i18n::{self, F};
 use cc_civil::project::js_stringify;
 use cc_civil::rail_clearance::{
-    check, clean_clearance, clearance_scene_items, envelope_edges, other_track_obstacles, sweep, CheckOpts, RailAlign, SweepOpts,
+    CheckOpts, RailAlign, SweepOpts, check, clean_clearance, clearance_scene_items, envelope_edges, other_track_obstacles, sweep,
 };
 use serde_json::{Map, Value, json};
 
@@ -82,7 +82,15 @@ fn the_clearance_sweep_check_and_plan_items() {
     let point_at = |sta: f64| (sta, 0.0, 0.0);
     let station_offset = |x: f64, y: f64| Some((x, y, false));
     let no_keys: Vec<f64> = Vec::new();
-    let al = RailAlign { ok: true, start: 0.0, end: 100.0, length: 100.0, point_at: &point_at, key_stations: &no_keys, station_offset: &station_offset };
+    let al = RailAlign {
+        ok: true,
+        start: 0.0,
+        end: 100.0,
+        length: 100.0,
+        point_at: &point_at,
+        key_stations: &no_keys,
+        station_offset: &station_offset,
+    };
     let flat_cant = |_: f64| (0.0, 0.0);
     let flat_curv = |_: f64| 0.0;
     // ---- sweep: the box straight, every 20 m
@@ -97,7 +105,15 @@ fn the_clearance_sweep_check_and_plan_items() {
     assert_eq!(s_auto[1]["sta"].as_f64(), Some(5.0));
     assert_eq!(s_auto[20]["sta"].as_f64(), Some(100.0));
     let keys = vec![33.0];
-    let al_keys = RailAlign { ok: true, start: 0.0, end: 100.0, length: 100.0, point_at: &point_at, key_stations: &keys, station_offset: &station_offset };
+    let al_keys = RailAlign {
+        ok: true,
+        start: 0.0,
+        end: 100.0,
+        length: 100.0,
+        point_at: &point_at,
+        key_stations: &keys,
+        station_offset: &station_offset,
+    };
     let s_keys = sweep(&al_keys, Some(&cl), &auto);
     assert_eq!(s_keys.as_array().map(|a| a.len()), Some(22), "the 21 + the key station 33");
     assert_eq!(s_keys[7]["sta"].as_f64(), Some(33.0));
@@ -169,11 +185,8 @@ fn the_clearance_sweep_check_and_plan_items() {
         { "id": "p3", "name": "Far", "kind": "pole", "pts": [{ "x": 20, "y": 5, "z": null }] },
         { "id": "l1", "name": "Wall", "kind": "wall", "pts": [{ "x": 10, "y": 1.0, "z": null }, { "x": 60, "y": 1.0, "z": null }] }
     ]);
-    let c1 = check(
-        &al,
-        &s1,
-        &CheckOpts { units: "m", obstacles: &obstacles, z_at: &z_zero, centres: 0.0, platform: None, id: "", name: "" },
-    );
+    let c1 =
+        check(&al, &s1, &CheckOpts { units: "m", obstacles: &obstacles, z_at: &z_zero, centres: 0.0, platform: None, id: "", name: "" });
     near_same(
         &c1,
         &json!({
@@ -195,11 +208,8 @@ fn the_clearance_sweep_check_and_plan_items() {
     );
     // ---- another track as an obstacle (reach), two tracks with centres 4: spacing needed, the hit depth in the reach
     let track_obs = json!([{ "id": "t2", "name": "Track 2", "kind": "track", "reach": 3.5, "pts": [{ "x": 60, "y": 4.5, "z": null }] }]);
-    let c2 = check(
-        &al,
-        &s2,
-        &CheckOpts { units: "m", obstacles: &track_obs, z_at: &z_none, centres: 4.0, platform: None, id: "", name: "" },
-    );
+    let c2 =
+        check(&al, &s2, &CheckOpts { units: "m", obstacles: &track_obs, z_at: &z_none, centres: 4.0, platform: None, id: "", name: "" });
     near_same(
         &c2,
         &json!({
@@ -258,14 +268,26 @@ fn the_clearance_sweep_check_and_plan_items() {
         "check 4: the L platform edge is 0.04 m inside the cant-swung envelope at station 50 (no spacing warning: the rows do not overlap)",
     );
     // ---- a refused alignment or no rows: the empty result
-    let bad = RailAlign { ok: false, start: 0.0, end: 100.0, length: 100.0, point_at: &point_at, key_stations: &no_keys, station_offset: &station_offset };
+    let bad = RailAlign {
+        ok: false,
+        start: 0.0,
+        end: 100.0,
+        length: 100.0,
+        point_at: &point_at,
+        key_stations: &no_keys,
+        station_offset: &station_offset,
+    };
     same(
         &check(&bad, &s1, &CheckOpts { units: "m", obstacles: &json!([]), z_at: &z_none, centres: 0.0, platform: None, id: "", name: "" }),
         &json!({ "warnings": [], "hits": [], "spacing": null, "platform": null }),
         "an alignment that did not build",
     );
     same(
-        &check(&al, &json!([]), &CheckOpts { units: "m", obstacles: &json!([]), z_at: &z_none, centres: 0.0, platform: None, id: "", name: "" }),
+        &check(
+            &al,
+            &json!([]),
+            &CheckOpts { units: "m", obstacles: &json!([]), z_at: &z_none, centres: 0.0, platform: None, id: "", name: "" },
+        ),
         &json!({ "warnings": [], "hits": [], "spacing": null, "platform": null }),
         "no sweep rows",
     );

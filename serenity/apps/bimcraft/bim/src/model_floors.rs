@@ -136,7 +136,16 @@ pub fn pts_of(s: Option<&str>) -> Vec<[f64; 2]> {
 
 /// `ptsText(p)`: [[x, y]] → "x,y;…" (`round(v, 3)`).
 pub fn pts_text(p: &[[f64; 2]]) -> String {
-    p.iter().map(|q| format!("{},{}", crate::js::num_str(crate::draw::writer::round_d(q[0], 3)), crate::js::num_str(crate::draw::writer::round_d(q[1], 3)))).collect::<Vec<_>>().join(";")
+    p.iter()
+        .map(|q| {
+            format!(
+                "{},{}",
+                crate::js::num_str(crate::draw::writer::round_d(q[0], 3)),
+                crate::js::num_str(crate::draw::writer::round_d(q[1], 3))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 /// `useOf(u)`: floor | landing | roof (anything else is floor).
@@ -168,7 +177,8 @@ pub fn read_drawn_floors(w: &mut W<'_>, storey: Option<Id>) -> R<Vec<DrawnFloor>
             }
         }
         let guid = w.line(id)?.map(|l| l.a("GlobalId").text_or_empty()).unwrap_or_default();
-        let points: Vec<[f64; 2]> = pts_of(ps.get("Points").map(|p| p.string()).as_deref()).into_iter().map(|q| [q[0] * unit, q[1] * unit]).collect();
+        let points: Vec<[f64; 2]> =
+            pts_of(ps.get("Points").map(|p| p.string()).as_deref()).into_iter().map(|q| [q[0] * unit, q[1] * unit]).collect();
         let mut openings = Vec::new();
         if let Some(voids) = hi.voids.get(&id_key(id)) {
             for &oid in voids {

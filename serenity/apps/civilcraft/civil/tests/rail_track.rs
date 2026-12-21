@@ -93,7 +93,11 @@ fn the_track_shape_quantities_and_scene_items() {
     assert_eq!(s3["tracks"].as_array().map(|a| a.len()), Some(3));
     assert_eq!(s3["tracks"][0]["c"].as_f64(), Some(-5.0));
     assert_eq!(s3["tracks"][0]["below"].as_f64(), Some(0.18030000000000002));
-    same(&s3["tracks"][0]["rails"], &json!([{ "o": -5.75205, "z": 0.06 }, { "o": -4.24795, "z": 0 }]), "s3 rails of track 0 (left rail higher)");
+    same(
+        &s3["tracks"][0]["rails"],
+        &json!([{ "o": -5.75205, "z": 0.06 }, { "o": -4.24795, "z": 0 }]),
+        "s3 rails of track 0 (left rail higher)",
+    );
     assert_eq!(s3["top"]["L"].as_array().map(|a| a.len()), Some(7), "CL, SLP, SLP2, SLP3, BSH, BTOE, CESS");
     assert_eq!(s3["top"]["L"][3]["code"], json!("SLP3"));
     assert_eq!(s3["areas"]["ballast"].as_f64(), Some(8.782803570368243));
@@ -104,7 +108,11 @@ fn the_track_shape_quantities_and_scene_items() {
     let s4 = track_shape(&df, 0.0, 152.0, "ft");
     assert_eq!(s4["tracks"][0]["below"].as_f64(), Some(0.5849725833333335));
     assert_eq!(s4["tracks"][0]["slope"].as_f64(), Some(0.10105711056445714));
-    same(&s4["tracks"][0]["rails"], &json!([{ "o": -2.4673507083333335, "z": 0 }, { "o": 2.4673507083333335, "z": 0.49868666666666667 }]), "s4 rails");
+    same(
+        &s4["tracks"][0]["rails"],
+        &json!([{ "o": -2.4673507083333335, "z": 0 }, { "o": 2.4673507083333335, "z": 0.49868666666666667 }]),
+        "s4 rails",
+    );
     assert_eq!(s4["areas"]["ballast"].as_f64(), Some(23.707866330008635));
     assert_eq!(s4["areas"]["sub"].as_f64(), Some(10.102077715314138));
     // ---- trackQuantities
@@ -133,8 +141,17 @@ fn the_track_shape_quantities_and_scene_items() {
         &json!({ "length": 50, "tracks": [{ "c": -2, "length": 111.80339887498948, "sleepers": 187, "rail": 223.60679774997897 }, { "c": 2, "length": 111.80339887498948, "sleepers": 187, "rail": 223.60679774997897 }], "sleepers": 374, "railLength": 447.21359549995793, "sleeperVolume": 59.89984, "ballastGross": 231.78588294927926, "ballast": 180.05420294927927, "sub": 104.96141361256548 }),
         "q3: the sections' track centres moved, so the length exceeds the stations' span",
     );
-    let empty = json!({ "length": 0, "tracks": [], "sleepers": 0, "railLength": 0, "sleeperVolume": 0, "ballastGross": 0, "ballast": 0, "sub": 0 });
-    same(&track_quantities(Some(&json!([{ "sta": 0, "track": { "shape": s1, "p": { "x": 0, "y": 0 }, "r": { "x": 1, "y": 0 } } }])), Some(&d), "m"), &empty, "q4: one section only");
+    let empty =
+        json!({ "length": 0, "tracks": [], "sleepers": 0, "railLength": 0, "sleeperVolume": 0, "ballastGross": 0, "ballast": 0, "sub": 0 });
+    same(
+        &track_quantities(
+            Some(&json!([{ "sta": 0, "track": { "shape": s1, "p": { "x": 0, "y": 0 }, "r": { "x": 1, "y": 0 } } }])),
+            Some(&d),
+            "m",
+        ),
+        &empty,
+        "q4: one section only",
+    );
     same(&track_quantities(None, Some(&d), "m"), &empty, "q5: no sections");
     // ---- railSceneItems
     let sc1 = rail_scene_items(Some(&json!([{ "sections": secs(&s1, &s1, 100.0) }, { "sections": secs(&s2, &s2, 100.0) }])));

@@ -72,11 +72,8 @@ impl Keeper {
         let mut k = 0usize;
         let mut j = 0usize;
         while j < self.n {
-            let (xj, yj, zj) = (
-                self.x.get(j).copied().unwrap_or(0.0),
-                self.y.get(j).copied().unwrap_or(0.0),
-                self.z.get(j).copied().unwrap_or(0.0),
-            );
+            let (xj, yj, zj) =
+                (self.x.get(j).copied().unwrap_or(0.0), self.y.get(j).copied().unwrap_or(0.0), self.z.get(j).copied().unwrap_or(0.0));
             if let Some(d) = self.x.get_mut(k) {
                 *d = xj;
             }
@@ -450,7 +447,8 @@ pub fn finish(
     if read < count && (kind == "las" || kind == "laz") {
         let read_s = us_num(read);
         let count_s = us_num(count);
-        notes_out.push(Value::String(i18n::t("pc.read_short", &[("read", F::from(read_s.as_str())), ("count", F::from(count_s.as_str()))])));
+        notes_out
+            .push(Value::String(i18n::t("pc.read_short", &[("read", F::from(read_s.as_str())), ("count", F::from(count_s.as_str()))])));
     }
     let inten_out = keep.inten.as_ref().map(|f| intensities(f, n));
     let cls_out = keep.cls.as_ref().map(|c| {
@@ -458,12 +456,7 @@ pub fn finish(
         c[..len].to_vec()
     });
     let unit = info.get("unit").and_then(Value::as_str).map(|s| s.to_string());
-    let z_unit = info
-        .get("zUnit")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
-        .or_else(|| unit.clone());
+    let z_unit = info.get("zUnit").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| s.to_string()).or_else(|| unit.clone());
     CloudRead {
         name: name.to_string(),
         kind,

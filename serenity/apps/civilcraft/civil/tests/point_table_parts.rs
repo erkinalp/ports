@@ -1,7 +1,7 @@
 //! point-table.js's Worker blocks: `BlockWriter`, `pointBlocks`, `transferList`'s buffers and `PointTable.fromParts`
 //! (the rows a page Worker sends to the open table).
 
-use cc_civil::point_table::{point_blocks, BlockWriter, Parts, PointTable};
+use cc_civil::point_table::{BlockWriter, Parts, PointTable, point_blocks};
 use cc_civil::project::js_stringify;
 use serde_json::{Value, json};
 

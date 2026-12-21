@@ -2,14 +2,14 @@
 //! distances and a bearing with a distance, the station-offset helpers, the interval and between points, the number
 //! runs and adding the points in one undo step.
 
-use cc_civil::alignment::{build_alignment, Pi};
+use cc_civil::alignment::{Pi, build_alignment};
 use cc_civil::i18n;
 use cc_civil::point_create::{
-    add_points, at_interval, bearing_bearing, bearing_distance, between, distance_distance, number_for, polar,
-    slope_z, station_offset_point, turned, MAX_ROWS, PARALLEL, TANGENT,
+    MAX_ROWS, PARALLEL, TANGENT, add_points, at_interval, bearing_bearing, bearing_distance, between, distance_distance, number_for, polar,
+    slope_z, station_offset_point, turned,
 };
 use cc_civil::points::Pt;
-use cc_civil::project::{js_stringify, Project};
+use cc_civil::project::{Project, js_stringify};
 use serde_json::{Value, json};
 
 fn same(got: &Value, want: &Value, m: &str) {
@@ -37,7 +37,12 @@ fn the_point_create_geometry_and_numbers() {
     assert_eq!(bearing_bearing(Some(&json!({ "x": 0, "y": 0 })), 0.0, Some(&json!({ "x": 10, "y": 10 })), 0.0)["why"], json!("parallel"));
     assert_eq!(bearing_bearing(Some(&json!({ "x": 0, "y": 0 })), 0.0, None, std::f64::consts::FRAC_PI_2)["why"], json!("input"));
     assert_eq!(
-        bearing_bearing(Some(&json!({ "x": 0, "y": 0 })), std::f64::consts::FRAC_PI_4, Some(&json!({ "x": 10, "y": 10 })), std::f64::consts::FRAC_PI_4)["why"],
+        bearing_bearing(
+            Some(&json!({ "x": 0, "y": 0 })),
+            std::f64::consts::FRAC_PI_4,
+            Some(&json!({ "x": 10, "y": 10 })),
+            std::f64::consts::FRAC_PI_4
+        )["why"],
         json!("parallel")
     );
     // distance-distance
@@ -100,7 +105,10 @@ fn the_point_create_geometry_and_numbers() {
         &json!({ "ok": true, "rows": [{ "x": 4, "y": 0, "z": 14, "t": 0.4 }, { "x": 8, "y": 0, "z": 18, "t": 0.8 }] }),
         "spacing 4",
     );
-    assert_eq!(between(Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "count": 2 })))["why"], json!("same"));
+    assert_eq!(
+        between(Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "count": 2 })))["why"],
+        json!("same")
+    );
     same(
         &between(Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "x": 10, "y": 0 })), Some(&json!({ "count": 1 }))),
         &json!({ "ok": true, "rows": [{ "x": 5, "y": 0, "z": null, "t": 0.5 }] }),
@@ -108,7 +116,10 @@ fn the_point_create_geometry_and_numbers() {
     );
     assert_eq!(between(Some(&a), Some(&b), Some(&json!({ "spacing": 0 })))["why"], json!("step"));
     assert_eq!(between(Some(&a), Some(&b), Some(&json!({ "spacing": 20 })))["why"], json!("short"));
-    assert_eq!(between(Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "x": 1, "y": 0 })), Some(&json!({ "spacing": 1 })))["why"], json!("short"));
+    assert_eq!(
+        between(Some(&json!({ "x": 0, "y": 0 })), Some(&json!({ "x": 1, "y": 0 })), Some(&json!({ "spacing": 1 })))["why"],
+        json!("short")
+    );
     assert_eq!(between(Some(&a), Some(&b), Some(&json!({ "count": 0 })))["why"], json!("count"));
     assert_eq!(between(Some(&a), Some(&b), Some(&json!({ "count": 5000 })))["why"], json!("many"));
     // numberFor
@@ -120,7 +131,8 @@ fn the_point_create_geometry_and_numbers() {
     let only_a = vec![json!({ "n": "A" })];
     assert_eq!(names(number_for(&only_a, None, 3)), vec!["1", "2", "3"], "a table with no whole numbers");
     // ---- the alignment helpers
-    let al = build_alignment(&[Pi { x: 0.0, y: 0.0, r: 0.0, ..Default::default() }, Pi { x: 100.0, y: 0.0, r: 0.0, ..Default::default() }], 0.0);
+    let al =
+        build_alignment(&[Pi { x: 0.0, y: 0.0, r: 0.0, ..Default::default() }, Pi { x: 100.0, y: 0.0, r: 0.0, ..Default::default() }], 0.0);
     assert!(al.errors.is_empty());
     let so = station_offset_point(Some(&al), 10.0, 5.0);
     assert_eq!(so["ok"], json!(true));

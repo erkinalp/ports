@@ -362,7 +362,13 @@ pub fn pcd_info(name: &str, size: f64, head: &[u8]) -> Result<Value, String> {
     let view: Vec<Value> = (0..n)
         .map(|k| {
             let ty = type_v.get(k).map(|s| s.as_str()).unwrap_or("F");
-            let kind = if ty == "F" { "Float" } else if ty == "U" { "Uint" } else { "Int" };
+            let kind = if ty == "F" {
+                "Float"
+            } else if ty == "U" {
+                "Uint"
+            } else {
+                "Int"
+            };
             let bits = size_v.get(k).copied().unwrap_or(0.0) * 8.0;
             Value::String(format!("{kind}{}", crate::js::num_to_string(bits)))
         })

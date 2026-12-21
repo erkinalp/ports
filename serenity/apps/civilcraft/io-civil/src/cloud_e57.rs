@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use cc_civil::e57::{decode_e57_native, E57_MAX_POINTS, E57Error};
+use cc_civil::e57::{E57_MAX_POINTS, E57Error, decode_e57_native};
 use cc_civil::i18n::{self, F};
 use cc_civil::js::{jnum, max};
 use cc_civil::pointcloud::{Bounds, CloudRead, Keeper, finish, us_num};
@@ -37,10 +37,28 @@ fn fail_message(name: &str, e: &E57Error) -> String {
         "too_many" => "pc.e57.too_many",
         "empty" => "pc.empty",
         "load" => "pc.e57.load",
-        "unsupported" => return i18n::t("pc.e57.load", &[("name", F::from(name)), ("detail", F::from("web-e57 is not mapped")), ("count", F::from(count.as_str())), ("max", F::from(cap.as_str()))]),
+        "unsupported" => {
+            return i18n::t(
+                "pc.e57.load",
+                &[
+                    ("name", F::from(name)),
+                    ("detail", F::from("web-e57 is not mapped")),
+                    ("count", F::from(count.as_str())),
+                    ("max", F::from(cap.as_str())),
+                ],
+            );
+        }
         _ => "pc.e57.bad",
     };
-    i18n::t(key, &[("name", F::from(name)), ("detail", F::from(detail.as_str())), ("count", F::from(count.as_str())), ("max", F::from(cap.as_str()))])
+    i18n::t(
+        key,
+        &[
+            ("name", F::from(name)),
+            ("detail", F::from(detail.as_str())),
+            ("count", F::from(count.as_str())),
+            ("max", F::from(cap.as_str())),
+        ],
+    )
 }
 
 /// `loadE57(file, info, { budget })`: the native read, then the keeper filled from its kept points (rate 1), the
@@ -96,10 +114,13 @@ pub fn load_e57(file: &InFile, info: &Value, budget: f64) -> R<CloudRead> {
                     .or_else(|| m.crs.get("name").and_then(Value::as_str).map(|s| s.to_string()))
                     .unwrap_or_default();
                 info_obj.insert("crs".into(), m.crs);
-                info_obj.insert("code".into(), match m.matched {
-                    Some(e) => jnum(e.code),
-                    None => Value::Null,
-                });
+                info_obj.insert(
+                    "code".into(),
+                    match m.matched {
+                        Some(e) => jnum(e.code),
+                        None => Value::Null,
+                    },
+                );
                 info_obj.insert("crsNote".into(), Value::String(nm));
             }
             Err(_) => notes.push(Value::String(i18n::t("pc.e57.crs", &[]))),

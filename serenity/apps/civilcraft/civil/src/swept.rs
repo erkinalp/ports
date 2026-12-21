@@ -675,7 +675,8 @@ pub fn swept_envelope(polys: &Value, opts: &Value) -> Value {
     if ps.is_empty() {
         return empty();
     }
-    let (mut min_x, mut min_y, mut max_x, mut max_y, mut narrow) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::INFINITY);
+    let (mut min_x, mut min_y, mut max_x, mut max_y, mut narrow) =
+        (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::INFINITY);
     for p in &ps {
         let (mut a, mut b, mut c, mut d) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
         for q in p {
@@ -888,9 +889,7 @@ pub fn swept_envelope(polys: &Value, opts: &Value) -> Value {
 /// The boundary loops of the filled cells (cell (i, j) spans [i, i+1] × [j, j+1]); each loop keeps the filled side on
 /// its left, a pinch taking the left turn so loops never cross (`traceLoops` in swept.js).
 fn trace_loops(g: &[u8], w: i64, hh: i64) -> Vec<Vec<(i64, i64)>> {
-    let at = |i: i64, j: i64| -> u8 {
-        if i >= 0 && j >= 0 && i < w && j < hh { g[(j * w + i) as usize] } else { 0 }
-    };
+    let at = |i: i64, j: i64| -> u8 { if i >= 0 && j >= 0 && i < w && j < hh { g[(j * w + i) as usize] } else { 0 } };
     let mut order: Vec<i64> = Vec::new();
     let mut out: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
     let mut add = |order: &mut Vec<i64>, out: &mut HashMap<i64, Vec<(i64, i64)>>, a: (i64, i64), b: (i64, i64)| {

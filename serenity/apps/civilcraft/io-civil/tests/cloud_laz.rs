@@ -8,11 +8,7 @@ use laz::{LazItemRecordBuilder, LazItemType, LazVlrBuilder};
 use serde_json::json;
 
 fn items() -> Vec<laz::LazItem> {
-    LazItemRecordBuilder::new()
-        .add_item(LazItemType::Point10)
-        .add_item(LazItemType::GpsTime)
-        .add_item(LazItemType::RGB12)
-        .build()
+    LazItemRecordBuilder::new().add_item(LazItemType::Point10).add_item(LazItemType::GpsTime).add_item(LazItemType::RGB12).build()
 }
 
 /// A LAZ 1.2 file, point format 3 (34-byte records), compressed by laz-rs: the LAS header, one `laszip encoded` VLR

@@ -46,12 +46,7 @@ pub fn sniff_cloud(name: &str, head: Option<&[u8]>) -> Option<&'static str> {
 }
 
 fn native_name(format: &str) -> String {
-    crate::cloud_types::cloud_native()
-        .get(format)
-        .and_then(|x| x.get("name"))
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
+    crate::cloud_types::cloud_native().get(format).and_then(|x| x.get("name")).and_then(Value::as_str).unwrap_or("").to_string()
 }
 
 /// `nativeError(name, format)`: the refusal of a scanner maker's own format — `{ message, code: 'native', format,
@@ -375,9 +370,7 @@ pub fn nearest_on_screen(
 pub fn cloud_summary(cloud: &Cloud) -> Value {
     let mut classes: Vec<Value> = Vec::new();
     for (c, n) in &cloud.class_counts {
-        let name = class_name(*c)
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| i18n::t("pc.class.other", &[("c", F::from(f64::from(*c)))]));
+        let name = class_name(*c).filter(|s| !s.is_empty()).unwrap_or_else(|| i18n::t("pc.class.other", &[("c", F::from(f64::from(*c)))]));
         classes.push(json!({ "c": jnum(f64::from(*c)), "name": name, "n": jnum(*n) }));
     }
     let size: Vec<Value> = [0, 1, 2].iter().map(|&a| jnum(cloud.max[a] - cloud.min[a])).collect();
@@ -402,7 +395,6 @@ pub fn numbers(line: &str) -> Option<Vec<f64>> {
     }
     Some(out)
 }
-
 
 /// `plain(file, kind)`: what a header-less format leaves unknown until the points are read.
 pub fn plain_info(name: &str, kind: &str, size: f64) -> Value {

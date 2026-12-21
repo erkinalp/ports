@@ -102,11 +102,7 @@ fn area_of(t: f64, d0: f64, sx: f64, g: Option<&Value>) -> f64 {
         let b = max(depth_at(d0, w, sw, sx, x2), 0.0);
         ((a + b) / 2.0) * (x2 - x1)
     };
-    if w != 0.0 {
-        tri(0.0, min(t, w)) + if t > w { tri(w, t) } else { 0.0 }
-    } else {
-        (d0 * t) / 2.0
-    }
+    if w != 0.0 { tri(0.0, min(t, w)) + if t > w { tri(w, t) } else { 0.0 } } else { (d0 * t) / 2.0 }
 }
 
 /// `gutter(Q, Sx, SL, n, g, units)`: the spread, kerb depth, flow area, velocity, frontal-flow ratio and Sw at flow Q
@@ -148,11 +144,8 @@ pub fn gutter(q: f64, sx: f64, sl: f64, n: f64, g: Option<&Value>, units_in: &st
     let t = (lo + hi) / 2.0;
     let d = kerb_depth(t, sx, Some(&gg));
     let area = area_of(t, d, sx, Some(&gg));
-    let eo = if gnum(Some(&gg), "W") != 0.0 {
-        strip_flow(d, 0.0, min(t, gnum(Some(&gg), "W")), sx, sl, n, Some(&gg), units) / q
-    } else {
-        0.0
-    };
+    let eo =
+        if gnum(Some(&gg), "W") != 0.0 { strip_flow(d, 0.0, min(t, gnum(Some(&gg), "W")), sx, sl, n, Some(&gg), units) / q } else { 0.0 };
     json!({
         "T": jnum(t), "d": jnum(d), "A": jnum(area), "V": jnum(if area > 0.0 { q / area } else { 0.0 }),
         "Eo": jnum(eo), "Sw": jnum(sw_out), "Q": jnum(q)
@@ -229,13 +222,14 @@ pub fn inlet_on_grade(kind: &str, sizes: Option<&Value>, g: Option<&Value>, q: f
         (e, eo, rf, rs, q * e)
     };
     let curb = |q: f64, gtq_eo: f64, len: f64, depressed: bool| -> (f64, f64, f64) {
-        let se = sx + if gnum(Some(&gg), "W") != 0.0 && depressed {
-            let wv = gnum(Some(&gg), "W");
-            let av = gnum(Some(&gg), "a");
-            (av / wv) * gtq_eo
-        } else {
-            0.0
-        };
+        let se = sx
+            + if gnum(Some(&gg), "W") != 0.0 && depressed {
+                let wv = gnum(Some(&gg), "W");
+                let av = gnum(Some(&gg), "a");
+                (av / wv) * gtq_eo
+            } else {
+                0.0
+            };
         let lt = curb_lt(q, sl, n, se, u);
         let e = if len >= lt { 1.0 } else { 1.0 - pow(1.0 - len / lt, 1.8) };
         (e, lt, q * e)

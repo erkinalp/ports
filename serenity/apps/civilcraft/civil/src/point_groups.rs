@@ -4,7 +4,7 @@
 //! (`addGroup`, `updateGroup`, `deleteGroup`, `bulkEdit`, the reports, `visibleTable`) follow.
 
 use crate::i18n;
-use crate::js::{is_integer, jnum, strip_controls, string_or_empty, to_fixed, to_js_string, truthy};
+use crate::js::{is_integer, jnum, string_or_empty, strip_controls, to_fixed, to_js_string, truthy};
 use serde_json::{Map, Value, json};
 
 /// The most point groups a project keeps.
@@ -67,11 +67,7 @@ pub fn ranges_text(r: &[(f64, f64)]) -> String {
     r.iter()
         .map(|(a, b)| {
             let sa = crate::js::num_to_string(*a);
-            if a == b {
-                sa
-            } else {
-                format!("{sa}-{}", crate::js::num_to_string(*b))
-            }
+            if a == b { sa } else { format!("{sa}-{}", crate::js::num_to_string(*b)) }
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -225,9 +221,7 @@ fn whole_number(s: &str) -> bool {
 pub fn matcher(g: &Value) -> impl Fn(&Value) -> bool {
     let empty = Map::new();
     let r = g.get("rules").and_then(Value::as_object).unwrap_or(&empty);
-    let strings = |k: &str| -> Vec<String> {
-        crate::js::arr(g.get(k)).iter().filter_map(|v| v.as_str().map(str::to_string)).collect()
-    };
+    let strings = |k: &str| -> Vec<String> { crate::js::arr(g.get(k)).iter().filter_map(|v| v.as_str().map(str::to_string)).collect() };
     let inc = strings("include");
     let exc = strings("exclude");
     let set = has_rules(g);
@@ -307,8 +301,14 @@ pub fn matcher(g: &Value) -> impl Fn(&Value) -> bool {
 
 /// `byNumber(a, b)` (points.js): numeric when both point numbers are numbers, else the numeric locale order.
 pub fn by_number(a: &Value, b: &Value) -> f64 {
-    let na = match a.get("n") { Some(v) => crate::js::str_to_number(&to_js_string(v)), None => f64::NAN };
-    let nb = match b.get("n") { Some(v) => crate::js::str_to_number(&to_js_string(v)), None => f64::NAN };
+    let na = match a.get("n") {
+        Some(v) => crate::js::str_to_number(&to_js_string(v)),
+        None => f64::NAN,
+    };
+    let nb = match b.get("n") {
+        Some(v) => crate::js::str_to_number(&to_js_string(v)),
+        None => f64::NAN,
+    };
     if na.is_finite() && nb.is_finite() {
         return na - nb;
     }
@@ -585,7 +585,8 @@ fn formula_guard(s: &str) -> String {
 /// lines joined with CRLF and a trailing CRLF.
 pub fn report_csv(points: &[Value], dec: Option<usize>) -> String {
     let dec = dec.unwrap_or(3);
-    let header: Vec<String> = ["pg.c.n", "pg.c.y", "pg.c.x", "pg.c.z", "pg.c.d", "pg.c.source"].iter().map(|k| csv_cell(&i18n::t(k, &[]))).collect();
+    let header: Vec<String> =
+        ["pg.c.n", "pg.c.y", "pg.c.x", "pg.c.z", "pg.c.d", "pg.c.source"].iter().map(|k| csv_cell(&i18n::t(k, &[]))).collect();
     let mut lines = vec![header.join(",")];
     for r in report_rows(points) {
         let n = r.get("n").and_then(Value::as_str).unwrap_or("").to_string();
@@ -623,8 +624,11 @@ pub fn pnezd_csv(points: &[Value], dec: Option<usize>) -> String {
 /// table without the points those groups match.
 pub fn visible_table(project: &Project) -> crate::point_table::PointTable {
     use crate::js::J;
-    let hidden: Vec<Value> =
-        crate::js::arr(project.state.get("pointGroups")).iter().filter(|g| matches!(g.get("show"), Some(Value::Bool(false)))).cloned().collect();
+    let hidden: Vec<Value> = crate::js::arr(project.state.get("pointGroups"))
+        .iter()
+        .filter(|g| matches!(g.get("show"), Some(Value::Bool(false))))
+        .cloned()
+        .collect();
     if hidden.is_empty() {
         return crate::point_table::PointTable::from_points(project.points.clone());
     }

@@ -84,7 +84,9 @@ fn js_number(v: Option<&J>) -> f64 {
 }
 /// JS `Math.round(x)`: halves round toward +∞.
 fn js_round(x: f64) -> f64 {
-    if !x.is_finite() { return x; }
+    if !x.is_finite() {
+        return x;
+    }
     (x + 0.5).floor()
 }
 
@@ -150,12 +152,8 @@ pub fn clean_look(o: Option<&J>) -> Option<J> {
     let Some(J::Object(obj)) = o else { return None };
     let style = obj.get("style").and_then(J::as_str).filter(|s| LINK_STYLES.contains(s)).unwrap_or("asis");
     let show = !matches!(obj.get("show"), Some(J::Bool(false)));
-    let color = obj
-        .get("color")
-        .and_then(J::as_str)
-        .filter(|s| hex_ok(s))
-        .map(|s| s.to_lowercase())
-        .unwrap_or_else(|| ASIS_COLOR.to_string());
+    let color =
+        obj.get("color").and_then(J::as_str).filter(|s| hex_ok(s)).map(|s| s.to_lowercase()).unwrap_or_else(|| ASIS_COLOR.to_string());
     let pen = mm(js_number(obj.get("pen"))).unwrap_or(ASIS_PEN);
     let see_through = js_round(clamp_num(js_number(obj.get("seeThrough")), 0.0, 100.0).unwrap_or(0.0));
     let weights = if obj.get("weights").and_then(J::as_str) == Some("table") { "table" } else { "model" };
@@ -184,7 +182,10 @@ pub fn look_for(link: Option<&J>, per_view: Option<&J>) -> J {
 
 /// `isAsIs(l)`: shown as the model itself draws it.
 pub fn is_as_is(l: &J) -> bool {
-    truthy(l.get("show")) && l.get("style").and_then(J::as_str) == Some("asis") && l.get("weights").and_then(J::as_str) == Some("model") && !truthy(l.get("seeThrough"))
+    truthy(l.get("show"))
+        && l.get("style").and_then(J::as_str) == Some("asis")
+        && l.get("weights").and_then(J::as_str) == Some("model")
+        && !truthy(l.get("seeThrough"))
 }
 
 /// `kindOfClass(cls)`: the draw kind of an IFC class name.
@@ -286,11 +287,7 @@ pub fn pen_of(look: &J, kind: &str, cut: bool, paper: &str, ink_hex: &str) -> J 
             }
         }
     }
-    jobj(vec![
-        ("color", color.map_or(J::Null, |c| jstr(&c))),
-        ("mm", w.map_or(J::Null, jnum)),
-        ("alpha", jnum(alpha)),
-    ])
+    jobj(vec![("color", color.map_or(J::Null, |c| jstr(&c))), ("mm", w.map_or(J::Null, jnum)), ("alpha", jnum(alpha))])
 }
 
 /// An IFC line's attribute value as `val(v)` (`None` when it is null / undefined).
@@ -419,7 +416,8 @@ pub fn read_link_looks(w: &mut W<'_>) -> R<J> {
 }
 
 fn link_looks_text(links: &Map<String, J>) -> String {
-    serde_json::to_string(&jobj(vec![("format", jstr("cadcraft-linklooks")), ("version", jnum(1.0)), ("links", J::Object(links.clone()))])).unwrap_or_default()
+    serde_json::to_string(&jobj(vec![("format", jstr("cadcraft-linklooks")), ("version", jnum(1.0)), ("links", J::Object(links.clone()))]))
+        .unwrap_or_default()
 }
 
 /// `setLinkLookIn(w, key, id, look)`: one link's look in one view; a falsy look takes the view's entry away.
@@ -579,9 +577,8 @@ pub fn add_link(w: &mut W<'_>, spec: &J) -> Result<J, String> {
     };
     let g = w.guid();
     let oh = w.owner_history();
-    let _rel = w
-        .make("IFCRELASSOCIATESDOCUMENT", vec![g, oh, JV::Null, JV::Null, JV::L(vec![JV::H(pj)]), JV::H(ref_id)])
-        .map_err(|e| e.0)?;
+    let _rel =
+        w.make("IFCRELASSOCIATESDOCUMENT", vec![g, oh, JV::Null, JV::Null, JV::L(vec![JV::H(pj)]), JV::H(ref_id)]).map_err(|e| e.0)?;
     let mode_j = spec.get("mode").cloned().unwrap_or_else(|| jstr("file"));
     let look = clean_look(spec.get("look"));
     let text = meta_text(&mode_j, &m_new, look.as_ref());
@@ -643,7 +640,9 @@ mod tests {
     }
     fn near(a: &J, b: &J) -> bool {
         match (a, b) {
-            (J::Number(x), J::Number(y)) => (x.as_f64().unwrap_or(f64::NAN) - y.as_f64().unwrap_or(f64::NAN)).abs() <= 1e-6 * y.as_f64().unwrap_or(0.0).abs().max(1.0),
+            (J::Number(x), J::Number(y)) => {
+                (x.as_f64().unwrap_or(f64::NAN) - y.as_f64().unwrap_or(f64::NAN)).abs() <= 1e-6 * y.as_f64().unwrap_or(0.0).abs().max(1.0)
+            }
             (J::Array(x), J::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| near(p, q)),
             (J::Object(x), J::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).map(|w| near(v, w)).unwrap_or(false)),
             _ => a == b,
@@ -717,8 +716,10 @@ mod tests {
             pale_mix("#2563eb", "bad", 0.7),
         ];
         assert_eq!(json!(pm), o["paleMix"]);
-        let look_a = json!({"show": true, "style": "pale", "color": "#2563eb", "pen": 0.13, "seeThrough": 0, "weights": "model", "table": {}});
-        let look_b = json!({"show": true, "style": "color", "color": "#ff0000", "pen": 0.4, "seeThrough": 0, "weights": "model", "table": {}});
+        let look_a =
+            json!({"show": true, "style": "pale", "color": "#2563eb", "pen": 0.13, "seeThrough": 0, "weights": "model", "table": {}});
+        let look_b =
+            json!({"show": true, "style": "color", "color": "#ff0000", "pen": 0.4, "seeThrough": 0, "weights": "model", "table": {}});
         let look_c = json!({"show": true, "style": "pen", "color": "#336699", "pen": 0.3, "seeThrough": 0, "weights": "table", "table": {"wall": {"cut": 0.5, "view": 0.25}}});
         let look_d = json!({"show": true, "style": "asis", "color": "#2563eb", "pen": 0.13, "seeThrough": 0, "weights": "table", "table": {"door": {"cut": 0.2, "view": 0.1}}});
         let po = vec![
@@ -774,7 +775,9 @@ mod tests {
             w.begin();
             assert_eq!(change_link(&mut w, "link-9", &json!({})).unwrap_err(), "model.err.link.none");
             assert_eq!(remove_link(&mut w, "link-9").unwrap_err(), "model.err.link.none");
-            let r = add_link(&mut w, &json!({"name": "arch.ifc", "location": "links/arch.ifc", "look": {"style": "pale", "color": "#AABBCC"}})).unwrap();
+            let r =
+                add_link(&mut w, &json!({"name": "arch.ifc", "location": "links/arch.ifc", "look": {"style": "pale", "color": "#AABBCC"}}))
+                    .unwrap();
             assert_eq!(r["link"], json!("link-1"));
             let r2 = add_link(&mut w, &json!({"name": "mep.ifc", "look": {"style": "evil"}})).unwrap();
             assert_eq!(r2["link"], json!("link-2"));

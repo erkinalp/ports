@@ -2,7 +2,7 @@
 //! `cleanParking`). `computeLot` / `buildLot` / `removeLot` need the landscape writers (grading, hardscape, planting,
 //! street access) and the project's id counter, and follow with them.
 
-use crate::js::{is_integer, jnum, strip_controls, string_or_empty};
+use crate::js::{is_integer, jnum, string_or_empty, strip_controls};
 use serde_json::{Map, Value, json};
 
 /// The most lots a project keeps.
@@ -20,11 +20,7 @@ fn xy(q: Option<&Value>) -> Option<Value> {
     let q = q?;
     let x = q.get("x").and_then(Value::as_f64)?;
     let y = q.get("y").and_then(Value::as_f64)?;
-    if x.is_finite() && y.is_finite() && x.abs() < 1e9 && y.abs() < 1e9 {
-        Some(json!({ "x": jnum(x), "y": jnum(y) }))
-    } else {
-        None
-    }
+    if x.is_finite() && y.is_finite() && x.abs() < 1e9 && y.abs() < 1e9 { Some(json!({ "x": jnum(x), "y": jnum(y) })) } else { None }
 }
 
 fn is_l_id(s: &str) -> bool {

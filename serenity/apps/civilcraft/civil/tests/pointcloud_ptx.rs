@@ -12,7 +12,19 @@ fn same(got: &Value, want: &Value, m: &str) {
 }
 
 fn frame(c: u32, r: u32) -> String {
-    [c.to_string(), r.to_string(), "0 0 0".into(), "0 0 0".into(), "0 0 0".into(), "0 0 0".into(), "1 0 0 0".into(), "0 1 0 0".into(), "0 0 1 0".into(), "0 0 0 1".into()].join("\n")
+    [
+        c.to_string(),
+        r.to_string(),
+        "0 0 0".into(),
+        "0 0 0".into(),
+        "0 0 0".into(),
+        "0 0 0".into(),
+        "1 0 0 0".into(),
+        "0 1 0 0".into(),
+        "0 0 1 0".into(),
+        "0 0 0 1".into(),
+    ]
+    .join("\n")
 }
 
 #[test]

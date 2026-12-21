@@ -22,7 +22,8 @@ use serde_json::{Map, Value as J};
 
 use crate::api::R;
 use crate::arch_floor_falls::{
-    Drain, DrainInput, FALL_RANGE, FALLS_DEFAULTS, Falls, FallsInput, FallsMesh, LEAST_RANGE, MAX_DRAINS, clean_falls, drain_on_floor, falls_mesh,
+    Drain, DrainInput, FALL_RANGE, FALLS_DEFAULTS, Falls, FallsInput, FallsMesh, LEAST_RANGE, MAX_DRAINS, clean_falls, drain_on_floor,
+    falls_mesh,
 };
 use crate::draw::tr;
 use crate::draw::writer::{W, round_d, row};
@@ -108,11 +109,7 @@ fn drains_of(w: &W<'_>, text: Option<&str>) -> Vec<Drain> {
 /// `drainText(w, drains)`
 fn drain_text(w: &W<'_>, drains: &[Drain]) -> String {
     let f = |p: [f64; 2]| format!("{},{}", num_str(round_d(w.u(p[0]), 6)), num_str(round_d(w.u(p[1]), 6)));
-    drains
-        .iter()
-        .map(|d| if d.point { format!("p:{}", f(d.at)) } else { format!("c:{},{}", f(d.a), f(d.b)) })
-        .collect::<Vec<_>>()
-        .join(";")
+    drains.iter().map(|d| if d.point { format!("p:{}", f(d.at)) } else { format!("c:{},{}", f(d.a), f(d.b)) }).collect::<Vec<_>>().join(";")
 }
 
 /// `ringsOf(floor)`: the outline and then each opening.
@@ -129,10 +126,7 @@ fn shape_text(w: &W<'_>, rings: &[Vec<[f64; 2]>]) -> String {
     rings
         .iter()
         .map(|r| {
-            r.iter()
-                .map(|p| format!("{},{}", num_str(round_d(w.u(p[0]), 4)), num_str(round_d(w.u(p[1]), 4))))
-                .collect::<Vec<_>>()
-                .join(";")
+            r.iter().map(|p| format!("{},{}", num_str(round_d(w.u(p[0]), 4)), num_str(round_d(w.u(p[1]), 4)))).collect::<Vec<_>>().join(";")
         })
         .collect::<Vec<_>>()
         .join("|")
@@ -253,7 +247,10 @@ fn write_finish(w: &mut W<'_>, floor: &DrawnFloor, falls: &Falls, id: Option<Id>
             let name = w.l(&tr::t0("falls.element"));
             let lp = w.place_at(st.a("ObjectPlacement").href(), 0.0, 0.0, floor.offset, 0.0)?;
             let oh = w.owner_history();
-            let id = w.make("IFCCOVERING", vec![w.gid_jv(&g), oh, name.clone(), JV::Null, name, JV::H(lp), JV::Null, JV::Null, JV::e("FLOORING")])?;
+            let id = w.make(
+                "IFCCOVERING",
+                vec![w.gid_jv(&g), oh, name.clone(), JV::Null, name, JV::H(lp), JV::Null, JV::Null, JV::e("FLOORING")],
+            )?;
             w.note_guid(&g, id);
             w.contain(id, storey)?;
             let mat = w.material(&tr::t0("falls.material"))?;
@@ -284,7 +281,11 @@ fn write_finish(w: &mut W<'_>, floor: &DrawnFloor, falls: &Falls, id: Option<Id>
     let shape_s = shape_text(w, &rings_of(floor));
     let shape_row = row("HostShape", "IFCTEXT", P::s(&shape_s));
     w.upsert_pset(id, FALLS_PSET, &[host_row, fall_row, least_row, limit_row, grid_row, drains_row, shape_row])?;
-    w.upsert_qto(id, "Qto_CoveringBaseQuantities", &[("GrossArea".into(), "area", mesh.stats.area), ("NetArea".into(), "area", mesh.stats.area)])?;
+    w.upsert_qto(
+        id,
+        "Qto_CoveringBaseQuantities",
+        &[("GrossArea".into(), "area", mesh.stats.area), ("NetArea".into(), "area", mesh.stats.area)],
+    )?;
     Ok(id)
 }
 
@@ -334,7 +335,11 @@ fn parse_falls(falls: &J) -> FallsParsed {
 /// no drains), inside the caller's op. Errors: `model.err.fl.none`, `model.err.falls.many` / `.fall` / `.least` /
 /// `.drain` / `.limit`, `model.err.fl.thick`; a pinned floor refuses with `model.pin.err`.
 pub fn set_falls(w: &mut W<'_>, floor_guid: &str, falls: Option<&J>) -> Result<J, String> {
-    let floor = read_drawn_floors(w, None).map_err(|e| e.0)?.into_iter().find(|x| x.guid == floor_guid).ok_or_else(|| "model.err.fl.none".to_string())?;
+    let floor = read_drawn_floors(w, None)
+        .map_err(|e| e.0)?
+        .into_iter()
+        .find(|x| x.guid == floor_guid)
+        .ok_or_else(|| "model.err.fl.none".to_string())?;
     pin_guard(w, floor.id).map_err(|e| e.key)?;
     let have: Vec<FallsRead> = read_falls(w, None).map_err(|e| e.0)?.into_iter().filter(|x| x.host == floor_guid).collect();
     let parsed = falls.filter(|f| !f.is_null()).map(parse_falls);
@@ -349,7 +354,13 @@ pub fn set_falls(w: &mut W<'_>, floor_guid: &str, falls: Option<&J>) -> Result<J
         }
         return Ok(jobj(vec![("id", jnum(floor.id)), ("ids", J::Array(vec![jnum(floor.id)]))]));
     }
-    let p = parsed.unwrap_or(FallsParsed { input: FallsInput::default(), drains_raw: Vec::new(), fall: FALLS_DEFAULTS.0[0], least: FALLS_DEFAULTS.0[1], limit: FALLS_DEFAULTS.0[2] });
+    let p = parsed.unwrap_or(FallsParsed {
+        input: FallsInput::default(),
+        drains_raw: Vec::new(),
+        fall: FALLS_DEFAULTS.0[0],
+        least: FALLS_DEFAULTS.0[1],
+        limit: FALLS_DEFAULTS.0[2],
+    });
     if p.drains_raw.len() > MAX_DRAINS {
         return Err("model.err.falls.many".into());
     }
@@ -415,11 +426,11 @@ pub fn rigid_map(before: &[Vec<[f64; 2]>], after: &[Vec<[f64; 2]>]) -> Option<Ri
         if !a.iter().enumerate().all(|(i, p)| d(map.apply(*p), to[i]) < 1.0) {
             continue;
         }
-        if !before.iter().skip(1).all(|r| {
-            after.iter().skip(1).any(|q| {
-                q.len() == r.len() && r.iter().all(|p| q.iter().any(|x| d(map.apply(*p), *x) < 1.0))
-            })
-        }) {
+        if !before
+            .iter()
+            .skip(1)
+            .all(|r| after.iter().skip(1).any(|q| q.len() == r.len() && r.iter().all(|p| q.iter().any(|x| d(map.apply(*p), *x) < 1.0))))
+        {
             continue;
         }
         return Some(map);
@@ -467,13 +478,7 @@ pub fn sync_floor_falls(w: &mut W<'_>) -> R<usize> {
             if let Some(map) = rigid_map(&rings_from(w, &x.shape), &rings_of(floor)) {
                 drains = drains
                     .into_iter()
-                    .map(|d| {
-                        if d.point {
-                            Drain::point(map.apply(d.at))
-                        } else {
-                            Drain::channel(map.apply(d.a), map.apply(d.b))
-                        }
-                    })
+                    .map(|d| if d.point { Drain::point(map.apply(d.at)) } else { Drain::channel(map.apply(d.a), map.apply(d.b)) })
                     .collect();
             }
             drains.retain(|d| drain_on_floor(d, &floor.points, &opening_pts));
@@ -542,9 +547,8 @@ mod tests {
         let nm = w.l("Floor");
         let st = w.must(storey).unwrap();
         let lp = w.place_at(st.a("ObjectPlacement").href(), 0.0, 0.0, 0.0, 0.0).unwrap();
-        let id = w
-            .make("IFCSLAB", vec![w.gid_jv(&g), oh, nm.clone(), JV::Null, nm, JV::H(lp), JV::Null, JV::Null, JV::e("FLOOR")])
-            .unwrap();
+        let id =
+            w.make("IFCSLAB", vec![w.gid_jv(&g), oh, nm.clone(), JV::Null, nm, JV::H(lp), JV::Null, JV::Null, JV::e("FLOOR")]).unwrap();
         w.note_guid(&g, id);
         w.contain(id, storey).unwrap();
         let unit = w.unit_mm;
@@ -568,7 +572,12 @@ mod tests {
             let fl = w.must(id).unwrap();
             let ax = w.axis3(0.0, 0.0, 0.0, 0.0).unwrap();
             let opl = w.make("IFCLOCALPLACEMENT", vec![JV::H(fl.a("ObjectPlacement").href().unwrap()), JV::H(ax)]).unwrap();
-            let oid = w.make("IFCOPENINGELEMENT", vec![w.gid_jv(&og), oh, onm, JV::Null, JV::Null, JV::H(opl), JV::Null, JV::Null, JV::e("OPENING")]).unwrap();
+            let oid = w
+                .make(
+                    "IFCOPENINGELEMENT",
+                    vec![w.gid_jv(&og), oh, onm, JV::Null, JV::Null, JV::H(opl), JV::Null, JV::Null, JV::e("OPENING")],
+                )
+                .unwrap();
             let pts_o: Vec<[f64; 2]> = op.iter().map(|p| [p[0] / unit, p[1] / unit]).collect();
             w.upsert_pset(oid, "CadCraft_FloorOpening", &[row("Points", "IFCTEXT", P::s(&crate::model_floors::pts_text(&pts_o)))]).unwrap();
             let rg = w.guid();
@@ -585,7 +594,16 @@ mod tests {
             v.as_array()
                 .unwrap()
                 .iter()
-                .map(|r| r.as_array().unwrap().iter().map(|p| { let a = p.as_array().unwrap(); [a[0].as_f64().unwrap(), a[1].as_f64().unwrap()] }).collect())
+                .map(|r| {
+                    r.as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|p| {
+                            let a = p.as_array().unwrap();
+                            [a[0].as_f64().unwrap(), a[1].as_f64().unwrap()]
+                        })
+                        .collect()
+                })
                 .collect()
         };
         let sample = [[1000.0, 1000.0], [2000.0, 1500.0]];
@@ -595,15 +613,27 @@ mod tests {
             let map = rigid_map(&before, &after);
             let got = match map {
                 None => J::Null,
-                Some(m) => J::Array(sample.iter().map(|p| { let q = m.apply(*p); json!([round_d(q[0], 3), round_d(q[1], 3)]) }).collect()),
+                Some(m) => J::Array(
+                    sample
+                        .iter()
+                        .map(|p| {
+                            let q = m.apply(*p);
+                            json!([round_d(q[0], 3), round_d(q[1], 3)])
+                        })
+                        .collect(),
+                ),
             };
             let want = &c["map"];
             let ok = match (want.as_array(), &got) {
-                (Some(w), J::Array(g)) => w.len() == g.len() && w.iter().zip(g).all(|(a, b)| {
-                    let wa = a.as_array().unwrap();
-                    let gb = b.as_array().unwrap();
-                    (wa[0].as_f64().unwrap() - gb[0].as_f64().unwrap()).abs() < 0.01 && (wa[1].as_f64().unwrap() - gb[1].as_f64().unwrap()).abs() < 0.01
-                }),
+                (Some(w), J::Array(g)) => {
+                    w.len() == g.len()
+                        && w.iter().zip(g).all(|(a, b)| {
+                            let wa = a.as_array().unwrap();
+                            let gb = b.as_array().unwrap();
+                            (wa[0].as_f64().unwrap() - gb[0].as_f64().unwrap()).abs() < 0.01
+                                && (wa[1].as_f64().unwrap() - gb[1].as_f64().unwrap()).abs() < 0.01
+                        })
+                }
                 (None, J::Null) => true,
                 _ => false,
             };
@@ -675,11 +705,18 @@ mod tests {
             let moved_hole: Vec<[f64; 2]> = hole.iter().map(|p| [p[0] + 500.0, p[1] + 200.0]).collect();
             let unit = w.unit_mm;
             let pts_u: Vec<[f64; 2]> = moved.iter().map(|p| [p[0] / unit, p[1] / unit]).collect();
-            w.upsert_pset(fid, "CadCraft_DrawnFloor", &[
-                row("Points", "IFCTEXT", P::s(&crate::model_floors::pts_text(&pts_u))),
-                row("Kind", "IFCLABEL", P::s("wood")), row("Use", "IFCLABEL", P::s("floor")),
-                row("Thickness", "IFCPOSITIVELENGTHMEASURE", P::Num(200.0 / unit)), row("Offset", "IFCLENGTHMEASURE", P::Num(250.0 / unit)),
-            ]).unwrap();
+            w.upsert_pset(
+                fid,
+                "CadCraft_DrawnFloor",
+                &[
+                    row("Points", "IFCTEXT", P::s(&crate::model_floors::pts_text(&pts_u))),
+                    row("Kind", "IFCLABEL", P::s("wood")),
+                    row("Use", "IFCLABEL", P::s("floor")),
+                    row("Thickness", "IFCPOSITIVELENGTHMEASURE", P::Num(200.0 / unit)),
+                    row("Offset", "IFCLENGTHMEASURE", P::Num(250.0 / unit)),
+                ],
+            )
+            .unwrap();
             let oid = read_drawn_floors(&mut w, None).unwrap().into_iter().find(|f| f.id == fid).unwrap().openings[0].id;
             let ho_u: Vec<[f64; 2]> = moved_hole.iter().map(|p| [p[0] / unit, p[1] / unit]).collect();
             w.upsert_pset(oid, "CadCraft_FloorOpening", &[row("Points", "IFCTEXT", P::s(&crate::model_floors::pts_text(&ho_u)))]).unwrap();
@@ -693,11 +730,18 @@ mod tests {
             // reshaping the floor leaves every drain off it: the finish goes
             let reshaped = [[500.0, 200.0], [2500.0, 200.0], [2500.0, 3200.0], [500.0, 3200.0]];
             let pts_u: Vec<[f64; 2]> = reshaped.iter().map(|p| [p[0] / unit, p[1] / unit]).collect();
-            w.upsert_pset(fid, "CadCraft_DrawnFloor", &[
-                row("Points", "IFCTEXT", P::s(&crate::model_floors::pts_text(&pts_u))),
-                row("Kind", "IFCLABEL", P::s("wood")), row("Use", "IFCLABEL", P::s("floor")),
-                row("Thickness", "IFCPOSITIVELENGTHMEASURE", P::Num(200.0 / unit)), row("Offset", "IFCLENGTHMEASURE", P::Num(250.0 / unit)),
-            ]).unwrap();
+            w.upsert_pset(
+                fid,
+                "CadCraft_DrawnFloor",
+                &[
+                    row("Points", "IFCTEXT", P::s(&crate::model_floors::pts_text(&pts_u))),
+                    row("Kind", "IFCLABEL", P::s("wood")),
+                    row("Use", "IFCLABEL", P::s("floor")),
+                    row("Thickness", "IFCPOSITIVELENGTHMEASURE", P::Num(200.0 / unit)),
+                    row("Offset", "IFCLENGTHMEASURE", P::Num(250.0 / unit)),
+                ],
+            )
+            .unwrap();
             let n = sync_floor_falls(&mut w).unwrap();
             assert_eq!(n, 1);
             assert!(read_falls(&mut w, None).unwrap().is_empty());

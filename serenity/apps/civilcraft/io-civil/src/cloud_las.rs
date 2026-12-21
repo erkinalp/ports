@@ -98,7 +98,9 @@ pub fn scan_las(
     let color_ok = ca.is_some_and(|o| o + 6 <= l);
     let mut local_notes: Vec<String> = Vec::new();
     let r = las::scan_records(file, &h, &mut local_notes, &mut |rec: &[u8]| -> R<()> {
-        let g = |o: usize, n: usize| -> R<&[u8]> { rec.get(o..o + n).ok_or_else(|| "Offset is outside the bounds of the DataView".to_string()) };
+        let g = |o: usize, n: usize| -> R<&[u8]> {
+            rec.get(o..o + n).ok_or_else(|| "Offset is outside the bounds of the DataView".to_string())
+        };
         let i32_at = |o: usize| -> R<f64> {
             let s = g(o, 4)?;
             Ok(f64::from(i32::from_le_bytes([s[0], s[1], s[2], s[3]])))

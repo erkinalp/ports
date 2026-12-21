@@ -588,7 +588,6 @@ fn _j(v: f64) -> J {
     jn(v)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -653,13 +652,19 @@ mod tests {
         assert_eq!((l0.id.as_str(), l0.name.as_str(), l0.lat, l0.lon, l0.coastal), ("LOC1", "One", 40.5, -105.5, false));
         assert_eq!(l0.futures.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), vec!["ssp245-2050", "ssp585-2050"]);
         let l1 = &p.locations[1];
-        assert_eq!((l1.id.as_str(), l1.name.as_str(), l1.lat, l1.lon, l1.coastal, l1.futures.len()), ("LOC2", "Two", 41.5, -104.5, true, 0));
+        assert_eq!(
+            (l1.id.as_str(), l1.name.as_str(), l1.lat, l1.lon, l1.coastal, l1.futures.len()),
+            ("LOC2", "Two", 41.5, -104.5, true, 0)
+        );
         assert_eq!(p.global.futures.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), vec!["ssp245-2050", "ssp585-2080"]);
         let f0 = &l0.futures[0].1;
         assert_eq!(f0.window, "2041-2060");
         assert_eq!((f0.slr_basis.as_str(), f0.basis.as_str()), ("ipcc", "b"));
         assert_eq!((f0.models, f0.years), (Some(20.0), Some(20.0)));
-        assert_eq!((f0.d_t_mean, f0.d_t_max, f0.d_t_min, f0.d_rh, f0.d_ghi_pct), (Some(m12(1.5)), Some(m12(3.0)), Some(m12(1.0)), Some(m12(-2.0)), Some(m12(5.0))));
+        assert_eq!(
+            (f0.d_t_mean, f0.d_t_max, f0.d_t_min, f0.d_rh, f0.d_ghi_pct),
+            (Some(m12(1.5)), Some(m12(3.0)), Some(m12(1.0)), Some(m12(-2.0)), Some(m12(5.0)))
+        );
         assert_eq!((f0.slr_m, f0.rx1day_pct, f0.fwi_pct), (Some(0.4), Some(8.0), Some(15.0)));
         let f1 = &l0.futures[1].1;
         assert_eq!(f1.window, "2041-2060");
@@ -672,13 +677,36 @@ mod tests {
         let e = |v: J| read_pack_json(&v).errors;
         assert_eq!(e(json!({})), vec!["format"]);
         assert_eq!(e(json!({"format": FORMAT, "version": 2})), vec!["version"]);
-        assert_eq!(e(json!({"format": FORMAT, "version": 1, "locations": [{"lat": 95, "lon": 0}], "source": {"name": "s", "license": "l"}})), vec!["location 1: lat/lon", "empty"]);
-        assert_eq!(e(json!({"format": FORMAT, "version": 1, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp2-2050": {"window": "w"}}}], "source": {"name": "s", "license": "l"}})), vec!["A: key ssp2-2050"]);
-        assert_eq!(e(json!({"format": FORMAT, "version": 1, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp245-2050": {"dTmean": [1, 2, 3]}}}], "source": {"name": "s", "license": "l"}})), vec!["A ssp245-2050: dTmean must be 12 numbers between -15 and 20"]);
-        assert_eq!(e(json!({"format": FORMAT, "version": 1, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp245-2050": {"slrM": 9}}}], "source": {"name": "s", "license": "l"}})), vec!["A ssp245-2050: slrM must be between -2 and 5"]);
+        assert_eq!(
+            e(json!({"format": FORMAT, "version": 1, "locations": [{"lat": 95, "lon": 0}], "source": {"name": "s", "license": "l"}})),
+            vec!["location 1: lat/lon", "empty"]
+        );
+        assert_eq!(
+            e(
+                json!({"format": FORMAT, "version": 1, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp2-2050": {"window": "w"}}}], "source": {"name": "s", "license": "l"}})
+            ),
+            vec!["A: key ssp2-2050"]
+        );
+        assert_eq!(
+            e(
+                json!({"format": FORMAT, "version": 1, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp245-2050": {"dTmean": [1, 2, 3]}}}], "source": {"name": "s", "license": "l"}})
+            ),
+            vec!["A ssp245-2050: dTmean must be 12 numbers between -15 and 20"]
+        );
+        assert_eq!(
+            e(
+                json!({"format": FORMAT, "version": 1, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp245-2050": {"slrM": 9}}}], "source": {"name": "s", "license": "l"}})
+            ),
+            vec!["A ssp245-2050: slrM must be between -2 and 5"]
+        );
         assert_eq!(e(json!({"format": FORMAT, "version": 1, "source": {"name": "s", "license": "l"}})), vec!["empty"]);
         assert_eq!(read_pack_str("{bad json").errors, vec!["json"]);
-        assert_eq!(e(json!({"format": FORMAT, "version": 1, "source": {"name": "", "license": "l"}, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp245-2050": {"dTmean": m12(1.0).to_vec()}}}]})), vec!["source: name and license are required"]);
+        assert_eq!(
+            e(
+                json!({"format": FORMAT, "version": 1, "source": {"name": "", "license": "l"}, "locations": [{"id": "A", "lat": 1, "lon": 2, "futures": {"ssp245-2050": {"dTmean": m12(1.0).to_vec()}}}]})
+            ),
+            vec!["source: name and license are required"]
+        );
 
         // futureAt
         let a1 = future_at(p, &FutureOpt { location_id: Some("LOC1".into()), ..FutureOpt::default() });
@@ -710,7 +738,8 @@ mod tests {
         assert_eq!((d4.window.as_str(), d4.basis.as_str(), d4.models, d4.years), ("", "g", None, None));
         assert_eq!((d4.slr_m, d4.slr_basis.as_str(), d4.rx1day_pct, d4.fwi_pct), (Some(0.45), "g", Some(6.0), Some(12.0)));
         assert_eq!((d4.d_t_mean, d4.d_t_max, d4.d_t_min, d4.d_rh, d4.d_ghi_pct), ([2.1; 12], [2.1; 12], [2.1; 12], [0.0; 12], [0.0; 12]));
-        let a5 = future_at(p, &FutureOpt { location_id: Some("LOC1".into()), scenario: "ssp585".into(), horizon: 2080, ..FutureOpt::default() });
+        let a5 =
+            future_at(p, &FutureOpt { location_id: Some("LOC1".into()), scenario: "ssp585".into(), horizon: 2080, ..FutureOpt::default() });
         assert_eq!((a5.ok, a5.global, a5.loc), (true, true, None));
         assert_eq!(a5.key, "ssp585-2080");
         assert_eq!(a5.notes, vec!["global"]);

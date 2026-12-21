@@ -193,12 +193,8 @@ fn the_e57_cloud_load() {
     assert_eq!(c.info["e57"]["scans"][0]["points"].as_f64(), Some(3.0));
     assert_eq!(c.info["crs"], Value::Null, "no coordinateMetadata in this file");
     // ---- b.e57: spherical coordinates and an integer intensity (no colours), no pictures
-    let streams_b = vec![
-        f64s(&[10.0, 10.0, 0.0]),
-        f64s(&[0.0, std::f64::consts::FRAC_PI_2, 0.0]),
-        f64s(&[0.0, 0.0, 0.0]),
-        pack_bits(&[0, 50, 100], 7),
-    ];
+    let streams_b =
+        vec![f64s(&[10.0, 10.0, 0.0]), f64s(&[0.0, std::f64::consts::FRAC_PI_2, 0.0]), f64s(&[0.0, 0.0, 0.0]), pack_bits(&[0, 50, 100], 7)];
     let file_b = file_of(build(XML_B, &streams_b, None), "b.e57");
     let info_b = e57_info(&file_b.bytes, "b.e57");
     let c = load_cloud_any(&file_b, &info_b, 100.0).expect("load e57");
@@ -214,7 +210,10 @@ fn the_e57_cloud_load() {
     // ---- failures: a bad file, an empty one, an unknown field type (the web-e57 fallback is not in this build)
     let bad = file_of(vec![0u8; 10], "bad.e57");
     let err = load_cloud_any(&bad, &json!({ "kind": "e57", "notes": [] }), 100.0).expect_err("bad");
-    let want = i18n::t("pc.e57.bad", &[("name", F::from("bad.e57")), ("detail", F::from("not an E57 file")), ("count", F::from("0")), ("max", F::from("6,000,000"))]);
+    let want = i18n::t(
+        "pc.e57.bad",
+        &[("name", F::from("bad.e57")), ("detail", F::from("not an E57 file")), ("count", F::from("0")), ("max", F::from("6,000,000"))],
+    );
     assert_eq!(err, want);
     let file_c = file_of(build(XML_C, &[], None), "c.e57");
     let info_c = e57_info(&file_c.bytes, "c.e57");
@@ -225,7 +224,15 @@ fn the_e57_cloud_load() {
     let err = load_cloud_any(&file_d, &e57_info(&file_d.bytes, "d.e57"), 100.0).expect_err("unsupported");
     assert_eq!(
         err,
-        i18n::t("pc.e57.load", &[("name", F::from("d.e57")), ("detail", F::from("web-e57 is not mapped")), ("count", F::from("0")), ("max", F::from("6,000,000"))])
+        i18n::t(
+            "pc.e57.load",
+            &[
+                ("name", F::from("d.e57")),
+                ("detail", F::from("web-e57 is not mapped")),
+                ("count", F::from("0")),
+                ("max", F::from("6,000,000"))
+            ]
+        )
     );
     // ---- coordinateMetadata: a WKT names the system through crsFromPrj (its code, CRS and name);
     let xml_crs = XML_B.replace("</vectorChild></data3D></e57Root>", "</vectorChild></data3D><coordinateMetadata type=\"String\">PROJCS[\"x\",AUTHORITY[\"EPSG\",\"2277\"]]</coordinateMetadata></e57Root>");
@@ -239,7 +246,10 @@ fn the_e57_cloud_load() {
     assert_eq!(c.info["crs"]["code"].as_f64(), Some(2277.0));
     assert_eq!(c.notes.len(), 0, "the CRS is named; no pc.e57.crs note");
     // ... and a WKT CivilCraft does not recognize is noted, the points still shown
-    let xml_noc = XML_B.replace("</vectorChild></data3D></e57Root>", "</vectorChild></data3D><coordinateMetadata type=\"String\">LOCAL_CS[\"site\"]</coordinateMetadata></e57Root>");
+    let xml_noc = XML_B.replace(
+        "</vectorChild></data3D></e57Root>",
+        "</vectorChild></data3D><coordinateMetadata type=\"String\">LOCAL_CS[\"site\"]</coordinateMetadata></e57Root>",
+    );
     let file_f = file_of(build(&xml_noc, &streams_b, None), "f.e57");
     let c = load_cloud_any(&file_f, &e57_info(&file_f.bytes, "f.e57"), 100.0).expect("load e57 with an unknown WKT");
     assert_eq!(c.info["crs"], Value::Null);

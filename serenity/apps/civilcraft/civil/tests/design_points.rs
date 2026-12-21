@@ -2,13 +2,12 @@
 //! fallback), the point check, placing design points and marking points design / survey.
 
 use cc_civil::design_points::{
-    add_design_point, check_design_point, clean_range, design_blk, design_points, is_design, next_number, number_of,
-    set_source, source_of,
+    add_design_point, check_design_point, clean_range, design_blk, design_points, is_design, next_number, number_of, set_source, source_of,
 };
 use cc_civil::i18n::{self, F};
 use cc_civil::js::J;
 use cc_civil::points::Pt;
-use cc_civil::project::{js_stringify, Project};
+use cc_civil::project::{Project, js_stringify};
 use serde_json::{Value, json};
 
 fn same(got: &Value, want: &Value, m: &str) {
@@ -76,7 +75,8 @@ fn the_design_range_numbers_and_point_check() {
     assert_eq!(t2["point"]["x"].as_f64(), Some(10.5));
     assert_eq!(t2["point"]["y"].as_f64(), Some(20.0));
     assert_eq!(t2["point"]["z"], Value::Null, "blank z is none");
-    let t3 = check_design_point(&t, Some(&json!({ "x": 10, "y": 20, "z": 100, "d": "d", "n": "5" })), Some(&json!({ "from": 50, "to": 60 })));
+    let t3 =
+        check_design_point(&t, Some(&json!({ "x": 10, "y": 20, "z": 100, "d": "d", "n": "5" })), Some(&json!({ "from": 50, "to": 60 })));
     assert_eq!(t3["ok"], json!(false));
     assert_eq!(t3["errors"]["n"], json!(i18n::t("pt.edit.n.taken", &[("n", F::from("5"))])));
     assert_eq!(t3["message"], json!(i18n::t("pt.edit.n.taken", &[("n", F::from("5"))])));

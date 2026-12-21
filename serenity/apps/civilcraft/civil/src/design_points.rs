@@ -3,7 +3,7 @@
 //! `addDesignPoint`, `designPoints` and `setSource` (one undo step each where they edit).
 
 use crate::i18n::{self, F};
-use crate::js::{is_object, jnum, len16, strip_controls, string_or_empty, to_js_string, truthy};
+use crate::js::{is_object, jnum, len16, string_or_empty, strip_controls, to_js_string, truthy};
 use crate::points::Pt;
 use crate::project::Project;
 use serde_json::{Map, Value, json};

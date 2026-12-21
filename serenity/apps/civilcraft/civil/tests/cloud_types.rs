@@ -1,6 +1,6 @@
 //! cloud-types.js (0.6 PF.2 / PF.3): the readable extensions, the scanner formats, the signatures and the accept list.
 
-use cc_civil::cloud_types::{cloud_accept, cloud_native, cloud_signature, is_cloud_file, native_cloud, CLOUD_READ};
+use cc_civil::cloud_types::{CLOUD_READ, cloud_accept, cloud_native, cloud_signature, is_cloud_file, native_cloud};
 
 #[test]
 fn the_point_cloud_file_types() {

@@ -57,11 +57,7 @@ pub fn clean_clearance(o: Option<&Value>) -> Value {
                 .filter_map(|p| {
                     let po = fin(p.get("o").and_then(Value::as_f64))?;
                     let pz = fin(p.get("z").and_then(Value::as_f64))?;
-                    if po.abs() <= 10.0 && (-2.0..=15.0).contains(&pz) {
-                        Some(json!({ "o": jnum(po), "z": jnum(pz) }))
-                    } else {
-                        None
-                    }
+                    if po.abs() <= 10.0 && (-2.0..=15.0).contains(&pz) { Some(json!({ "o": jnum(po), "z": jnum(pz) })) } else { None }
                 })
                 .collect()
         })
@@ -189,7 +185,6 @@ pub fn envelope_edges(rows: &Value) -> Value {
     Value::Object(map)
 }
 
-
 // --------------------------------------------------------------------- the sweep, the check and the plan items
 /// The alignment as the clearance sweep and check see it (the JS's `al`): whether it built (`ok`), its stations and
 /// length in project units, `point_at(sta)` → (x, y, dir), `station_offset(x, y)` → Some((sta, off, outside)) (None
@@ -307,9 +302,7 @@ pub fn sweep(al: &RailAlign, cl: Option<&Value>, o: &SweepOpts) -> Value {
             .iter()
             .map(|&c| {
                 Value::Array(
-                    poly.iter()
-                        .map(|q| json!({ "o": jnum(c + q["o"].as_f64().unwrap_or(f64::NAN) / k), "z": q["z"].clone() }))
-                        .collect(),
+                    poly.iter().map(|q| json!({ "o": jnum(c + q["o"].as_f64().unwrap_or(f64::NAN) / k), "z": q["z"].clone() })).collect(),
                 )
             })
             .collect();
@@ -415,9 +408,9 @@ pub fn check(al: &RailAlign, rows: &Value, o: &CheckOpts) -> Value {
             let rr = r["right"].as_f64().unwrap_or(f64::NAN);
             let z_known = pz.is_some() && tor.is_some() && reach == 0.0;
             let inside = if z_known {
-                r["polys"].as_array().is_some_and(|ps| {
-                    ps.iter().any(|poly| pip((off, pz.unwrap_or(f64::NAN) - tor.unwrap_or(f64::NAN)), &points_of(poly)))
-                })
+                r["polys"]
+                    .as_array()
+                    .is_some_and(|ps| ps.iter().any(|poly| pip((off, pz.unwrap_or(f64::NAN) - tor.unwrap_or(f64::NAN)), &points_of(poly))))
             } else {
                 off > -(rl + reach) && off < rr + reach
             };
@@ -542,7 +535,8 @@ pub fn check(al: &RailAlign, rows: &Value, o: &CheckOpts) -> Value {
                         reach = max(reach, sg * (a.0 + ((b.0 - a.0) * (ph - a.1)) / (b.1 - a.1)));
                     }
                 }
-                let centres_r: Vec<f64> = r["centres"].as_array().map(|a| a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default();
+                let centres_r: Vec<f64> =
+                    r["centres"].as_array().map(|a| a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default();
                 let centre = if centres_r.is_empty() {
                     0.0
                 } else if sg > 0.0 {
@@ -590,11 +584,8 @@ pub fn clearance_scene_items(res: &Value, unit_per_mm: f64) -> Value {
         let sta = h.get("sta").and_then(Value::as_f64).unwrap_or(f64::NAN);
         let off = h.get("off").and_then(Value::as_f64).unwrap_or(f64::NAN);
         let Some(r) = row_at(&rows, sta) else { continue };
-        let (rx, ry, rd) = (
-            r["x"].as_f64().unwrap_or(f64::NAN),
-            r["y"].as_f64().unwrap_or(f64::NAN),
-            r["dir"].as_f64().unwrap_or(f64::NAN),
-        );
+        let (rx, ry, rd) =
+            (r["x"].as_f64().unwrap_or(f64::NAN), r["y"].as_f64().unwrap_or(f64::NAN), r["dir"].as_f64().unwrap_or(f64::NAN));
         let x = rx + rd.sin() * off;
         let y = ry - rd.cos() * off;
         out.push(json!({ "layer": "C-RAIL-CLRN", "kind": "poly", "pts": [{ "x": jnum(x - d), "y": jnum(y - d) }, { "x": jnum(x + d), "y": jnum(y + d) }] }));

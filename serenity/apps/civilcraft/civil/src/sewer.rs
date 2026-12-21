@@ -3,7 +3,7 @@
 //! come from the network's own pipe order (`flowOrder`), domestic flow running downstream.
 
 use crate::hydro::{manning_full, normal_depth, part_full};
-use crate::i18n::{t, F};
+use crate::i18n::{F, t};
 use crate::js::{hypot, jnum, max, min, round, to_fixed};
 use crate::pipes::{flow_order, per_unit, read_network};
 use serde_json::{Map, Value, json};
@@ -124,7 +124,10 @@ fn problem(id: &Value, kind: &str, msg: String) -> Value {
 /// `san.p.over`, `san.p.slow`, `san.p.fast`, `hy.loop` when the network loops).
 pub fn sewer_flows(net: Option<&Value>, units: &str) -> Value {
     let net_owned = json!({ "pipes": [] });
-    let net = match net.filter(|v| v.is_object()) { Some(n) => n, None => &net_owned };
+    let net = match net.filter(|v| v.is_object()) {
+        Some(n) => n,
+        None => &net_owned,
+    };
     let sw = clean_sewer(net.get("sewer"), units);
     let mut problems: Vec<Value> = Vec::new();
     let struct_list: &[Value] = net.get("structures").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
@@ -134,11 +137,7 @@ pub fn sewer_flows(net: Option<&Value>, units: &str) -> Value {
     for s in struct_list {
         let id = s.get("id").map(|v| crate::js::to_js_string(v)).unwrap_or_default();
         let l = clean_sew_load(s.get("sew"));
-        let (p0, a0) = if l.is_object() {
-            (l["pop"].as_f64().unwrap_or(0.0), l["area"].as_f64().unwrap_or(0.0))
-        } else {
-            (0.0, 0.0)
-        };
+        let (p0, a0) = if l.is_object() { (l["pop"].as_f64().unwrap_or(0.0), l["area"].as_f64().unwrap_or(0.0)) } else { (0.0, 0.0) };
         if !structs.contains_key(&id) {
             struct_order.push(id.clone());
         }
@@ -213,10 +212,18 @@ pub fn sewer_flows(net: Option<&Value>, units: &str) -> Value {
                     let v_min = sw["vMin"].as_f64().unwrap_or(f64::NAN);
                     let v_max = sw["vMax"].as_f64().unwrap_or(f64::NAN);
                     if v < v_min {
-                        problems.push(problem(&pid, "pipe", t("san.p.slow", &[("name", F::from(name.as_str())), ("v", F::from(to_fixed(v, 2))), ("min", F::from(v_min))])));
+                        problems.push(problem(
+                            &pid,
+                            "pipe",
+                            t("san.p.slow", &[("name", F::from(name.as_str())), ("v", F::from(to_fixed(v, 2))), ("min", F::from(v_min))]),
+                        ));
                     }
                     if v > v_max {
-                        problems.push(problem(&pid, "pipe", t("san.p.fast", &[("name", F::from(name.as_str())), ("v", F::from(to_fixed(v, 2))), ("max", F::from(v_max))])));
+                        problems.push(problem(
+                            &pid,
+                            "pipe",
+                            t("san.p.fast", &[("name", F::from(name.as_str())), ("v", F::from(to_fixed(v, 2))), ("max", F::from(v_max))]),
+                        ));
                     }
                 }
             }

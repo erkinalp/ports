@@ -1,6 +1,6 @@
 //! parking-apply.js (0.10 SU.1815): the lot record cleaners — `cleanOpts` and `cleanParking`.
 
-use cc_civil::parking_apply::{clean_opts, clean_parking, MAX_LOTS};
+use cc_civil::parking_apply::{MAX_LOTS, clean_opts, clean_parking};
 use cc_civil::project::js_stringify;
 use serde_json::{Value, json};
 
@@ -49,7 +49,9 @@ fn the_lot_opts_and_records_clean() {
     same(&clean_opts(Some(&json!(42)), "ft"), &json!({ "region": "us" }), "a scalar");
     // zero values that are valid: angle 0, maxRun 0, accessible 0, fallPct 20, orientation 210 -> 30
     let o4 = clean_opts(
-        Some(&json!({ "angle": 0, "orientation": 210, "region": "au", "maxRun": 0, "accessible": 0, "fallPct": 20, "drains": [{ "x": 0, "y": 0 }] })),
+        Some(
+            &json!({ "angle": 0, "orientation": 210, "region": "au", "maxRun": 0, "accessible": 0, "fallPct": 20, "drains": [{ "x": 0, "y": 0 }] }),
+        ),
         "m",
     );
     same(

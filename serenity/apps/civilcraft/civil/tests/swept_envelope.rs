@@ -86,7 +86,11 @@ fn the_swept_envelope_the_dense_grid_and_the_loops() {
     let empty4 = json!({ "loops": [], "area": 0, "cell": 0, "cells": 0 });
     same(&envelope(&json!({ "frames": [] }), &v, &json!({})), &empty4, "no frames: the four-key empty result");
     same(&envelope(&json!({ "frames": [] }), &v, &json!({ "grid": true })), &empty4, "no frames on the dense grid too");
-    same(&swept_envelope(&json!([]), &json!({})), &json!({ "loops": [], "area": 0, "cell": 0, "cells": 0, "error": 0 }), "no polygons: the five-key empty (error 0)");
+    same(
+        &swept_envelope(&json!([]), &json!({})),
+        &json!({ "loops": [], "area": 0, "cell": 0, "cells": 0, "error": 0 }),
+        "no polygons: the five-key empty (error 0)",
+    );
     same(&swept_envelope(&Value::Null, &json!({})), &json!({ "loops": [], "area": 0, "cell": 0, "cells": 0, "error": 0 }), "null polygons");
     // a single square polygon, one metre cell: one loop around the cell rows the square touches
     let sq = json!([[{ "x": 0, "y": 0 }, { "x": 3, "y": 0 }, { "x": 3, "y": 2 }, { "x": 0, "y": 2 }]]);

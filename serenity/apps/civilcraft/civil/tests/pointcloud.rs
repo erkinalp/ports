@@ -3,8 +3,8 @@
 
 use cc_civil::i18n::{self, F};
 use cc_civil::pointcloud::{
-    class_colors, class_name, cloud_summary, color_modes, colorize, limits, native_card, native_error, nearest_on_screen,
-    numbers, point_at, slice_of, sniff_cloud, text_columns, Cloud,
+    Cloud, class_colors, class_name, cloud_summary, color_modes, colorize, limits, native_card, native_error, nearest_on_screen, numbers,
+    point_at, slice_of, sniff_cloud, text_columns,
 };
 use cc_civil::project::js_stringify;
 use serde_json::{Value, json};
@@ -97,7 +97,11 @@ fn the_cloud_types_colouring_slices_and_summary() {
     assert_eq!(colorize(&cloud, "intensity", [0, 0, 0]), vec![40, 40, 40, 126, 126, 126, 62, 62, 62, 212, 212, 212]);
     let mut no_rgb = cloud.clone();
     no_rgb.rgb = None;
-    assert_eq!(colorize(&no_rgb, "rgb", [0, 0, 0]), vec![48, 74, 191, 51, 179, 89, 217, 64, 38, 217, 64, 38], "rgb without colours falls back to height");
+    assert_eq!(
+        colorize(&no_rgb, "rgb", [0, 0, 0]),
+        vec![48, 74, 191, 51, 179, 89, 217, 64, 38, 217, 64, 38],
+        "rgb without colours falls back to height"
+    );
     let mut two = Cloud::default();
     two.pos = vec![0.0, 0.0, 5.0, 1.0, 1.0, 15.0];
     two.origin = [0.0, 0.0, 0.0];

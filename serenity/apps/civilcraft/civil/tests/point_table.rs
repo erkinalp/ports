@@ -4,9 +4,9 @@
 use cc_civil::i18n::F;
 use cc_civil::js::J;
 use cc_civil::point_groups::{add_group, update_group, visible_table};
-use cc_civil::point_table::{PointTable, BLOCK, MAX_BLOCK};
+use cc_civil::point_table::{BLOCK, MAX_BLOCK, PointTable};
 use cc_civil::points::Pt;
-use cc_civil::project::{js_stringify, Project};
+use cc_civil::project::{Project, js_stringify};
 use serde_json::{Value, json};
 
 fn same(got: &Value, want: &Value, m: &str) {
@@ -77,8 +77,7 @@ fn the_point_table_views_rows_and_edits() {
     assert_eq!(pretty.len(), 4);
     assert_eq!(pretty[0], "[\n   \"1\",\n   10,\n   20,\n   30,\n   \"EP\"\n  ]");
     assert_eq!(
-        pretty[2],
-        "[\n   \"A5\",\n   0,\n   0,\n   0,\n   \"=SUM(1)\",\n   {\n    \"src\": \"design\"\n   }\n  ]",
+        pretty[2], "[\n   \"A5\",\n   0,\n   0,\n   0,\n   \"=SUM(1)\",\n   {\n    \"src\": \"design\"\n   }\n  ]",
         "a blk row: JSON.stringify(row, null, 1) shifted two spaces"
     );
     // a fix is applied to the blk rows only

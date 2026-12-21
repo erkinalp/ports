@@ -24,10 +24,17 @@ fn the_plan_items_of_a_swept_path() {
     let kinds: Vec<&str> = arr.iter().map(|x| x["kind"].as_str().unwrap_or("")).collect();
     assert_eq!(kinds, vec!["poly", "poly", "poly", "poly", "text"]);
     assert!(arr.iter().all(|x| x["layer"] == json!("C-ROAD-SWPT")));
-    let keys: Vec<String> = arr.iter().map(|x| x.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default()).collect();
+    let keys: Vec<String> =
+        arr.iter().map(|x| x.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default()).collect();
     assert_eq!(
         keys,
-        vec!["layer,kind,pts,closed", "layer,kind,pts,dashed", "layer,kind,pts,dashed", "layer,kind,pts,dashed", "layer,kind,x,y,rot,mm,align,text"]
+        vec![
+            "layer,kind,pts,closed",
+            "layer,kind,pts,dashed",
+            "layer,kind,pts,dashed",
+            "layer,kind,pts,dashed",
+            "layer,kind,x,y,rot,mm,align,text"
+        ]
     );
     same(
         &arr[0],
@@ -36,7 +43,11 @@ fn the_plan_items_of_a_swept_path() {
     );
     let pts_n: Vec<Option<usize>> = arr.iter().map(|x| x["pts"].as_array().map(|a| a.len())).collect();
     assert_eq!(pts_n, vec![Some(4), Some(3), Some(2), Some(351), None], "700 points thinned by 2 to 351");
-    same(&arr[1], &json!({ "layer": "C-ROAD-SWPT", "kind": "poly", "pts": [{ "x": 0, "y": 0 }, { "x": 1, "y": 0.5 }, { "x": 2, "y": 1 }], "dashed": true }), "the first wheel path (3 points)");
+    same(
+        &arr[1],
+        &json!({ "layer": "C-ROAD-SWPT", "kind": "poly", "pts": [{ "x": 0, "y": 0 }, { "x": 1, "y": 0.5 }, { "x": 2, "y": 1 }], "dashed": true }),
+        "the first wheel path (3 points)",
+    );
     same(
         &arr[2],
         &json!({ "layer": "C-ROAD-SWPT", "kind": "poly", "pts": [{ "x": 0, "y": -3 }, { "x": 2, "y": -2.5 }], "dashed": true }),

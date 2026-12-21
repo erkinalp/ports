@@ -282,7 +282,17 @@ fn scan_ply_ascii(
                 c += 1;
             }
         }
-        ply_take(ply_getv(&vals, s.xyz[0]), ply_getv(&vals, s.xyz[1]), ply_getv(&vals, s.xyz[2]), &vals, s, keep, bounds, &mut read, &mut bad);
+        ply_take(
+            ply_getv(&vals, s.xyz[0]),
+            ply_getv(&vals, s.xyz[1]),
+            ply_getv(&vals, s.xyz[2]),
+            &vals,
+            s,
+            keep,
+            bounds,
+            &mut read,
+            &mut bad,
+        );
     }
     (read, bad)
 }
@@ -370,7 +380,17 @@ fn scan_ply_binary(
             short(notes, read);
             return (read, bad, true);
         }
-        ply_take(ply_getv(&vals, s.xyz[0]), ply_getv(&vals, s.xyz[1]), ply_getv(&vals, s.xyz[2]), &vals, s, keep, bounds, &mut read, &mut bad);
+        ply_take(
+            ply_getv(&vals, s.xyz[0]),
+            ply_getv(&vals, s.xyz[1]),
+            ply_getv(&vals, s.xyz[2]),
+            &vals,
+            s,
+            keep,
+            bounds,
+            &mut read,
+            &mut bad,
+        );
     }
     (read, bad, false)
 }
@@ -385,14 +405,12 @@ pub fn scan_ply(bytes: &[u8], info: &Value, keep: &mut Keeper, bounds: &mut Boun
     let vi = p.get("vi").and_then(Value::as_f64).unwrap_or(0.0) as usize;
     let v = elements.get(vi).cloned().unwrap_or(Value::Null);
     let props: Vec<Value> = v.get("props").and_then(Value::as_array).cloned().unwrap_or_default();
-    let xyz: Vec<i64> = p
-        .get("xyz")
+    let xyz: Vec<i64> =
+        p.get("xyz").and_then(Value::as_array).map(|a| a.iter().map(|x| x.as_f64().unwrap_or(-1.0) as i64).collect()).unwrap_or_default();
+    let rgb: Option<[usize; 3]> = p
+        .get("rgb")
         .and_then(Value::as_array)
-        .map(|a| a.iter().map(|x| x.as_f64().unwrap_or(-1.0) as i64).collect())
-        .unwrap_or_default();
-    let rgb: Option<[usize; 3]> = p.get("rgb").and_then(Value::as_array).and_then(|a| {
-        if a.len() == 3 { Some([a[0].as_f64()? as usize, a[1].as_f64()? as usize, a[2].as_f64()? as usize]) } else { None }
-    });
+        .and_then(|a| if a.len() == 3 { Some([a[0].as_f64()? as usize, a[1].as_f64()? as usize, a[2].as_f64()? as usize]) } else { None });
     let s = PlyScan {
         prop_types: props.iter().map(|q| q.get("type").and_then(Value::as_str).unwrap_or("Float32").to_string()).collect(),
         props,
@@ -454,7 +472,21 @@ struct PcdScan {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn pcd_take(x: f64, y: f64, z: f64, u: u32, r: f64, g: f64, b: f64, i: f64, pk: i64, keep: &mut Keeper, bounds: &mut Bounds, read: &mut f64, bad: &mut f64) {
+fn pcd_take(
+    x: f64,
+    y: f64,
+    z: f64,
+    u: u32,
+    r: f64,
+    g: f64,
+    b: f64,
+    i: f64,
+    pk: i64,
+    keep: &mut Keeper,
+    bounds: &mut Bounds,
+    read: &mut f64,
+    bad: &mut f64,
+) {
     if !(x.is_finite() && y.is_finite() && z.is_finite()) {
         *bad += 1.0;
         return;
@@ -491,7 +523,9 @@ fn scan_pcd_ascii(bytes: &[u8], start: usize, s: &PcdScan, count: f64, keep: &mu
             continue;
         }
         let n = |k: i64| -> f64 {
-            if k < 0 { return f64::NAN; }
+            if k < 0 {
+                return f64::NAN;
+            }
             w.get(k as usize).map(|x| crate::js::str_to_number(x)).unwrap_or(f64::NAN)
         };
         let i_raw = if s.inten >= 0 { n(s.inten) } else { 0.0 };
@@ -509,7 +543,15 @@ fn scan_pcd_ascii(bytes: &[u8], start: usize, s: &PcdScan, count: f64, keep: &mu
 
 /// The binary records of a PCD: the stride, the field offsets and views, the packed colour read as a uint32 whatever
 /// TYPE says; a cut-off file pushes `pc.read_short` and stops.
-fn scan_pcd_binary(bytes: &[u8], start: usize, s: &PcdScan, count: f64, keep: &mut Keeper, bounds: &mut Bounds, notes: &mut Vec<Value>) -> (f64, f64) {
+fn scan_pcd_binary(
+    bytes: &[u8],
+    start: usize,
+    s: &PcdScan,
+    count: f64,
+    keep: &mut Keeper,
+    bounds: &mut Bounds,
+    notes: &mut Vec<Value>,
+) -> (f64, f64) {
     let mut read = 0.0f64;
     let mut bad = 0.0f64;
     let mut pos = start;
@@ -522,7 +564,9 @@ fn scan_pcd_binary(bytes: &[u8], start: usize, s: &PcdScan, count: f64, keep: &m
             break;
         }
         let at = |k: i64| -> f64 {
-            if k < 0 { return f64::NAN; }
+            if k < 0 {
+                return f64::NAN;
+            }
             let o = s.offsets.get(k as usize).copied().unwrap_or(0.0) as usize;
             let v = s.views.get(k as usize).map(|x| x.as_str()).unwrap_or("");
             get_view(bytes, pos + o, v)
@@ -541,7 +585,21 @@ fn scan_pcd_binary(bytes: &[u8], start: usize, s: &PcdScan, count: f64, keep: &m
             Some(sp) => (clamp16(at(sp[0])), clamp16(at(sp[1])), clamp16(at(sp[2]))),
             None => (0.0, 0.0, 0.0),
         };
-        pcd_take(at(s.xyz[0]), at(s.xyz[1]), at(s.xyz[2]), col, r, g, b, if i.is_finite() { i } else { 0.0 }, s.pk, keep, bounds, &mut read, &mut bad);
+        pcd_take(
+            at(s.xyz[0]),
+            at(s.xyz[1]),
+            at(s.xyz[2]),
+            col,
+            r,
+            g,
+            b,
+            if i.is_finite() { i } else { 0.0 },
+            s.pk,
+            keep,
+            bounds,
+            &mut read,
+            &mut bad,
+        );
         pos += s.stride;
     }
     (read, bad)
@@ -553,20 +611,30 @@ pub fn scan_pcd(bytes: &[u8], info: &Value, keep: &mut Keeper, bounds: &mut Boun
     let d = &info["pcd"];
     let data = d.get("data").and_then(Value::as_str).unwrap_or("ascii").to_string();
     let start = d.get("start").and_then(Value::as_f64).unwrap_or(0.0) as usize;
-    let xyz: Vec<i64> = d
-        .get("xyz")
+    let xyz: Vec<i64> =
+        d.get("xyz").and_then(Value::as_array).map(|a| a.iter().map(|x| x.as_f64().unwrap_or(-1.0) as i64).collect()).unwrap_or_default();
+    let split: Option<[i64; 3]> = d
+        .get("split")
         .and_then(Value::as_array)
-        .map(|a| a.iter().map(|x| x.as_f64().unwrap_or(-1.0) as i64).collect())
-        .unwrap_or_default();
-    let split: Option<[i64; 3]> = d.get("split").and_then(Value::as_array).and_then(|a| {
-        if a.len() == 3 { Some([a[0].as_f64()? as i64, a[1].as_f64()? as i64, a[2].as_f64()? as i64]) } else { None }
-    });
+        .and_then(|a| if a.len() == 3 { Some([a[0].as_f64()? as i64, a[1].as_f64()? as i64, a[2].as_f64()? as i64]) } else { None });
     let s = PcdScan {
         stride: d.get("stride").and_then(Value::as_f64).unwrap_or(0.0) as usize,
         columns: d.get("columns").and_then(Value::as_f64).unwrap_or(0.0) as usize,
-        offsets: d.get("offset").and_then(Value::as_array).map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default(),
-        views: d.get("view").and_then(Value::as_array).map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default(),
-        types: d.get("type").and_then(Value::as_array).map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default(),
+        offsets: d
+            .get("offset")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect())
+            .unwrap_or_default(),
+        views: d
+            .get("view")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect())
+            .unwrap_or_default(),
+        types: d
+            .get("type")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect())
+            .unwrap_or_default(),
         xyz: [xyz.first().copied().unwrap_or(-1), xyz.get(1).copied().unwrap_or(-1), xyz.get(2).copied().unwrap_or(-1)],
         pk: d.get("packed").and_then(Value::as_f64).unwrap_or(-1.0) as i64,
         split,

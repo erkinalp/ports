@@ -2,7 +2,7 @@
 //! the intensity stretch, ptxInfo and scanText + finish.
 
 use cc_civil::i18n::{self, F};
-use cc_civil::pointcloud::{clamp16, finish, intensities, ptx_info, scan_text, text_columns, Bounds, Keeper};
+use cc_civil::pointcloud::{Bounds, Keeper, clamp16, finish, intensities, ptx_info, scan_text, text_columns};
 use cc_civil::project::js_stringify;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -46,11 +46,7 @@ fn the_keeper_bounds_ptx_and_text_scan() {
     for (x, y, z) in [(1.0, 2.0, 3.0), (-4.0, 5.0, -6.0), (0.0, 0.0, 0.0)] {
         b.add(x, y, z);
     }
-    same(
-        &json!({ "min": b.min, "max": b.max, "n": b.n }),
-        &json!({ "min": [-4, 0, -6], "max": [1, 5, 3], "n": 3 }),
-        "the bounds",
-    );
+    same(&json!({ "min": b.min, "max": b.max, "n": b.n }), &json!({ "min": [-4, 0, -6], "max": [1, 5, 3], "n": 3 }), "the bounds");
     // ---- clamp16 and the intensity stretch
     let cl: Vec<f64> = [-1.0, 0.4, 2.6, 70000.0, 65535.0, 0.0].iter().map(|v| clamp16(*v)).collect();
     assert_eq!(cl, vec![0.0, 0.0, 3.0, 65535.0, 65535.0, 0.0]);

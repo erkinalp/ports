@@ -99,14 +99,24 @@ fn the_turnout_plan_speed_envelope_and_polygons() {
     // ---- envelopeAt: the box on a 500 m curve, right and left, straight, and with the low rail at 0
     let bx = json!([{ "o": -1.7, "z": 0.2 }, { "o": 1.7, "z": 0.2 }, { "o": 1.7, "z": 4.3 }, { "o": -1.7, "z": 4.3 }]);
     let env_r = envelope_at(&json!({ "outline": bx, "radius": 500, "cant": 80, "base": 1500, "length": 20, "bogie": 14, "curve": "R" }));
-    let want_r = [(-1.7368464075314303, 0.3303820196624297), (1.7583145933965407, 0.14904868632909635), (1.9769812600632075, 4.243213422742238), (-1.5181797408647635, 4.4245467560755705)];
+    let want_r = [
+        (-1.7368464075314303, 0.3303820196624297),
+        (1.7583145933965407, 0.14904868632909635),
+        (1.9769812600632075, 4.243213422742238),
+        (-1.5181797408647635, 4.4245467560755705),
+    ];
     for (i, (o, z)) in want_r.iter().enumerate() {
         let g = pt(&env_r[i]);
         near(g.0, *o, &format!("envR[{i}].o"));
         near(g.1, *z, &format!("envR[{i}].z"));
     }
     let env_l = envelope_at(&json!({ "outline": bx, "radius": 500, "cant": 80, "base": 1500, "length": 20, "bogie": 14, "curve": "L" }));
-    let want_l = [(-1.7583145933965407, 0.14904868632909635), (1.7368464075314303, 0.3303820196624297), (1.5181797408647635, 4.4245467560755705), (-1.9769812600632075, 4.243213422742238)];
+    let want_l = [
+        (-1.7583145933965407, 0.14904868632909635),
+        (1.7368464075314303, 0.3303820196624297),
+        (1.5181797408647635, 4.4245467560755705),
+        (-1.9769812600632075, 4.243213422742238),
+    ];
     for (i, (o, z)) in want_l.iter().enumerate() {
         let g = pt(&env_l[i]);
         near(g.0, *o, &format!("envL[{i}].o"));
@@ -119,8 +129,15 @@ fn the_turnout_plan_speed_envelope_and_polygons() {
         near(g.0, *o, &format!("envI[{i}].o"));
         near(g.1, *z, &format!("envI[{i}].z"));
     }
-    let env_low = envelope_at(&json!({ "outline": bx, "radius": 500, "cant": 80, "base": 1500, "length": 20, "bogie": 14, "curve": "R", "lowRail": 0 }));
-    let want_low = [(-1.7379138337973188, 0.2903820196624297), (1.757247167130652, 0.10904868632909634), (1.9759138337973188, 4.2032134227422375), (-1.519247167130652, 4.38454675607557)];
+    let env_low = envelope_at(
+        &json!({ "outline": bx, "radius": 500, "cant": 80, "base": 1500, "length": 20, "bogie": 14, "curve": "R", "lowRail": 0 }),
+    );
+    let want_low = [
+        (-1.7379138337973188, 0.2903820196624297),
+        (1.757247167130652, 0.10904868632909634),
+        (1.9759138337973188, 4.2032134227422375),
+        (-1.519247167130652, 4.38454675607557),
+    ];
     for (i, (o, z)) in want_low.iter().enumerate() {
         let g = pt(&env_low[i]);
         near(g.0, *o, &format!("envLow[{i}].o"));
@@ -139,7 +156,11 @@ fn the_turnout_plan_speed_envelope_and_polygons() {
     assert!(overlap(&a, &inner), "an inner box overlaps the outer one");
     assert!(!overlap(&a, &a.iter().map(|p| (p.0 + 3.5, p.1)).collect::<Vec<_>>()), "shifted 3.5 m: clear");
     let oj = |ps: &[(f64, f64)]| -> Value { Value::Array(ps.iter().map(|p| json!({ "o": p.0, "z": p.1 })).collect()) };
-    assert_eq!(clashes(&a, &json!([{ "pts": oj(&b) }, { "poly": oj(&a) }, { "pts": oj(&far) }])), vec![0, 1], "two of the three obstacles clash");
+    assert_eq!(
+        clashes(&a, &json!([{ "pts": oj(&b) }, { "poly": oj(&a) }, { "pts": oj(&far) }])),
+        vec![0, 1],
+        "two of the three obstacles clash"
+    );
     near(min_spacing(&a, &a, 20.0), 3.400000000000001, "the least spacing of a box against itself");
     assert!(min_spacing(&a, &a, 3.0).is_infinite(), "they still overlap at 3 m");
     let narrow = vec![(-1.0, 1.0), (1.0, 1.0), (1.0, 4.0), (-1.0, 4.0)];

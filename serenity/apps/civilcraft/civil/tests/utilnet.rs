@@ -3,8 +3,8 @@
 
 use cc_civil::project::js_stringify;
 use cc_civil::utilnet::{
-    clean_utilities, crossings, crossings_along, defaults, diameter_mm, empty_utilities, from_overpass, ifc_model, layer_defs, run_length,
-    scene_items, services, trench, ATTRIBUTION, NODE_KINDS,
+    ATTRIBUTION, NODE_KINDS, clean_utilities, crossings, crossings_along, defaults, diameter_mm, empty_utilities, from_overpass, ifc_model,
+    layer_defs, run_length, scene_items, services, trench,
 };
 use serde_json::{Value, json};
 
@@ -118,21 +118,42 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     assert_eq!(NODE_KINDS, ["hydrant", "manhole", "valve", "chamber", "cabinet"]);
     same(
         &services(),
-        &pj(r#"{"water":{"cable":false,"aci":5,"layer":"U-WATR"},"sewer":{"cable":false,"aci":3,"layer":"U-SEWR"},"storm":{"cable":false,"aci":4,"layer":"U-STRM"},"gas":{"cable":false,"aci":2,"layer":"U-GASS"},"power":{"cable":true,"aci":1,"layer":"U-POWR"},"telecom":{"cable":true,"aci":6,"layer":"U-TELC"}}"#),
+        &pj(
+            r#"{"water":{"cable":false,"aci":5,"layer":"U-WATR"},"sewer":{"cable":false,"aci":3,"layer":"U-SEWR"},"storm":{"cable":false,"aci":4,"layer":"U-STRM"},"gas":{"cable":false,"aci":2,"layer":"U-GASS"},"power":{"cable":true,"aci":1,"layer":"U-POWR"},"telecom":{"cable":true,"aci":6,"layer":"U-TELC"}}"#,
+        ),
         "SERVICES",
     );
     same(
         &layer_defs(),
-        &pj(r#"[["U-WATR-RUN","un.layer.water",5],["U-SEWR-RUN","un.layer.sewer",3],["U-STRM-RUN","un.layer.storm",4],["U-GASS-RUN","un.layer.gas",2],["U-POWR-RUN","un.layer.power",1],["U-TELC-RUN","un.layer.telecom",6],["U-WATR-NODE","un.layer.water.node",5],["U-SEWR-NODE","un.layer.sewer.node",3],["U-STRM-NODE","un.layer.storm.node",4],["U-GASS-NODE","un.layer.gas.node",2],["U-POWR-NODE","un.layer.power.node",1],["U-TELC-NODE","un.layer.telecom.node",6],["U-OSM-TEXT","un.layer.attr",8]]"#),
+        &pj(
+            r#"[["U-WATR-RUN","un.layer.water",5],["U-SEWR-RUN","un.layer.sewer",3],["U-STRM-RUN","un.layer.storm",4],["U-GASS-RUN","un.layer.gas",2],["U-POWR-RUN","un.layer.power",1],["U-TELC-RUN","un.layer.telecom",6],["U-WATR-NODE","un.layer.water.node",5],["U-SEWR-NODE","un.layer.sewer.node",3],["U-STRM-NODE","un.layer.storm.node",4],["U-GASS-NODE","un.layer.gas.node",2],["U-POWR-NODE","un.layer.power.node",1],["U-TELC-NODE","un.layer.telecom.node",6],["U-OSM-TEXT","un.layer.attr",8]]"#,
+        ),
         "LAYER_DEFS",
     );
-    same(&defaults(), &pj(r#"{"depth":{"ft":3.5,"m":1},"size":100,"clearance":{"ft":0.5,"m":0.15},"minClear":{"ft":1,"m":0.3}}"#), "DEFAULTS");
+    same(
+        &defaults(),
+        &pj(r#"{"depth":{"ft":3.5,"m":1},"size":100,"clearance":{"ft":0.5,"m":0.15},"minClear":{"ft":1,"m":0.3}}"#),
+        "DEFAULTS",
+    );
     same(&empty_utilities(), &pj(r#"{"runs":[],"nodes":[]}"#), "emptyUtilities");
     // ---- diameterMm and runLength
-    let dm: Vec<f64> = vec![json!("100"), json!("4 in"), json!("0.3 m"), json!("30cm"), json!(" 6 \" "), json!("8ft"), json!("2'"), json!("abc"), Value::Null, json!(""), json!("1,5 m"), json!(250)]
-        .iter()
-        .map(|v| diameter_mm(Some(v)))
-        .collect();
+    let dm: Vec<f64> = vec![
+        json!("100"),
+        json!("4 in"),
+        json!("0.3 m"),
+        json!("30cm"),
+        json!(" 6 \" "),
+        json!("8ft"),
+        json!("2'"),
+        json!("abc"),
+        Value::Null,
+        json!(""),
+        json!("1,5 m"),
+        json!(250),
+    ]
+    .iter()
+    .map(|v| diameter_mm(Some(v)))
+    .collect();
     near_same(&json!(dm), &pj("[100,101.6,300,300,152.39999999999998,2438.4,609.6,0,0,0,1500,250]"), 1e-9, "diameterMm");
     near_same(
         &json!([run_length(&pj(r#"{"pts":[{"x":0,"y":0},{"x":3,"y":4},{"x":3,"y":12}]}"#)), run_length(&pj(r#"{"pts":[{"x":0,"y":0}]}"#))]),
@@ -183,10 +204,21 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     let fo = from_overpass(Some(&json!({ "elements": els })), &to_p, "ft", None);
     near_same(&fo["runs"], &pj(FO_RUNS), 1e-9, "fromOverpass ft: seven runs (the overground / oil / highway / one-point ways skipped)");
     near_same(&fo["nodes"], &pj(FO_NODES), 1e-9, "fromOverpass ft: five nodes (the oil valve is water, the highway node is skipped)");
-    let sk: Vec<(&str, f64)> = fo["skipped"].as_object().map(|o| o.iter().map(|(k, v)| (k.as_str(), v.as_f64().unwrap_or(f64::NAN))).collect()).unwrap_or_default();
+    let sk: Vec<(&str, f64)> = fo["skipped"]
+        .as_object()
+        .map(|o| o.iter().map(|(k, v)| (k.as_str(), v.as_f64().unwrap_or(f64::NAN))).collect())
+        .unwrap_or_default();
     assert_eq!(
         sk,
-        vec![("node-kind", 1.0), ("element", 2.0), ("notags", 2.0), ("overground", 3.0), ("geometry", 1.0), ("substance", 1.0), ("way-kind", 1.0)],
+        vec![
+            ("node-kind", 1.0),
+            ("element", 2.0),
+            ("notags", 2.0),
+            ("overground", 3.0),
+            ("geometry", 1.0),
+            ("substance", 1.0),
+            ("way-kind", 1.0)
+        ],
         "fromOverpass: the skipped counters in the order they first occurred",
     );
     same(&fo["attribution"], &json!(ATTRIBUTION), "the attribution");
@@ -196,13 +228,27 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
         .as_array()
         .map(|a| a.iter().map(|r| json!({ "id": r["id"], "service": r["service"], "depth": r["depth"], "size": r["size"], "name": r["name"], "material": r["material"], "owner": r["owner"], "source": r["source"], "osm": r["osm"], "pts": r["pts"] })).collect())
         .unwrap_or_default();
-    near_same(&Value::Array(mapped), &pj(FO2_RUNS), 1e-9, "fromOverpass m: the depths in metres, the nextId ids (the same id each call, as the JS)");
+    near_same(
+        &Value::Array(mapped),
+        &pj(FO2_RUNS),
+        1e-9,
+        "fromOverpass m: the depths in metres, the nextId ids (the same id each call, as the JS)",
+    );
     let nids: Vec<Value> = fo2["nodes"].as_array().map(|a| a.iter().map(|n| n["id"].clone()).collect()).unwrap_or_default();
     near_same(&Value::Array(nids), &pj(r#"["unX9","unX9","unX9","unX9","unX9"]"#), 1e-9, "fromOverpass: the node ids from nextId");
-    same(&from_overpass(None, &to_p, "ft", None), &pj(r#"{"runs":[],"nodes":[],"skipped":{},"attribution":"© OpenStreetMap contributors (ODbL)"}"#), "fromOverpass(null)");
+    same(
+        &from_overpass(None, &to_p, "ft", None),
+        &pj(r#"{"runs":[],"nodes":[],"skipped":{},"attribution":"© OpenStreetMap contributors (ODbL)"}"#),
+        "fromOverpass(null)",
+    );
     let none_p = |_lon: f64, _lat: f64| None;
     same(
-        &from_overpass(Some(&pj(r#"{"elements":[{"type":"node","id":1,"lat":1,"lon":1,"tags":{"emergency":"fire_hydrant"}}]}"#)), &none_p, "ft", None)["skipped"],
+        &from_overpass(
+            Some(&pj(r#"{"elements":[{"type":"node","id":1,"lat":1,"lon":1,"tags":{"emergency":"fire_hydrant"}}]}"#)),
+            &none_p,
+            "ft",
+            None,
+        )["skipped"],
         &pj(r#"{"no-position":1}"#),
         "a node that cannot be placed",
     );
@@ -231,15 +277,21 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     let z100 = |_: f64, _: f64| Some(100.0);
     near_same(
         &crossings(&runs, "m", Some(&z100), Some(10.0))[0],
-        &pj(r#"{"a":"ur1","b":"ur2","x":5,"y":0,"clear":0.6499999999999915,"flag":true,"levels":{"a":{"top":98.8,"bottom":98.64999999999999,"size":150},"b":{"top":98,"bottom":97.8,"size":200}}}"#),
+        &pj(
+            r#"{"a":"ur1","b":"ur2","x":5,"y":0,"clear":0.6499999999999915,"flag":true,"levels":{"a":{"top":98.8,"bottom":98.64999999999999,"size":150},"b":{"top":98,"bottom":97.8,"size":200}}}"#,
+        ),
         1e-9,
         "crossings in m with minClear 10: the cover 0.65 m is flagged",
     );
     let z2 = |_: f64, _: f64| Some(2.0);
-    let pair = pj(r#"[{"id":"a","service":"water","pts":[{"x":0,"y":0},{"x":10,"y":0}],"size":100,"depth":1},{"id":"b","service":"sewer","pts":[{"x":5,"y":-5},{"x":5,"y":5}],"size":100,"depth":1}]"#);
+    let pair = pj(
+        r#"[{"id":"a","service":"water","pts":[{"x":0,"y":0},{"x":10,"y":0}],"size":100,"depth":1},{"id":"b","service":"sewer","pts":[{"x":5,"y":-5},{"x":5,"y":5}],"size":100,"depth":1}]"#,
+    );
     near_same(
         &crossings(&pair, "ft", Some(&z2), None),
-        &pj(r#"[{"a":"a","b":"b","x":5,"y":0,"clear":-0.32808398950131235,"flag":true,"levels":{"a":{"top":1,"bottom":0.6719160104986877,"size":100},"b":{"top":1,"bottom":0.6719160104986877,"size":100}}}]"#),
+        &pj(
+            r#"[{"a":"a","b":"b","x":5,"y":0,"clear":-0.32808398950131235,"flag":true,"levels":{"a":{"top":1,"bottom":0.6719160104986877,"size":100},"b":{"top":1,"bottom":0.6719160104986877,"size":100}}}]"#,
+        ),
         1e-9,
         "a crossing of equal depths: clear is minus the pipe diameter (they touch)",
     );
@@ -278,25 +330,33 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     // ---- trench
     near_same(
         &trench(&pj(r#"{"size":150,"depth":1.2,"pts":[{"x":0,"y":0},{"x":10,"y":0}]}"#), "ft", None, None, 0.5),
-        &pj(r#"{"width":1.4921259842519685,"topWidth":3.684251968503937,"depthToInvert":2.1921259842519687,"area":5.6736363072726155,"length":10,"volume":56.73636307272616}"#),
+        &pj(
+            r#"{"width":1.4921259842519685,"topWidth":3.684251968503937,"depthToInvert":2.1921259842519687,"area":5.6736363072726155,"length":10,"volume":56.73636307272616}"#,
+        ),
         1e-9,
         "trench ft: the 150 mm pipe, 0.5 ft clearance, 1:2 sides",
     );
     near_same(
         &trench(&pj(r#"{"size":200,"depth":1.5,"pts":[{"x":0,"y":0},{"x":3,"y":4}]}"#), "m", Some(0.1), Some(0.2), 1.0),
-        &pj(r#"{"width":0.6000000000000001,"topWidth":4.2,"depthToInvert":1.8,"area":4.320000000000001,"length":5,"volume":21.600000000000005}"#),
+        &pj(
+            r#"{"width":0.6000000000000001,"topWidth":4.2,"depthToInvert":1.8,"area":4.320000000000001,"length":5,"volume":21.600000000000005}"#,
+        ),
         1e-9,
         "trench m with a bedding and a 1:1 slope",
     );
     near_same(
         &trench(&pj(r#"{"depth":1,"pts":[{"x":0,"y":0},{"x":2,"y":0}]}"#), "ft", None, None, 0.5),
-        &pj(r#"{"width":1.3280839895013123,"topWidth":3.1561679790026247,"depthToInvert":1.8280839895013123,"area":4.098794614255895,"length":2,"volume":8.19758922851179}"#),
+        &pj(
+            r#"{"width":1.3280839895013123,"topWidth":3.1561679790026247,"depthToInvert":1.8280839895013123,"area":4.098794614255895,"length":2,"volume":8.19758922851179}"#,
+        ),
         1e-9,
         "trench ft: the default size 100",
     );
     near_same(
         &trench(&pj(r#"{"size":300,"depth":1,"pts":[{"x":0,"y":0},{"x":2,"y":0}]}"#), "ft", None, None, 0.0),
-        &pj(r#"{"width":1.984251968503937,"topWidth":1.984251968503937,"depthToInvert":2.484251968503937,"area":4.929381858763717,"length":2,"volume":9.858763717527435}"#),
+        &pj(
+            r#"{"width":1.984251968503937,"topWidth":1.984251968503937,"depthToInvert":2.484251968503937,"area":4.929381858763717,"length":2,"volume":9.858763717527435}"#,
+        ),
         1e-9,
         "trench with vertical sides",
     );
@@ -317,17 +377,23 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     );
     near_same(
         &scene_items(&u, 2.0)[2],
-        &pj(r#"{"layer":"U-WATR-NODE","kind":"poly","pts":[{"x":2.3,"y":3.3},{"x":3.7,"y":3.3},{"x":3.7,"y":4.7},{"x":2.3,"y":4.7}],"closed":true}"#),
+        &pj(
+            r#"{"layer":"U-WATR-NODE","kind":"poly","pts":[{"x":2.3,"y":3.3},{"x":3.7,"y":3.3},{"x":3.7,"y":4.7},{"x":2.3,"y":4.7}],"closed":true}"#,
+        ),
         1e-9,
         "sceneItems at 2 mm per unit: the node square is 1.4 mm in units",
     );
     near_same(
         &scene_items(&u, 2.0)[5],
-        &pj(r#"{"layer":"U-OSM-TEXT","kind":"text","x":0,"y":-2,"rot":0,"mm":1.8,"align":"left","text":"© OpenStreetMap contributors (ODbL)"}"#),
+        &pj(
+            r#"{"layer":"U-OSM-TEXT","kind":"text","x":0,"y":-2,"rot":0,"mm":1.8,"align":"left","text":"© OpenStreetMap contributors (ODbL)"}"#,
+        ),
         1e-9,
         "sceneItems at 2 mm per unit: the attribution 4 mm below",
     );
-    let u_drawn = pj(r#"{ "runs":[{"id":"ur2","service":"power","pts":[{"x":0,"y":5},{"x":10,"y":5}],"size":0,"depth":1,"source":"drawn","name":"","material":"","owner":""}],"nodes":[{"id":"un2","service":"sewer","kind":"manhole","name":"","x":7,"y":7,"depth":3,"owner":"","source":"drawn"}],"osm":{"attribution":"© OpenStreetMap contributors (ODbL)","importedAt":"2026-01-01","count":2} }"#);
+    let u_drawn = pj(
+        r#"{ "runs":[{"id":"ur2","service":"power","pts":[{"x":0,"y":5},{"x":10,"y":5}],"size":0,"depth":1,"source":"drawn","name":"","material":"","owner":""}],"nodes":[{"id":"un2","service":"sewer","kind":"manhole","name":"","x":7,"y":7,"depth":3,"owner":"","source":"drawn"}],"osm":{"attribution":"© OpenStreetMap contributors (ODbL)","importedAt":"2026-01-01","count":2} }"#,
+    );
     near_same(
         &scene_items(&u_drawn, 1.0),
         &pj(r#"[
@@ -339,10 +405,18 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     );
     let mut u_osm_run = u.clone();
     u_osm_run["runs"] = json!([u["runs"][0].clone()]);
-    assert_eq!(scene_items(&u_osm_run, 1.0).as_array().map(|a| a.len()), Some(5), "a run from osm with the osm block: the attribution is there");
+    assert_eq!(
+        scene_items(&u_osm_run, 1.0).as_array().map(|a| a.len()),
+        Some(5),
+        "a run from osm with the osm block: the attribution is there"
+    );
     let mut u_no_block = u_osm_run.clone();
     u_no_block.as_object_mut().map(|o| o.remove("osm"));
-    assert_eq!(scene_items(&u_no_block, 1.0).as_array().map(|a| a.len()), Some(4), "no osm block: no attribution, though a run is from osm");
+    assert_eq!(
+        scene_items(&u_no_block, 1.0).as_array().map(|a| a.len()),
+        Some(4),
+        "no osm block: no attribution, though a run is from osm"
+    );
     // ---- ifcModel
     let ifc1 = ifc_model(&u, "ft", Some(&z100));
     near_same(
@@ -366,7 +440,9 @@ fn the_utility_services_cleaner_overpass_crossings_trenches_and_items() {
     same(&ifc1["attribution"], &json!(ATTRIBUTION), "ifcModel: the attribution with an OSM block");
     near_same(
         &ifc_model(&u, "m", Some(&z100))["runs"][0],
-        &pj(r#"{"id":"ur1-1","run":"ur1","service":"water","cable":false,"name":"Main A","a":{"x":0,"y":0,"z":98.725},"b":{"x":10,"y":0,"z":98.725},"dia":0.15,"material":"DI","owner":"City","depth":1.2,"osm":"way/1","source":"osm"}"#),
+        &pj(
+            r#"{"id":"ur1-1","run":"ur1","service":"water","cable":false,"name":"Main A","a":{"x":0,"y":0,"z":98.725},"b":{"x":10,"y":0,"z":98.725},"dia":0.15,"material":"DI","owner":"City","depth":1.2,"osm":"way/1","source":"osm"}"#,
+        ),
         1e-9,
         "ifcModel m: the diameter in metres",
     );

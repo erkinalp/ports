@@ -4,11 +4,11 @@
 
 use cc_civil::project::js_stringify;
 use cc_civil::rail::{
-    base_of, cant_type, equilibrium_cant, gauges, kmh, mm_to, more_limits, pivots, rail_defaults, rail_profiles, ramp_peak,
-    ramp_shape, shape_of, sleepers, to_m, clean_rail, MAX_TRACKS,
+    MAX_TRACKS, base_of, cant_type, clean_rail, equilibrium_cant, gauges, kmh, mm_to, more_limits, pivots, rail_defaults, rail_profiles,
+    ramp_peak, ramp_shape, shape_of, sleepers, to_m,
 };
 use cc_civil::rail_clearance::{clean_clearance, envelope_edges, envelope_on, outline_of, outlines};
-use cc_civil::rail_standard::{cite_of, clean_cites, clean_std, standards, CITE_KEYS};
+use cc_civil::rail_standard::{CITE_KEYS, cite_of, clean_cites, clean_std, standards};
 use serde_json::{Value, json};
 
 fn same(got: &Value, want: &Value, m: &str) {
@@ -94,7 +94,13 @@ fn the_rail_settings_standards_and_clearance_envelope() {
     near(base_of(Some(&json!({ "base": 1600 }))), 1600.0, "baseOf the set base");
     near(base_of(Some(&json!({ "rail": "60E1", "gauge": 1435 }))), 1507.0, "baseOf 60E1");
     same(
-        &json!([kmh(Some(&json!(50)), "kmh"), kmh(Some(&json!(50)), "mph"), kmh(Some(&json!(-1)), "kmh"), kmh(Some(&json!(0)), "kmh"), kmh(Some(&Value::Null), "mph")]),
+        &json!([
+            kmh(Some(&json!(50)), "kmh"),
+            kmh(Some(&json!(50)), "mph"),
+            kmh(Some(&json!(-1)), "kmh"),
+            kmh(Some(&json!(0)), "kmh"),
+            kmh(Some(&Value::Null), "mph")
+        ]),
         &json!([50, 80.4672, null, null, null]),
         "kmh",
     );
@@ -147,7 +153,11 @@ fn the_rail_settings_standards_and_clearance_envelope() {
     assert_eq!(std["none"], json!({ "id": "none", "docs": [] }));
     assert_eq!(std["eu"]["docs"].as_array().map(|a| a.len()), Some(4));
     assert_eq!(std["eu"]["docs"][0]["ref"], json!("EN 13803"));
-    same(&std["eu"]["docs"][0]["for"], &json!(["cant", "deficiency", "excess", "gradient", "rate", "grade", "vertical", "radius", "element", "defrate"]), "the alignment doc's limits");
+    same(
+        &std["eu"]["docs"][0]["for"],
+        &json!(["cant", "deficiency", "excess", "gradient", "rate", "grade", "vertical", "radius", "element", "defrate"]),
+        "the alignment doc's limits",
+    );
     assert_eq!(std["eu"]["docs"][3]["for"].as_array().map(|a| a.len()), Some(0));
     assert_eq!(CITE_KEYS.len(), 12);
     assert_eq!(CITE_KEYS[11], "defrate");
@@ -161,8 +171,16 @@ fn the_rail_settings_standards_and_clearance_envelope() {
         "cleanCites",
     );
     same(&clean_cites(None), &json!({}), "cleanCites(null)");
-    same(&cite_of(Some(&json!({ "std": "eu", "cites": { "cant": "EN 13803 5.2" } })), "cant"), &json!({ "std": "eu", "clause": "EN 13803 5.2", "placeholder": true }), "citeOf");
-    same(&cite_of(Some(&json!({ "std": "zz" })), "turnout"), &json!({ "std": "none", "clause": "", "placeholder": true }), "citeOf unknown std");
+    same(
+        &cite_of(Some(&json!({ "std": "eu", "cites": { "cant": "EN 13803 5.2" } })), "cant"),
+        &json!({ "std": "eu", "clause": "EN 13803 5.2", "placeholder": true }),
+        "citeOf",
+    );
+    same(
+        &cite_of(Some(&json!({ "std": "zz" })), "turnout"),
+        &json!({ "std": "none", "clause": "", "placeholder": true }),
+        "citeOf unknown std",
+    );
     same(&cite_of(None, "gauge"), &json!({ "std": "none", "clause": "", "placeholder": true }), "citeOf(null)");
     // ---- rail-clearance: the outlines, cleanClearance, outlineOf
     let o = outlines();
@@ -170,12 +188,16 @@ fn the_rail_settings_standards_and_clearance_envelope() {
     assert_eq!(o["shaped"].as_array().map(|a| a.len()), Some(10));
     same(&o["box"][0], &json!({ "o": -1.7, "z": 0.2 }), "the box's first point");
     same(
-        &clean_clearance(Some(&json!({ "on": true, "outline": "shaped", "length": 25, "bogie": 16, "step": 5, "platform": { "side": "L", "offset": 2, "height": 0.8 } }))),
+        &clean_clearance(Some(
+            &json!({ "on": true, "outline": "shaped", "length": 25, "bogie": 16, "step": 5, "platform": { "side": "L", "offset": 2, "height": 0.8 } }),
+        )),
         &json!({ "on": true, "outline": "shaped", "points": [], "length": 25, "bogie": 16, "step": 5, "platform": { "side": "L", "offset": 2, "height": 0.8 } }),
         "cleanClearance shaped",
     );
     same(
-        &clean_clearance(Some(&json!({ "outline": "custom", "points": [{ "o": -2, "z": 0 }, { "o": 2, "z": 0 }, { "o": 2, "z": 4 }, { "o": 30, "z": 4 }, { "o": 0.5, "z": -3 }] }))),
+        &clean_clearance(Some(
+            &json!({ "outline": "custom", "points": [{ "o": -2, "z": 0 }, { "o": 2, "z": 0 }, { "o": 2, "z": 4 }, { "o": 30, "z": 4 }, { "o": 0.5, "z": -3 }] }),
+        )),
         &json!({ "on": false, "outline": "custom", "points": [{ "o": -2, "z": 0 }, { "o": 2, "z": 0 }, { "o": 2, "z": 4 }], "length": 20, "bogie": 14, "step": 0, "platform": { "side": "", "offset": 1.75, "height": 0.76 } }),
         "cleanClearance custom: two points out of range dropped",
     );
@@ -193,13 +215,22 @@ fn the_rail_settings_standards_and_clearance_envelope() {
     assert_eq!(outline_of(Some(&clean_clearance(Some(&json!({ "outline": "box" }))))).as_array().map(|a| a.len()), Some(4));
     assert_eq!(outline_of(Some(&json!({ "outline": "shaped" }))).as_array().map(|a| a.len()), Some(10));
     assert_eq!(outline_of(None).as_array().map(|a| a.len()), Some(4));
-    assert_eq!(outline_of(Some(&json!({ "outline": "custom", "points": [{ "o": 0, "z": 0 }, { "o": 1, "z": 0 }, { "o": 1, "z": 1 }] }))).as_array().map(|a| a.len()), Some(3));
+    assert_eq!(
+        outline_of(Some(&json!({ "outline": "custom", "points": [{ "o": 0, "z": 0 }, { "o": 1, "z": 0 }, { "o": 1, "z": 1 }] })))
+            .as_array()
+            .map(|a| a.len()),
+        Some(3)
+    );
     // ---- envelopeOn: the box straight, the box with 80 mm cant, the shaped outline on a 500 m curve, and a negative cant
     let e1 = envelope_on(&json!({ "outline": o["box"].clone() }));
-    same(&e1, &json!({
-        "poly": [{ "o": -1.7, "z": 0.2 }, { "o": 1.7000000000000002, "z": 0.2 }, { "o": 1.7000000000000002, "z": 4.3 }, { "o": -1.7, "z": 4.3 }],
-        "left": 1.7, "right": 1.7000000000000002, "top": 4.3, "inside": 0, "outside": 0, "tilt": 0
-    }), "the box without cant");
+    same(
+        &e1,
+        &json!({
+            "poly": [{ "o": -1.7, "z": 0.2 }, { "o": 1.7000000000000002, "z": 0.2 }, { "o": 1.7000000000000002, "z": 4.3 }, { "o": -1.7, "z": 4.3 }],
+            "left": 1.7, "right": 1.7000000000000002, "top": 4.3, "inside": 0, "outside": 0, "tilt": 0
+        }),
+        "the box without cant",
+    );
     let e2 = envelope_on(&json!({ "outline": o["box"].clone(), "hL": 0, "hR": 80, "base": 1500 }));
     near(e2["tilt"].as_f64().unwrap(), 0.053358649702308976, "env2 tilt");
     near(e2["left"].as_f64().unwrap(), 1.9279812600632076, "env2 left");
@@ -210,14 +241,18 @@ fn the_rail_settings_standards_and_clearance_envelope() {
     near(e2["poly"][3]["o"].as_f64().unwrap(), -1.9279812600632076, "env2 p3 o");
     near(e2["poly"][3]["z"].as_f64().unwrap(), 4.243213422742238, "env2 p3 z");
     let e3 = envelope_on(&json!({ "outline": o["shaped"].clone(), "kappa": 0.002, "length": 20, "bogie": 14 }));
-    same(&e3, &json!({
-        "poly": [
-            { "o": -1.299, "z": 0.13 }, { "o": 1.301, "z": 0.13 }, { "o": 1.301, "z": 0.4 }, { "o": 1.7009999999999998, "z": 0.4 },
-            { "o": 1.7009999999999998, "z": 3.5 }, { "o": 1.151, "z": 4.35 }, { "o": -1.149, "z": 4.35 }, { "o": -1.6989999999999998, "z": 3.5 },
-            { "o": -1.6989999999999998, "z": 0.4 }, { "o": -1.299, "z": 0.4 }
-        ],
-        "left": 1.6989999999999998, "right": 1.7009999999999998, "top": 4.35, "inside": 0.049, "outside": 0.051, "tilt": 0
-    }), "the shaped outline on a 500 m curve (inside 0.049, outside 0.051)");
+    same(
+        &e3,
+        &json!({
+            "poly": [
+                { "o": -1.299, "z": 0.13 }, { "o": 1.301, "z": 0.13 }, { "o": 1.301, "z": 0.4 }, { "o": 1.7009999999999998, "z": 0.4 },
+                { "o": 1.7009999999999998, "z": 3.5 }, { "o": 1.151, "z": 4.35 }, { "o": -1.149, "z": 4.35 }, { "o": -1.6989999999999998, "z": 3.5 },
+                { "o": -1.6989999999999998, "z": 0.4 }, { "o": -1.299, "z": 0.4 }
+            ],
+            "left": 1.6989999999999998, "right": 1.7009999999999998, "top": 4.35, "inside": 0.049, "outside": 0.051, "tilt": 0
+        }),
+        "the shaped outline on a 500 m curve (inside 0.049, outside 0.051)",
+    );
     let e4 = envelope_on(&json!({ "outline": o["box"].clone(), "hL": 80, "hR": 0, "kappa": -0.002, "length": 20, "bogie": 14 }));
     near(e4["tilt"].as_f64().unwrap(), -0.053358649702308976, "env4 tilt");
     near(e4["inside"].as_f64().unwrap(), 0.049, "env4 inside");

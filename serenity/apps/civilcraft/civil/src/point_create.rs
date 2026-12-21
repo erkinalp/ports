@@ -148,14 +148,7 @@ pub fn station_offset_point(al: Option<&Alignment>, sta: f64, off: f64) -> Value
 
 /// `atInterval(al, from, to, step, off, zAt)`: every `step` from `from` (each station from + k × step, no running
 /// sum), the last row at `to` exactly; `zAt(sta)` for the elevation (null when it gives no finite number).
-pub fn at_interval(
-    al: Option<&Alignment>,
-    from: f64,
-    to: f64,
-    step: f64,
-    off: f64,
-    z_at: Option<&dyn Fn(f64) -> f64>,
-) -> Value {
+pub fn at_interval(al: Option<&Alignment>, from: f64, to: f64, step: f64, off: f64, z_at: Option<&dyn Fn(f64) -> f64>) -> Value {
     let Some(al) = al_ok(al) else { return json!({ "ok": false, "why": "line" }) };
     if ![from, to, step, off].iter().all(|v| v.is_finite()) {
         return json!({ "ok": false, "why": "number" });
@@ -338,4 +331,3 @@ pub fn add_points(project: &mut Project, rows: Option<&Value>, d: &str, label: O
     });
     json!({ "ok": true, "points": points })
 }
-

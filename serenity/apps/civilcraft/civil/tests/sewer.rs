@@ -1,9 +1,11 @@
 //! sewer.js (C12): the sanitary placeholders and cleaner, the peaking factor, the flow text, the flows down the
 //! network and the sizing — against the reference JS in Node.
 
-use cc_civil::i18n::{t, F};
+use cc_civil::i18n::{F, t};
 use cc_civil::project::js_stringify;
-use cc_civil::sewer::{clean_sew_load, clean_sewer, flow_text, peaking_factor, sewer_defaults, sewer_flows, sewer_sizes, size_sewers, GAL_FT3};
+use cc_civil::sewer::{
+    GAL_FT3, clean_sew_load, clean_sewer, flow_text, peaking_factor, sewer_defaults, sewer_flows, sewer_sizes, size_sewers,
+};
 use serde_json::{Value, json};
 
 fn same(got: &Value, want: &Value, m: &str) {
@@ -17,23 +19,49 @@ fn msg(code: &str, fills: &[(&str, F)]) -> String {
 #[test]
 fn the_sanitary_flows_and_sizing() {
     assert_eq!(GAL_FT3, 0.133680556);
-    same(&sewer_defaults("ft"), &json!({ "perCap": 100, "infil": 200, "peak": "harmon", "pfMin": 1.5, "pfMax": 4, "n": 0.013, "vMin": 2, "vMax": 10, "maxFull": 0.8 }), "SEWER_DEFAULTS ft");
-    same(&sewer_defaults("m"), &json!({ "perCap": 350, "infil": 0.2, "peak": "harmon", "pfMin": 1.5, "pfMax": 4, "n": 0.013, "vMin": 0.6, "vMax": 3, "maxFull": 0.8 }), "SEWER_DEFAULTS m");
+    same(
+        &sewer_defaults("ft"),
+        &json!({ "perCap": 100, "infil": 200, "peak": "harmon", "pfMin": 1.5, "pfMax": 4, "n": 0.013, "vMin": 2, "vMax": 10, "maxFull": 0.8 }),
+        "SEWER_DEFAULTS ft",
+    );
+    same(
+        &sewer_defaults("m"),
+        &json!({ "perCap": 350, "infil": 0.2, "peak": "harmon", "pfMin": 1.5, "pfMax": 4, "n": 0.013, "vMin": 0.6, "vMax": 3, "maxFull": 0.8 }),
+        "SEWER_DEFAULTS m",
+    );
     same(&json!(sewer_sizes("ft")), &json!([8, 10, 12, 15, 18, 21, 24, 27, 30, 36, 42, 48, 54, 60]), "SEWER_SIZES ft");
-    same(&json!(sewer_sizes("m")), &json!([200, 250, 300, 375, 450, 525, 600, 675, 750, 825, 900, 1050, 1200, 1350, 1500]), "SEWER_SIZES m");
+    same(
+        &json!(sewer_sizes("m")),
+        &json!([200, 250, 300, 375, 450, 525, 600, 675, 750, 825, 900, 1050, 1200, 1350, 1500]),
+        "SEWER_SIZES m",
+    );
     // ---- cleanSewer: the kept values, the pfMin / pfMax swap, the out-of-range defaults, null
     same(
-        &clean_sewer(Some(&json!({ "perCap": 120, "infil": 300, "peak": "babbitt", "pfMin": 3, "pfMax": 2, "n": 0.015, "vMin": 1.5, "vMax": 8, "maxFull": 0.7 })), "ft"),
+        &clean_sewer(
+            Some(
+                &json!({ "perCap": 120, "infil": 300, "peak": "babbitt", "pfMin": 3, "pfMax": 2, "n": 0.015, "vMin": 1.5, "vMax": 8, "maxFull": 0.7 }),
+            ),
+            "ft",
+        ),
         &json!({ "perCap": 120, "infil": 300, "peak": "babbitt", "pfMin": 2, "pfMax": 3, "n": 0.015, "vMin": 1.5, "vMax": 8, "maxFull": 0.7 }),
         "cleanSewer: pfMin and pfMax put in order",
     );
     same(
-        &clean_sewer(Some(&json!({ "perCap": -1, "infil": 1e7, "peak": "x", "pfMin": 0, "pfMax": 500, "n": 2, "vMin": 100, "vMax": 0, "maxFull": 1.5 })), "m"),
+        &clean_sewer(
+            Some(
+                &json!({ "perCap": -1, "infil": 1e7, "peak": "x", "pfMin": 0, "pfMax": 500, "n": 2, "vMin": 100, "vMax": 0, "maxFull": 1.5 }),
+            ),
+            "m",
+        ),
         &sewer_defaults("m"),
         "cleanSewer: every bad value falls back to the defaults",
     );
     same(&clean_sewer(None, "ft"), &sewer_defaults("ft"), "cleanSewer(null)");
-    same(&clean_sewer(Some(&json!({ "maxFull": 1 })), "ft"), &json!({ "perCap": 100, "infil": 200, "peak": "harmon", "pfMin": 1.5, "pfMax": 4, "n": 0.013, "vMin": 2, "vMax": 10, "maxFull": 1 }), "cleanSewer: maxFull 1 kept");
+    same(
+        &clean_sewer(Some(&json!({ "maxFull": 1 })), "ft"),
+        &json!({ "perCap": 100, "infil": 200, "peak": "harmon", "pfMin": 1.5, "pfMax": 4, "n": 0.013, "vMin": 2, "vMax": 10, "maxFull": 1 }),
+        "cleanSewer: maxFull 1 kept",
+    );
     // ---- cleanSewLoad
     same(&clean_sew_load(Some(&json!({ "pop": 100 }))), &json!({ "pop": 100, "area": 0 }), "a population alone");
     same(&clean_sew_load(Some(&json!({ "pop": 0, "area": 5000 }))), &json!({ "pop": 0, "area": 5000 }), "an area alone");
@@ -155,7 +183,20 @@ fn the_sanitary_flows_and_sizing() {
     );
     // a pipe with no flow: sizes refused as it stands
     let quiet = json!({ "pipes": [{ "id": "q", "from": "a", "to": "b", "dia": 8 }] });
-    let qfl = sewer_flows(Some(&json!({ "structures": [{ "id": "a", "x": 0, "y": 0 }, { "id": "b", "x": 10, "y": 0 }], "pipes": [{ "id": "q", "from": "a", "to": "b", "dia": 8, "invUp": 10, "invDn": 9 }] })), "ft");
-    same(&size_sewers(&quiet, &qfl, "ft", None), &json!([{ "id": "q", "dia": 8, "ok": true }]), "a zero-flow pipe sizes to the smallest pipe");
-    assert_eq!(sewer_flows(None, "ft")["problems"], json!([{ "id": null, "kind": "network", "msg": msg("hy.loop", &[]) }]).as_array().map(|_| json!([])).unwrap_or(json!([])), "no network: no loop problem");
+    let qfl = sewer_flows(
+        Some(
+            &json!({ "structures": [{ "id": "a", "x": 0, "y": 0 }, { "id": "b", "x": 10, "y": 0 }], "pipes": [{ "id": "q", "from": "a", "to": "b", "dia": 8, "invUp": 10, "invDn": 9 }] }),
+        ),
+        "ft",
+    );
+    same(
+        &size_sewers(&quiet, &qfl, "ft", None),
+        &json!([{ "id": "q", "dia": 8, "ok": true }]),
+        "a zero-flow pipe sizes to the smallest pipe",
+    );
+    assert_eq!(
+        sewer_flows(None, "ft")["problems"],
+        json!([{ "id": null, "kind": "network", "msg": msg("hy.loop", &[]) }]).as_array().map(|_| json!([])).unwrap_or(json!([])),
+        "no network: no loop problem"
+    );
 }

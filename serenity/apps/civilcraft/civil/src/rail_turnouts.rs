@@ -135,11 +135,7 @@ pub fn place_turnout(al: &RailAlign, t: Option<&Value>, units: &str, rail: Optio
     };
     let rail_on = rail.filter(|r| truthy(Some(r)));
     let base = if rail_on.is_some() { base_of(rail_on) } else { 1500.0 };
-    let def_lim = rail_on
-        .and_then(|r| r.get("limits"))
-        .and_then(|l| l.get("deficiency"))
-        .and_then(Value::as_f64)
-        .unwrap_or(100.0);
+    let def_lim = rail_on.and_then(|r| r.get("limits")).and_then(|l| l.get("deficiency")).and_then(Value::as_f64).unwrap_or(100.0);
     let speed = diverging_speed(r_raw, Some(&json!({ "cant": 0, "deficiency": jnum(def_lim), "rail": jnum(base) })));
     let mut out = Map::new();
     out.insert("ok".into(), json!(true));
@@ -322,11 +318,7 @@ pub fn turnout_checks(
         warnings.push(Value::Object(m));
     };
     let tn_of = |p: &Value| -> String {
-        p.get("name")
-            .filter(|v| truthy(Some(v)))
-            .or_else(|| p.get("id").filter(|v| truthy(Some(v))))
-            .map(to_js_string)
-            .unwrap_or_default()
+        p.get("name").filter(|v| truthy(Some(v))).or_else(|| p.get("id").filter(|v| truthy(Some(v)))).map(to_js_string).unwrap_or_default()
     };
     let id_of = |p: &Value| -> String { p.get("id").map(to_js_string).unwrap_or_else(|| "undefined".into()) };
     let list: &[Value] = placed.and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
@@ -422,7 +414,11 @@ pub fn turnout_checks(
         let t1 = p1["toeSta"].as_f64().unwrap_or(f64::NAN);
         if t1 < e0 - 1e-6 {
             let nm = |p: &Value| -> Value {
-                p.get("name").filter(|v| truthy(Some(v))).or_else(|| p.get("id").filter(|v| truthy(Some(v)))).cloned().unwrap_or(Value::Null)
+                p.get("name")
+                    .filter(|v| truthy(Some(v)))
+                    .or_else(|| p.get("id").filter(|v| truthy(Some(v))))
+                    .cloned()
+                    .unwrap_or(Value::Null)
             };
             warn(
                 &mut warnings,
