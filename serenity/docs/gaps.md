@@ -4237,6 +4237,17 @@ baseline is listed here.
   demFromSurface in ft, m with bounds and mask, automatic cell, maxCells coarsening and the null cases). Open:
   `RainSim` (`rain.js` part 2), `rain-ui.js`, `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`,
   `erosion.js`, the `river*.js` family.
+- **Make it rain: the simulation (FP14.civilcraft.141, C12).** `cc_civil::rain::RainSim` (rain.js part 2): `new` (the
+  options' defaults, the live cells, the drain and gauge cells, the depressions and their rims), `step` (the local
+  inertial face flows with the Froude cap and the dry / edge / hole / side faces, rain and losses — depression
+  storage then the infiltration rate — the continuity limiter, the max depth / speed and first-wet tracking, drains,
+  the edge / hole / rim spill, pond overtopping, the hydrograph, gauges, pond volumes and frames), `advance`, `run`,
+  `result` (volumes with the mass error, hydrograph, max depth / speed, first wet, end depth, frames, ponds with peak
+  / end volume / overtopping / overtopAt / spilled, drains with bypass, gauges `{ name, cell, t, depth }`, peak and
+  problems `negative` / `balance` / `overtop`) and `run_sliced`. 1 more test (`apps/civilcraft/civil/tests/rain.rs`:
+  the closed pit, the plane with drain / gauges / frames / slices, and the overtopping basin against the reference JS
+  in Node, plus the kinematic-wave rising limb and equilibrium and the mass balance). Open: `rain-ui.js`,
+  `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`, `erosion.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
