@@ -715,6 +715,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-21 FP14.bimcraft.101: future-climate data pack (`cc_bim::climate_pack`: `read_pack_json`, `read_pack_str`, `future_at`, `nearest`, `distance_km`), Node-oracle compared; cc-bim --lib 193 tests green.
 - 2026-12-21 FP14.bimcraft.102: ASCE 7 design response spectrum (`cc_bim::frame_spectrum`: `design_spectrum`, `spectrum_points`), Node-oracle compared; cc-bim --lib 194 tests green.
 - 2026-12-21 FP14.bimcraft.103: beams cut back at columns (`cc_bim::beam_cuts`: `column_span`, `beam_pieces`, `near_miss`), Node-oracle compared; cc-bim --lib 195 tests green.
+- 2026-12-21 FP14.bimcraft.104: frame analysis charts (`cc_bim::frame_chart`: `line_chart`, `bar_chart`, `thin`), Node-oracle compared; cc-bim --lib 196 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
