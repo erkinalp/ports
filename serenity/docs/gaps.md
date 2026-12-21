@@ -4223,6 +4223,20 @@ baseline is listed here.
   the pattern expansion, the pump-power / non-PRV notes, the too-big file and the odd 7-value pattern / 1-minute
   step / computed-length writer case). Open: `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`,
   `erosion.js`, `rain.js`, the `river*.js` family.
+- **Make it rain: the grid, painting, depressions and the design storm (FP14.civilcraft.140, C12).** New
+  `cc_civil::rain` for rain.js (part 1): `G`, `Dem` / `dem_from_grid` (`demFromGrid`), `dem_from_surface`
+  (`demFromSurface`: the cell centres over the surface's bounds or the given bounds, the cell coarsened by 1.25 while
+  the cell count exceeds `maxCells`, the mask turning cells to NaN; null without a surface or a zero-area box),
+  `paint` (`paint`: cells whose centres lie in any polygon — block / n / loss fields; a polygon under three points
+  skipped), `cell_at`, `find_depressions` (`findDepressions`: the Priority-Flood fill with the map edge and
+  next-to-no-ground cells as outlets and walls unusable; each pond's cells, area, volume, deepest water, sill,
+  lowest cell and its centre; `depressions_json`), `rain_at` (`rainAt`), `hyeto_depth` (`hyetoDepth`) and
+  `alternating_block` (`alternatingBlock`: the biggest block in the middle, next right, then left). 1 more test
+  (`apps/civilcraft/civil/tests/rain.rs`: the pyramid basin to its 2.0 rim, the mixed grid with a pit and NaN holes,
+  cellAt, paint counts and arrays, the rain helpers, the alternating blocks summing to the IDF depth, and
+  demFromSurface in ft, m with bounds and mask, automatic cell, maxCells coarsening and the null cases). Open:
+  `RainSim` (`rain.js` part 2), `rain-ui.js`, `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`,
+  `erosion.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

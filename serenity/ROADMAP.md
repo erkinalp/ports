@@ -673,6 +673,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-21 FP14.civilcraft.137: C12 water mains as drawn things — new water_objects::clean_fittings / layout / schedule / schedule_csv / scene_items / water_network / water_from_network; 1 more test.
 - 2026-12-21 FP14.civilcraft.138: C12 water mains solver — new water::defaults / empty_water / clean_water / pump_curve / hw_loss / solve (dense Cholesky and Jacobi PCG); 1 more test.
 - 2026-12-21 FP14.civilcraft.139: C12 water mains fire flow / extended period / EPANET text — water::fire_flow / extended / write_inp / read_inp; 1 more test.
+- 2026-12-21 FP14.civilcraft.140: C12 make it rain grid and depressions — new rain::Dem / dem_from_grid / dem_from_surface / paint / cell_at / find_depressions / rain_at / hyeto_depth / alternating_block; 1 more test.
 - 2026-12-21 FP14.civilcraft.135: C12 storm-drain inlets — new inlet::gutter_flow / gutter / frontal_flow / inlet_on_grade / inlet_in_sag / run_inlet / bypass_loop / clean_inlet; 1 more test.
 - 2026-12-21 FP14.civilcraft.134: C12 sanitary sewer design — new sewer::sewer_defaults / clean_sewer / clean_sew_load / peaking_factor / flow_text / sewer_flows / size_sewers; 1 more test.
 - 2026-12-20 FP14.civilcraft.133: C11 swept envelope and dense grid — swept::swept_envelope / envelope / envelope_grid (trace_loops, simplify); 1 more test.
