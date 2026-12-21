@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 165
+
+- `FP14.modelcraft.165`: **Render engine registry half** (`render/engines.js`): `cc_m3d::engines` adds `clean_engine_opts`
+  (typed select/number/check/text fields, JS `Number`/`String`/truthiness coercion, min/max clamping with `??` semantics,
+  control-character stripping and a 200 UTF-16 slice; properties whose JS value is `undefined` are omitted),
+  `validate_engine` (problem codes `not_object`, `bad_id`, `gpl_program`, `no_name`, `bad_kind`, `bad_where`,
+  `no_available`, `no_render`, `no_send`, `bad_field` in JS order, with function presence supplied through `EngineFns`,
+  duplicate/format/select-option field checks), `Availability`, `EngineEntry`, `RegisterOutcome`, `DescribeRow`, and
+  `Registry` (`register` with validation, built-in reservation, `{settings: [], queueable: kind === 'render', ...def}`
+  storage and onChange; `unregister` refusing built-ins; `get`, `ids`, `resolve` with mode fallback; `describe` /
+  `describe_with` computing `saveOnly`, `studio_only`, `unknown`, name/nameKey resolution and stable built-ins-first
+  ordering). `create_registry` wraps the `fast` and `pt` built-ins. `EngineStorage` with `default_engine` and
+  `save_default_engine` covers the localStorage default engine id. JS-oracle test `engines_registry` (15 cleanEngineOpts
+  cases, 49 validateEngine cases, full web and studio registry logs incl. describe rows and onChange count, storage
+  read/save sequence). Passing. Open: the `sharedRegistry` page singleton, the async available/render/send functions and
+  engine-addon/engines-bridge; then keep-copy `createKeeper`, the EXR writer, `pt-wgsl`, USD/ACIS/IFC/3DM/raster,
+  nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 164
 
 - `FP14.modelcraft.164`: **Settings cleaning, scene presets, engine helpers and keep-copy** (`render/looks.js` part 2,
