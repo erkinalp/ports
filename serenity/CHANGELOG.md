@@ -4293,6 +4293,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 227 passed (2 new).
 - **Floor finish with falls (model half)** (FP14.bimcraft.232): `cc_bim::floor_falls_model` (readFalls, fallsOf, setFalls with IfcCovering/mesh/pset/QTO and refusals, rigidMap, syncFloorFalls).
   Tests: `cc_bim --lib` 229 passed (2 new).
+- **People rooms and furnishing room rows** (FP14.bimcraft.233): `cc_bim::people_model` (UNOCCUPIED, namedRooms, roomCounts) and `cc_bim::furnish_model` (guessKind, levelRooms).
+  Tests: `cc_bim --lib` 231 passed (2 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,
