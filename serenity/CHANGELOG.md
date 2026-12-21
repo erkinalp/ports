@@ -4291,6 +4291,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 225 passed (2 new).
 - **Pin core and drawn floors (read half)** (FP14.bimcraft.231): `cc_bim::pin_core` (PIN_PSET, pinKindOf, isPinned, pinnedAmong, pinWho, pinGuard) and `cc_bim::model_floors` (polyProblem, inside, ptsOf/ptsText, readDrawnFloors with voided openings and area).
   Tests: `cc_bim --lib` 227 passed (2 new).
+- **Floor finish with falls (model half)** (FP14.bimcraft.232): `cc_bim::floor_falls_model` (readFalls, fallsOf, setFalls with IfcCovering/mesh/pset/QTO and refusals, rigidMap, syncFloorFalls).
+  Tests: `cc_bim --lib` 229 passed (2 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,

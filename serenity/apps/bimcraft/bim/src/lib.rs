@@ -89,6 +89,7 @@ pub mod energy_gather;
 pub mod energy_setup;
 pub mod export_collada;
 pub mod find;
+pub mod floor_falls_model;
 pub mod frame_asce7;
 pub mod guides_model;
 pub mod job;
