@@ -4495,6 +4495,13 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Cutter from outline** (FP14.partcraft.113): new `cc_part::cutter` ports `cutter.js` — `CUTTER_SIDES`, `CUTTER_BASE`,
+  `CUTTER_ICONS`, `cutter_default_pairs`, `field_key`, `in_poly`, `nest_of` (depth and smallest holder), `nearest_on`,
+  `clean_cutter`, `cutter_problem` (side, positive sizes, bridges, edge vs wall, edge height vs height),
+  `cutter_facts` (the ring, wall and exact volume of a round cutter), `read_cutter` (sizes, side, bridges with at most
+  200 points, the cleared sketch set by `read_part`) and `uses_cutter`; `cutter` joins `part::TYPES` (46), `base_name`,
+  `defaults`, `depends_on` and `read_part`; checked against the JS under Node by `tests/asm_part_cutter_oracle.mjs`
+  (10 hashes); 2 tests. Open: `cutter-mesh.js` and the kernel call.
 - **Kerf bend and deform features** (FP14.partcraft.112): new `cc_part::kerfbend` ports `kerfbend.js` — the constants,
   `kerfbend_default_pairs`, `kerfbend_problem`, `saw_numbers` (cut depth, the per-cut closing angle, cuts, zone length,
   radius, spacing, land, minimum radius, the `thin` warning and the `length_short` / `radius_small` / `too_many_cuts` /

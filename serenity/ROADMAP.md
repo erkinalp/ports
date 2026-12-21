@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-21 FP14.partcraft.113: P9 cutter from outline model and reader (`cutter`: inPoly, nestOf, nearestOn, cleanCutter, cutterProblem, cutterFacts, readCutter; type, defaults, deps and part reader); 2 tests (202 cc-part tests) and 10 Node-oracle hashes (`tests/asm_part_cutter_oracle.mjs`).
 - 2026-12-21 FP14.partcraft.112: P9 kerf bend and deform models, maths and readers (`kerfbend`, `deform_body`; types, defaults, deps and the part reader); 5 tests (200 cc-part tests) and 24 Node-oracle hashes (`tests/asm_part_kerfbend_deform_oracle.mjs`).
 - 2026-12-21 FP14.partcraft.111: P9 helix and coil model, centre-line maths, closed / ground ends and file reader (`helix`; types, defaults, deps, file version and part reader); 4 tests (195 cc-part tests) and 19 Node-oracle hashes (`tests/asm_part_helix_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.110: orientation and plate core of asm-print-plate.js (`asm_print_plate`: downRot, suggestDown, orientMesh, boxOf, layPlates, meshVolumeOf); 1 test (191 cc-part tests) and 5 Node-oracle hashes (`tests/asm_print_plate_oracle.mjs`).

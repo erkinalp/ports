@@ -4065,6 +4065,18 @@ baseline is listed here.
   for both flips, misc upFlip / placeOf / angleGap, inlays, uses; gear consts incl. 10 defaults and 10 field lists,
   8 fieldsShown, 57 reads, deps 4, uses 9); 1 test; 190 cc-part tests. Open: the feature mesh / kernel builders, the
   parameter field registrations, `gear-math.js` and `gear-mesh.js`.
+- **P9.7, cutter from outline model and reader (FP14.partcraft.113).** `cc_part::cutter` ports `cutter.js`:
+  `CUTTER_SIDES`, `CUTTER_BASE`, `CUTTER_ICONS`, `cutter_defaults` / `cutter_default_pairs` (the nested bridges),
+  `field_key` (edgeHeight → `cutter.field.edge_height`), `in_poly`, `nest_of` (depth and the smallest holder by
+  |area|), `nearest_on` (loop index, arc length, distance), `clean_cutter` (bridges count / width / finite point
+  pairs filled in), `cutter_problem` (side, positive sizes + finite non-negative edgeHeight, bridges count 0–12 /
+  width / at list, edge over wall and edgeHeight over height with toPrecision(6)), `cutter_facts` (outside / inside /
+  centre walls, ring, full wall and the Simpson-exact taper), `read_cutter` (five sizes and edgeHeight, side, bridges
+  count / width and at ≤ 200 points within ±1e9, the copy, then `cutter_problem`) and `uses_cutter`. `cutter` joins
+  `part::TYPES` (46), `base_name`, `defaults` and `read_part` (its sketch is checked first by `sketch_ref`; its
+  dependency is part.js's `sketch`). Checked against the JS under Node by `tests/asm_part_cutter_oracle.mjs` (10 FNV-1a
+  hashes: consts, inPoly, nestOf, nearestOn, cleanCutter, problems, facts, read 30 cases, uses, deps); 2 tests;
+  202 cc-part tests. Open: `cutter-mesh.js`, `cutter-handles.js` and the kernel call.
 - **P9.6, kerf bend and deform models, maths and readers (FP14.partcraft.112).** `cc_part::kerfbend` ports `kerfbend.js`:
   `KERF_KINDS`, `KERF_SIZE_BY`, `MAX_CUTS` 500 / `MAX_SLOTS` 3000 / `THIN_LAND`, `kerfbend_default_pairs`,
   `kerfbend_problem` (kind, start, bend angle, saw sizeBy / kerf / skin / radius or length, slots slotKerf / the four
