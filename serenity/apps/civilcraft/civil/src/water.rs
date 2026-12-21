@@ -2,7 +2,10 @@
 //! minor-loss form K·v²/2g and the global gradient method (Todini and Pilati 1988), with the model's cleaner, the
 //! pump curve and the single steady state. A calculation aid: an engineer checks every result.
 
-use crate::js::{hypot, max, min, pow, round, sign, slice16_range, str_to_number, strip_controls, to_js_string, trim, truthy};
+use crate::js::{
+    hypot, len16, lower, max, min, num_to_string, pad_start, pow, round, sign, slice16_range, str_to_number, strip_controls, to_js_string,
+    trim, truthy, upper,
+};
 use crate::water_objects::clean_fittings;
 use serde_json::{Map, Value, json};
 use std::f64::consts::PI;
@@ -919,4 +922,662 @@ pub fn solve(water: &Value, units: &str, opts: &Value) -> Value {
         "totals": { "demand": totals_demand, "supplied": totals_supplied },
         "units": units
     })
+}
+
+/// The lowest pressure anywhere in a solve result and the node it is at (the iterate order of the nodes).
+fn lowest_of(r: &Value) -> (f64, Option<String>) {
+    let mut m = f64::INFINITY;
+    let mut at: Option<String> = None;
+    if let Some(obj) = r.get("nodes").and_then(Value::as_object) {
+        for (id, n) in obj {
+            if let Some(p) = n.get("pressure").filter(|v| !v.is_null()).and_then(Value::as_f64) {
+                if p < m {
+                    m = p;
+                    at = Some(id.clone());
+                }
+            }
+        }
+    }
+    (m, at)
+}
+
+/// `fireFlow(water, units, nodeId, { flow, residual, mult })`: the pressures with `flow` drawn at the node, and the
+/// flow that brings the lowest pressure anywhere to `residual` (bisection on the draw).
+pub fn fire_flow(water: &Value, units: &str, node_id: &str, opts: &Value) -> Value {
+    let w = clean_water(Some(water), units);
+    let d = defaults(units);
+    let flow = opts.get("flow").filter(|v| !v.is_null()).and_then(Value::as_f64);
+    let residual = opts.get("residual").filter(|v| !v.is_null()).and_then(Value::as_f64).unwrap_or(if units == "m" { 140.0 } else { 20.0 });
+    let mult = opts.get("mult").filter(|v| !v.is_null()).and_then(Value::as_f64).unwrap_or(1.0);
+    let lowest = |fdraw: f64| -> Value {
+        let r = solve(&w, units, &json!({ "mult": mult, "extra": { node_id: fdraw } }));
+        let (m, at) = lowest_of(&r);
+        json!({ "r": r, "min": nval(Some(m)), "at": at })
+    };
+    let nodes = w.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let is_junction = nodes
+        .iter()
+        .any(|n| n.get("id").and_then(Value::as_str) == Some(node_id) && n.get("kind").and_then(Value::as_str) == Some("junction"));
+    if !is_junction {
+        return json!({ "error": "node" });
+    }
+    let at_flow = flow.map(&lowest);
+    let mut lo = 0.0f64;
+    let mut hi = if units == "m" { 200.0 } else { 3000.0 };
+    let mut hi_r_min = lowest(hi).get("min").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let mut grow = 0;
+    while hi_r_min >= residual && grow < 6 {
+        grow += 1;
+        lo = hi;
+        hi *= 2.0;
+        hi_r_min = lowest(hi).get("min").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    }
+    let base = lowest(0.0);
+    let base_min = base.get("min").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let available = if base_min >= residual {
+        for _ in 0..40 {
+            let mid = (lo + hi) / 2.0;
+            let m = lowest(mid).get("min").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            if m >= residual {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Some(lo)
+    } else {
+        None
+    };
+    let at_flow_out = match at_flow {
+        None => Value::Null,
+        Some(l) => {
+            let r = l.get("r").cloned().unwrap_or(Value::Null);
+            let node_pressure = r.get("nodes").and_then(|n| n.get(node_id)).and_then(|n| n.get("pressure")).cloned().unwrap_or(Value::Null);
+            let problems = r.get("problems").cloned().unwrap_or_else(|| json!([]));
+            json!({
+                "flow": flow,
+                "minPressure": l.get("min").cloned().unwrap_or(Value::Null),
+                "at": l.get("at").cloned().unwrap_or(Value::Null),
+                "nodePressure": node_pressure,
+                "problems": problems
+            })
+        }
+    };
+    json!({
+        "atFlow": at_flow_out,
+        "available": available.map_or(Value::Null, |x| json!(x)),
+        "residual": residual,
+        "base": nval(Some(base_min)),
+        "d": d
+    })
+}
+
+/// `extended(water, units, { hours, step })`: the extended period — tank levels and the demand pattern over time,
+/// hourly (or `step`) hydraulic states. Tanks clamp at their limits and the step is reported as `tankfull` /
+/// `tankempty`.
+pub fn extended(water: &Value, units: &str, opts: &Value) -> Value {
+    let w = clean_water(Some(water), units);
+    let k = si(units);
+    let s = w.get("settings").cloned().unwrap_or_else(|| defaults(units));
+    let default_step = f(s.get("step")).unwrap_or(3600.0);
+    let dt = opts.get("step").filter(|v| !v.is_null()).and_then(Value::as_f64).filter(|v| *v != 0.0).unwrap_or(default_step);
+    let hours = opts.get("hours").filter(|v| !v.is_null()).and_then(Value::as_f64).unwrap_or_else(|| f(s.get("duration")).unwrap_or(24.0));
+    let t_steps = round(hours * 3600.0 / dt) as i64;
+    let nodes = w.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let pipes = w.get("pipes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let pattern: Vec<f64> =
+        s.get("pattern").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_f64()).collect()).unwrap_or_default();
+    let mut levels: Vec<(String, f64)> = Vec::new();
+    for n in nodes.iter() {
+        if n.get("kind").and_then(Value::as_str) == Some("tank") {
+            let id = n.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            let lv = f(n.get("level")).unwrap_or(0.0);
+            levels.push((id, lv));
+        }
+    }
+    let get_level = |levels: &[(String, f64)], id: &str| -> f64 { levels.iter().find(|(k, _)| k == id).map(|(_, v)| *v).unwrap_or(0.0) };
+    let set_level = |levels: &mut Vec<(String, f64)>, id: &str, v: f64| {
+        if let Some(slot) = levels.iter_mut().find(|(k, _)| k == id) {
+            slot.1 = v;
+        }
+    };
+    let mut steps: Vec<Value> = Vec::new();
+    let mut problems: Vec<Value> = Vec::new();
+    let mut si_step: i64 = 0;
+    while si_step <= t_steps {
+        let mult = if !pattern.is_empty() { pattern[(si_step as usize) % pattern.len()] } else { 1.0 };
+        let mut pump_on = Map::new();
+        for p in pipes.iter() {
+            if p.get("kind").and_then(Value::as_str) == Some("pump") {
+                let pp = p.get("pattern").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
+                if !pp.is_empty() {
+                    let on = pp[(si_step as usize) % pp.len()].as_f64().unwrap_or(0.0) > 0.0;
+                    if let Some(pid) = p.get("id").and_then(Value::as_str) {
+                        pump_on.insert(pid.to_string(), json!(on));
+                    }
+                }
+            }
+        }
+        let mut lv_obj = Map::new();
+        for (id, lv) in &levels {
+            lv_obj.insert(id.clone(), json!(lv));
+        }
+        let r = solve(&w, units, &json!({ "mult": mult, "levels": Value::Object(lv_obj), "pumpOn": Value::Object(pump_on) }));
+        let mut tanks = Map::new();
+        for n in nodes.iter() {
+            if n.get("kind").and_then(Value::as_str) == Some("tank") {
+                let id = n.get("id").and_then(Value::as_str).unwrap_or("");
+                let inflow = r.get("nodes").and_then(|m| m.get(id)).and_then(|m| m.get("inflow")).cloned().unwrap_or(Value::Null);
+                tanks.insert(id.to_string(), json!({ "level": get_level(&levels, id), "inflow": inflow }));
+            }
+        }
+        steps.push(json!({
+            "t": (si_step as f64) * dt,
+            "mult": mult,
+            "nodes": r.get("nodes").cloned().unwrap_or(Value::Null),
+            "pipes": r.get("pipes").cloned().unwrap_or(Value::Null),
+            "tanks": Value::Object(tanks),
+            "ok": r.get("ok").cloned().unwrap_or(Value::Null),
+            "problems": r.get("problems").cloned().unwrap_or_else(|| json!([]))
+        }));
+        if si_step == t_steps {
+            break;
+        }
+        for n in nodes.iter() {
+            if n.get("kind").and_then(Value::as_str) == Some("tank") {
+                let id = n.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let inflow_raw = r.get("nodes").and_then(|m| m.get(&id)).and_then(|m| m.get("inflow")).and_then(Value::as_f64);
+                let inflow = match inflow_raw {
+                    Some(x) if x != 0.0 && !x.is_nan() => x,
+                    _ => 0.0,
+                } * k.q;
+                let diameter = f(n.get("diameter")).unwrap_or(if units == "m" { 10.0 } else { 30.0 });
+                let area_si = PI * pow(diameter * k.len, 2.0) / 4.0;
+                let mut lv = get_level(&levels, &id) + inflow * dt / area_si / k.len;
+                let max_level = f(n.get("maxLevel")).unwrap_or(0.0);
+                let min_level = f(n.get("minLevel")).unwrap_or(0.0);
+                if lv > max_level {
+                    problems.push(json!({ "code": "tankfull", "id": id, "t": ((si_step + 1) as f64) * dt }));
+                    lv = max_level;
+                }
+                if lv < min_level {
+                    problems.push(json!({ "code": "tankempty", "id": id, "t": ((si_step + 1) as f64) * dt }));
+                    lv = min_level;
+                }
+                set_level(&mut levels, &id, lv);
+            }
+        }
+        si_step += 1;
+    }
+    json!({ "steps": steps, "problems": problems, "dt": dt })
+}
+
+/// `f(v, d = 4)` of the EPANET writer: null → empty, else the number rounded to `d` decimals as text.
+fn inp_num(v: Option<f64>) -> String {
+    match v {
+        None => String::new(),
+        Some(x) => {
+            if !x.is_finite() {
+                "NaN".to_string()
+            } else {
+                num_to_string(round(x * 10000.0) / 10000.0)
+            }
+        }
+    }
+}
+
+fn inp_f(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::Number(n)) => inp_num(n.as_f64()),
+        Some(other) => inp_num(Some(str_to_number(&to_js_string(other)))),
+    }
+}
+
+/// `writeInp(water, units)`: EPANET-format input text.
+pub fn write_inp(water: &Value, units: &str) -> String {
+    let w = clean_water(Some(water), units);
+    let m = units == "m";
+    let settings_c = w.get("settings").and_then(|s| f(s.get("c"))).unwrap_or(f64::NAN);
+    let mut l: Vec<String> =
+        vec!["[TITLE]".into(), "CadCraft water mains".into(), String::new(), "[JUNCTIONS]".into(), ";ID  Elevation  Demand".into()];
+    let nodes = w.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let pipes = w.get("pipes").and_then(Value::as_array).cloned().unwrap_or_default();
+    for n in nodes.iter() {
+        if n.get("kind").and_then(Value::as_str) == Some("junction") {
+            let z = f(n.get("z")).unwrap_or(0.0);
+            l.push(format!("{}\t{}\t{}", n.get("id").and_then(Value::as_str).unwrap_or(""), inp_num(Some(z)), inp_f(n.get("demand"))));
+        }
+    }
+    l.push(String::new());
+    l.push("[RESERVOIRS]".into());
+    l.push(";ID  Head".into());
+    for n in nodes.iter() {
+        if n.get("kind").and_then(Value::as_str) == Some("reservoir") {
+            let h = f(n.get("head")).or_else(|| f(n.get("z"))).unwrap_or(0.0);
+            l.push(format!("{}\t{}", n.get("id").and_then(Value::as_str).unwrap_or(""), inp_num(Some(h))));
+        }
+    }
+    l.push(String::new());
+    l.push("[TANKS]".into());
+    l.push(";ID  Elevation  InitLevel  MinLevel  MaxLevel  Diameter  MinVol".into());
+    for n in nodes.iter() {
+        if n.get("kind").and_then(Value::as_str) == Some("tank") {
+            let z = f(n.get("z")).unwrap_or(0.0);
+            l.push(format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\t0",
+                n.get("id").and_then(Value::as_str).unwrap_or(""),
+                inp_num(Some(z)),
+                inp_f(n.get("level")),
+                inp_f(n.get("minLevel")),
+                inp_f(n.get("maxLevel")),
+                inp_f(n.get("diameter"))
+            ));
+        }
+    }
+    l.push(String::new());
+    l.push("[PIPES]".into());
+    l.push(";ID  Node1  Node2  Length  Diameter  Roughness  MinorLoss  Status".into());
+    let find_node = |id: &str| nodes.iter().find(|n| n.get("id").and_then(Value::as_str) == Some(id));
+    let pipe_len = |p: &Value| -> Option<f64> {
+        if let Some(v) = f(p.get("length")) {
+            return Some(v);
+        }
+        let a = find_node(p.get("a").and_then(Value::as_str).unwrap_or(""));
+        let b = find_node(p.get("b").and_then(Value::as_str).unwrap_or(""));
+        let (Some(a), Some(b)) = (a, b) else { return Some(f64::NAN) };
+        let ax = f(a.get("x")).unwrap_or(0.0);
+        let ay = f(a.get("y")).unwrap_or(0.0);
+        let bx = f(b.get("x")).unwrap_or(0.0);
+        let by = f(b.get("y")).unwrap_or(0.0);
+        Some(hypot(ax - bx, ay - by))
+    };
+    for p in pipes.iter() {
+        if p.get("kind").and_then(Value::as_str) == Some("pipe") {
+            let c = f(p.get("c")).unwrap_or(settings_c);
+            let status = if p.get("status").and_then(Value::as_str) == Some("closed") {
+                "Closed"
+            } else if p.get("check") == Some(&Value::Bool(true)) {
+                "CV"
+            } else {
+                "Open"
+            };
+            l.push(format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                p.get("id").and_then(Value::as_str).unwrap_or(""),
+                p.get("a").and_then(Value::as_str).unwrap_or(""),
+                p.get("b").and_then(Value::as_str).unwrap_or(""),
+                inp_num(pipe_len(p)),
+                inp_f(p.get("d")),
+                inp_num(Some(c)),
+                inp_f(p.get("minor")),
+                status
+            ));
+        }
+    }
+    l.push(String::new());
+    l.push("[PUMPS]".into());
+    l.push(";ID  Node1  Node2  Parameters".into());
+    let mut curves: Vec<&Value> = Vec::new();
+    for p in pipes.iter() {
+        if p.get("kind").and_then(Value::as_str) == Some("pump") {
+            curves.push(p);
+            l.push(format!(
+                "{}\t{}\t{}\tHEAD C_{}",
+                p.get("id").and_then(Value::as_str).unwrap_or(""),
+                p.get("a").and_then(Value::as_str).unwrap_or(""),
+                p.get("b").and_then(Value::as_str).unwrap_or(""),
+                p.get("id").and_then(Value::as_str).unwrap_or("")
+            ));
+        }
+    }
+    l.push(String::new());
+    l.push("[VALVES]".into());
+    l.push(";ID  Node1  Node2  Diameter  Type  Setting  MinorLoss".into());
+    for p in pipes.iter() {
+        if p.get("kind").and_then(Value::as_str) == Some("prv") {
+            l.push(format!(
+                "{}\t{}\t{}\t{}\tPRV\t{}\t{}",
+                p.get("id").and_then(Value::as_str).unwrap_or(""),
+                p.get("a").and_then(Value::as_str).unwrap_or(""),
+                p.get("b").and_then(Value::as_str).unwrap_or(""),
+                inp_f(p.get("d")),
+                inp_f(p.get("setting")),
+                inp_f(p.get("minor"))
+            ));
+        }
+    }
+    l.push(String::new());
+    l.push("[CURVES]".into());
+    l.push(";ID  Flow  Head".into());
+    for p in curves.iter() {
+        let pid = p.get("id").and_then(Value::as_str).unwrap_or("");
+        for row in p.get("curve").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]) {
+            let q = row.get(0).and_then(Value::as_f64);
+            let h = row.get(1).and_then(Value::as_f64);
+            l.push(format!("C_{pid}\t{}\t{}", inp_num(q), inp_num(h)));
+        }
+    }
+    let pattern: Vec<f64> = w
+        .get("settings")
+        .and_then(|s| s.get("pattern"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_f64()).collect())
+        .unwrap_or_default();
+    if !pattern.is_empty() {
+        l.push(String::new());
+        l.push("[PATTERNS]".into());
+        let mut i = 0;
+        while i < pattern.len() {
+            let chunk: Vec<String> = pattern.iter().skip(i).take(6).map(|v| inp_num(Some(*v))).collect();
+            l.push(format!("1\t{}", chunk.join("\t")));
+            i += 6;
+        }
+    }
+    let duration = w.get("settings").and_then(|s| f(s.get("duration"))).unwrap_or(f64::NAN);
+    let step = w.get("settings").and_then(|s| f(s.get("step"))).unwrap_or(f64::NAN);
+    let ts = round(step / 3600.0 * 100.0) / 100.0;
+    let timestep = if ts >= 1.0 {
+        format!("{}:00", num_to_string(round(step / 3600.0)))
+    } else {
+        format!("0:{}", pad_start(&num_to_string(round(step / 60.0)), 2, '0'))
+    };
+    l.push(String::new());
+    l.push("[TIMES]".into());
+    l.push(format!("Duration\t{}:00", num_to_string(duration)));
+    l.push(format!("Hydraulic Timestep\t{timestep}"));
+    l.push(String::new());
+    l.push("[OPTIONS]".into());
+    l.push(format!("Units\t{}", if m { "LPS" } else { "GPM" }));
+    l.push("Headloss\tH-W".into());
+    l.push("Pattern\t1".into());
+    l.push(String::new());
+    l.push("[COORDINATES]".into());
+    l.push(";Node  X  Y".into());
+    for n in nodes.iter() {
+        l.push(format!("{}\t{}\t{}", n.get("id").and_then(Value::as_str).unwrap_or(""), inp_f(n.get("x")), inp_f(n.get("y"))));
+    }
+    l.push(String::new());
+    l.push("[END]".into());
+    l.push(String::new());
+    l.join("\n")
+}
+
+/// The hour value of a `hh[:mm]` text (`hh(s)` in readInp): None when it does not start with digits.
+fn hh_of(v: Option<&str>) -> Option<f64> {
+    let s = v.unwrap_or("");
+    let mut h = String::new();
+    for c in s.chars() {
+        if c.is_ascii_digit() {
+            h.push(c);
+        } else {
+            break;
+        }
+    }
+    if h.is_empty() {
+        return None;
+    }
+    let rest = &s[h.len()..];
+    let rest = rest.strip_prefix(':').unwrap_or(rest);
+    let mut m = String::new();
+    for c in rest.chars() {
+        if c.is_ascii_digit() {
+            m.push(c);
+        } else {
+            break;
+        }
+    }
+    let hv = str_to_number(&h);
+    let mv = if m.is_empty() { 0.0 } else { str_to_number(&m) };
+    Some(hv + mv / 60.0)
+}
+
+fn is_ci_eq(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
+/// `readInp(text)`: the EPANET-format text (untrusted). Units come from `[OPTIONS] Units` (GPM → US; LPS → SI; others
+/// are named and refused). Returns `{ water, notes, units }` or `{ water: null, notes }`.
+pub fn read_inp(text: &str) -> Value {
+    let mut notes: Vec<String> = Vec::new();
+    if len16(text) > 8 * 1024 * 1024 {
+        return json!({ "water": null, "notes": ["too-big"] });
+    }
+    // sections: name uppercase -> rows of tokens
+    let mut sec: Vec<(String, Vec<Vec<String>>)> = Vec::new();
+    let mut cur: Option<String> = None;
+    for raw in text.split('\n') {
+        let raw = raw.strip_suffix('\r').unwrap_or(raw);
+        let no_comment = match raw.find(';') {
+            Some(i) => &raw[..i],
+            None => raw,
+        };
+        let line = trim(no_comment);
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(hdr) = line.strip_prefix('[') {
+            let wlen = hdr.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').count();
+            let after = &hdr[wlen.min(hdr.len())..];
+            if wlen > 0 && after.starts_with(']') {
+                let name = upper(&hdr[..wlen]);
+                if !sec.iter().any(|(k, _)| *k == name) {
+                    sec.push((name.clone(), Vec::new()));
+                }
+                cur = Some(name);
+                continue;
+            }
+        }
+        if let Some(cname) = &cur {
+            let row: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+            if let Some((_, rows)) = sec.iter_mut().find(|(k, _)| k == cname) {
+                rows.push(row);
+            }
+        }
+    }
+    let rows_of = |name: &str| -> &[Vec<String>] { sec.iter().find(|(k, _)| k == name).map(|(_, r)| r.as_slice()).unwrap_or(&[]) };
+    let mut file_units = "GPM".to_string();
+    for r in rows_of("OPTIONS") {
+        if r.first().is_some_and(|x| is_ci_eq(x, "units")) {
+            file_units = upper(r.get(1).filter(|s| !s.is_empty()).map(String::as_str).unwrap_or(""));
+        }
+    }
+    for r in rows_of("OPTIONS") {
+        if r.first().is_some_and(|x| is_ci_eq(x, "headloss")) {
+            let hl = r.get(1).filter(|s| !s.is_empty()).map(String::as_str).unwrap_or("");
+            if !is_ci_eq(hl, "H-W") {
+                notes.push(format!("headloss:{}", r.get(1).map(String::as_str).unwrap_or("undefined")));
+            }
+        }
+    }
+    let is_si = file_units == "LPS";
+    if !is_si && file_units != "GPM" {
+        notes.push(format!("units:{file_units}"));
+        return json!({ "water": null, "notes": notes });
+    }
+    let u = if is_si { "m" } else { "ft" };
+    let mut w = empty_water(u);
+    let mut xy: Vec<(String, (f64, f64))> = Vec::new();
+    for r in rows_of("COORDINATES") {
+        let id = r.first().cloned().unwrap_or_default();
+        let x = num(r.get(1).map(|s| Value::String(s.clone())).as_ref(), Some(0.0)).unwrap_or(0.0);
+        let y = num(r.get(2).map(|s| Value::String(s.clone())).as_ref(), Some(0.0)).unwrap_or(0.0);
+        if let Some(slot) = xy.iter_mut().find(|(k, _)| *k == id) {
+            slot.1 = (x, y);
+        } else {
+            xy.push((id, (x, y)));
+        }
+    }
+    let place = |id: &str| -> (f64, f64) { xy.iter().find(|(k, _)| k == id).map(|(_, v)| *v).unwrap_or((0.0, 0.0)) };
+    let tok_num = |r: &[String], i: usize, d: Option<f64>| -> Option<f64> { num(r.get(i).map(|s| Value::String(s.clone())).as_ref(), d) };
+    for r in rows_of("JUNCTIONS") {
+        let id = r.first().cloned().unwrap_or_default();
+        let (x, y) = place(&id);
+        let mut m = Map::new();
+        m.insert("id".into(), json!(id));
+        m.insert("name".into(), json!(""));
+        m.insert("x".into(), json!(x));
+        m.insert("y".into(), json!(y));
+        m.insert("z".into(), json!(tok_num(r, 1, Some(0.0)).unwrap_or(0.0)));
+        m.insert("demand".into(), json!(tok_num(r, 2, Some(0.0)).unwrap_or(0.0)));
+        m.insert("kind".into(), json!("junction"));
+        if let Some(a) = w.get_mut("nodes").and_then(Value::as_array_mut) {
+            a.push(Value::Object(m));
+        }
+    }
+    for r in rows_of("RESERVOIRS") {
+        let id = r.first().cloned().unwrap_or_default();
+        let (x, y) = place(&id);
+        let z = tok_num(r, 1, Some(0.0)).unwrap_or(0.0);
+        let mut m = Map::new();
+        m.insert("id".into(), json!(id));
+        m.insert("name".into(), json!(""));
+        m.insert("x".into(), json!(x));
+        m.insert("y".into(), json!(y));
+        m.insert("z".into(), json!(z));
+        m.insert("demand".into(), json!(0));
+        m.insert("kind".into(), json!("reservoir"));
+        m.insert("head".into(), json!(z));
+        if let Some(a) = w.get_mut("nodes").and_then(Value::as_array_mut) {
+            a.push(Value::Object(m));
+        }
+    }
+    for r in rows_of("TANKS") {
+        let id = r.first().cloned().unwrap_or_default();
+        let (x, y) = place(&id);
+        let mut m = Map::new();
+        m.insert("id".into(), json!(id));
+        m.insert("name".into(), json!(""));
+        m.insert("x".into(), json!(x));
+        m.insert("y".into(), json!(y));
+        m.insert("z".into(), json!(tok_num(r, 1, Some(0.0)).unwrap_or(0.0)));
+        m.insert("demand".into(), json!(0));
+        m.insert("kind".into(), json!("tank"));
+        m.insert("level".into(), json!(tok_num(r, 2, Some(0.0)).unwrap_or(0.0)));
+        m.insert("minLevel".into(), json!(tok_num(r, 3, Some(0.0)).unwrap_or(0.0)));
+        m.insert("maxLevel".into(), json!(tok_num(r, 4, Some(1.0)).unwrap_or(1.0)));
+        m.insert("diameter".into(), json!(tok_num(r, 5, Some(10.0)).unwrap_or(10.0)));
+        if let Some(a) = w.get_mut("nodes").and_then(Value::as_array_mut) {
+            a.push(Value::Object(m));
+        }
+    }
+    for r in rows_of("PIPES") {
+        let st = upper(r.get(7).filter(|s| !s.is_empty()).map(String::as_str).unwrap_or("Open"));
+        let mut m = Map::new();
+        m.insert("id".into(), json!(r.first().cloned().unwrap_or_default()));
+        m.insert("name".into(), json!(""));
+        m.insert("a".into(), json!(r.get(1).cloned().unwrap_or_else(|| "undefined".into())));
+        m.insert("b".into(), json!(r.get(2).cloned().unwrap_or_else(|| "undefined".into())));
+        m.insert("kind".into(), json!("pipe"));
+        m.insert("length".into(), nval(tok_num(r, 3, None)));
+        m.insert("d".into(), nval(tok_num(r, 4, None)));
+        m.insert("c".into(), nval(tok_num(r, 5, None)));
+        m.insert("minor".into(), json!(tok_num(r, 6, Some(0.0)).unwrap_or(0.0)));
+        m.insert("status".into(), json!(if st == "CLOSED" { "closed" } else { "open" }));
+        m.insert("check".into(), json!(st == "CV"));
+        if let Some(a) = w.get_mut("pipes").and_then(Value::as_array_mut) {
+            a.push(Value::Object(m));
+        }
+    }
+    let mut curves: Vec<(String, Vec<Value>)> = Vec::new();
+    for r in rows_of("CURVES") {
+        let id = r.first().cloned().unwrap_or_default();
+        let q = tok_num(r, 1, Some(0.0)).unwrap_or(0.0);
+        let h = tok_num(r, 2, Some(0.0)).unwrap_or(0.0);
+        if let Some((_, c)) = curves.iter_mut().find(|(k, _)| *k == id) {
+            c.push(json!([q, h]));
+        } else {
+            curves.push((id, vec![json!([q, h])]));
+        }
+    }
+    for r in rows_of("PUMPS") {
+        let head_i = r.iter().position(|x| is_ci_eq(x, "head"));
+        let Some(i) = head_i else {
+            notes.push(format!("pump-power:{}", r.first().cloned().unwrap_or_default()));
+            continue;
+        };
+        let curve = r.get(i + 1).and_then(|cid| curves.iter().find(|(k, _)| k == cid)).map(|(_, c)| c.clone()).unwrap_or_default();
+        let mut m = Map::new();
+        m.insert("id".into(), json!(r.first().cloned().unwrap_or_default()));
+        m.insert("name".into(), json!(""));
+        m.insert("a".into(), json!(r.get(1).cloned().unwrap_or_else(|| "undefined".into())));
+        m.insert("b".into(), json!(r.get(2).cloned().unwrap_or_else(|| "undefined".into())));
+        m.insert("kind".into(), json!("pump"));
+        m.insert("curve".into(), Value::Array(curve));
+        m.insert("status".into(), json!("open"));
+        m.insert("pattern".into(), json!([]));
+        if let Some(a) = w.get_mut("pipes").and_then(Value::as_array_mut) {
+            a.push(Value::Object(m));
+        }
+    }
+    for r in rows_of("VALVES") {
+        let vtype = upper(r.get(4).map(String::as_str).unwrap_or("undefined"));
+        if vtype != "PRV" {
+            notes.push(format!("valve:{}", r.get(4).map(String::as_str).unwrap_or("undefined")));
+            continue;
+        }
+        let mut m = Map::new();
+        m.insert("id".into(), json!(r.first().cloned().unwrap_or_default()));
+        m.insert("name".into(), json!(""));
+        m.insert("a".into(), json!(r.get(1).cloned().unwrap_or_else(|| "undefined".into())));
+        m.insert("b".into(), json!(r.get(2).cloned().unwrap_or_else(|| "undefined".into())));
+        m.insert("kind".into(), json!("prv"));
+        m.insert("d".into(), nval(tok_num(r, 3, None)));
+        m.insert("setting".into(), json!(tok_num(r, 5, Some(0.0)).unwrap_or(0.0)));
+        m.insert("minor".into(), json!(tok_num(r, 6, Some(0.0)).unwrap_or(0.0)));
+        m.insert("status".into(), json!("open"));
+        if let Some(a) = w.get_mut("pipes").and_then(Value::as_array_mut) {
+            a.push(Value::Object(m));
+        }
+    }
+    let mut pat: Vec<f64> = Vec::new();
+    for r in rows_of("PATTERNS") {
+        for tok in r.iter().skip(1) {
+            pat.push(num(Some(&Value::String(tok.clone())), Some(1.0)).unwrap_or(1.0));
+        }
+    }
+    if !pat.is_empty() {
+        if let Some(settings) = w.get_mut("settings").and_then(Value::as_object_mut) {
+            settings.insert("pattern".into(), json!(pat));
+        }
+    }
+    let mut pat_step = 0.0f64;
+    for r in rows_of("TIMES") {
+        let k = lower(r.first().map(String::as_str).unwrap_or(""));
+        let has_timestep = r.get(1).is_some_and(|s| lower(s).contains("timestep"));
+        if k == "duration" {
+            let d = w.get("settings").and_then(|s| f(s.get("duration"))).unwrap_or(24.0);
+            let hv = hh_of(r.get(1).map(String::as_str)).filter(|v| *v != 0.0).unwrap_or(d);
+            if let Some(settings) = w.get_mut("settings").and_then(Value::as_object_mut) {
+                settings.insert("duration".into(), json!(hv));
+            }
+        }
+        if k == "hydraulic" && has_timestep {
+            if let Some(h) = hh_of(r.get(2).map(String::as_str)).filter(|v| *v != 0.0) {
+                if let Some(settings) = w.get_mut("settings").and_then(Value::as_object_mut) {
+                    settings.insert("step".into(), json!(round(h * 3600.0)));
+                }
+            }
+        }
+        if k == "pattern" && has_timestep {
+            if let Some(h) = hh_of(r.get(2).map(String::as_str)).filter(|v| *v != 0.0) {
+                pat_step = round(h * 3600.0);
+            }
+        }
+    }
+    let step_now = w.get("settings").and_then(|s| f(s.get("step"))).unwrap_or(f64::NAN);
+    let pat_len = w.get("settings").and_then(|s| s.get("pattern")).and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
+    if pat_step != 0.0 && pat_len > 0 && pat_step != step_now && step_now.is_finite() && step_now != 0.0 && pat_step % step_now == 0.0 {
+        let n = (pat_step / step_now) as usize;
+        if let Some(pat_arr) = w.get_mut("settings").and_then(|s| s.get_mut("pattern")).and_then(Value::as_array_mut) {
+            let old = std::mem::take(pat_arr);
+            for v in old {
+                for _ in 0..n {
+                    pat_arr.push(v.clone());
+                }
+            }
+        }
+    }
+    let water = clean_water(Some(&w), u);
+    json!({ "water": water, "notes": notes, "units": u })
 }

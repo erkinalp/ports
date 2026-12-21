@@ -3,7 +3,10 @@
 //! reference JS in Node.
 
 use cc_civil::project::js_stringify;
-use cc_civil::water::{KPA_PER_M, LIMITS_NODES, PSI_PER_FT, clean_water, defaults, empty_water, hw_loss, limits, pump_curve, solve};
+use cc_civil::water::{
+    KPA_PER_M, LIMITS_NODES, PSI_PER_FT, clean_water, defaults, empty_water, extended, fire_flow, hw_loss, limits, pump_curve, read_inp,
+    solve, write_inp,
+};
 use serde_json::{Value, json};
 
 fn pj(s: &str) -> Value {
@@ -407,4 +410,233 @@ fn the_water_solver_cleaner_pump_curve_and_steady_states() {
         gr["nodes"]["g0_0"]["head"].as_f64().unwrap_or(0.0) > gr["nodes"]["g23_24"]["head"].as_f64().unwrap_or(0.0),
         "the far corner head is lower"
     );
+}
+const WANT_FIRE: &str = r#"{"atFlow":{"flow":1000,"minPressure":95.21689330361309,"at":"3","nodePressure":95.21689330361309,"problems":[]},"available":5244.145271567504,"residual":20,"base":99.60645155301258,"d":{"minP":20,"maxP":100,"vMax":10,"c":130,"step":3600,"duration":24,"pattern":[]}}"#;
+const WANT_FIRE_NOFLOW: &str = r#"{"atFlow":null,"available":5244.145271567504,"residual":20,"base":99.60645155301258,"d":{"minP":20,"maxP":100,"vMax":10,"c":130,"step":3600,"duration":24,"pattern":[]}}"#;
+const WANT_FIRE_BAD: &str = r#"{"error":"node"}"#;
+const WANT_FIRE_MISSING: &str = r#"{"error":"node"}"#;
+const WANT_FIRE_M: &str = r#"{"atFlow":{"flow":20,"minPressure":545.6409092218945,"at":"2","nodePressure":545.6409092218945,"problems":[]},"available":54.85390979101794,"residual":140,"base":661.9671299393112,"d":{"minP":140,"maxP":700,"vMax":3,"c":130,"step":3600,"duration":24,"pattern":[]}}"#;
+const WANT_EXT_TANK: &str = r#"{"steps":[{"t":0,"mult":1,"nodes":{"T":{"head":113.99999999999999,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-100.00000000000108},"J":{"head":113.74309389950871,"pressure":14.628542268972309,"demand":100,"kind":"junction","z":80}},"pipes":{"P":{"q":100.00000000000108,"v":0.6382776727789933,"hl":0.25690610049129087,"hl1000":0.25690610049129087,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":14,"inflow":-100.00000000000108}},"ok":true,"problems":[{"code":"lowp","id":"J","value":14.628542268972309,"limit":20}]},{"t":3600,"mult":1,"nodes":{"T":{"head":111.44688930888402,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-99.99999999999619},"J":{"head":111.18998320839276,"pressure":13.521699850384886,"demand":100,"kind":"junction","z":80}},"pipes":{"P":{"q":99.99999999999619,"v":0.6382776727789621,"hl":0.25690610049126755,"hl1000":0.25690610049126755,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":11.446889308884028,"inflow":-99.99999999999619}},"ok":true,"problems":[{"code":"lowp","id":"J","value":13.521699850384886,"limit":20}]},{"t":7200,"mult":2,"nodes":{"T":{"head":108.89377861776816,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-200.0000000000009},"J":{"head":107.96634684743647,"pressure":12.124166449728593,"demand":200,"kind":"junction","z":80}},"pipes":{"P":{"q":200.0000000000009,"v":1.2765553455579786,"hl":0.9274317703316937,"hl1000":0.9274317703316937,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":8.89377861776818,"inflow":-200.0000000000009}},"ok":true,"problems":[{"code":"lowp","id":"J","value":12.124166449728593,"limit":20}]},{"t":10800,"mult":0,"nodes":{"T":{"head":103.78755723553627,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-1.1457606966632819e-07},"J":{"head":103.78755723553623,"pressure":10.312548325650315,"demand":0,"kind":"junction","z":80}},"pipes":{"P":{"q":1.1457606966632819e-07,"v":7.313134710278697e-10,"hl":3.496765431890257e-14,"hl1000":3.496765431890257e-14,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":3.7875572355362683,"inflow":-1.1457606966632819e-07}},"ok":false,"problems":[{"code":"noconverge","iterations":301},{"code":"lowp","id":"J","value":10.312548325650315,"limit":20}]},{"t":14400,"mult":1,"nodes":{"T":{"head":103.78755723261101,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-99.99999999999864},"J":{"head":103.53065113211973,"pressure":10.201172593354471,"demand":100,"kind":"junction","z":80}},"pipes":{"P":{"q":99.99999999999864,"v":0.6382776727789777,"hl":0.2569061004912792,"hl1000":0.2569061004912792,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":3.7875572326110145,"inflow":-99.99999999999864}},"ok":true,"problems":[{"code":"lowp","id":"J","value":10.201172593354471,"limit":20}]}],"problems":[],"dt":3600}"#;
+const WANT_EXT_DRY: &str = r#"{"steps":[{"t":0,"mult":1,"nodes":{"T":{"head":101,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-100.00000000000354},"J":{"head":100.7430938995087,"pressure":8.992691268972306,"demand":100,"kind":"junction","z":80}},"pipes":{"P":{"q":100.00000000000354,"v":0.6382776727790089,"hl":0.2569061004913025,"hl1000":0.2569061004913025,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":1,"inflow":-100.00000000000354}},"ok":true,"problems":[{"code":"lowp","id":"J","value":8.992691268972306,"limit":20}]},{"t":3600,"mult":1,"nodes":{"T":{"head":100,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-100.000000000006},"J":{"head":99.74309389950868,"pressure":8.559164268972301,"demand":100,"kind":"junction","z":80}},"pipes":{"P":{"q":100.000000000006,"v":0.6382776727790246,"hl":0.2569061004913142,"hl1000":0.2569061004913142,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":0,"inflow":-100.000000000006}},"ok":true,"problems":[{"code":"lowp","id":"J","value":8.559164268972301,"limit":20}]},{"t":7200,"mult":2,"nodes":{"T":{"head":100,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-200.0000000000009},"J":{"head":99.0725682296683,"pressure":8.268473286903411,"demand":200,"kind":"junction","z":80}},"pipes":{"P":{"q":200.0000000000009,"v":1.2765553455579786,"hl":0.9274317703316937,"hl1000":0.9274317703316937,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":0,"inflow":-200.0000000000009}},"ok":true,"problems":[{"code":"lowp","id":"J","value":8.268473286903411,"limit":20}]},{"t":10800,"mult":0,"nodes":{"T":{"head":100,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-1.756998044559244e-08},"J":{"head":100,"pressure":8.670539999999999,"demand":0,"kind":"junction","z":80}},"pipes":{"P":{"q":1.756998044559244e-08,"v":1.121452622958504e-10,"hl":0,"hl1000":0,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":0,"inflow":-1.756998044559244e-08}},"ok":false,"problems":[{"code":"noconverge","iterations":301},{"code":"lowp","id":"J","value":8.670539999999999,"limit":20}]},{"t":14400,"mult":1,"nodes":{"T":{"head":100,"pressure":null,"demand":0,"kind":"tank","z":100,"inflow":-100.000000000006},"J":{"head":99.74309389950868,"pressure":8.559164268972301,"demand":100,"kind":"junction","z":80}},"pipes":{"P":{"q":100.000000000006,"v":0.6382776727790246,"hl":0.2569061004913142,"hl1000":0.2569061004913142,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":0,"inflow":-100.000000000006}},"ok":true,"problems":[{"code":"lowp","id":"J","value":8.559164268972301,"limit":20}]}],"problems":[{"code":"tankempty","id":"T","t":3600},{"code":"tankempty","id":"T","t":7200},{"code":"tankempty","id":"T","t":10800},{"code":"tankempty","id":"T","t":14400}],"dt":3600}"#;
+const WANT_EXT_PUMPED: &str = r#"{"steps":[{"t":0,"mult":1,"nodes":{"R":{"head":0,"pressure":null,"demand":0,"kind":"reservoir","z":0,"inflow":-957.3051651614072},"A":{"head":6.685309861153992,"pressure":2.8982623281765063,"demand":0,"kind":"junction","z":0},"T":{"head":5,"pressure":null,"demand":0,"kind":"tank","z":0,"inflow":957.3051651614071}},"pipes":{"PU":{"q":957.3051651614072,"v":null,"hl":-6.685309861153992,"hl1000":null,"status":"open","kind":"pump"},"P":{"q":957.3051651614071,"v":6.110265129585261,"hl":1.6853098611539923,"hl1000":16.85309861153992,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":5,"inflow":957.3051651614071}},"ok":true,"problems":[{"code":"lowp","id":"A","value":2.8982623281765063,"limit":20}]},{"t":3600,"mult":1,"nodes":{"R":{"head":0,"pressure":null,"demand":0,"kind":"reservoir","z":0,"inflow":0},"A":{"head":29.441060518311314,"pressure":12.763494643321948,"demand":0,"kind":"junction","z":0},"T":{"head":29.44106051834104,"pressure":null,"demand":0,"kind":"tank","z":0,"inflow":-0.0014222099703877654}},"pipes":{"PU":{"q":0,"v":null,"hl":-29.441060518311314,"hl1000":null,"status":"closed","kind":"pump"},"P":{"q":-0.0014222099703877654,"v":9.077648701021739e-06,"hl":-2.972833411345367e-11,"hl1000":2.9728334113453665e-10,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":29.44106051834104,"inflow":-0.0014222099703877654}},"ok":true,"problems":[{"code":"lowp","id":"A","value":12.763494643321948,"limit":20}]},{"t":7200,"mult":1,"nodes":{"R":{"head":0,"pressure":null,"demand":0,"kind":"reservoir","z":0,"inflow":-785.7309651528391},"A":{"head":30.61004334848194,"pressure":13.27028026273733,"demand":0,"kind":"junction","z":0},"T":{"head":29.441024207746235,"pressure":null,"demand":0,"kind":"tank","z":0,"inflow":785.7309651528379}},"pipes":{"PU":{"q":785.7309651528391,"v":null,"hl":-30.61004334848194,"hl1000":null,"status":"open","kind":"pump"},"P":{"q":785.7309651528379,"v":5.015145318681402,"hl":1.1690191407357051,"hl1000":11.69019140735705,"status":"open","kind":"pipe"}},"tanks":{"T":{"level":29.441024207746235,"inflow":785.7309651528379}},"ok":true,"problems":[{"code":"lowp","id":"A","value":13.27028026273733,"limit":20}]}],"problems":[],"dt":3600}"#;
+const WANT_INP_BACK: &str = r#"{"water":{"nodes":[{"id":"A","name":"","x":100,"y":0,"z":10,"demand":20,"kind":"junction"},{"id":"B","name":"","x":100,"y":100,"z":5,"demand":30,"kind":"junction"},{"id":"R","name":"","x":0,"y":0,"z":100,"demand":0,"kind":"reservoir","head":100},{"id":"T","name":"","x":200,"y":0,"z":10,"demand":0,"kind":"tank","level":5,"minLevel":1,"maxLevel":12,"diameter":30}],"pipes":[{"id":"p1","name":"","a":"R","b":"A","kind":"pipe","status":"open","length":150,"d":12,"c":130,"minor":1.5,"check":false},{"id":"p2","name":"","a":"A","b":"B","kind":"pipe","status":"open","length":200,"d":8,"c":120,"minor":0,"check":true},{"id":"p3","name":"","a":"A","b":"T","kind":"pipe","status":"open","length":220,"d":8,"c":125,"minor":0,"check":false},{"id":"pu","name":"","a":"B","b":"T","kind":"pump","status":"open","length":null,"d":null,"c":null,"minor":0,"curve":[[100,50]],"pattern":[]},{"id":"v","name":"","a":"B","b":"A","kind":"prv","status":"open","length":null,"d":6,"c":null,"minor":0,"setting":40}],"settings":{"minP":20,"maxP":100,"vMax":10,"c":130,"step":3600,"duration":12,"pattern":[0.5,1,1.5]}},"notes":[],"units":"ft"}"#;
+const WANT_INP_SOLVE: &str = r#"{"ok":true,"converged":true,"iterations":9,"nodes":{"R":{"head":100,"pressure":null,"demand":0,"kind":"reservoir","z":100,"inflow":-4943.023407605919},"A":{"head":88.0815311803881,"pressure":33.850451968040105,"demand":20,"kind":"junction","z":10},"T":{"head":15,"pressure":null,"demand":0,"kind":"tank","z":10,"inflow":4893.023407605934},"B":{"head":87.89784524313045,"pressure":35.938454154718606,"demand":30,"kind":"junction","z":5}},"pipes":{"p1":{"q":4943.023407605919,"v":14.022317675994495,"hl":11.918468819611899,"hl1000":79.45645879741267,"status":"open","kind":"pipe"},"p2":{"q":183.64563153922128,"v":1.1721690631488138,"hl":0.18368593725765417,"hl1000":0.9184296862882708,"status":"open","kind":"pipe"},"p3":{"q":4603.646217980234,"v":29.38404594310206,"hl":73.0815311803881,"hl1000":332.1887780926732,"status":"open","kind":"pipe"},"pu":{"q":289.37718962570057,"v":null,"hl":72.89784524313045,"hl1000":null,"status":"open","kind":"pump"},"v":{"q":-135.7315580864791,"v":1.5401675203218435,"hl":-0.18368593725765417,"hl1000":null,"status":"open","kind":"prv"}},"problems":[{"code":"fast","id":"p1","value":14.022317675994495,"limit":10},{"code":"fast","id":"p3","value":29.38404594310206,"limit":10},{"code":"pumpfar","id":"pu"}],"totals":{"demand":50,"supplied":4943.023407605919},"units":"ft"}"#;
+const WANT_INP_BACK_SOLVE: &str = r#"{"ok":true,"converged":true,"iterations":9,"nodes":{"A":{"head":88.0815311803881,"pressure":33.850451968040105,"demand":20,"kind":"junction","z":10},"B":{"head":87.89784524313045,"pressure":35.938454154718606,"demand":30,"kind":"junction","z":5},"R":{"head":100,"pressure":null,"demand":0,"kind":"reservoir","z":100,"inflow":-4943.023407605919},"T":{"head":15,"pressure":null,"demand":0,"kind":"tank","z":10,"inflow":4893.023407605934}},"pipes":{"p1":{"q":4943.023407605919,"v":14.022317675994495,"hl":11.918468819611899,"hl1000":79.45645879741267,"status":"open","kind":"pipe"},"p2":{"q":183.64563153922128,"v":1.1721690631488138,"hl":0.18368593725765417,"hl1000":0.9184296862882708,"status":"open","kind":"pipe"},"p3":{"q":4603.646217980234,"v":29.38404594310206,"hl":73.0815311803881,"hl1000":332.1887780926732,"status":"open","kind":"pipe"},"pu":{"q":289.37718962570057,"v":null,"hl":72.89784524313045,"hl1000":null,"status":"open","kind":"pump"},"v":{"q":-135.7315580864791,"v":1.5401675203218435,"hl":-0.18368593725765417,"hl1000":null,"status":"open","kind":"prv"}},"problems":[{"code":"fast","id":"p1","value":14.022317675994495,"limit":10},{"code":"fast","id":"p3","value":29.38404594310206,"limit":10},{"code":"pumpfar","id":"pu"}],"totals":{"demand":50,"supplied":4943.023407605919},"units":"ft"}"#;
+const WANT_INP_SI_BACK: &str = r#"{"water":{"nodes":[{"id":"J","name":"","x":100,"y":0,"z":0,"demand":5,"kind":"junction"},{"id":"R","name":"","x":0,"y":0,"z":30,"demand":0,"kind":"reservoir","head":30}],"pipes":[{"id":"P","name":"","a":"R","b":"J","kind":"pipe","status":"open","length":100,"d":200,"c":130,"minor":0,"check":false}],"settings":{"minP":140,"maxP":700,"vMax":3,"c":130,"step":3600,"duration":24,"pattern":[]}},"notes":[],"units":"m"}"#;
+const WANT_INP_BAD: &str = r#"[{"water":null,"notes":["units:CMH"]},{"water":{"nodes":[],"pipes":[],"settings":{"minP":20,"maxP":100,"vMax":10,"c":130,"step":3600,"duration":24,"pattern":[]}},"notes":["headloss:D-W"],"units":"ft"}]"#;
+const WANT_INP_PAT: &str = r#"{"water":{"nodes":[{"id":"J","name":"","x":100,"y":0,"z":0,"demand":10,"kind":"junction"},{"id":"R","name":"","x":0,"y":0,"z":100,"demand":0,"kind":"reservoir","head":100}],"pipes":[{"id":"P","name":"","a":"R","b":"J","kind":"pipe","status":"open","length":100,"d":8,"c":130,"minor":0,"check":false}],"settings":{"minP":20,"maxP":100,"vMax":10,"c":130,"step":3600,"duration":6,"pattern":[0.5,0.5,1,1,1.5,1.5]}},"notes":[],"units":"ft"}"#;
+const WANT_INP_NOTES: &str = r#"{"water":{"nodes":[{"id":"R","name":"","x":0,"y":0,"z":0,"demand":0,"kind":"junction"},{"id":"J","name":"","x":0,"y":0,"z":100,"demand":0,"kind":"junction"}],"pipes":[{"id":"P","name":"","a":"R","b":"J","kind":"pipe","status":"open","length":100,"d":8,"c":130,"minor":0,"check":false}],"settings":{"minP":20,"maxP":100,"vMax":10,"c":130,"step":3600,"duration":24,"pattern":[]}},"notes":["pump-power:PU","valve:FCV"],"units":"ft"}"#;
+const WANT_INP_BIG: &str = r#"{"water":null,"notes":["too-big"]}"#;
+const WANT_INP_ODD: &str = r#""[TITLE]\nCadCraft water mains\n\n[JUNCTIONS]\n;ID  Elevation  Demand\nJ\t0\t1\n\n[RESERVOIRS]\n;ID  Head\nR\t10\n\n[TANKS]\n;ID  Elevation  InitLevel  MinLevel  MaxLevel  Diameter  MinVol\n\n[PIPES]\n;ID  Node1  Node2  Length  Diameter  Roughness  MinorLoss  Status\nP\tR\tJ\t50\t8\t130\t0\tClosed\n\n[PUMPS]\n;ID  Node1  Node2  Parameters\n\n[VALVES]\n;ID  Node1  Node2  Diameter  Type  Setting  MinorLoss\n\n[CURVES]\n;ID  Flow  Head\n\n[PATTERNS]\n1\t1\t2\t3\t4\t5\t6\n1\t7\n\n[TIMES]\nDuration\t24:00\nHydraulic Timestep\t0:01\n\n[OPTIONS]\nUnits\tGPM\nHeadloss\tH-W\nPattern\t1\n\n[COORDINATES]\n;Node  X  Y\nR\t0\t0\nJ\t50\t0\n\n[END]\n""#;
+const WANT_INP_FT: &str = r#""[TITLE]\nCadCraft water mains\n\n[JUNCTIONS]\n;ID  Elevation  Demand\nA\t10\t20\nB\t5\t30\n\n[RESERVOIRS]\n;ID  Head\nR\t100\n\n[TANKS]\n;ID  Elevation  InitLevel  MinLevel  MaxLevel  Diameter  MinVol\nT\t10\t5\t1\t12\t30\t0\n\n[PIPES]\n;ID  Node1  Node2  Length  Diameter  Roughness  MinorLoss  Status\np1\tR\tA\t150\t12\t130\t1.5\tOpen\np2\tA\tB\t200\t8\t120\t0\tCV\np3\tA\tT\t220\t8\t125\t0\tOpen\n\n[PUMPS]\n;ID  Node1  Node2  Parameters\npu\tB\tT\tHEAD C_pu\n\n[VALVES]\n;ID  Node1  Node2  Diameter  Type  Setting  MinorLoss\nv\tB\tA\t6\tPRV\t40\t0\n\n[CURVES]\n;ID  Flow  Head\nC_pu\t100\t50\n\n[PATTERNS]\n1\t0.5\t1\t1.5\n\n[TIMES]\nDuration\t12:00\nHydraulic Timestep\t1:00\n\n[OPTIONS]\nUnits\tGPM\nHeadloss\tH-W\nPattern\t1\n\n[COORDINATES]\n;Node  X  Y\nR\t0\t0\nA\t100\t0\nT\t200\t0\nB\t100\t100\n\n[END]\n""#;
+const WANT_INP_SI: &str = r#""[TITLE]\nCadCraft water mains\n\n[JUNCTIONS]\n;ID  Elevation  Demand\nJ\t0\t5\n\n[RESERVOIRS]\n;ID  Head\nR\t30\n\n[TANKS]\n;ID  Elevation  InitLevel  MinLevel  MaxLevel  Diameter  MinVol\n\n[PIPES]\n;ID  Node1  Node2  Length  Diameter  Roughness  MinorLoss  Status\nP\tR\tJ\t100\t200\t130\t0\tOpen\n\n[PUMPS]\n;ID  Node1  Node2  Parameters\n\n[VALVES]\n;ID  Node1  Node2  Diameter  Type  Setting  MinorLoss\n\n[CURVES]\n;ID  Flow  Head\n\n[TIMES]\nDuration\t24:00\nHydraulic Timestep\t1:00\n\n[OPTIONS]\nUnits\tLPS\nHeadloss\tH-W\nPattern\t1\n\n[COORDINATES]\n;Node  X  Y\nR\t0\t0\nJ\t100\t0\n\n[END]\n""#;
+
+#[test]
+fn the_water_fire_flow_extended_period_and_epanet_text() {
+    let tol = 1e-6;
+    // ---- fire flow at node 3: the flow that leaves 20 psi at the weakest node, and the 1000 gpm draw
+    let ffnet = net(
+        vec![
+            node("R", 0.0, 0.0, 0.0, 0.0, "reservoir", json!({ "head": 230 })),
+            node("1", 500.0, 0.0, 0.0, 50.0, "junction", json!({})),
+            node("2", 1000.0, 0.0, 0.0, 50.0, "junction", json!({})),
+            node("3", 1000.0, 500.0, 0.0, 50.0, "junction", json!({})),
+            node("4", 500.0, 500.0, 0.0, 50.0, "junction", json!({})),
+        ],
+        vec![
+            pipe("a", "R", "1", Some(500.0), 10.0, 130.0, json!({})),
+            pipe("b", "1", "2", Some(500.0), 8.0, 130.0, json!({})),
+            pipe("c", "2", "3", Some(500.0), 8.0, 130.0, json!({})),
+            pipe("d", "3", "4", Some(500.0), 8.0, 130.0, json!({})),
+            pipe("e", "4", "1", Some(500.0), 8.0, 130.0, json!({})),
+        ],
+    );
+    let ff = fire_flow(&ffnet, "ft", "3", &json!({ "flow": 1000, "residual": 20 }));
+    near_same(&ff, &pj(WANT_FIRE), tol, "fireFlow");
+    let avail = ff["available"].as_f64().unwrap_or(f64::NAN);
+    assert!(avail > 0.0 && ff["base"].as_f64().unwrap_or(0.0) > 20.0, "available at 20 psi");
+    let drawn = solve(&ffnet, "ft", &json!({ "extra": { "3": avail } }));
+    let mut m = f64::INFINITY;
+    for n in drawn["nodes"].as_object().map(|o| o.values()).into_iter().flatten() {
+        if let Some(p) = n.get("pressure").and_then(Value::as_f64) {
+            m = m.min(p);
+        }
+    }
+    near_same(&json!(m), &json!(20.0), 0.05, "the reported flow leaves exactly the residual");
+    assert!(
+        ff["atFlow"]["minPressure"].as_f64().unwrap_or(f64::INFINITY) < ff["base"].as_f64().unwrap_or(0.0),
+        "a draw lowers the pressure"
+    );
+    same(&fire_flow(&ffnet, "ft", "3", &json!({ "residual": 20 })), &pj(WANT_FIRE_NOFLOW), "fireFlow without a draw");
+    same(&fire_flow(&ffnet, "ft", "R", &json!({})), &pj(WANT_FIRE_BAD), "fire flow at a reservoir");
+    same(&fire_flow(&ffnet, "ft", "zz", &json!({})), &pj(WANT_FIRE_MISSING), "fire flow at an unknown node");
+    let netm = net(
+        vec![
+            node("R", 0.0, 0.0, 0.0, 0.0, "reservoir", json!({ "head": 70 })),
+            node("1", 500.0, 0.0, 0.0, 10.0, "junction", json!({})),
+            node("2", 1000.0, 0.0, 0.0, 10.0, "junction", json!({})),
+        ],
+        vec![pipe("a", "R", "1", Some(500.0), 200.0, 130.0, json!({})), pipe("b", "1", "2", Some(500.0), 150.0, 130.0, json!({}))],
+    );
+    near_same(&fire_flow(&netm, "m", "2", &json!({ "flow": 20, "residual": 140 })), &pj(WANT_FIRE_M), tol, "fireFlow metric");
+    // ---- extended period: tank levels and the pattern
+    let tanknet = net(
+        vec![
+            node("T", 0.0, 0.0, 100.0, 0.0, "tank", json!({ "level": 14, "minLevel": 0, "maxLevel": 20, "diameter": 20 })),
+            node("J", 1000.0, 0.0, 80.0, 100.0, "junction", json!({})),
+        ],
+        vec![pipe("P", "T", "J", Some(1000.0), 8.0, 130.0, json!({}))],
+    );
+    let mut tn = tanknet.clone();
+    tn["settings"] = json!({ "pattern": [1, 1, 2, 0], "step": 3600, "duration": 4 });
+    let e = extended(&tn, "ft", &json!({}));
+    near_same(&e, &pj(WANT_EXT_TANK), tol, "extended tank");
+    let esteps = e["steps"].as_array().cloned().unwrap_or_default();
+    assert_eq!(esteps.len(), 5, "5 states for 4 hours");
+    let area = std::f64::consts::PI * 20.0 * 20.0 / 4.0;
+    let volft3 = |gpm: f64, s: f64| gpm * 0.133681 * s / 60.0;
+    let lv1 = 14.0 - volft3(100.0, 3600.0) / area;
+    near_same(&esteps[1]["tanks"]["T"]["level"], &json!(lv1), 1e-3, "level after one hour at 100 gpm by hand");
+    let lv3 = lv1 - volft3(100.0, 3600.0) / area - volft3(200.0, 3600.0) / area;
+    near_same(&esteps[3]["tanks"]["T"]["level"], &json!(lv3), 1e-3, "after the 2x hour as well");
+    near_same(&esteps[3]["mult"], &json!(0.0), 1e-9, "step 3 has the 0 pattern value");
+    let mut dryn = tn.clone();
+    dryn["nodes"][0]["level"] = json!(1);
+    let dry = extended(&dryn, "ft", &json!({}));
+    near_same(&dry, &pj(WANT_EXT_DRY), tol, "extended dry tank");
+    assert!(
+        dry["problems"].as_array().is_some_and(|p| p.iter().any(|x| x["code"] == json!("tankempty"))),
+        "a tank that runs empty is named"
+    );
+    let mut pumped_net = net(
+        vec![
+            node("R", 0.0, 0.0, 0.0, 0.0, "reservoir", json!({ "head": 0 })),
+            node("A", 5.0, 0.0, 0.0, 0.0, "junction", json!({})),
+            node("T", 100.0, 0.0, 0.0, 0.0, "tank", json!({ "level": 5, "minLevel": 0, "maxLevel": 30, "diameter": 20 })),
+        ],
+        vec![
+            json!({ "id": "PU", "a": "R", "b": "A", "kind": "pump", "curve": [[500, 60]], "pattern": [1, 0] }),
+            pipe("P", "A", "T", Some(100.0), 8.0, 130.0, json!({})),
+        ],
+    );
+    pumped_net["settings"] = json!({ "duration": 2, "step": 3600 });
+    let pumped = extended(&pumped_net, "ft", &json!({}));
+    near_same(&pumped, &pj(WANT_EXT_PUMPED), tol, "extended pumped tank");
+    let psteps = pumped["steps"].as_array().cloned().unwrap_or_default();
+    assert!(psteps[1]["tanks"]["T"]["level"].as_f64().unwrap_or(0.0) > 5.0, "a pump on for one hour fills the tank");
+    // ---- the EPANET text out and back
+    let epnet = net(
+        vec![
+            node("R", 0.0, 0.0, 100.0, 0.0, "reservoir", json!({ "head": 100 })),
+            node("A", 100.0, 0.0, 10.0, 20.0, "junction", json!({})),
+            node("T", 200.0, 0.0, 10.0, 0.0, "tank", json!({ "level": 5, "minLevel": 1, "maxLevel": 12, "diameter": 30 })),
+            node("B", 100.0, 100.0, 5.0, 30.0, "junction", json!({})),
+        ],
+        vec![
+            pipe("p1", "R", "A", Some(150.0), 12.0, 130.0, json!({ "minor": 1.5 })),
+            pipe("p2", "A", "B", Some(200.0), 8.0, 120.0, json!({ "check": true })),
+            pipe("p3", "A", "T", Some(220.0), 8.0, 125.0, json!({})),
+            json!({ "id": "pu", "a": "B", "b": "T", "kind": "pump", "curve": [[100, 50]] }),
+            json!({ "id": "v", "a": "B", "b": "A", "kind": "prv", "d": 6, "setting": 40 }),
+        ],
+    );
+    let mut epin = epnet.clone();
+    epin["settings"] = json!({ "pattern": [0.5, 1, 1.5], "duration": 12, "step": 3600 });
+    let txt = write_inp(&epin, "ft");
+    let want_ft = pj(WANT_INP_FT);
+    assert_eq!(txt, want_ft.as_str().unwrap_or(""), "writeInp ft");
+    assert!(
+        txt.contains("[JUNCTIONS]")
+            && txt.contains("[RESERVOIRS]")
+            && txt.contains("[END]")
+            && txt.contains("Units	GPM")
+            && txt.contains("Headloss	H-W"),
+        "the text has the EPANET sections"
+    );
+    let back = read_inp(&txt);
+    near_same(&back, &pj(WANT_INP_BACK), tol, "readInp ft");
+    assert_eq!(back["water"]["nodes"].as_array().map(|a| a.len()), Some(4));
+    assert_eq!(back["water"]["pipes"].as_array().map(|a| a.len()), Some(5));
+    near_same(&solve(&epin, "ft", &json!({})), &pj(WANT_INP_SOLVE), tol, "solve original");
+    near_same(&solve(&back["water"], "ft", &json!({})), &pj(WANT_INP_BACK_SOLVE), 1e-3, "the round trip solves to the same network");
+    near_same(&back["water"]["settings"]["pattern"], &json!([0.5, 1, 1.5]), 1e-12, "pattern kept");
+    near_same(&back["water"]["settings"]["duration"], &json!(12.0), 1e-12, "duration kept");
+    let si_txt = write_inp(
+        &net(
+            vec![
+                node("R", 0.0, 0.0, 30.0, 0.0, "reservoir", json!({ "head": 30 })),
+                node("J", 100.0, 0.0, 0.0, 5.0, "junction", json!({})),
+            ],
+            vec![pipe("P", "R", "J", Some(100.0), 200.0, 130.0, json!({}))],
+        ),
+        "m",
+    );
+    assert_eq!(si_txt, pj(WANT_INP_SI).as_str().unwrap_or(""), "writeInp metric");
+    let si_back = read_inp(&si_txt);
+    near_same(&si_back, &pj(WANT_INP_SI_BACK), tol, "readInp metric");
+    assert_eq!(si_back["units"], json!("m"));
+    let bad = json!([
+        read_inp(
+            "[OPTIONS]
+Units CMH
+"
+        ),
+        read_inp(
+            "[PIPES]
+x a b 1 1 1 0 Open
+[OPTIONS]
+Headloss D-W
+"
+        )
+    ]);
+    near_same(&bad, &pj(WANT_INP_BAD), tol, "unknown units refused, Darcy-Weisbach noted");
+    assert_eq!(bad[0]["water"], Value::Null);
+    assert_eq!(bad[0]["notes"][0], json!("units:CMH"));
+    let pat_read = read_inp(
+        "[OPTIONS]
+Units GPM
+[TIMES]
+Hydraulic Timestep 1:00
+Pattern Timestep 2:00
+Duration 6:00
+[PATTERNS]
+1 0.5 1 1.5
+[JUNCTIONS]
+J 0 10
+[RESERVOIRS]
+R 100
+[PIPES]
+P R J 100 8 130 0 Open
+[COORDINATES]
+R 0 0
+J 100 0
+",
+    );
+    near_same(&pat_read, &pj(WANT_INP_PAT), tol, "pattern timestep repeated to the hydraulic step");
+    near_same(&pat_read["water"]["settings"]["pattern"], &json!([0.5, 0.5, 1.0, 1.0, 1.5, 1.5]), 1e-12, "pattern expanded");
+    let notes_read = read_inp(
+        "[OPTIONS]
+Units GPM
+[PUMPS]
+PU R J POWER 5
+[VALVES]
+V A B 8 FCV 40 0
+[JUNCTIONS]
+R 0 0
+J 100 0
+[PIPES]
+P R J 100 8 130 0 Open
+",
+    );
+    near_same(&notes_read, &pj(WANT_INP_NOTES), tol, "pump power and non-PRV valve noted");
+    assert_eq!(notes_read["notes"], json!(["pump-power:PU", "valve:FCV"]));
+    let big = "x".repeat(8 * 1024 * 1024 + 1);
+    same(&read_inp(&big), &pj(WANT_INP_BIG), "too-big refused");
+    let mut oddnet = net(
+        vec![node("R", 0.0, 0.0, 10.0, 0.0, "reservoir", json!({ "head": 10 })), node("J", 50.0, 0.0, 0.0, 1.0, "junction", json!({}))],
+        vec![pipe("P", "R", "J", None, 8.0, 130.0, json!({ "status": "closed" }))],
+    );
+    oddnet["settings"] = json!({ "pattern": [1, 2, 3, 4, 5, 6, 7], "duration": 24, "step": 60 });
+    let odd = write_inp(&oddnet, "ft");
+    assert_eq!(odd, pj(WANT_INP_ODD).as_str().unwrap_or(""), "writeInp odd: pattern wraps at 6, the 1-minute step and the computed length");
 }

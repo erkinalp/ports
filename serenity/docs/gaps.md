@@ -4206,6 +4206,23 @@ baseline is listed here.
   cleaner and solver, the tank cleaning, the node cap, and the 24 × 25 grid on the conjugate gradient path).
   Open: the rest of `water.js` (`fireFlow` / `extended` / `writeInp` / `readInp`), `water-ui.js`, `sewer-ui.js`,
   `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Water mains fire flow, extended period and EPANET text (FP14.civilcraft.139, C12).** `cc_civil::water` gains
+  `fire_flow` (`fireFlow`: the pressures with a draw at a node and the available flow that brings the lowest
+  pressure anywhere to the residual, bisection on the draw with the upper bound doubling up to six times; `node`
+  refused for a missing or non-junction node), `extended` (`extended`: the tank levels and the demand pattern over
+  the states, the pumps' on/off pattern, the tank volume by area and the clamp named `tankfull` / `tankempty`),
+  `write_inp` (`writeInp`: the EPANET text — title, junctions, reservoirs, tanks, pipes with Closed / CV, pumps,
+  PRVs, curves, the pattern in rows of six, times, options with Units / Headloss H-W, coordinates, end; the pipe
+  length from the plan distance when unset) and `read_inp` (`readInp`: the untrusted text — comments and
+  whitespace, section headers, `Units` GPM / LPS else refused with `units:<name>` note, a non-H-W head loss noted,
+  non-PRV valves and pump power noted, junctions / reservoirs / tanks, pipes with their length / diameter /
+  roughness / minor loss / status / check, curves, pumps, PRVs, patterns, coordinates, and the Pattern Timestep
+  repeated to fill the hydraulic step). 1 more test (`apps/civilcraft/civil/tests/water.rs`: fire flow at a node /
+  without a draw / at a reservoir / at an unknown node / in metres, the tank and pumped extended periods and the dry
+  tank, the EPANET text in ft and m out and back with the solve comparison, the unknown units and head-loss notes,
+  the pattern expansion, the pump-power / non-PRV notes, the too-big file and the odd 7-value pattern / 1-minute
+  step / computed-length writer case). Open: `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`,
+  `erosion.js`, `rain.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
