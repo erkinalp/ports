@@ -2486,6 +2486,17 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
   Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
   state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D130, USDZ packages (FP14.detailcraft.130).** `cc_detail::usdz` ports `usdz.js`: `crc32` (reflected PKZIP),
+  `is_zip`, `read_usdz` (EOCD scan in the final 64 KB + 22 bytes, central directory fields and local header offsets,
+  directory entries skipped, ZIP64/encryption/compression/mismatched size refusals as `unsupported`, entry cap via
+  `limits.zipEntries` as `too_big`, duplicates/overruns as `damaged`, root = first `.usda/.usdc/.usd` entry else
+  `missing`) and `write_usdz` (stored entries, CRC-32, data start padded to 64 bytes with extra id 0x1986, central
+  directory, EOCD; first entry must be a layer and names unique as `bad_scene`). 1 node-oracle test on
+  `apps/detailcraft/detail/tests/data/usdz_oracle.json` (CRC-32 for empty/hello/300-byte sequence; exact package bytes
+  for four entries including UTF-8 names and every padding case; read names/root/files; write refusals empty/non-layer/
+  duplicate; read refusals not-zip/short/truncated/encrypted/method/ZIP64/too-many/missing/CD range, messages included).
+  Full cc-detail lib suite green: 138 passed, 1 ignored. Open: the USDA/USDC readers and USDC writer, stage/scene/build/
+  mcp, IFC/M3D exports, USD UI.
 - **D129, mitre build and build.js cut planes (FP14.detailcraft.129).** `cc_detail::connections::build_mitre(conn, parts)` ports
   `buildMitre`: I-shape profiles only, section center lines (offset by `voff`) must meet within 1 mm, each member
   reaches the joint from the named end and its far end lies across, angle `eA·eB`, refusal under 15° (`conn.err.mi-sharp`)
