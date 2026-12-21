@@ -50,6 +50,7 @@ pub mod error;
 pub mod engines;
 pub mod exr_cube;
 pub mod exr_util;
+pub mod exr_write;
 pub mod faceangle;
 pub mod file;
 pub mod freehand;

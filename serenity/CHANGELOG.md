@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 167
+
+- `FP14.modelcraft.167`: **EXR writer and PIZ encoder** (`exr/exr.js` `writeExr`, `exr/piz.js` `pizEncode`): new
+  `cc_m3d::exr_write` writes one-part OpenEXR files: header magic and version flags (tiled / long names), channel list,
+  compression, data and display windows from width/height/origin, line order, pixel aspect, screen window, optional
+  tiles and the caller's attributes through every `writeAttr` type the JS writer knows; channel validation and the JS
+  `bad_image` English messages. Scanline and tiled blocks with half/float/uint samples; compression none, rle, zips, zip
+  (predictor + zlib level 1) and PIZ (bitmap/LUT range table, 2D Haar wavelet with wenc14/wenc16, canonical Huffman
+  with the zero-run code table and run-length pseudo-symbol, `Bits` writer); a block that does not shrink is stored
+  raw. `piz_encode` is public for other writers. JS-oracle test `exr_write` (37 cases byte-exact: five compressions on
+  float RGB, four on RGBA half, uint channels, tiled zip/piz and tiles with decreasing line order, decreasing scanline
+  including a 36-row image, origin + display window, every attribute type, long channel/attribute names, channel name
+  sorting, PIZ runs/ramp/float cases, and 14 exact refusals). Passing. Open: the HDR writer, `pt_output::exr_bytes` /
+  `write_render_file`; then `pt-wgsl`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 166
 
 - `FP14.modelcraft.166`: **Keep-copy scheduler** (`render/keep-copy.js` `createKeeper`): `cc_m3d::keep_copy` adds `Keeper`
