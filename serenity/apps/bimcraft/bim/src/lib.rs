@@ -32,6 +32,7 @@
 pub mod api;
 pub mod appraisal;
 pub mod bcf;
+pub mod beam_cuts;
 pub mod carbon;
 pub mod carbon_factors;
 pub mod carbon_ifc;
