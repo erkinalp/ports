@@ -820,6 +820,7 @@ version = "0.15.0"
 dependencies = [
  "cc-lang",
  "libm",
+ "regex",
  "serde_json",
  "unicode-general-category",
  "unicode-normalization",

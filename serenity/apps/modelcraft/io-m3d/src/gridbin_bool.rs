@@ -77,6 +77,19 @@ pub(crate) fn tris_of(r: &Manifold, o: [f64; 3]) -> Vec<Tri> {
     g.tri_verts.as_chunks::<3>().0.iter().map(|&[a, b, c]| [pt(a), pt(b), pt(c)]).collect()
 }
 
+/// The Boolean modifier's output (modifiers.js applyMod boolean): the kernel's mesh as it comes, no 1 µm grid rounding
+/// (the JS reads `g.vertProperties` as they are after the Float32 cast).
+pub(crate) fn tris_of_raw(r: &Manifold, o: [f64; 3]) -> Vec<Tri> {
+    let g = r.get_mesh();
+    let np = usize::try_from(g.num_prop).unwrap_or(3);
+    let vp = |i: u32, k: usize| -> f32 {
+        let i = usize::try_from(i).unwrap_or(usize::MAX);
+        g.vert_properties.get(i.saturating_mul(np).saturating_add(k)).copied().unwrap_or(f32::NAN)
+    };
+    let pt = |i: u32| -> [f64; 3] { [o[0] + f64::from(vp(i, 0)), o[1] + f64::from(vp(i, 1)), o[2] + f64::from(vp(i, 2))] };
+    g.tri_verts.as_chunks::<3>().0.iter().map(|&[a, b, c]| [pt(a), pt(b), pt(c)]).collect()
+}
+
 /// print-solid.js `booleanTris(M, a, b, 'union'|'subtract')`: a union of the lists, or the first minus the rest.
 pub struct ManifoldBool;
 impl BoolOps for ManifoldBool {
@@ -108,6 +121,21 @@ impl BoolOps for ManifoldBool {
             return Ok(Vec::new());
         }
         Ok(tris_of(&r, o))
+    }
+    fn boolean(&mut self, op: &str, a: &[Tri], b: &[Tri]) -> Res<Vec<Tri>> {
+        let o = origin(&[a, b]);
+        let ma = to_manifold(a, o)?;
+        let mb = to_manifold(b, o)?;
+        let r = match op {
+            "union" => Manifold::union(&[ma, mb]),
+            "difference" => ma.subtract(&mb),
+            "intersect" => Manifold::intersection(&[ma, mb]),
+            _ => return Err(Error::Msg("boolean: unknown op".into())),
+        };
+        if r.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(tris_of_raw(&r, o))
     }
 }
 

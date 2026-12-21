@@ -277,3 +277,31 @@ pub fn lerp_cam(a: &Camera, b: &Camera, t: f64) -> (P3, P3, f64, bool) {
     let l = |p: P3, q: P3| add(p, mul(sub(q, p), s));
     (l(a.eye, b.eye), l(a.target, b.target), a.fov + (b.fov - a.fov) * s, if s < 0.5 { a.persp } else { b.persp })
 }
+
+impl cc_m3d::mesh_pick::ViewCamera for Camera {
+    fn view_proj(&self) -> M4 {
+        Camera::view_proj(self)
+    }
+    fn project_vp(&self, p: P3, vp: &M4) -> Option<[f64; 3]> {
+        Camera::project_vp(self, p, vp)
+    }
+    fn project(&self, p: P3) -> Option<[f64; 3]> {
+        Camera::project(self, p)
+    }
+    fn ray(&self, sx: f64, sy: f64) -> cc_m3d::mesh_pick::Ray {
+        let r = Camera::ray(self, sx, sy);
+        cc_m3d::mesh_pick::Ray { o: r.o, d: r.d }
+    }
+    fn eye(&self) -> P3 {
+        self.eye
+    }
+    fn persp(&self) -> bool {
+        self.persp
+    }
+    fn far(&self) -> f64 {
+        self.far
+    }
+    fn pixel_size(&self, p: P3) -> f64 {
+        Camera::pixel_size(self, p)
+    }
+}

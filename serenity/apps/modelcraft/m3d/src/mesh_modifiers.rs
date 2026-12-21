@@ -1,8 +1,13 @@
-//! mesh/modifiers.js (0.7 MD.3) — the geometry helpers of the modifier stack that do not need the mesh workspace:
-//! noise3 (the hash lattice noise of Displace), latticeDisplace (a lattice cage's trivariate/bilinear/linear blend) and
-//! curveFrames (frames along a curve by arc length for the Curve modifier). Ported from
-//! `modelcraft-v0.14.0/app/mesh/modifiers.js`; the mesh-based applyMod/evaluate, decimateTris, nearestOnTris and the
-//! BoxTree are open.
+//! mesh/modifiers.js (0.7 MD.3) — the modifier stack: noise3 (the hash lattice noise of Displace), latticeDisplace (a
+//! lattice cage's trivariate/bilinear/linear blend), curveFrames (frames along a curve by arc length for the Curve
+//! modifier), nearestOnTris (Shrinkwrap), decimateTris (Decimate), the stack configuration (MODS/cleanMods/newMod/refsOf),
+//! combine, subdividedFaces, trianglesOf/fromTris, applyMod (all 17 modifiers) and evaluate. The pure helpers of
+//! mesh/mod-eval.js (INLINE_FACES, VIEW_FACES, makeLattice, cleanLattice) are here too; the page-side ModEval cache
+//! and resolveRef wait for the mesh definition/placement model. Ported from `modelcraft-v0.14.0/app/mesh/modifiers.js`
+//! and `modelcraft-v0.14.0/app/mesh/mod-eval.js`.
+
+use crate::jsmath::JsMath;
+use crate::mesh_ws::Mesh;
 
 use std::collections::{HashMap, HashSet};
 
@@ -989,4 +994,933 @@ pub fn combine(parts: &[CombinePart]) -> Result<crate::mesh_ws::Mesh, &'static s
         co += c;
     }
     crate::mesh_ws::Mesh::from_arrays(&MeshArrays { nv, nf, p, fc, fi, fm, ff, vf, hf, paints, attrs })
+}
+
+// ---- one modifier and the stack (modifiers.js applyMod / evaluate) ----
+
+/// A resolved reference for a modifier stack (`resolveRef`'s result in mod-eval.js): what `applyMod` receives in `ref`.
+#[derive(Clone, Debug)]
+pub enum RefData {
+    /// An object reference (`{ tris: { pos, tri } }`): triangle positions and indices in the mesh's own space.
+    Object { pos: Vec<f64>, tri: Vec<i32> },
+    /// A curve reference (`{ pts }`): the polyline's points.
+    Curve { pts: Vec<[f64; 3]> },
+    /// A lattice reference (`{ cage: { res, min, max, disp } }`): the cage's displacements by grid index.
+    Lattice { res: [usize; 3], min: [f64; 3], max: [f64; 3], disp: HashMap<(i32, i32, i32), [f64; 3]> },
+    /// A relief picture reference (`{ image }`): grey bytes, top row first.
+    Picture(crate::mesh_relief::Picture),
+    /// A relief picture still being decoded (`{ loading: true }`).
+    Loading,
+}
+
+/// A borrowed mesh-boolean provider (the JS `manifold` module); its trait-object lifetime `'b` is kept apart from the
+/// borrow `'a` so one provider can be handed to each modifier of a stack in turn.
+pub type ManifoldRef<'a, 'b> = &'a mut (dyn crate::gridbin::BoolOps + 'b);
+
+/// What one modifier produces: the new mesh, its notes and the per-modifier info object.
+pub struct ApplyOut {
+    pub mesh: Mesh,
+    pub notes: Vec<String>,
+    pub info: serde_json::Value,
+}
+
+/// What a stack produces: the final mesh, every modifier's notes, and `info[i]` per applied modifier (null where a
+/// modifier was skipped, the JS sparse array's holes).
+pub struct EvalOut {
+    pub mesh: Mesh,
+    pub notes: Vec<String>,
+    pub info: Vec<serde_json::Value>,
+}
+
+fn param_num(p: &serde_json::Value, k: &str, d: f64) -> f64 {
+    p.get(k).and_then(|x| x.as_f64()).filter(|x| x.is_finite()).unwrap_or(d)
+}
+fn param_bool(p: &serde_json::Value, k: &str, d: bool) -> bool {
+    p.get(k).and_then(|x| x.as_bool()).unwrap_or(d)
+}
+fn param_str<'a>(p: &'a serde_json::Value, k: &str, d: &'a str) -> &'a str {
+    p.get(k).and_then(|x| x.as_str()).unwrap_or(d)
+}
+fn param_vec3(p: &serde_json::Value, k: &str, d: [f64; 3]) -> [f64; 3] {
+    if let Some(a) = p.get(k).and_then(|x| x.as_array())
+        && a.len() == 3
+    {
+        let g = |i: usize| a.get(i).and_then(|x| x.as_f64()).unwrap_or(d[i]);
+        return [g(0), g(1), g(2)];
+    }
+    d
+}
+fn axis_index(s: &str, d: usize) -> usize {
+    match s {
+        "x" => 0,
+        "y" => 1,
+        "z" => 2,
+        _ => d,
+    }
+}
+
+/// `subdividedFaces(mesh, levels)`: faces after `levels` of Catmull-Clark — every corner becomes a quad, ×4 per level.
+pub fn subdivided_faces(mesh: &Mesh, levels: i32) -> f64 {
+    if levels == 0 {
+        return mesh.face_count() as f64;
+    }
+    let mut corners = 0usize;
+    for f in 0..mesh.nf as i32 {
+        if !mesh.face_dead(f) {
+            corners += mesh.face_size(f);
+        }
+    }
+    corners as f64 * 4.0_f64.powi(levels - 1)
+}
+
+/// `trianglesOf(m)`: every live face triangulated (hidden ones too) with the mesh's full vertex table.
+pub fn triangles_of(m: &crate::mesh_ws::Mesh) -> (Vec<f64>, Vec<i32>) {
+    let t = m.triangulate(true);
+    let mut pos = vec![0.0; m.nv * 3];
+    for v in 0..m.nv {
+        let q = m.pos(v as i32);
+        pos[v * 3] = q[0];
+        pos[v * 3 + 1] = q[1];
+        pos[v * 3 + 2] = q[2];
+    }
+    let mut tri = Vec::with_capacity(t.n * 3);
+    for i in 0..t.n.saturating_mul(3) {
+        let h = t.tri.get(i).copied().unwrap_or(0);
+        tri.push(m.half_edge_vertex(h));
+    }
+    (pos, tri)
+}
+
+/// `fromTris(pos, tri, deg)`: a mesh from triangles (positions, indices), welded within 1e-9 and sharp where faces bend
+/// more than `deg` degrees.
+pub fn from_tris(pos: &[f64], tri: &[i32], deg: f64) -> Result<Mesh, &'static str> {
+    let mut pts: Vec<[f64; 3]> = Vec::new();
+    let mut i = 0usize;
+    while i + 2 < pos.len() {
+        pts.push([pos[i], pos[i + 1], pos[i + 2]]);
+        i += 3;
+    }
+    let mut faces: Vec<Vec<i32>> = Vec::new();
+    let mut j = 0usize;
+    while j + 2 < tri.len() {
+        faces.push(vec![tri[j], tri[j + 1], tri[j + 2]]);
+        j += 3;
+    }
+    let mut m = Mesh::from_lists(&pts, &faces)?;
+    crate::mesh_ops::merge_by_distance(&mut m, 1e-9, None);
+    let lim = (deg * core::f64::consts::PI / 180.0).jcos();
+    for h in 0..m.nh as i32 {
+        let t = m.half_edge_twin(h);
+        if m.he_dead(h) || t < h {
+            continue;
+        }
+        let a = m.face_normal(m.half_edge_face(h));
+        let b = m.face_normal(m.half_edge_face(t));
+        if dot3(a, b) < lim {
+            m.set_edge_flag(h, crate::mesh_ws::FL_SHARP, true);
+            m.set_edge_flag(t, crate::mesh_ws::FL_SHARP, true);
+        }
+    }
+    Ok(m)
+}
+
+/// A triangle soup from positions and indices (the resolved target of Boolean/Shrinkwrap).
+fn tri_soup(pos: &[f64], tri: &[i32]) -> Vec<[[f64; 3]; 3]> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 2 < tri.len() {
+        let mut t = [[0.0; 3]; 3];
+        for k in 0..3 {
+            let v = tri.get(i + k).copied().unwrap_or(0).max(0) as usize * 3;
+            t[k] = [pos.get(v).copied().unwrap_or(0.0), pos.get(v + 1).copied().unwrap_or(0.0), pos.get(v + 2).copied().unwrap_or(0.0)];
+        }
+        out.push(t);
+        i += 3;
+    }
+    out
+}
+
+fn clone_from_parts(parts: &[CombinePart]) -> Result<Mesh, &'static str> {
+    combine(parts)
+}
+
+/// `applyMod(mesh, mod, {render, ref, manifold, budget})`: one modifier applied to a fresh copy (the mesh itself is
+/// never changed until Apply). Notes and the info object come back in [`ApplyOut`].
+pub fn apply_mod<'a, 'b>(
+    mesh: &Mesh,
+    m: &ModSpec,
+    render: bool,
+    reference: Option<&RefData>,
+    mut manifold: Option<ManifoldRef<'a, 'b>>,
+    budget: f64,
+) -> Result<ApplyOut, &'static str> {
+    let p = &m.params;
+    let mut notes: Vec<String> = Vec::new();
+    let mut info = serde_json::json!({});
+    let out: Mesh = match m.ty.as_str() {
+        "scale" => {
+            let f = param_vec3(p, "factors", [1.0, 1.0, 1.0]);
+            let map = |q: [f64; 3]| [q[0] * f[0], q[1] * f[1], q[2] * f[2]];
+            let parts = [CombinePart { mesh, map: Some(&map), flip: false }];
+            clone_from_parts(&parts)?
+        }
+        "mirror" => {
+            let dist = param_num(p, "dist", 0.001);
+            let merge = param_bool(p, "merge", true);
+            let mut cur = mesh.clone_mesh();
+            for (ax, k) in [("x", 0usize), ("y", 1), ("z", 2)] {
+                if !param_bool(p, ax, ax == "x") {
+                    continue;
+                }
+                let part = cur.clone_mesh();
+                let map = move |q: [f64; 3]| {
+                    let mut r = q;
+                    r[k] = -r[k];
+                    r
+                };
+                let parts = [CombinePart { mesh: &cur, map: None, flip: false }, CombinePart { mesh: &part, map: Some(&map), flip: true }];
+                cur = clone_from_parts(&parts)?;
+                if merge {
+                    let on_plane: Vec<i32> = (0..cur.nv as i32).filter(|&v| !cur.vert_dead(v) && cur.pos(v)[k].abs() <= dist).collect();
+                    if !on_plane.is_empty() {
+                        crate::mesh_ops::merge_by_distance(&mut cur, (dist * 2.0).max(1e-12), Some(&on_plane));
+                    }
+                }
+            }
+            cur
+        }
+        "array" => {
+            let n = param_num(p, "count", 3.0).round().max(1.0) as usize;
+            let b = mesh.bounds().unwrap_or(crate::mesh_ws::Bounds { min: [0.0; 3], max: [0.0; 3] });
+            let size = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
+            let mode = param_str(p, "mode", "linear");
+            let rel = param_vec3(p, "rel", [1.0, 0.0, 0.0]);
+            let abs = param_vec3(p, "abs", [0.0, 0.0, 0.0]);
+            let mut maps: Vec<Box<dyn Fn([f64; 3]) -> [f64; 3]>> = Vec::new();
+            let curve_pts: Option<&Vec<[f64; 3]>> = match reference {
+                Some(RefData::Curve { pts }) if pts.len() > 1 => Some(pts),
+                _ => None,
+            };
+            if mode == "radial" {
+                let k = axis_index(param_str(p, "axis", "z"), 2);
+                let angle = param_num(p, "angle", 360.0);
+                let full = (angle.abs() - 360.0).abs() < 1e-9;
+                let step = ((angle * core::f64::consts::PI) / 180.0) / if full { n as f64 } else { (n - 1).max(1) as f64 };
+                let i1 = (k + 1) % 3;
+                let i2 = (k + 2) % 3;
+                for i in 0..n {
+                    let a = step * i as f64;
+                    let c = a.jcos();
+                    let s = a.jsin();
+                    maps.push(Box::new(move |q: [f64; 3]| {
+                        let mut r = q;
+                        r[i1] = q[i1] * c - q[i2] * s;
+                        r[i2] = q[i1] * s + q[i2] * c;
+                        r
+                    }));
+                }
+            } else if mode == "curve" && curve_pts.is_some() {
+                if let Some(pts) = curve_pts {
+                    let f = curve_frames(pts);
+                    let r0 = if rel[0] == 0.0 { 1.0 } else { rel[0] };
+                    let len0 = (size[0] * r0 + abs[0]).max(1e-9);
+                    let mut i = 0usize;
+                    while i < n && (i as f64) * len0 <= f.length + 1e-9 {
+                        let fr = f.at(i as f64 * len0 + size[0] / 2.0);
+                        let x0 = b.min[0] + size[0] / 2.0;
+                        maps.push(Box::new(move |q: [f64; 3]| {
+                            let x = q[0] - x0;
+                            add3(fr.p, add3(add3(mul3(fr.t, x), mul3(fr.b, -q[1])), mul3(fr.n, q[2])))
+                        }));
+                        i += 1;
+                    }
+                }
+            } else {
+                let d = [size[0] * rel[0] + abs[0], size[1] * rel[1] + abs[1], size[2] * rel[2] + abs[2]];
+                for i in 0..n {
+                    let off = [d[0] * i as f64, d[1] * i as f64, d[2] * i as f64];
+                    maps.push(Box::new(move |q: [f64; 3]| add3(q, off)));
+                }
+            }
+            if maps.is_empty() {
+                mesh.clone_mesh()
+            } else {
+                let parts: Vec<CombinePart> = maps.iter().map(|f| CombinePart { mesh, map: Some(&**f), flip: false }).collect();
+                let mut out = clone_from_parts(&parts)?;
+                if param_bool(p, "merge", false) {
+                    crate::mesh_ops::merge_by_distance(&mut out, param_num(p, "dist", 0.001), None);
+                }
+                out
+            }
+        }
+        "subsurf" => {
+            let levels = param_num(p, "levels", 1.0) as i32;
+            let mut l = if render { param_num(p, "renderLevels", 2.0) as i32 } else { levels };
+            if !render && param_bool(p, "adaptive", true) && budget > 0.0 {
+                while l > 0 && subdivided_faces(mesh, l) > budget {
+                    l -= 1;
+                }
+                if l < levels {
+                    info["level"] = serde_json::json!(l);
+                }
+            }
+            let flat = param_bool(p, "flat", false);
+            let mut r = crate::subdiv::subdivide(mesh, l, flat)?;
+            if render && param_bool(p, "limit", true) && !flat && l > 0 {
+                let lp = crate::subdiv::limit_positions(&r);
+                for v in 0..r.nv {
+                    if r.vert_dead(v as i32) {
+                        continue;
+                    }
+                    let i = v * 3;
+                    r.set_pos(v as i32, lp[i], lp[i + 1], lp[i + 2]);
+                }
+            }
+            r
+        }
+        "bevel" => {
+            let width = param_num(p, "width", 0.02);
+            let segments = param_num(p, "segments", 2.0).round().max(1.0) as usize;
+            let profile = param_num(p, "profile", 0.5);
+            let angle = param_num(p, "angle", 30.0);
+            let mut m = mesh.clone_mesh();
+            let lim = (angle * core::f64::consts::PI / 180.0).jcos();
+            let mut es: Vec<i32> = Vec::new();
+            for h in 0..m.nh as i32 {
+                let t = m.half_edge_twin(h);
+                if m.he_dead(h) || t < h {
+                    continue;
+                }
+                let a = m.face_normal(m.half_edge_face(h));
+                let b = m.face_normal(m.half_edge_face(t));
+                if dot3(a, b) < lim {
+                    es.push(h);
+                }
+            }
+            if es.is_empty() || !(width > 0.0) {
+                m
+            } else {
+                match crate::mesh_ops::bevel(&mut m, &es, &[], width, segments, profile) {
+                    Ok(_) => m,
+                    Err(_) => {
+                        notes.push("bevel".to_string());
+                        mesh.clone_mesh()
+                    }
+                }
+            }
+        }
+        "solidify" => {
+            let n = crate::mesh_ops::vertex_normals(mesh, None);
+            let t = param_num(p, "thickness", 0.05);
+            let offset = param_num(p, "offset", -1.0);
+            let o1 = t * (offset + 1.0) / 2.0;
+            let o2 = t * (offset - 1.0) / 2.0;
+            let mut outer = mesh.clone_mesh();
+            let mut inner = mesh.clone_mesh();
+            for (m, d) in [(&mut outer, o1), (&mut inner, o2)] {
+                for v in 0..m.nv {
+                    if m.vert_dead(v as i32) {
+                        continue;
+                    }
+                    let q = m.pos(v as i32);
+                    m.set_pos(v as i32, q[0] + n[v * 3] * d, q[1] + n[v * 3 + 1] * d, q[2] + n[v * 3 + 2] * d);
+                }
+            }
+            let nv_outer = outer.to_arrays().nv as i32;
+            let parts = [CombinePart { mesh: &outer, map: None, flip: false }, CombinePart { mesh: &inner, map: None, flip: true }];
+            let mut out = clone_from_parts(&parts)?;
+            if param_bool(p, "rim", true) {
+                let mut adds: Vec<crate::mesh_ws::AddFace> = Vec::new();
+                for h in 0..out.nh as i32 {
+                    if out.he_dead(h) || out.half_edge_twin(h) >= 0 {
+                        continue;
+                    }
+                    let a = out.half_edge_vertex(h);
+                    let b = out.head(h);
+                    if a >= nv_outer || b >= nv_outer {
+                        continue;
+                    }
+                    let f = out.half_edge_face(h);
+                    let nx = out.half_edge_next(h);
+                    adds.push(crate::mesh_ws::AddFace {
+                        verts: vec![b, a, a + nv_outer, b + nv_outer],
+                        mat: Some(out.face_mat_index(f)),
+                        from: Some(f),
+                        corners: Some(vec![
+                            Some(crate::mesh_ws::CornerSource::One(nx)),
+                            Some(crate::mesh_ws::CornerSource::One(h)),
+                            Some(crate::mesh_ws::CornerSource::One(h)),
+                            Some(crate::mesh_ws::CornerSource::One(nx)),
+                        ]),
+                    });
+                }
+                if !adds.is_empty() && out.replace_faces(&[], &adds, true).is_err() {
+                    notes.push("solidify".to_string());
+                }
+            }
+            out
+        }
+        "boolean" => {
+            let target = match reference {
+                Some(RefData::Object { pos, tri }) => Some((pos, tri)),
+                _ => None,
+            };
+            match target {
+                Some((tpos, ttri)) => {
+                    if let Some(mm) = manifold.as_deref_mut() {
+                        let (apos, atri) = triangles_of(mesh);
+                        let a = tri_soup(&apos, &atri);
+                        let b = tri_soup(tpos, ttri);
+                        match mm.boolean(param_str(p, "op", "difference"), &a, &b) {
+                            Ok(tris) => {
+                                let mut vmap: HashMap<(u64, u64, u64), i32> = HashMap::new();
+                                let mut pos: Vec<f64> = Vec::new();
+                                let mut tri: Vec<i32> = Vec::new();
+                                for t in &tris {
+                                    for q in t {
+                                        let key = (q[0].to_bits(), q[1].to_bits(), q[2].to_bits());
+                                        let idx = match vmap.get(&key) {
+                                            Some(&x) => x,
+                                            None => {
+                                                let x = (pos.len() / 3) as i32;
+                                                vmap.insert(key, x);
+                                                pos.push(q[0]);
+                                                pos.push(q[1]);
+                                                pos.push(q[2]);
+                                                x
+                                            }
+                                        };
+                                        tri.push(idx);
+                                    }
+                                }
+                                match from_tris(&pos, &tri, 30.0) {
+                                    Ok(m) => m,
+                                    Err(_) => {
+                                        notes.push("boolean_not_solid".to_string());
+                                        mesh.clone_mesh()
+                                    }
+                                }
+                            }
+                            Err(_) => {
+                                notes.push("boolean_not_solid".to_string());
+                                mesh.clone_mesh()
+                            }
+                        }
+                    } else {
+                        notes.push("boolean_later".to_string());
+                        mesh.clone_mesh()
+                    }
+                }
+                None => {
+                    notes.push(if manifold.is_some() { "boolean_target" } else { "boolean_later" }.to_string());
+                    mesh.clone_mesh()
+                }
+            }
+        }
+        "displace" => {
+            let strength = param_num(p, "strength", 0.05);
+            let scale = param_num(p, "scale", 1.0);
+            let seed = param_num(p, "seed", 1.0).round() as i32;
+            let dir = param_str(p, "dir", "normal");
+            let k: i32 = match dir {
+                "x" => 0,
+                "y" => 1,
+                "z" => 2,
+                _ => -1,
+            };
+            let mut m = mesh.clone_mesh();
+            let n = crate::mesh_ops::vertex_normals(&m, None);
+            for v in 0..m.nv {
+                if m.vert_dead(v as i32) {
+                    continue;
+                }
+                let q = m.pos(v as i32);
+                let d = noise3(q[0] / scale, q[1] / scale, q[2] / scale, seed) * strength;
+                if k < 0 {
+                    m.set_pos(v as i32, q[0] + n[v * 3] * d, q[1] + n[v * 3 + 1] * d, q[2] + n[v * 3 + 2] * d);
+                } else {
+                    let mut r = q;
+                    r[k as usize] += d;
+                    m.set_pos(v as i32, r[0], r[1], r[2]);
+                }
+            }
+            m
+        }
+        "relief" => {
+            let pattern = param_str(p, "pattern", "knurl");
+            let pic = pattern == "picture";
+            let has_image = matches!(reference, Some(RefData::Picture(_)));
+            let loading = matches!(reference, Some(RefData::Loading));
+            if pic && !has_image && !loading {
+                notes.push("relief_picture".to_string());
+            }
+            let image = if pic {
+                match reference {
+                    Some(RefData::Picture(im)) => Some(im),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            let r = crate::mesh_relief::relief(mesh, p, image);
+            if r.no_uv {
+                notes.push("relief_uv".to_string());
+            }
+            info["ball"] = match &r.ball {
+                Some(b) => serde_json::json!({"adjust": b.adjust, "far": b.far, "periods": b.periods}),
+                None => serde_json::Value::Null,
+            };
+            let size = param_num(p, "size", 0.005);
+            info["edge"] = serde_json::json!(r.edge);
+            info["longest"] = serde_json::json!(r.longest);
+            info["coarse"] = serde_json::json!(r.edge > crate::mesh_relief::coarse_limit(pattern, size) * (1.0 + 1e-9));
+            r.mesh
+        }
+        "pattern" => {
+            let r = match manifold.as_deref_mut() {
+                Some(mm) => crate::mesh_pattern::pattern(mesh, p, Some(mm))?,
+                None => crate::mesh_pattern::pattern(mesh, p, None)?,
+            };
+            for n in r.notes {
+                notes.push(n);
+            }
+            let mut obj = serde_json::json!({
+                "estimate": r.info.estimate,
+                "tris": r.info.tris,
+                "big": r.info.big,
+                "slivers": r.info.slivers,
+                "open": r.info.open,
+                "pieces": r.info.pieces,
+                "joined": r.info.joined,
+            });
+            if let Some(why) = &r.info.why {
+                obj["why"] = serde_json::json!(why);
+            }
+            info["pattern"] = obj;
+            r.mesh
+        }
+        "weld" => {
+            let mut m = mesh.clone_mesh();
+            crate::mesh_ops::merge_by_distance(&mut m, param_num(p, "dist", 0.001), None);
+            m
+        }
+        "decimate" => {
+            let ratio = param_num(p, "ratio", 0.5);
+            if ratio >= 1.0 {
+                mesh.clone_mesh()
+            } else {
+                let (pos, tri) = triangles_of(mesh);
+                let target = ((tri.len() as f64 / 3.0) * ratio).round().max(4.0) as usize;
+                let r = decimate_tris(&pos, &tri, target, &DecimateOpts::default());
+                from_tris(&r.pos, &r.tri, 30.0)?
+            }
+        }
+        "smooth" => {
+            let mut m = mesh.clone_mesh();
+            let vs: Vec<i32> = (0..m.nv as i32).filter(|&v| !m.vert_dead(v)).collect();
+            crate::mesh_ops::smooth_verts(&mut m, &vs, param_num(p, "factor", 0.5), param_num(p, "repeat", 1.0).max(1.0) as usize);
+            m
+        }
+        "lattice" => match reference {
+            Some(RefData::Lattice { res, min, max, disp }) => {
+                let cage = Lattice { res: *res, min: *min, max: *max, disp };
+                let mut m = mesh.clone_mesh();
+                for v in 0..m.nv {
+                    if m.vert_dead(v as i32) {
+                        continue;
+                    }
+                    let q = m.pos(v as i32);
+                    let d = lattice_displace(q, &cage);
+                    m.set_pos(v as i32, q[0] + d[0], q[1] + d[1], q[2] + d[2]);
+                }
+                m
+            }
+            _ => {
+                notes.push("lattice_cage".to_string());
+                mesh.clone_mesh()
+            }
+        },
+        "curve" => match reference {
+            Some(RefData::Curve { pts }) if pts.len() >= 2 => {
+                let f = curve_frames(pts);
+                let k = axis_index(param_str(p, "axis", "x"), 0);
+                let i1 = (k + 1) % 3;
+                let i2 = (k + 2) % 3;
+                let mut m = mesh.clone_mesh();
+                for v in 0..m.nv {
+                    if m.vert_dead(v as i32) {
+                        continue;
+                    }
+                    let q = m.pos(v as i32);
+                    let fr = f.at(q[k]);
+                    let r = add3(fr.p, add3(mul3(fr.b, -q[i1]), mul3(fr.n, q[i2])));
+                    m.set_pos(v as i32, r[0], r[1], r[2]);
+                }
+                m
+            }
+            _ => {
+                notes.push("curve_ref".to_string());
+                mesh.clone_mesh()
+            }
+        },
+        "deform" => {
+            let kind = param_str(p, "kind", "twist");
+            let k = axis_index(param_str(p, "axis", "z"), 2);
+            let i1 = (k + 1) % 3;
+            let i2 = (k + 2) % 3;
+            let angle = param_num(p, "angle", 90.0);
+            let factor = param_num(p, "factor", if kind == "stretch" { 0.0 } else { 1.0 });
+            let lo = param_num(p, "lo", 0.0);
+            let hi = param_num(p, "hi", 1.0);
+            let lock_a = param_bool(p, "lockA", false);
+            let lock_b = param_bool(p, "lockB", false);
+            let mut m = mesh.clone_mesh();
+            let ang = if kind == "twist" || kind == "bend" { angle } else { 0.0 };
+            let none = if kind == "taper" {
+                factor == 1.0
+            } else if kind == "stretch" {
+                factor == 0.0
+            } else {
+                ang == 0.0
+            };
+            let mut t0 = f64::INFINITY;
+            let mut t1 = f64::NEG_INFINITY;
+            for v in 0..m.nv {
+                if m.vert_dead(v as i32) {
+                    continue;
+                }
+                let t = m.pos(v as i32)[k];
+                if t < t0 {
+                    t0 = t;
+                }
+                if t > t1 {
+                    t1 = t;
+                }
+            }
+            if !(t1 - t0 > 1e-12) {
+                notes.push("deform_flat".to_string());
+                m
+            } else if none {
+                m
+            } else {
+                let len = t1 - t0;
+                let a0 = t0 + lo * len;
+                let a1 = t0 + hi * len;
+                let w = a1 - a0;
+                let th = (ang * core::f64::consts::PI) / 180.0;
+                let g = 1.0 / (1.0 + factor).sqrt();
+                for v in 0..m.nv {
+                    if m.vert_dead(v as i32) {
+                        continue;
+                    }
+                    let o = m.pos(v as i32);
+                    let t = o[k];
+                    let a = o[i1];
+                    let b = o[i2];
+                    let s = if w > 1e-12 {
+                        ((t - a0) / w).clamp(0.0, 1.0)
+                    } else if t >= a0 {
+                        1.0
+                    } else {
+                        0.0
+                    };
+                    let mut nt = t;
+                    let mut na = a;
+                    let mut nb = b;
+                    if kind == "twist" {
+                        let f = th * s;
+                        let c = f.jcos();
+                        let sn = f.jsin();
+                        na = a * c - b * sn;
+                        nb = a * sn + b * c;
+                    } else if kind == "taper" {
+                        let f = 1.0 + (factor - 1.0) * s;
+                        na = a * f;
+                        nb = b * f;
+                    } else if kind == "stretch" {
+                        let e = 1.0 + factor;
+                        let c = if t >= a0 - 1e-12 { g } else { 1.0 };
+                        nt = a0 + (t.clamp(a0, a1) - a0) * e + if t < a0 { t - a0 } else { 0.0 } + if t > a1 { t - a1 } else { 0.0 };
+                        na = a * c;
+                        nb = b * c;
+                    } else if w > 1e-12 {
+                        // bend: the axis onto a circular arc of angle th over a0..a1 (length kept), curling towards the
+                        // first other axis; outside it carries on straight
+                        let r = w / th;
+                        let u = (t - a0).clamp(0.0, w);
+                        let ph = u / r;
+                        let rr = r - a;
+                        nt = a0 + rr * ph.jsin();
+                        na = r - rr * ph.jcos();
+                        if t < a0 {
+                            nt += t - a0;
+                        } else if t > a1 {
+                            nt += (t - a1) * th.jcos();
+                            na += (t - a1) * th.jsin();
+                        }
+                    }
+                    if lock_a {
+                        na = a;
+                    }
+                    if lock_b {
+                        nb = b;
+                    }
+                    let mut r = [0.0; 3];
+                    r[k] = nt;
+                    r[i1] = na;
+                    r[i2] = nb;
+                    m.set_pos(v as i32, r[0], r[1], r[2]);
+                }
+                m
+            }
+        }
+        "shrinkwrap" => match reference {
+            Some(RefData::Object { pos, tri }) => {
+                let near = NearestOnTris::new(pos, tri);
+                let offset = param_num(p, "offset", 0.0);
+                let mut m = mesh.clone_mesh();
+                let n = crate::mesh_ops::vertex_normals(&m, None);
+                for v in 0..m.nv {
+                    if m.vert_dead(v as i32) {
+                        continue;
+                    }
+                    let q = m.pos(v as i32);
+                    if let Some(hit) = near.nearest(q) {
+                        let r = [hit.q[0] + n[v * 3] * offset, hit.q[1] + n[v * 3 + 1] * offset, hit.q[2] + n[v * 3 + 2] * offset];
+                        m.set_pos(v as i32, r[0], r[1], r[2]);
+                    }
+                }
+                m
+            }
+            _ => {
+                notes.push("shrinkwrap_target".to_string());
+                mesh.clone_mesh()
+            }
+        },
+        _ => mesh.clone_mesh(),
+    };
+    Ok(ApplyOut { mesh: out, notes, info })
+}
+
+/// `evaluate(mesh, mods, {render, refs, manifold, upTo, budget})`: the stack applied in turn (only modifiers that are
+/// on and on for the view or the render as asked). `up_to` is the last modifier index applied (JS `upTo`; None is
+/// Infinity).
+pub fn evaluate<'a, 'b>(
+    mesh: &Mesh,
+    mods: &[ModSpec],
+    render: bool,
+    refs: &HashMap<usize, RefData>,
+    mut manifold: Option<ManifoldRef<'a, 'b>>,
+    up_to: Option<usize>,
+    budget: f64,
+) -> Result<EvalOut, &'static str> {
+    let mut cur: Option<Mesh> = None;
+    let mut notes: Vec<String> = Vec::new();
+    let mut info: Vec<serde_json::Value> = Vec::new();
+    for (i, m) in mods.iter().enumerate() {
+        if up_to.is_some_and(|u| i > u) || !m.on || !(if render { m.render } else { m.view }) {
+            continue;
+        }
+        let base: &Mesh = cur.as_ref().unwrap_or(mesh);
+        let r = apply_mod(base, m, render, refs.get(&i), manifold.as_mut().map(|x| &mut **x), budget)?;
+        notes.extend(r.notes);
+        while info.len() <= i {
+            info.push(serde_json::Value::Null);
+        }
+        info[i] = r.info;
+        cur = Some(r.mesh);
+    }
+    let out = match cur {
+        Some(m) => m,
+        None => mesh.clone_mesh(),
+    };
+    Ok(EvalOut { mesh: out, notes, info })
+}
+
+// ---- the pure helpers of mesh/mod-eval.js ----
+
+/// Faces (in times out) up to which a stack runs at once on the page; above it the pool takes it.
+pub const INLINE_FACES: usize = 40_000;
+/// Faces per mesh the view takes before Subdivision's adaptive level comes down, by compute's real-time tier.
+pub const VIEW_FACES: [(&str, usize); 3] = [("high", 4_000_000), ("medium", 1_000_000), ("low", 300_000)];
+
+/// A lattice cage's description: the grid resolution, the rest box and the grid point vertex ids.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cage {
+    pub res: [usize; 3],
+    pub min: [f64; 3],
+    pub max: [f64; 3],
+    pub ids: std::collections::BTreeMap<String, i32>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cage_point(
+    i: usize,
+    j: usize,
+    k: usize,
+    grid: &[usize; 3],
+    min: [f64; 3],
+    max: [f64; 3],
+    pts: &mut Vec<[f64; 3]>,
+    ids: &mut std::collections::BTreeMap<String, i32>,
+    at: &mut HashMap<String, i32>,
+) -> i32 {
+    let key = format!("{i},{j},{k}");
+    if let Some(&v) = at.get(&key) {
+        return v;
+    }
+    let v = pts.len() as i32;
+    at.insert(key.clone(), v);
+    ids.insert(key, v);
+    let f = |a: f64, b: f64, x: usize, n: usize| a + (b - a) * x as f64 / (n - 1) as f64;
+    pts.push([f(min[0], max[0], i, grid[0]), f(min[1], max[1], j, grid[1]), f(min[2], max[2], k, grid[2])]);
+    v
+}
+
+/// `makeLattice(mesh, res, {pad})`: a cage round a mesh's bounds — the surface of a res grid (a box of quads) and its
+/// description.
+pub fn make_lattice(mesh: &Mesh, res: [f64; 3], pad: f64) -> Result<(Mesh, Cage), &'static str> {
+    let b = mesh.bounds().unwrap_or(crate::mesh_ws::Bounds { min: [0.0, 0.0, 0.0], max: [1.0, 1.0, 1.0] });
+    let size = [(b.max[0] - b.min[0]).max(1e-6), (b.max[1] - b.min[1]).max(1e-6), (b.max[2] - b.min[2]).max(1e-6)];
+    let d = size[0].max(size[1]).max(size[2]) * pad;
+    let min = [b.min[0] - d, b.min[1] - d, b.min[2] - d];
+    let max = [b.max[0] + d, b.max[1] + d, b.max[2] + d];
+    let r = |x: f64| -> usize {
+        let v = if x.is_finite() { x.round() } else { 2.0 };
+        v.clamp(2.0, 8.0) as usize
+    };
+    let grid = [r(res[0]), r(res[1]), r(res[2])];
+    let (nx, ny, nz) = (grid[0], grid[1], grid[2]);
+    let mut pts: Vec<[f64; 3]> = Vec::new();
+    let mut ids: std::collections::BTreeMap<String, i32> = std::collections::BTreeMap::new();
+    let mut at: HashMap<String, i32> = HashMap::new();
+    let p_of = |i: usize,
+                j: usize,
+                k: usize,
+                pts: &mut Vec<[f64; 3]>,
+                ids: &mut std::collections::BTreeMap<String, i32>,
+                at: &mut HashMap<String, i32>|
+     -> i32 { cage_point(i, j, k, &grid, min, max, pts, ids, at) };
+    let mut faces: Vec<Vec<i32>> = Vec::new();
+    for j in 0..ny - 1 {
+        for k in 0..nz - 1 {
+            faces.push(vec![
+                p_of(0, j, k, &mut pts, &mut ids, &mut at),
+                p_of(0, j, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(0, j + 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(0, j + 1, k, &mut pts, &mut ids, &mut at),
+            ]);
+            faces.push(vec![
+                p_of(nx - 1, j, k, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j + 1, k, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j + 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j, k + 1, &mut pts, &mut ids, &mut at),
+            ]);
+        }
+    }
+    for i in 0..nx - 1 {
+        for k in 0..nz - 1 {
+            faces.push(vec![
+                p_of(i, 0, k, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, 0, k, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, 0, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i, 0, k + 1, &mut pts, &mut ids, &mut at),
+            ]);
+            faces.push(vec![
+                p_of(i, ny - 1, k, &mut pts, &mut ids, &mut at),
+                p_of(i, ny - 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, ny - 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, ny - 1, k, &mut pts, &mut ids, &mut at),
+            ]);
+        }
+    }
+    for i in 0..nx - 1 {
+        for j in 0..ny - 1 {
+            faces.push(vec![
+                p_of(i, j, 0, &mut pts, &mut ids, &mut at),
+                p_of(i, j + 1, 0, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j + 1, 0, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j, 0, &mut pts, &mut ids, &mut at),
+            ]);
+            faces.push(vec![
+                p_of(i, j, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j + 1, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i, j + 1, nz - 1, &mut pts, &mut ids, &mut at),
+            ]);
+        }
+    }
+    let mut cage = Mesh::from_lists(&pts, &faces)?;
+    for h in 0..cage.nh as i32 {
+        cage.set_edge_flag(h, crate::mesh_ws::FL_SHARP, true);
+    }
+    Ok((cage, Cage { res: grid, min, max, ids }))
+}
+
+fn parse_cage_key(key: &str) -> Option<(usize, usize, usize)> {
+    let b = key.as_bytes();
+    if b.len() != 5 || b.get(1) != Some(&b',') || b.get(3) != Some(&b',') {
+        return None;
+    }
+    let d = |c: Option<&u8>| -> Option<usize> {
+        match c {
+            Some(&c) if c.is_ascii_digit() => Some(usize::from(c - b'0')),
+            _ => None,
+        }
+    };
+    Some((d(b.first())?, d(b.get(2))?, d(b.get(4))?))
+}
+
+/// `cleanLattice(x, mesh)`: a cage's description from a file (untrusted): res 2…8, finite boxes, ids naming vertices
+/// of `mesh` on the grid's surface.
+pub fn clean_lattice(x: &serde_json::Value, mesh: Option<&Mesh>) -> Option<Cage> {
+    let obj = x.as_object()?;
+    let res_a = obj.get("res")?.as_array()?;
+    if res_a.len() != 3 {
+        return None;
+    }
+    let mut res = [0usize; 3];
+    for (i, slot) in res.iter_mut().enumerate() {
+        let v = res_a.get(i)?.as_f64()?;
+        if !v.is_finite() {
+            return None;
+        }
+        let r = v.round();
+        if !(2.0..=8.0).contains(&r) {
+            return None;
+        }
+        *slot = r as usize;
+    }
+    let v3 = |k: &str| -> Option<[f64; 3]> {
+        let a = obj.get(k)?.as_array()?;
+        if a.len() != 3 {
+            return None;
+        }
+        let mut out = [0.0; 3];
+        for (i, slot) in out.iter_mut().enumerate() {
+            let v = a.get(i)?.as_f64()?;
+            if !v.is_finite() || v.abs() >= 1e7 {
+                return None;
+            }
+            *slot = v;
+        }
+        Some(out)
+    };
+    let min = v3("min")?;
+    let max = v3("max")?;
+    let ids_o = obj.get("ids")?.as_object()?;
+    let nv = mesh.map(|m| m.nv).unwrap_or(0) as f64;
+    let mut ids: std::collections::BTreeMap<String, i32> = std::collections::BTreeMap::new();
+    for (key, val) in ids_o.iter().take(600) {
+        let Some((i, j, k)) = parse_cage_key(key) else { continue };
+        if i >= res[0] || j >= res[1] || k >= res[2] {
+            continue;
+        }
+        let Some(v) = val.as_f64() else { continue };
+        if v.fract() != 0.0 || v < 0.0 || v >= nv {
+            continue;
+        }
+        ids.insert(key.clone(), v as i32);
+    }
+    Some(Cage { res, min, max, ids })
 }

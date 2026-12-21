@@ -9,6 +9,847 @@ behaviour is the CadCraft JavaScript application this port derives from.
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu
   descriptions, NOTICE, Cargo descriptions and the remaining comments/error text now say CadCraft or "the test
   version"; the visible chip was already removed by FP14.97.
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 168
+
+- `FP14.modelcraft.168`: **Radiance HDR writer** (`exr/hdr.js` `isHdr`, `writeHdr`): new `cc_m3d::exr_hdr` with `is_hdr`
+  and `write_hdr` (RGB or RGBA input stride, 3 or 4 channels, optional RLE): the `#?RADIANCE` header, `toRgbe`
+  (largest-component exponent with the ceil(log2)/2^e correction, e ≤ 127, mantissas floored at 256/2^e, non-finite →
+  255, ≤ 1e-32 → 0), flat rows when RLE is off or width < 8 / ≥ 0x8000, and per-channel new-RLE rows otherwise (runs
+  of 3+, literal codes up to 128), with the JS `bad_image` `size or data` refusal. `exr_write::bad` is now crate-visible.
+  JS-oracle test `exr_hdr` (16 cases byte-exact: RGB/RGBA RLE and flat, widths 7/8/9/16/140, run/literal mixes,
+  negative values, five refusals, isHdr samples). Passing. Open: the HDR reader, `pt_output::exr_bytes` /
+  `write_render_file`; then `pt-wgsl`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 167
+
+- `FP14.modelcraft.167`: **EXR writer and PIZ encoder** (`exr/exr.js` `writeExr`, `exr/piz.js` `pizEncode`): new
+  `cc_m3d::exr_write` writes one-part OpenEXR files: header magic and version flags (tiled / long names), channel list,
+  compression, data and display windows from width/height/origin, line order, pixel aspect, screen window, optional
+  tiles and the caller's attributes through every `writeAttr` type the JS writer knows; channel validation and the JS
+  `bad_image` English messages. Scanline and tiled blocks with half/float/uint samples; compression none, rle, zips, zip
+  (predictor + zlib level 1) and PIZ (bitmap/LUT range table, 2D Haar wavelet with wenc14/wenc16, canonical Huffman
+  with the zero-run code table and run-length pseudo-symbol, `Bits` writer); a block that does not shrink is stored
+  raw. `piz_encode` is public for other writers. JS-oracle test `exr_write` (37 cases byte-exact: five compressions on
+  float RGB, four on RGBA half, uint channels, tiled zip/piz and tiles with decreasing line order, decreasing scanline
+  including a 36-row image, origin + display window, every attribute type, long channel/attribute names, channel name
+  sorting, PIZ runs/ramp/float cases, and 14 exact refusals). Passing. Open: the HDR writer, `pt_output::exr_bytes` /
+  `write_render_file`; then `pt-wgsl`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 166
+
+- `FP14.modelcraft.166`: **Keep-copy scheduler** (`render/keep-copy.js` `createKeeper`): `cc_m3d::keep_copy` adds `Keeper`
+  with `create_keeper(now, set_timer, clear_timer)` and `state` (on/running/queued/file/format/when/secs/pause/widened/
+  lastAt/error/writes), `subscribe`/`unsubscribe`, `start` (cleanKeep validation and writer presence), `set_when`,
+  `note_saved`, `note_changed` (pause timer at max(secs, widened) × 1000, each edit clearing and rescheduling),
+  `write_now` (also resuming after a stop), `stop(reason)`, `forget`, `timer` and `fire_timer`. One write at a time; a
+  change during a write queues exactly one more; a pause-mode write slower than the setting widens the pause; a failed
+  write turns the link off with the reason (`write failed` when the reason is empty) and clears its timer; a successful
+  write during a stop clears the error. The injected timer/clock hooks and `fire_timer` keep it headless-testable. JS-
+  oracle test `keep_copy_keeper` drives the same scripted sequence as Node (29 state snapshots, 31 listener states,
+  timer set/clear log, queued write, failure and recovery, pause widening 7 then 6, stop during write, setWhen,
+  forget, unsubscribe). Passing. Open: the page's real-clock `keeper` singleton; then the EXR writer, `pt-wgsl`,
+  USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 165
+
+- `FP14.modelcraft.165`: **Render engine registry half** (`render/engines.js`): `cc_m3d::engines` adds `clean_engine_opts`
+  (typed select/number/check/text fields, JS `Number`/`String`/truthiness coercion, min/max clamping with `??` semantics,
+  control-character stripping and a 200 UTF-16 slice; properties whose JS value is `undefined` are omitted),
+  `validate_engine` (problem codes `not_object`, `bad_id`, `gpl_program`, `no_name`, `bad_kind`, `bad_where`,
+  `no_available`, `no_render`, `no_send`, `bad_field` in JS order, with function presence supplied through `EngineFns`,
+  duplicate/format/select-option field checks), `Availability`, `EngineEntry`, `RegisterOutcome`, `DescribeRow`, and
+  `Registry` (`register` with validation, built-in reservation, `{settings: [], queueable: kind === 'render', ...def}`
+  storage and onChange; `unregister` refusing built-ins; `get`, `ids`, `resolve` with mode fallback; `describe` /
+  `describe_with` computing `saveOnly`, `studio_only`, `unknown`, name/nameKey resolution and stable built-ins-first
+  ordering). `create_registry` wraps the `fast` and `pt` built-ins. `EngineStorage` with `default_engine` and
+  `save_default_engine` covers the localStorage default engine id. JS-oracle test `engines_registry` (15 cleanEngineOpts
+  cases, 49 validateEngine cases, full web and studio registry logs incl. describe rows and onChange count, storage
+  read/save sequence). Passing. Open: the `sharedRegistry` page singleton, the async available/render/send functions and
+  engine-addon/engines-bridge; then keep-copy `createKeeper`, the EXR writer, `pt-wgsl`, USD/ACIS/IFC/3DM/raster,
+  nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 164
+
+- `FP14.modelcraft.164`: **Settings cleaning, scene presets, engine helpers and keep-copy** (`render/looks.js` part 2,
+  `render/engines.js` helpers, `render/keep-copy.js`): `cc_m3d::looks` adds `clean_settings` (every DEFAULTS field with
+  clamps, rounding, nearest camera stops and string control-character stripping; engineOpts 8×24 scalar map; mix and
+  post through `pt_mix::clean_mix`/`pt_post::clean_post`; fog/volume/adaptive; `keepCopy`; `mixPresets` ≤ 20; IES
+  ≤ 32 profiles; sun with the February day clamp; looks ≤ 512; disp ≤ 512 with `own:` rounding), `SCENE_KEYS`,
+  `night_sun`, `apply_scene`, `scene_of`, `view_hints` and `default_scene`. `cc_m3d::engines` ports the pure helpers
+  (BUILTIN, ENGINE_KINDS, WHERES, FIELD_TYPES, ENGINE_KEY, GPL_PROGRAMS, is_gpl_engine, clean_engine_id, engine_for,
+  mode_for). `cc_m3d::keep_copy` ports WHEN, SECS_MIN/MAX/DEFAULT and `clean_keep`. JS-oracle test `looks_scenes`
+  compares DEFAULTS, cleanSettings on none/empty/full/untrusted/sun-overflow inputs, cleanKeep, nightSun, applyScene,
+  sceneOf, viewHints, defaultScene and the engine helpers. Passing (1/1). Open: engine registry
+  (`validateEngine`/`cleanEngineOpts`/`createRegistry`), the keep-copy keeper scheduler, the EXR writer (`exr/exr.js`),
+  `pt-wgsl.js`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 163
+
+- `FP14.modelcraft.163`: **Reference tracer media + caustic integration** (`render/pt-ref.js` over `packScene`): fixed
+  `cc_m3d::pt_pack::assemble`'s two-level world-mesh selection to the JS `useOf` toggle quirk (an odd number of
+  placements leaves the last placement truthy, an even number leaves null), so portals and emissive slots of a
+  geometry shared three times match JS. New JS-oracle test `pt_ref_integration` builds a caustic scene (a dispersive
+  gem-diamond cube, a diffuse cube and a thin glass cube sharing one geometry, ground, sun and a lamp → caustic block)
+  and a media scene (fog + cloud grid volume) through `pack_scene`, then compares the packed buffer hashes, the caustic
+  block read, radiance samples, render accum, `lightTrace` (64 and 128 direct paths) and toBytes against node's
+  `packScene` + `makeTracer`. Passing: `pt_ref_integration`, plus regressions `pt_pack_scene`, `pt_pack_packscene`,
+  `pt_ref` (4/4). Next: `pt_output` EXR tail (`exr/exr.js` writer), `pt-wgsl`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 162
+
+- `FP14.modelcraft.162`: **Packing scene front door** (`render/pt-pack.js` `packScene`): `cc_m3d::pt_pack` adds
+  `SceneItem`/`SceneBounds`/`SceneIn`/`SceneOpts`/`PackSceneOut` and `pack_scene` — bounds centre/radius, material keys
+  (ground 0, node-material baked layers with base/data/emit in order, library textures and image layers), the ground
+  plane (120 R, lifted R·1e-4, `groundAt`), non-line items with shared-geometry identity, two-level instancing when
+  allowed (baked emissive glow mesh with `0xffffffff` material, object-space mesh per geometry, per-placement
+  material and object id, ground instance) and the one-level fallback with ground merged, `app_light_parts`, two-point
+  levelling (`cameraWords` aspect), `volume_parts` and `assemble` with the light notes. JS-oracle test
+  `pt_pack_packscene` compares eight scenes (two-level, one-level, clip, image layer, node layers + emissive two-level,
+  no ground/bounds, two-point + camera1, elements/lightMix/denoise/caustics) by array hashes, counts, keys, header,
+  bounds, groups, objOfId and notes. Passing (1/1). With this the whole `render/pt-pack.js` is ported. Next:
+  `pt-ref` media/caustic integration test, `pt_output` EXR tail, `pt-wgsl`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 161
+
+- `FP14.modelcraft.161`: **Packing app light parts** (`render/pt-pack.js` `appLightParts`): `cc_m3d::pt_pack` adds
+  `AppLightParts` and `app_light_parts` — sky choice (unknown → clear), the night fallback when no sun and the sky is
+  neither plain nor HDRI, the env gradient (`I` 1.2 on plain, rotation degrees→radians, scale `2^envExposure`), the
+  sun-up test and tinted sun, the physical Preetham sky (turbidity `|| 3`, 256×128 env map at 0.032, rotation 0, sun
+  through `sun_transmittance` against clear 3.2), HDRI `env_from_image` 2048 or the `no_hdri` note, and IES profiles
+  by lamp name (grids at 64×32; failures noted `ies:<code>:<name>`; lamps get their `ies` index). JS-oracle test
+  `pt_pack_lights` compares thirteen cases including the env-map rgb hash, HDRI and IES grid hashes, sun vectors,
+  lamp ies indices, night/sky/envI and notes. Passing (1/1). Open: `packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 160
+
+- `FP14.modelcraft.160`: **Packing material front doors** (`render/pt-pack.js`): `cc_m3d::pt_pack` adds `LibLayer` +
+  `lib_layer` (a library texture resampled to the 512 × 512 RGBA layer: rgb sRGB albedo, alpha `round(rough*255)`,
+  the tex's real size) and `material_record` (the ground with white-sky plain colour, `mat:` library entries with
+  gems' own index and Abbe dispersion, node-material `pbr` records, `img:` trailing `#rrggbb` or grey at rough 0.7,
+  looks through `looks::look_for` with solid dispersion, and the default thin-walled glass mapping). JS-oracle test
+  `pt_pack_material` compares sixteen 80-float records bit-for-bit (incl. a full textures `RecordTex` and a node
+  material pbr) and six library layer hashes/sizes plus the glass no-layer case. Passing (1/1). Open: `appLightParts`,
+  `packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 159
+
+- `FP14.modelcraft.159`: **Material looks, skies and render helpers** (`render/looks.js` part 1, 0.5 RC.11, 0.7 RN.3/
+  RN.4, 0.14 MW.521): `cc_m3d::looks` — the SKIES/NIGHT/LOOKS/DISPERSION tables and constants (MAX_SIDE, QUALITY, SIZES,
+  MODES, MINUTES, VOLUME_KINDS/RES, CAM_FSTOPS/SHUTTERS/ISOS/BLADES, PROJECTIONS, IES limits, LIGHT_SCALE, SHADOW_LAMPS),
+  `color_key`, `parse_dispersion`, `look_for` (settings look/disp, own look, fallback colour, and the JS quirk that an
+  unknown chosen look is still reported by name while matte properties are used), `lamp_candela`, `lamp_at`, `halton`,
+  `hemisphere`, `sun_disc`, `size_for` (view scales, fixed sizes, panorama/stereo/cube aspect and the 4096 clamp) and
+  `basis`/`far_plane` delegating to the existing pt_pack implementation. JS-oracle test `looks`. Passing (1/1). Open:
+  `cleanSettings`/scene presets (`engines.js`, `keep-copy.js`), then `materialRecord`/`libLayer`/`appLightParts`/
+  `packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 158
+
+- `FP14.modelcraft.158`: **Procedural material textures** (`render/textures.js`, 0.5 RC.11): `cc_m3d::textures` —
+  `rng`, `hash2`, `fbm`/`fbm2` (and gain variants), the twelve generators (brick, planks, siding, shingles, stone with
+  cells and ashlar, tile, concrete with ties, block, grass, stucco, seam, gravel) and `make_texture(spec, size)` over
+  `TexInput` (library `TexSpec` conversion, option overrides with JS `||`/`??` rules, real-shape aspect, `16..1024`
+  size clamp, `>>> 0` seed, unknown kind error), with `Uint8ClampedArray` rounding and f32 height/roughness. JS-oracle
+  test `textures` (rng/fbm/fbm2 values, all 30 library textures at 16 px with exact FNV hashes of albedo/height/rough,
+  ten at the default 256 px, brick-red pixels, twelve synthetic specs, clamping, aspect, zero/missing seed and the
+  unknown-kind refusal). Passing (1/1). Open: `looks.js`, `materialRecord`/`libLayer`/`appLightParts`/`packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 157
+
+- `FP14.modelcraft.157`: **Material library** (`render/materials.js`, 0.5 RC.11/RC.7, 0.7 MT.1/MT.6, 0.14 MW.521):
+  `cc_m3d::materials` — `CATEGORIES`, `MATERIALS` (35 entries: 30 textured `TexSpec` entries with kind/colour/mortar/
+  real size/seed and kind options, two glasses, gem-diamond with index 2.417 and Abbe 55, two metals; rough/metal/
+  glass/bump), `material`/`is_material_id`, the open file's node materials (`set_document_materials` skipping library
+  ids and keeping an empty id as the JS Map does, `document_materials`, `on_materials_changed`/`off_materials_changed`,
+  `material_layers` returning `MaterialLayers` with base/data/emit, size, flags, mapping, sharpness and normal
+  strength), decals (`set_document_decals`/`document_decals`) and `planar_uv`/`planar_uvs`. Canonical-JSON JS-oracle
+  test `materials` (table fields and every texture spec, library lookup, document entries/listeners/layers/decals and
+  the planar UV cases incl. the NaN zero normal). Passing (1/1). Open: `textures.js`, `looks.js`,
+  `materialRecord`/`libLayer`/`appLightParts`/`packScene`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 156
+
+- `FP14.modelcraft.156`: **Earcut circular-hole oracle** (`app/earcut.js`, 0.7 MD.1): the `cc_m3d` earcut oracle test
+  (`m3d/tests/earcut.rs`) gains a square with a 12-point circular hole (`earcut(&circ, &[4])`), matching the JS
+  earcut output: 48 indices (16 triangles), every triangle counter-clockwise, total area 0.97 =
+  1 − 0.5·12·0.1²·sin(2π/12). Guards the hole-bridge queue fix (`getLeftmost`) landed with `.118`. Passing (1/1).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 155
+
+- `FP14.modelcraft.155`: **Packing scene front doors** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` adds —
+  `GeometryData`/`BakeItem`/`Plane`/`Baked` + `bake_triangles` (indexed and non-indexed geometry, drawRange, matrix
+  and inverse-transpose normals, Sutherland–Hodgman section planes, look and obj per triangle, f32 output as the JS
+  Grow arrays), `mesh_records` (12-float RENDER-SPEC records with material/object words, 16-float shading attributes
+  with face-normal fallback and uv), `InstIn`/`LightParts`/`VolParts`/`PackedOut`/`AssembleIn` + `assemble`
+  (build_scene + pack_v2, slot-order attributes, material records, emission_of, emissive triangle lights in world
+  space, thin-sheet glass offsets/world slots, portals_from, build_lights, light-word offset, texture layers,
+  maxBounces, header camera/sky/motion words, camera_words and auto-focus, light groups and render elements, the
+  caustic block, the volume block merge, counts/keys/bounds/objOfId), `pack_bench`/`BenchScene`/`BenchEnv`/`BenchSun`/
+  `BenchMaterial` (bounds, flat normals, uniform/gradient/black environment, sun, openpbr_record, instances,
+  assemble), and `volume_parts` (fog, cloud/plume/file grids, place_box, missing fields as JS NaN). Canonical-JSON
+  JS-oracle test `pt_pack_scene` (bakeTriangles × 6 incl. lines, missing geometry, drawRange, planes and ids;
+  volumeParts × 8 incl. fog, cloud, plume, file, missing data and bad colours; assemble × 7 incl. elements +
+  lightMix, caustics, denoise, instances, media, motion + DOF + night; packBench × 3 uniform, gradient + sun and
+  black). Fixed the light-tree region size in `build_lights` to `count.max(1) * 16` (JS `buildLightTree([])` returns
+  one zero node, 16 floats). Passing. Open: `packScene`, `appLightParts`, `materialRecord`/`libLayer` (need
+  looks.js/materials.js/textures.js and three geometry adapters), then `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 154
+
+- `FP14.modelcraft.154`: **Packing core** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` ports the DOM-free core of
+  `render/pt-pack.js` — `Param`/`RecordTex`, `OPENPBR_DEFAULTS` + `record_from` (all parameter clamps and defaults,
+  string/number coercion, texture base/data/emit layers, the THIN/BASE/ROUGH/NORMAL/METAL/OPACITY/EMIT flags, layer,
+  scale, mapping, sharpness and normalStrength words), `finish_record` (modulatedEta, coat E_F, μt, Cauchy B),
+  `openpbr_record` (hex colours and the `thin_walled` alias), `emission_of` (glow/thin/sheet/L), `basis`,
+  `portals_from` (plane-grouped rectangles with JS-number keys, area sort, 16 cap), `build_lights` (point/spot/area/
+  disc lamps with colour, lumens, direction, size and IES profiles; TRI/TRI2 lights skipping zero area; the gradient
+  or map sky; the sun; pick shares; the light tree packed into ldat; IES grids; map and CDFs; portals; RN.6 light
+  groups and group words; meta words; the ldat layout and header words), `far_plane`, `invert4` and `set_camera`
+  (level camera, far plane + inverse projection, camera words, motion). Canonical-JSON JS-oracle test `pt_pack`
+  (recordFrom × 10 incl. clamps, strings and texture layers, finishRecord × 3, openpbrRecord × 4, emissionOf × 6,
+  portalsFrom × 3 pane sets, buildLights × 2 incl. every lamp kind, IES, triangle lights, portals, gradient and map
+  skies and groups; invert4/farPlane × 3; setCamera × 5 incl. two-point + motion + parallel + equirect + kept focus).
+  Passing. Open: the three.js geometry baker (`bakeTriangles`, `meshRecords`) and `packScene`/`appLightParts`/
+  `materialRecord`/`packBench` (need looks.js/materials.js/textures.js), then `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 153
+
+- `FP14.modelcraft.153`: **Reference path tracer** (0.7 RN.1; RENDER-SPEC § 3): `cc_m3d::pt_ref` ports
+  `render/pt-ref.js` — `PackedRef`, `Tracer::new(pk, mask, caustics, measure)` (header counts, per-material params,
+  SMOOTH via `anisoAlphas`, `Lights`, the sun cone, `Media` from a `VolBlock` over `ldat`, `Caustic` from
+  `read_caustic`, `sceneFromV2`, light groups/elements/stride/lit/glow, `upAx`), `trace`, `transmit` (the wide tree
+  walk with `sheetLeaf`/`instLeaf`, smooth thin-sheet Fresnel attenuation and opacity), `surface` (positions,
+  geometric/shading normals through Rᵀ, uv, material, light index), `tex_surface` (BOX/TRIPLANAR choice with
+  `hash4`, tangent frame, normal-map blend) + `tex_lookup`, `mat_at` (base/rough/metal/opacity/emission texture
+  layers), `radiance` (camera via `camera_ray`, `lamp_hit`, environment, sun, NEE with MIS and the first bounce's
+  category splits for elements, BSDF sampling, thin straight-through, opacity cut-out, Beer–Lambert, dispersion
+  channel ×3, guides albedo/normal/depth/ids, light-group and emission/direct/indirect element accumulation, Russian
+  roulette, media event/transmit and HG phase sampling), `light_path`/`light_trace` (RN.7 particles, specular
+  chains, caustic connection, cut-out, dispersion, RR), `render` (spp, s0, x0..y1) and `to_bytes`. Canonical-JSON
+  JS-oracle test `pt_ref` (the oracle builds a packed scene: ground quad + cube with seven PBR materials including
+  thin glass, dispersive glass and a textured BOX material driven by a 512² RGBA layer; gradient sky, sun,
+  point/spot/area lamps and two emissive triangle lights; physical camera with inverse projection; 4 × 3, 2 spp:
+  six radiance samples, accum, aux for guides-only and all 10 elements with 3 light groups, `toBytes`, five
+  trace/transmit rays and lightTrace with no caustic block). Passing. Open: `pt-pack`, `pt-wgsl`. Note: the media
+  and caustic light-trace code paths are ported, but the oracle's header has `VOL_OFF` 0, so a packed
+  volume/caustic-block integration test is still pending.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 152
+
+- `FP14.modelcraft.152`: **Compute BVH (core, wide, scene)** (0.7 CU.4; RENDER-SPEC § 6.3): three modules port
+  `compute/bvh-core.js`, `bvh-wide.js` and `bvh-scene.js` — `cc_m3d::bvh_core`: `DEFERRED`, `f32down`/`f32up`
+  (outward f32 rounding), `tri_boxes`, `BuildOpts` + `build_tree` (binned SAH over primitive boxes, iterative stack,
+  longest or all axes, deferAbove, leafMax, bins clamp 2..64, deterministic ties, centroid-equal slot split),
+  `canonical` (depth-first child pairs), `refit`, `pack_v1`, `intersect_tri` (Möller–Trumbore double-sided; an
+  out-of-range triangle index returns false as JS undefined reads do), `closest_hit`/`any_hit` (slab with f32 boxes
+  × 1+4e-7, nearest-child stack) and `sah_cost`. `cc_m3d::bvh_wide`: `WORDS` 16, `Wide` (raw u32 words shared with
+  f32 bits), `to_wide` (4-wide collapse of the largest inner children, quantized child boxes with 8-bit offsets and a
+  per-axis power-of-two scale, f32-conservative ql/qh loops, nodeOffset/primOffset), `child_info`, `decode_child`,
+  `refit_wide` (bottom-up re-quantize; short primBoxes read as NaN), `Ray`/`Stack`/`new_stack` and `traverse_wide`
+  (near/far sort, leaf callback, any early out). `cc_m3d::bvh_scene`: `inv_affine_rows`, `world_box`,
+  `Instance`/`MoveInstance`/`Blas`/`Scene`, `build_scene` (one or two levels, canonical BLASes, TLAS maxLeaf 2,
+  slot-ordered triangles, instance rows and words 12..15 with material override), `scene_hit` (tri leaf,
+  instance-local rays, mesh/tri/inst/instSlot), `scene_occluded`, `move_instances` (mesh check, world boxes, TLAS
+  refit, inverse rows), `refit_mesh`, `header_words`, `scene_buffers`, `scene_view`, `pack_v2`, `scene_from_v2` and
+  the JS error messages. Canonical-JSON JS-oracle test `bvh_compute` (f32down/up 18 values, triBoxes, intersectTri
+  8 rays × 4 triangles, 42 tree builds across 7 box sets × 8 option sets with canonical/refit/packV1/sah,
+  closestHit/anyHit 9 rays, wide cases tri0/many/empty/one with childInfo/decodeChild/traverseWide/refitWide,
+  one-level and two-level scenes with summary, 9-ray hits, occlusion, packV2, sceneFromV2, buffers/view,
+  moveInstances, refitMesh and 7 error messages; a singular instance and invAffineRows). Passing. Open: `pt-ref`,
+  `pt-pack`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 151
+
+- `FP14.modelcraft.151`: **Render output** (0.7 RN.9; RENDER-SPEC § 7): `cc_m3d::pt_output` ports the DOM-free parts
+  of `render/pt-output.js` (with `exr/zlib.js`'s deflate and `webm.js`'s crc32/zipStored) — `RENDER_FORMAT`,
+  `RENDER_VERSION`, `MAX_RENDER_PIXELS`, the ACEScg chromaticities, `crc32`, `adler32`, `deflate_zlib` (zlib header
+  0x78 0x01; stored blocks for level 0 or empty input, else one final fixed-Huffman block with LZ77 hash chains,
+  15-bit head, 32768-entry prev, chain 48, max match 258, length/distance codes and extra bits, end-of-block code,
+  byte align and big-endian Adler-32), `png_bytes` (signature, IHDR, one IDAT deflated at level 6, IEND; filter-0
+  rows, 8 or 16 bits per channel, CRC-32 over type + data) and `png16` (`round(clamp01 × 65535)` through
+  `png_bytes`), `group_channel` (with the JS `safe`: non-ASCII/UTF-16 → `_`, 60 cap, empty → `x`), `exr_channels`
+  (R/G/B means or Σ, `samples` when raw; `albedo`/`normalDepth` guides scaled by the slot-0 count, Z's truthiness
+  rule; `ids` objectId/materialId plus raw ids.inst/ids.set; albedo.R/G/B plus raw albedo.count; the other render
+  elements through `elementNames`; each light group's `light_<key>.*` when aux exists and stride > nE),
+  `zip_stored`/`unzip_stored` (stored entries only, CRC check, method ≠ 0 → `not_render`), and `read_render_file`
+  (ZIP/entry checks, JSON, format, version `>= 1` else `damaged` and `> 1` → `too_new`, int32 w/h and the 8192² cap
+  → `too_big`, EXR callback size match, required channel presence and length, nE only 2 or 10, group sanitising and
+  the 8 cap, hasG, stride/aux reconstruction, wb clamp [0.01, 10], exposure clamp ±20, settings, meta app/created
+  40-char slices and samples). Canonical-JSON JS-oracle test `pt_output` (groupChannel × 10, crc/adler, deflate × 5
+  including a 70,000-byte stored stream, PNG × 6 including 16-bit and a 32 × 16 LCG image, png16 with NaN and
+  out-of-range values, exrChannels × 8 layer records in both raw and mean modes, readRenderFile × 28 files including
+  minimal, guides + groups + clamps, all elements, groups without channels, bad elements, version string, settings
+  null/array, 10 groups and every refusal code). Passing. Deferred to the EXR slice (evidence: `exrBytes` and
+  `writeRenderFile` call `exr/exr.js` `writeExr`, not ported yet): `exrBytes`, `writeRenderFile`. Open: `pt-pack`,
+  `pt-ref`, `pt-wgsl`, the EXR writer.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 150
+
+- `FP14.modelcraft.150`: **Lights** (0.7 RN.3; RENDER-SPEC § 5.2, § 5.3, § 6.5, § 6.8): `cc_m3d::pt_lights` ports
+  `render/pt-lights.js` — `Lights::new(header, ldat, materials)` reads the header words and `ldat` records, meta,
+  the light-tree nodes (as `pt_lighttree::Node`), the frames about each light's axis (SUN: direction; others: rec
+  8..10, pole fallback) and the map frame turned by `ENV_ROT`; `env_pixel` (θ from up, φ from e1 toward e2),
+  `env` (kind 1: map texel × `ENV_SCALE`; else the gradient (hor + (zen − hor)·z^0.6) / (hor + (gnd − hor)·(−z)^0.4)
+  × envI), `env_global_pdf` (1/(4π) or marginal × conditional × MW·MH / (2π² sin θ)), `env_global_sample` (uniform
+  sphere or CDF binary search + fractional cell), `portal_pdf` (ray through each portal rectangle → t²/(A|dn|),
+  averaged over portals), `env_pdf` (half global + half portal when portals exist), `env_sample` (portal half when
+  `uRest < 0.5`), `pick` (sky share, sun share, then the tree by `importance` walking with u rescaled and clamped at
+  0.99999994; the shared pick object keeps u on an early return as JS does), `pick_prob` (image bits/depth walk),
+  `spot_fall` (smoothstep between `c0` and `cos(acos(c0)(1 − rec15))`), `ies_mul` (`grid_lookup` over the 64 × 32
+  profile in the F1/F2 frame), `sample` (SUN cone with radiance E/Ω, AREA/DISC/TRI/TRI2 by area with the emission
+  of `pt_bsdf::emitted` for emissive triangles, POINT/SPOT by the cone the sphere subtends with the disc distance and
+  spot × IES factor), `pdf` per kind, `lamp_hit` (the tree as a ray BVH: slab test, sphere lamps, one-sided
+  area/disc rectangles, stack of 64), `factor`, `emit` (RN.7 caustic particles: sun disc around the scene centre ×
+  1.05 R, sphere lamp cone/IES with α = Le π r² f ω, surface cosine-weighted about the emitting side with the TRI2
+  side pick, α = em π A (×2 for TRI2)) and `group_of` (meta word 3). Canonical-JSON JS-oracle test `pt_lights`
+  (two packed light sets built by `pt-pack.js` `buildLights` — a map sky with rotation and scale, one portal, an
+  IES profile, SUN/POINT/SPOT/AREA/DISC/TRI/TRI2/ENV, and a gradient sky with one point lamp and no sun — with the
+  material params and emitted radiance from `pt-bsdf.js`; all light records, groups, factor, pick on 10 u values at
+  2 points, pickProb for every light, env, envPdf, sample over 5 u triples, pdf over 5 directions × 3 distances,
+  lampHit on 12 rays, emit on 4 u tuples per light). Passing. Open: `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 149
+
+- `FP14.modelcraft.149`: **Denoiser** (0.7 RN.5): `cc_m3d::pt_denoise` ports `render/pt-denoise.js` (the CPU path and
+  everything the GPU path shares) — `WEIGHTS_SPEC`, the PU curve (`pu_forward`/`pu_inverse`/`pu_norm`), `LAYERS`,
+  `read_tza` (TZA magic 0x41d7, version 2, table offset, tensor count ≤ 256, names ≤ 128 bytes, dims 1..4 and
+  ≤ 4096, half or f32 data ≤ 2^22, every layer present with a 4-D weight, 9 input channels and 3 output channels,
+  the `small` flag), `autoexposure` (key 0.18 over the log-average luminance in 16 × 16 bins, Rec.709 weights),
+  `prepare` (colour clamped to [0, 65504] × scale through the PU curve ÷ `puForward(65504)`, albedo clamped to
+  [0, 1], normals mapped to [0, 1], channel-major 9 · w · h), `finish` (inverse curve ÷ scale), `Map` with `conv`
+  (3 × 3 zero padding, bias, ReLU), `pool` (2 × 2 max), `up_concat`, `unet` (enc_conv0, four conv+pool stages,
+  enc_conv5a/b, four up-concat dec stages, dec_conv0), `Tile`/`tiles_for`/`tile_input` (zero-padded to multiples of
+  16)/`place_tile`, and `denoise_cpu` (tiles through the U-Net, then `finish`). `cc_m3d::exr_util` adds the
+  half-float pieces of `exr/util.js`: `half_table` (65,536-entry table built on first use), `half_to_float` and
+  `float_to_half` (round to nearest even, overflow → ±Inf). Canonical-JSON JS-oracle test `pt_denoise` (half table
+  hash/sum/nans/at, `floatToHalf` 18 values, constants, PU samples, crafted TZA tiny/half/large and 15 refused
+  files, autoexposure/prepare/finish, `tilesFor` on five layouts, `tileInput`/`placeTile` on 20 × 12, `unet` on
+  16 × 16 and 32 × 16, `denoiseCpu` on 20 × 12). Passing. Deferred as page/worker-only: `weightsUrl`, `loadWeights`,
+  `loadNet` (fetch / import.meta.resolve), `denoisePool` (compute pool and `pt-denoise-job.js`),
+  `pt-denoise-gpu.js` (WebGPU). Open: `pt-lights`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 148
+
+- `FP14.modelcraft.148`: **Caustics by light tracing** (0.7 RN.7; RENDER-SPEC § 3.3, § 6.9): `cc_m3d::pt_caustic` ports
+  `render/pt-caustic.js` — `CAUS` (DIM0 0x200000, STRIDE 64, FIXED 1048576, MAX_PATHS 262144, MIN_PATHS 4096, FLAG
+  4), `CausticLights`, `caustic_block` (flux per light kind with `hasSun` and the sun radius: SUN π(1.05R)², POINT
+  4π·0.7, SPOT 2π(1 − cos)·0.7, AREA, DISC, TRI and TRI2 ×2; only positive finite emitters; the projection, scale-safe
+  world → view rows, the eye, pixel area (4/(P0·P5) perspective, (2/P0)(2/P5) orthographic), kind, count, paths
+  clamped to max(4096, min(262144, round(w·h/2))), emitter ids in u32 words and the cumulative flux CDF ending at 1;
+  None without emitters or with P0/P5 ≤ 0) and `read_caustic` (`Caustic`: `emitter`, `cdf`, `pick` (binary search
+  over the CDF) and `connect` (projection and NDC bounds, pixel floor, perspective dist/dir/w = 1/(d² cos³θ · Aj),
+  orthographic dist/dir/w = 1/Aj)). Canonical-JSON JS-oracle test `pt_caustic` (CAUS, nine causticBlock cases —
+  hasSun false, orthographic, a scaled camera, no emitters, bad P0 and P5, 1×1 and 2000×2000 — readCaustic fields,
+  emitters and cdfs on three blocks, pick on eight u values, connect on nine points for perspective, orthographic and
+  the offset-0 block). Passing. Open: `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 147
+
+- `FP14.modelcraft.147`: **Participating media** (0.7 RN.7; RENDER-SPEC § 3.1, § 6.9): `cc_m3d::pt_volume` ports
+  `render/pt-volume.js` — `VOL` (MAX_GRIDS 4, HEAD 16, REC 32, MAX_VOXELS, DIM0, SHADOW_DIM0, STRIDE, MAX_DRAWS
+  2048, FOG/MEDIA/CAUSTIC flags), `fog_sigma` / `visibility_of` (3.912 / V), `hg_phase`, `hg_sample_cos`, `place_box`
+  (the frame about `up`, yaw, world → object rows, size), `FogSpec`/`GridSpec`, `VolBlock` (32-bit words carrying f32
+  floats and raw u32 ints as § 6.9 lays them out), `pack_volumes` (grid filter and 4 cap, voxels cap →
+  volume_too_big, flags, fog words, up, caustic offset and data, per-grid rows/counts/offset/albedo/g and data floored
+  at 0 with its max, scale, max), `Media` (`Media::new`, `grids`, `fog`, trilinear cell-centred `rho`, `to_obj`,
+  `sig_grid`, `gather` for the fog plane and each box with insertion-sorted breakpoints, `event` delta tracking with
+  component pick among fog and grids under MAX_DRAWS, `transmit` = fog exact + ratio tracking, `sigma_at`),
+  `CcvolError`/`Ccvol`, `write_ccvol`, `read_ccvol` (CCVL magic, version, dtype 0/1, nx/ny/nz, ρmax, voxel cap →
+  too_big, length mismatch → damaged, non-finite floats → 0), `cloud_grid` and `plume_grid` (h3 hash, vnoise, fbm,
+  normalise). Canonical-JSON JS-oracle test `pt_volume` (VOL, fogSigma, hg and hgSmall, five placeBox boxes, eleven
+  packVolumes cases including caustic, filtering and volume_too_big, six media cases with sigmaAt, eight rays × seeds
+  for event and transmit, ccvol write/read plus twelve refused files, cloud and plume grids at 8/5/12). Passing.
+  Open: `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 146
+
+- `FP14.modelcraft.146`: **Light mixing and render elements** (0.7 RN.6; RENDER-SPEC § 7): `cc_m3d::pt_mix` ports
+  `render/pt-mix.js` — `SHOW` (the 14 views), `MAX_PRESETS` (20), `MixGroup`/`MixEntry`/`MixMap` (ordered like a JS
+  object), `mix_key` (lamp name or kind), `clean_mix` (object check, key length ≤ 130, group filter, '#rrggbb' colour
+  or '#ffffff', stops rounded to 0.1 and clamped to ±6, `on !== false`, at most 64 entries), `is_plain_mix`,
+  `mix_gains` (hex_to_ap1 tint × 2^stops; off → 0), `hash_color` (imul hash for the objects/materials guides),
+  `mixed_linear` (the mixed picture in linear AP1 with per-group f32 accumulation) and `compose` (light path:
+  beauty / noisy / unknown or no aux; the mix only when non-plain; `denoised` or a `denoised_mix` keyed by the mix's
+  JSON standing in for the beauty; otherwise the accum mean; through pt-post with wb, exposure, post and LUT; guides:
+  albedo as AP1 → Rec.709 → sRGB without view transform, normals 0.5 + 0.5n, depth 1 − d/depthMax through
+  linearToSrgb, objects/materials as hashed ids; 8-bit bytes always). Canonical-JSON JS-oracle test `pt_mix` (mixKey
+  on six groups, cleanMix on 11 inputs plus one with groups, isPlainMix, mixGains on four mixes and the empty group
+  list, mixedLinear on two mixes, compose on 21 cases including denoised, denoisedMix match and mismatch, LUT, float
+  and every guide). Passing. Open: `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`,
+  `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 145
+
+- `FP14.modelcraft.145`: **Post and colour** (0.7 RN.8; RENDER-SPEC § 2, § 7): `cc_m3d::pt_post` ports
+  `render/pt-post.js` — `VIEWS`, `STREAKS`, `PostSettings` (the `POST_DEFAULTS`), `clean_post` (finite-number
+  clamps and rounding: contrast ±0.5, highlights/bloom/glare/vignette 0…1, bloomSize 0.005…0.1, lutStrength 0…1,
+  streaks in {4, 6, 8}, lutName with control characters stripped and 120 characters, view in `VIEWS` else aces),
+  `is_plain_post`, `view_transform` (aces = `aces_filmic`; agx = Rec.2020 inset, log2 encoding over
+  [−12.47393, 4.026069] stops, the polynomial sigmoid, outset, 2.2 power, back to Rec.709; filmic = Hable's curve
+  divided by hable(11.2); standard = clamp; unknown → aces), `blur` (three box passes per axis, edges clamp),
+  `bloom_pass` (three dyadic blurs, energy preserving), `glare_pass` (streaks from values above 1 with exponential
+  fall-off; out-of-range typed-array reads/writes follow JS semantics) and `post` (AP1 × white balance → Rec.709 ×
+  2^exposure → bloom/glare → vignette → highlight knee → contrast power → view transform → sRGB → LUT → RGBA bytes
+  or float). Canonical-JSON JS-oracle test `pt_post` (cleanPost on ten inputs, isPlainPost on eleven, viewTransform
+  for five kinds × nine colours, bloomPass ×4, glarePass ×4 on the JS image literal, post ×11 covering default,
+  agx+wb+exposure, filmic, standard, contrast+highlights+vignette+bloom+glare, float output, LUT strength 0 / 0.7 /
+  1, raw null settings and an agx float case). Passing. Open: `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 144
+
+- `FP14.modelcraft.144`: **Adaptive sampling and .cube LUTs** (0.7 RN.7 / RN.8; RENDER-SPEC § 3.2). `cc_m3d::pt_adapt`
+  ports `render/pt-adapt.js`: `PASS` (4), `FLOOR` (0.02), `min_passes` (`min || 16`, at least four passes), `Adaptive`
+  (active mask, count, `update` judging each active pixel from the AP1 luminance of its accumulation: pass mean
+  m = ΔY/ΔN, S1/S2 accumulators, J = round(N/4), μ, v, se, converged when se ≤ noise·(μ + FLOOR)) and
+  `run_adaptive` (passes of PASS samples until converged or spp, with an optional initial accumulation).
+  `cc_m3d::exr_cube` ports `exr/cube.js`: `CubeError` (`damaged`, with the English `ccexr.cube.*` sentences and
+  `{fill}` substitution; the page's i18n catalog is not consulted), `Cube`, `read_cube` (line split, `#` comments,
+  `TITLE` quoted or bare, `LUT_1D_SIZE` 2…65536 and `LUT_3D_SIZE` 2…256, `DOMAIN_MIN`/`DOMAIN_MAX`,
+  `LUT_*_INPUT_RANGE`, unknown keywords collected into one skipped note, 1D rows then 3D rows; errors for no size,
+  bad size, bad line, wrong count, keyword after rows, impossible domain), `write_cube` (7 significant digits as
+  `toPrecision(7)` then JS number text, quotes in the title → `'`, DOMAIN lines only when non-default), `identity_cube`,
+  `apply_cube` (1D shaper first when present, clamp01 with NaN → 0, trilinear by default and tetrahedral) and
+  `apply_cube_to_image`. Canonical-JSON JS-oracle test `pt_adapt_cube` (minPasses including null, makeAdaptive
+  over 8 passes with a mock tracer, defaults, a no-progress update, runAdaptive in two cases with call logs, six
+  readCube texts with their writeCube output, 17 refused files with messages, two identity cubes, applyCube on three
+  tables including NaN and out-of-domain inputs, applyCubeToImage on 4- and 3-channel buffers). Passing. Open:
+  `pt-post` (now unblocked by `apply_cube`), `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`,
+  `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 143
+
+- `FP14.modelcraft.143`: **Many-light sampling tree** (0.7 RN.3; RENDER-SPEC § 5.2, § 6.5): `cc_m3d::pt_lighttree` ports
+  `render/pt-lighttree.js` — `NODE_FLOATS`, `LightItem`, `Node` (the 16-float layout as fields: bounds, power,
+  orientation cone, θe, child/light index and flags with leaf and two-sided bits, f32-rounded as the Float32Array
+  stores them), `LightTree` (nodes, bits, depth, leaf_of, count), `cone_union` (pbrt-v4's DirectionCone union
+  including the opposite-axis and −1 cases), `build_light_tree` (iterative build; per-node bounds, power, cone and
+  minimum cos θe; median split on the longest axis of the lights' centres with a stable tie-break; path bits, depth
+  and leafOf; depth capped at 31), `importance` (pbrt-v4's LightBounds::Importance: bounding-sphere angle, inside →
+  every direction, two-sided |cos|, cone differences, optional surface normal), `pick` (child probabilities ∝ each
+  child's importance, u rescaled and clamped to 0.99999994, leaf light + pdf, None when no light reaches p) and
+  `pdf_of` (walk by the light's path bits; mirrors the JS quirk that an out-of-range light returns 1 when the root
+  has importance). Canonical-JSON JS-oracle test `pt_lighttree` (nine item sets — empty, one, two, three, five,
+  eight, nine, zeroPower, coneOpposite — with each tree's bits/depth/leafOf/nodes, importance over every node ×
+  3 points × 2 normals, pick over six u values, pdfOf for every light, and out-of-range lights). Passing. Open:
+  `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`,
+  `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 142
+
+- `FP14.modelcraft.142`: **Physical camera** (0.7 RN.4; RENDER-SPEC § 6.1 words 86–92, § 6.12): `cc_m3d::pt_camera`
+  ports `render/pt-camera.js` — `PROJ`, `STEREO_IPD`, `ev100` and `camera_stops` (defaults 8, 1/125, 100; camera
+  mode adds the settings' stops), `cct_to_xy` (1667…25000, both fits), `white_balance` (via XYZ → AP1, gains keeping
+  luminance, 6500 K ±1 → [1,1,1]), `level_camera` (only proj[11] = −1 and |s| ≤ 0.97; rebuilt basis; frame shifted by
+  P5 · tan α), `lens_point` (Shirley–Chiu disk, regular polygon of blades with rotation), `camera_words` (PROJ,
+  LENS_R, FOCUS, BLADES, BLADE_ROT, STEREO_IPD as header words with f32 bit patterns; radius from DOF, f-stop and
+  focal length), `write_motion` (word 91 = 1, the closing camera's world and inverse projection in words 96–127) and
+  `camera_ray` (pinhole through the f32 header matrices, motion blend, thin lens with circle or polygon aperture,
+  equirect/stereo/cube panoramas). Canonical-JSON JS-oracle test `pt_camera` (ev/stops, cctToXy, whiteBalance,
+  six levelCamera setups, lensPoint, ten cameraWords cases, 26 cameraRay cases across seven header setups,
+  writeMotion). Passing. Open: `pt-lighttree`, `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`,
+  `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 141
+
+- `FP14.modelcraft.141`: **OpenPBR BSDF** (0.7 RN.2; RENDER-SPEC § 5.1), redone after the reset that lost the first
+  attempt: `cc_m3d::pt_bsdf` ports `render/pt-bsdf.js` — the `P` params record and `params()` (record indices,
+  clamps, the THIN flag, eta default, beer from mut), `eta_for` (Cauchy n(λ) per dispersion channel, front/back),
+  `inside_of`, the lobe categories (`CAT_DIFFUSE`/`CAT_SPECULAR`/`CAT_TRANSMISSION`/`CAT_ALL`, `K_*`), `weigh` (the
+  directional-albedo tables, coat-roughened specular roughness, coat darkening Δ with coatEF, layer weights, the nine
+  lobe selection probabilities normalised, inside a solid → glass only), `coat_pass`, `spec_f`/`metal_f` (thin film
+  per wavelength), `eval_bsdf` (fuzz, coat, metal with Kulla–Conty multiple scattering, dielectric specular, coupled
+  glass reflection/refraction or thin sheet, subsurface, EON diffuse, masks, pdf), `sample_bsdf` (lobe pick,
+  cosine/VNDF/delta sampling, mirror/refract, CAT tag, weight = f·cos/pdf) and `emitted` (under the coat).
+  Canonical-JSON JS-oracle test `pt_bsdf` (16 material variants: params, etaFor, evalBsdf over sides × wo × wi,
+  masks, sampleBsdf with several u triples, extra glass/sheet/sss samples, wo.z ≤ 0, emitted). Passing. Open:
+  `pt-camera`, `pt-lighttree`, `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 140
+
+- `FP14.modelcraft.140`: **Physical sky and environment maps** (0.7 RN.3; RENDER-SPEC § 5.3): `cc_m3d::pt_sky` ports
+  `render/pt-sky.js` — `optical_mass` (Kasten), `sun_transmittance` (Rayleigh × Ångström at 650/550/450 nm),
+  `preetham` (Perez distribution from the Appendix A.2 coefficients, turbidity clamped to 1.7…10, zenith luminance
+  and chromaticity matrices, xyY → XYZ → linear Rec.709, sun-at-or-above-horizon clamp, below-horizon colour), the
+  equirectangular map convention (`frame` with rotation, `env_dir`, `env_pixel`), `bake_env_map`, `env_from_image`
+  (box-filter down to ≤ max_w, non-finite texels skipped, negative values floored, Rec.709 → AP1), `env_tables`
+  (marginal and conditional CDFs ∝ luminance · sin θ, total), `find_cdf`, `sample_env` (direction and solid-angle
+  pdf), `env_pdf` and `lookup_env` (nearest pixel, the one the tables describe). Canonical-JSON JS-oracle test
+  `pt_sky` (opticalMass, sunTransmittance, six Preetham skies including turbidity clamps and other up vectors,
+  envDir/envPixel, two baked maps with checksums, envFromImage on synthetic images including a NaN texel and
+  negatives, tables checksums, sampleEnv, envPdf, lookupEnv). Passing. Open: `pt-bsdf` (the first .140 attempt —
+  the module and its test — was lost when a hardware reset zero-filled the recovery copy; the oracle survives as
+  `oracle140_bsdf.json` and the port must be redone), `pt-camera`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-lighttree`, `pt-adapt`/`pt-post`/`pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 139
+
+- `FP14.modelcraft.139`: **IES photometric files** (0.7 RN.3; RENDER-SPEC § 5.2): `cc_m3d::pt_ies` ports
+  `render/pt-ies.js` — `IesError` (`code` + `message`), `MAX_ANGLES`, `MAX_VALUES`, `MAX_TEXT`, `read_ies` (header
+  formats LM-63-1986/1991/1995/2002 and IESNA91; keywords capped at 200 keys with 500-character values and space
+  joining; TILT=NONE or TILT=INCLUDE with an angle count and two lists, any other TILT refused; the ten header
+  numbers and three skipped; integer angle counts capped; type C only; vertical and horizontal angles strictly
+  increasing and in range; candela scaled by the multiplier, floored at 0; flux > 0), `candela_at` (vertical range →
+  0; rotational, quadrant, bilateral and full-set horizontal symmetry; bilinear), `profile_grid` (nTheta × nPhi
+  f32 multiplier, candela · 4π / flux) and `grid_lookup` (acos → θ, φ wraps, bilinear). Canonical-JSON JS-oracle
+  test `pt_ies` (five synthetic LM-63 files including TILT=INCLUDE with keywords, sixteen refused files with codes
+  and messages, `candela_at` on four files, `profile_grid` checksums at 64×32 and 16×8, `grid_lookup` cases).
+  Passing. Open: `pt-bsdf`, `pt-lights`, `pt-sky`, `pt-camera`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-pack`,
+  `pt-output`, `pt-ref`, `pt-wgsl` and the rest.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 138
+
+- `FP14.modelcraft.138`: **Path-tracing scattering, blue noise and albedo tables** (0.7 RN.2): three modules join
+  the render layer in `cc_m3d`. `pt_ggx` ports `render/pt-ggx.js`: `LAMBDA_NM`, `fr_dielectric`, `schlick`, `f82`,
+  `f82_avg` (μ̄ = 1/7, F82_K), `modulated_eta`, `thin_film` (Airy sum; a metal base with phase π when metal_r ≥ 0),
+  `aniso_alphas`, `ggxd`, `ggx_lambda`, `ggx_g1`, `ggx_g2`, `ggx_dv`, `sample_vndf` (Heitz 2018), `refract` (Snell,
+  writing out only on success), `charlie_d`, `charlie_v`, `eon_albedo`, `eon_avg` and `eon_eval`. `pt_sampler`
+  ports `render/pt-sampler.js`: `BN_SIZE` 64, the 32-bit RNG, `void_and_cluster` over a toroidal Gaussian kernel,
+  `blue_noise` (cached 64 × 64 × 4 mask, seeds 1 + c·7919, `libm::exp` so the mask matches V8) and `sample`
+  (d < 45: additive recurrence rotated by blue noise in 32-bit fixed point; else the PCG hash). `pt_tables` ports
+  `render/pt-tables.js`: `N_SPEC` 16, `N_COND` 32, `N_FUZZ` 32, `Q` 256, the `TABLE_LAYOUT` offsets/sizes,
+  `TABLE_FLOATS` 6176, `tables()` (Hammersley/VNDF quadrature into cached f32 words), `lookup_spec` (trilinear),
+  `lookup_cond` / `lookup_fuzz` (bilinear) and `lookup_cond_avg`. Canonical-JSON JS-oracle test
+  `pt_ggx_sampler_tables` (every ggx function on sample inputs including negative cosines and total internal
+  reflection; the mask's checksum, first/last bytes and `sample()` cases; the tables' length, checksum, first
+  entries and lookups; negative zero canonicalised as JSON does). Passing. Open: `pt-volume`, `pt-caustic`,
+  `pt-ies`, `pt-bsdf`, `pt-lights`, `pt-sky`, `pt-camera`, `pt-mix`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`
+  and the rest of the render layer.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 137
+
+- `FP14.modelcraft.137`: **Path-tracing spec constants** (0.7 RN.1; RENDER-SPEC): `cc_m3d::pt_spec` ports
+  `render/pt-spec.js` — `SPEC_VERSION`, `MAGIC`, `HEADER_WORDS`, the float counts, `TEX_SIZE`, `SUN_HALF_ANGLE_DEG`,
+  `MAX_LAMPS`, `RR_START`, `MIN_ALPHA`; the tables `LIGHT`, `HW` (RN.3/RN.4/RN.6 header words), `MAX_GROUPS`,
+  `ELEMENTS` / `ELEMENT_COUNT` / `GUIDE_COUNT`, `GROUND_OBJ`, `IES_THETA` / `IES_PHI` / `PORTAL_FLOATS` /
+  `MAX_PORTALS` / `MAX_TRI_LIGHTS`, `MAT_FLAG`, `MAPPING`, `TEXPROJ_DIM0`, `HDR_FLAG`, `DIMS`, `LIGHT_SCALE`; the
+  row-major matrices `REC709_TO_AP1`, `AP1_TO_REC709`, `ACES_IN`, `ACES_OUT` with `mul3`; `srgb_to_linear` /
+  `linear_to_srgb`; `hex_to_ap1` (bad text → neutral grey) and `rgb_to_ap1`; `aces_filmic` (× 2^stops / 0.6, the
+  fitted curve, clamped); `display_pixel` (AP1 → Rec.709, white-balance gains, non-finite → 0, half-LSB sRGB
+  bytes and 255); `pcg`, `hash4`; `R2_A`, `GOLD_A`, `alpha_for`, `u32_to_unit`. Canonical-JSON JS-oracle test
+  `pt_spec` (every constant and table, `mul3`, sRGB, 11 hex inputs, `rgb_to_ap1`, `aces_filmic`,
+  `display_pixel` including NaN and white balance, `pcg`/`hash4`, `alpha_for` for −1..25, `u32_to_unit`). Passing.
+  The `pcg` / `MAPPING` / `REC709_TO_AP1` copies in `shading_lib` and `shading_bake` may now defer to this module;
+  the existing tests are unchanged. Open: `pt-wgsl.js`, `pt-ref.js`, `pt-pack.js` and the rest of the path tracer
+  and render modules.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 136
+
+- `FP14.modelcraft.136`: **My objects folders** (0.14 MW.503): `cc_m3d::myobjects_folders` ports
+  `myobjects/folders.js` — `DEPTH` (4), `PART` (40), `clean_path` (whitespace runs collapsed, each part 1–40
+  characters, at most 4 levels, "" the top level, None when invalid), `base_name`, `parent_of`, `join`, `depth_of`,
+  `within`, `clean_name`, `folder_paths` (the paths in use or empty with their ancestors, sorted case-insensitively
+  as the JS `localeCompare` sensitivity base does for these names), `build_tree` ({path, name, children, objects},
+  children and objects sorted by name), `objects_in`, `plan_move_object`, `plan_move_folder` (rename and move as
+  one; errors folder/inside/exists/deep; changes, empties and the path map, identity when unchanged),
+  `plan_drop_folder` (into a folder keeping its name), `plan_remove_folder` (objects up to the parent, inner folders
+  up a level, the folder's empty entry dropped), `search` (name, maker, model, category and folder joined and
+  lowercased; every word must match) and `still_empty`. Canonical-JSON JS-oracle test `myobjects_folders`
+  (cleanPath/cleanName edge cases, the simple helpers, folderPaths with and without empties, the whole tree,
+  objectsIn, all four plan families with map samples and errors, search, stillEmpty). Passing. Open: the
+  browser-only my-objects pieces are deferred in gaps.md — `myobjects/keep-store.js` (IndexedDB `KeepStore`) and
+  `myobjects/my-objects.js` (DOM panel, IndexedDB and the fetch API client).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 135
+
+- `FP14.modelcraft.135`: **Unit table and unit preferences** (0.7 UNITS): ModelCraft's `app/unit-table.js` and
+  `app/unit-prefs.js` are byte-identical to BimCraft's copies (`diff -q`), so the verified BimCraft port came across
+  into `cc_m3d` as `unit_table` (the generated 69-row `unit_data.rs`, `KINDS`, `BASE`, `UNITS`, `unit`, `units_of`,
+  `factor`, `exact`, `to_base`, `from_base`, `convert` with temperature and slope rules, `angle_to_slope` /
+  `slope_to_angle`, `unit_of_mark` with exact and case-sensitive rules, `read_number`, `parse` / `parse_to` with
+  `ParseCode` empty/unit/number/bare, `format` for ft-in, dms, H:V and rise:run with marks and trimming,
+  `by_insunits` / `insunits_of`; plus a new `unit_name(id, tr)` translation hook) and `unit_prefs` (`PREFS_KEY`,
+  `CHANGE_EVENT`, `UnitPrefs::from_json` / `to_json`, `units_on`, `is_on`, `star_of`, `set_on`, `set_star`,
+  `reset_units`, `choices`, `default_unit`; localStorage and the selects stay in the UI). `cc-m3d` gained
+  `regex = "1"` (the dependency BimCraft's copy has; the lock gained one line) and `js::str_num`. Canonical-JSON
+  JS-oracle test `unity` from ModelCraft's own JS files (all 69 rows, factor/exact/convert/toBase/fromBase, angle,
+  37 marks, readNumber, 42 parse cases, 8 parseTo, 27 format, unitName, byInsunits/insunitsOf, prefs defaults and 13
+  mutation steps with the stored JSON); the ported module's own 8 unit tests also pass. Passing. Open: the
+  my-objects pure store; DOM/GPU-only items already deferred in gaps.md.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 134
+
+- `FP14.modelcraft.134`: **Shared pure utilities** (0.12.1 / 0.14): `cc_m3d::undo_report` ports `undo-report.js`
+  (EG.77's app side: `UndoReporter` — step_done, undone, redone, on_message for `undo.probe` and `undo.run` with
+  step ids kept beside the stack depth, unknown/moved/failed rules and the `edit.done` posts);
+  `cc_m3d::scale_factors` ports `scale-factors.js` (`SHRINK_MODES`, `parse_factor` with comma→point, whitespace
+  strip, optional sign, percent and exponent, and the 1e-6..1e6 range; `parse_factors` with ';' or comma lookahead
+  splitting; `shrink_factor` add/exact for 0 ≤ pct < 50); `cc_m3d::lumber_sizes` ports `lumber-sizes.js` (`LUMBER`,
+  the 17 named softwood sizes with dressed metres, `LUMBER_TOL` = 1/32 inch, `lumber_for`);
+  `cc_m3d::pinned_sizes` ports `pinned-sizes.js` (`PIN_AXES`, `pins_of`, `toggle_pin` in place dropping the key when
+  empty, `clean_pins`, `pin_lines` with mmul/apply, the axis scale from the placement's own matrix and the outward
+  direction); `cc_m3d::workspaces` ports the registry of `workspaces.js` (`ORDER`, `MODEL_GROUPS`, the built-in
+  Model workspace, `register` with the JS's programmer-facing messages, `get`, `list` by ORDER rank then
+  registration order, `workspace_of_cmd`; the markup helpers are not ported). Canonical-JSON JS-oracle test
+  `shared134` (undo reporter sequences and the failing undo, parseFactor/parseFactors/shrinkFactor tables, lumber
+  lookup, pins/toggle/clean/pinLines, the workspace registry with 20 error cases and stored defaults). Passing. Open:
+  `unit-table.js`/`unit-prefs.js`, the my-objects pure store, `undo-hook.js` (needs the model), viewports, shell
+  mount and workspace markup (DOM).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 133
+
+- `FP14.modelcraft.133`: **Decals** (0.7 MT.6): `cc_m3d::shading_decal` ports `shading/decal.js` — `LIMIT` (256 decals
+  per file), `LIFT` (0.5 mm), `new_decal_id` ('d' + 8 base-36 digits from a supplied random source, retried while
+  taken), `make_decal` (n made unit or +z, across direction level along walls / along X on level faces turned by rot
+  degrees about n, size clamped 0.001..1000, depth max(0.01, min(w,h)/2), angle 70, name 80 characters),
+  `clean_decal` (id `d` + 8 base-36, material `m` + 8 base-36, o/n/u three finite numbers under 1e7, n and u made
+  unit, u made square to n, path of up to 32 strings (64 chars each) or integers, size pair clamped (default
+  [1,1]), depth 0.001..100 default min/2, angle 1..89 default 70, name 80 chars), `decal_at` ([s, t] 0–1 inside the
+  box and |z| ≤ depth), `decal_geometry` (triangles facing the projector within cos(angle), decal-space corners, box
+  reject, six axis clips against a 12-corner scratch polygon, fan back to the definition's coordinates lifted along
+  the face normal, UVs in metres from the lower-left corner, f32 outputs and triangle count) and `decal_graph` (x 360,
+  tile size, mapping uv, specular_roughness 0.6, a Picture node with the image key; colour → base_color, alpha →
+  geometry_opacity). Canonical-JSON JS-oracle test `shading_decal` (newDecalId retry sequence, 7 makeDecal inputs, 26
+  cleanDecal inputs, 5 decalAt points, geometry on 3 decals including clipping and a rotated frame, 2 decalGraph
+  cases). Passing. Open: `bake-gpu.js` (page-only WebGPU), `doc.js`, `editor.js`, `library.js` (UI/storage),
+  `images.js` `libraryImage` (render/textures.js) and `decodeImage` (canvas).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 132
+
+- `FP14.modelcraft.132`: **Shading WGSL codegen** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_wgsl` ports
+  `shading/compile-wgsl.js` with the `wgsl()` of every node type in `shading/nodes.js` — `f` (WGSL f32 literals) and
+  `js_num_str`, `convert`, `literal`; `GraphFns`/`graph_functions` (functions emitted lazily in the JS order as the
+  output's inputs are asked for, `input(id, uv)` with link conversion or uv/constant fall-through, `code()`), the
+  `wgsl()` of all 28 node types (output, texcoord, value, rgb, image, library, checker, noise, voronoi, wave, brick
+  and tiles through the shared grid generator, wood, marble, gradient, wear, mix, ramp, hsv, brightcontrast, invert,
+  gamma, separate, combine, math, maprange, bump with ±e inputs, normalmap); and `compile_wgsl` — binding declarations
+  `IMGS`/`OUT_BASE`/`OUT_DATA`/`OUT_EMIT`/`OUT_HEIGHT`, the layer bodies calling the output's inputs in the JS
+  order, the `avg3`/`avg2`/`q8`/`qn`/`pack4` helpers, the `img` texture_2d_array lookup (with 512, the IMG_SIZE), the
+  8 × 8 compute `main`, and the code joined as bindings, `WGSL_LIB`, helpers, img (when images), the graph functions
+  and main. Canonical-JSON JS-oracle test `shading_wgsl` comparing exact shader strings: the all-28-node graph at
+  size 64 with imageKeys, `graphFunctions` inputs and code, a small no-image graph at size 32, an empty graph at
+  size 16, with plan and bindings. Passing. Open: `bake-gpu.js`, `doc.js`, `decal.js`, `editor.js`, `library.js`,
+  remaining shading UI. Note: the 0.14 list's `divide` has no DOM-free engine module in modelcraft-v0.14.0 (no
+  divide*.js anywhere under app/, no command or feature named divide; only the Math `divide` op and `subdivide`
+  wording) — recorded in gaps.md as UI/deferred.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 131
+
+- `FP14.modelcraft.131`: **Texture sets to material graphs** (0.7 MT.3): `cc_m3d::shading_texset` ports
+  `shading/texset.js` — `ROLES`, `role_of` (the role of a texture-set file by the usual words: colour by albedo /
+  base colour / diffuse / color, rough, gloss/smooth, metal, normal/nor/norm/nrm with the dx/directx convention,
+  height/displacement/disp/bump, ao/ambient occlusion/occlusion, opacity/alpha/mask/cutout, emissive/emission/emit;
+  packed maps — arm, orm, rma, mra, packed — and previews — preview, thumb(nail), render, sphere — left out; path
+  base after the last slash, picture extension only, runs of `_ - .` read as spaces), `pick_maps` (one file per role:
+  an OpenGL normal before a DirectX one, PNG before JPEG before WebP, displaced files in `skipped`, gloss dropped
+  when roughness is present, the normal convention kept) and `texture_set_graph` (Picture nodes into the output:
+  colour → base_color, roughness or 1 − gloss through a Math `oneminus` node → specular_roughness, metalness →
+  base_metalness, normal → Picture + Normal map node with the convention → normal, opacity → geometry_opacity,
+  emission → emission_color with emission_luminance 100, height → displacement, ao left unlinked; output layout
+  x/y, width/height the tile, mapping uv, displacement_scale 0; a custom key function; the result through
+  `clean_graph`). Canonical-JSON JS-oracle test `shading_texset` (ROLES, roleOf on 53 names, pickMaps on 5 sets,
+  textureSetGraph on 5 map sets). Passing. Open: `compile-wgsl.js`, `doc.js`, the editor and library, `decal.js`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 130
+
+- `FP14.modelcraft.130`: **Shading images and bake** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_images` ports the
+  DOM-free part of `shading/images.js` — `IMG_SIZE` (512), `resample` (identity copy, area average down, bilinear up
+  with wrapping and the row flip) and `image_keys` (the `image` and `library` keys a graph names, in node then
+  param order). `cc_m3d::shading_bake` ports `shading/bake.js` — `LAYER_INPUTS`, `plan_bake` (which layers are
+  needed, the linked inputs in link order and the linked inputs outside any layer, `averaged`), the `q8`/`qn`
+  quantisers, `bake_material` (the reference bake at size × size: base = sRGB colour + roughness, data = normal bytes
+  ⌊127x + 128.5⌋ + metalness + opacity, emit = sRGB + 255, height as f32) and `finish_bake` (the OpenPBR record:
+  constants by kind with colours → AP1, linked non-layer inputs averaged over a 64 × 64 grid with notes,
+  `geometry_thin_walled`, the layer means for base colour/roughness/metalness/opacity and emission colour, the colour
+  from afar by `linear_hex`, flags, size, mapping, sharpness, normalStrength, displacementScale, glass, linked).
+  `Val`'s accessors became public so the bake can read values. The `MAPPING` codes and `REC709_TO_AP1`/`rgb_to_ap1`
+  of `render/pt-spec.js` are copied here until that module is ported. Canonical-JSON JS-oracle test `shading_bake`
+  (planBake, bakeMaterial at size 8 with a 2 × 2 test image, finishBake on synthetic size 4 pixels, the empty-links
+  plan, imageKeys, resample up/down/flip). Passing. Open: `libraryImage` (`render/textures.js`) and `decodeImage`
+  (page only), `compile-wgsl.js`, `doc.js`, the editor and library.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 129
+
+- `FP14.modelcraft.129`: **Shading JS evaluator** (0.7 MT.1): `cc_m3d::shading_compile` ports `shading/compile-js.js`
+  with the `js()` of every node type in `shading/nodes.js` — `Val` (number, v2, v3), `const_value` (unlinked input
+  constants by kind), `convert_js` (the socket converters: f broadcast, colour → f by luminance, v3/v2 → f by mean,
+  v2 ↔ colour/v3), `CompileCtx` (size, tile metres, image lookup), `compile_js` with the compile-time cycle check
+  (error `cycle`), `Compiled::input`/`linked`/`output`, a per-node cache for the last (u, v) asked, and the evaluators
+  of all 28 node types: output, texcoord (90/180/270 rotations), value, rgb, image (bilinear lookup, sRGB or data),
+  library (albedo and data images), checker, noise (colour worked out only when that output is read), voronoi, wave,
+  brick and tiles (the shared brick/tile grid), wood, marble, gradient (linear, vertical, diagonal, quadratic, radial,
+  spherical), wear (curvature/occlusion thresholds), mix (all blend modes), ramp (stops, linear/constant/smooth), hsv,
+  brightcontrast, invert, gamma, separate, combine, math (all ops), maprange, bump (central differences one texel
+  apart through `I.at`) and normalmap. Canonical-JSON JS-oracle test `shading_compile` (a graph with all 28 node
+  types, cleaned and compiled, all 30 output inputs evaluated at 7 tile points with a 3 × 2 test image, linked
+  flags, constValue cases, all 16 convertJs pairs, cycle error). Note: the oracle snapshots array values
+  (`x.slice()`), since the JS evaluator hands out its reused output arrays. Passing. Open: `compile-wgsl.js`,
+  `bake.js`, `images.js`, `doc.js`, the editor and library.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 128
+
+- `FP14.modelcraft.128`: **Shading graph data** (0.7 MT.1): `cc_m3d::shading_graph` ports `shading/graph.js` —
+  `FORMAT`/`VERSION`/`LIMITS`, `new_graph`, `output_node`, `next_id`, `link_into`, `clean_node` (socket values by
+  kind: colour hex or linear array, v3, f clamped to the socket's range; settings: enum compared as JS `String(x)`,
+  int rounded with JS `Math.round`, float, bool `=== true`, colour, image/library keys by pattern, stops; x/y clamped
+  to ±1e5), `would_cycle`, `clean_graph` (format check, id/type/duplicate/second-output rules, missing output added
+  with the next id, link endpoint and socket checks, cycle check, replacement of an input's old link counted as
+  dropped, 256-node / 1024-link limits, dropped count) and `order` (the output's inputs first, then the rest).
+  Canonical-JSON JS-oracle test `shading_graph` (every cleanNode socket and setting kind, bad-graph cases, links,
+  cycles, limit overflow). Passing. Open: the node JS evaluators of `compile-js.js`, `compile-wgsl.js`, `bake.js`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 127
+
+- `FP14.modelcraft.127`: **Shading maths and node tables** (0.7 MT.1; MT.2): `cc_m3d::shading_lib` ports
+  `shading/lib.js` — the RENDER-SPEC § 4 pcg (copied from render/pt-spec.js until that module is ported), `hash01`,
+  `smooth`, `vnoise` (wrapping value noise), `fbm`, `voronoi` (3 × 3 wrapping search), `wave_profile`,
+  `srgb_decode`/`srgb_encode`, `hex_linear`/`linear_hex`, `luminance`, `rgb_to_hsv`/`hsv_to_rgb`, and the `WGSL_LIB`
+  source extracted verbatim. `cc_m3d::shading_nodes` ports the node tables of `shading/nodes.js` — `KINDS`,
+  `CATEGORIES`, `PBR_INPUTS` (the 30 OpenPBR sockets with ranges and `more`), `MIX_MODES`, `MATH_OPS`/`MATH_ARITY`,
+  and all 28 node types (output, texcoord, value, rgb, image, library, checker, noise, voronoi, wave, brick, tiles,
+  wood, marble, gradient, wear, mix, ramp, hsv, brightcontrast, invert, gamma, separate, combine, math, maprange,
+  bump, normalmap) with their inputs, outputs and settings; plus `node_type`, `default_values`, `default_params`,
+  `clean_stops`, `image_at` and `Img`. Canonical-JSON JS-oracle test `shading_nodes` (lib values, `WGSL_LIB` length
+  and head, the whole node table with defaults and limits, `clean_stops` cases, `image_at` taps). Passing. Open:
+  shading `graph.js` (cleanNode/cleanGraph/order), the node JS evaluators of `compile-js.js`, `compile-wgsl.js`,
+  `bake.js`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 126
+
+- `FP14.modelcraft.126`: **UV tools** (0.7 MD.5; 0.14 MW.141): `cc_m3d::mesh_uv` ports `mesh/uv.js` — seams
+  (`mark_seams`, `clear_seams`, `seams_from_sharp`, `seams_from_islands`), islands and wedges (union-find corners,
+  boundary flag, closed), LSCM by CGLS with column scaling, ABF angles (Newton on the constraint Schur complement by
+  PCG, wheel-closure rows), `unwrap` (angle/conformal, pins and first guess, mirror fix, packing, `closed` and
+  `angle_fell` notes), projections (`project_box`, `project_cylinder`, `project_sphere`, `project_view`, wrap fix),
+  `uv_islands`, `hull`/`best_angle`, `pack` (shelf widths with margins, exact gap packer by halving, `failed`),
+  `stretch` (singular values; angle and area), and the second set `uv.1` (`tris_overlap` SAT, `overlaps` over a
+  triangle grid, `check_set`, `copy_first_to_second`, `remove_second_set`, `unusable`, `box_side`, `unwrap_second`
+  with sharp and box-side cuts, `flat_face`, `charts`, `make_second_set` with `uv_range`/`uv_nofaces`/`uv_margin`
+  errors, first and unwrap sources). UV writes and reads are rounded to f32 (`put_uv`/`read_uv`) so values match the
+  JS `Float32Array` layer, whose rounding decides island packing order; the Rust mesh itself keeps attributes in f64.
+  JS-oracle test `mesh_uv` (seams, islands, unwrap UV sums/squares/corners for cube, grid, cylinder and icosphere
+  packed and unpacked, projections, bestAngle, uvIslands, pack margins/rotate/gap/failure/groups, stretch,
+  trisOverlap, overlaps, checkSet, copy/remove, makeSecondSet first/unwrap/folded and its errors). Passing. Open:
+  shading, divide, the edit/paint/sculpt tools, mesh panels, the mod-eval page cache and resolveRef.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 125
+
+- `FP14.modelcraft.125`: **Mesh curves and Inflate** (0.7 MD.6, 0.13 MW.84): `cc_m3d::mesh_curve` ports
+  `mesh/curve.js` — `clean_curve` (untrusted splines/points/taper/text/inflate cleaning), `new_curve` (bezier,
+  bezier-circle, nurbs, nurbs-circle, path), `handles` (auto/vector), `sample` (poly, Bézier, NURBS by de Boor with
+  dedupe, tangents, arc length, radius/tilt), `curve_mesh` (sweep with rotation-minimizing frames by double reflection,
+  Catmull-Rom taper, bevel/extrude profiles, caps, outward facing; closed flat loops filled with holes by earcut and
+  mitred offset rings; inflated curves through `inflate_curve`), `curve_lines`, `insert_after`, `add_point`,
+  `from_points`, `reverse`, `to_type`. `cc_m3d::mesh_inflate` ports `mesh/inflate.js` — `PROFILES`, `clean_inflate`,
+  `outline_problem`, `inflate_outline` (resample, grid fill, Bowyer–Watson Delaunay with jittered points, conforming
+  outline split, round/flat/pointed heights, three relax passes, shared rim, heightMode share, z, sides one),
+  `curve_outlines`, `effective_curve` and `inflate_curve`. JS-oracle test `mesh_curve` (clean/new/handles/sample
+  values, every curveMesh shape, curve lines, editing helpers, inflate errors and meshes, curveOutlines/effectiveCurve/
+  inflateCurve). Note: JS `addPoint` mutates the point object it is handed; the Rust port clones it (fresh-point
+  behaviour matches). Passing. Open: uv.js, shading, divide, the edit/paint/sculpt tools, mesh panels, the mod-eval
+  page cache and resolveRef.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 124
+
+- `FP14.modelcraft.124`: **Bake maps** (0.14 MW.596 lane 2): `cc_m3d::mesh_bake` ports `mesh/bake-maps.js` — `BAKE`
+  limits and defaults, `bake_error` (`same`/`no-uv`/`no-faces`) and `bake_maps` (the detailed mesh's triangles with
+  smooth corner normals, paints and color layer, a BoxTree over them, the simple mesh's UV texel walk with the
+  tangent-space normal, golden-angle cosine-weighted AO, interpolated hit color, Uint8ClampedArray rounding, margin
+  dilation, and the JS progress/cancel checks as callbacks instead of awaits). JS-oracle test `mesh_bake` (error cases;
+  a painted 1.6 cube over a coloured icosphere: hits/texels, sums, sample texels, AO histogram and covered/filled hashes;
+  color-only; short-reach normal-only; cancelled). Passing. Open: curve/inflate, UV, shading, divide, the
+  edit/paint/sculpt tools, a LevelSet implementer for remesh.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 123
+
+- `FP14.modelcraft.123`: **Remesh helpers** (0.7 MD.8): `cc_m3d::mesh_remesh` ports `mesh/remesh.js` —
+  `sdf_grid` (signed distance on a grid of spacing voxel/2 with two voxels of room each side, exact distances in a
+  two-voxel band, the sign by the winding count along +x rows, f32 sample storage as the JS Float32Array, `Err("grid")`
+  over 24,000,000 samples, `None` for a mesh without bounds or faces), `surface_near` (`nearestOnTris`) and
+  `project_verts`. The `voxel_remesh` wrapper and its `LevelSet` trait port the notes and mesh construction, but no
+  implementer ships: the Rust manifold wrapper has no level set yet, so the voxel remesh itself stays open. JS-oracle
+  test `mesh_remesh` (grids at voxel 0.5 and 1 with lattice sums/min/max/negative count and sampled values, the flat grid
+  ramp, the grid refusal, a face-less mesh, projection onto a plane, nearest queries). Passing. Open: a LevelSet
+  implementer; curve/inflate, UV, shading, divide, bake-maps, the edit/paint/sculpt tools.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 122
+
+- `FP14.modelcraft.122`: **Mesh picker, paint select and lasso pick** (0.7 MD.2, 0.14): `cc_m3d::mesh_pick` ports
+  `mesh/pick.js` — the `ViewCamera` trait a page camera implements, `Ray`, `PickHit`/`Pick`/`Rect` and `MeshPicker`
+  (`fresh`, `build` triangle tree, `hit` Möller–Trumbore, `world`, `at` for vert/edge/face with nearest-face-centre
+  fallback, `nearest_face_center`, `seen` for perspective and parallel views, `in_rect` with occlusion, `lift_point`).
+  `cc_m3d::mesh_paint_select` ports `mesh/paint-select.js` — `brush_pick` (screen circle tests with facing/occlusion),
+  `stroke_pick` (circle every half radius) and `apply_pick` (set/add/remove into a `MeshSelection`, twin synced).
+  `cc_m3d::mesh_lasso::lasso_pick` ports `lassoPick` (`thin` + `make_loop` + `in_loop` with the same facing test).
+  `cc_m3d_tools::camera::Camera` implements `ViewCamera`. JS-oracle test `mesh_pick` in m3d-tools over the real camera
+  (camera matrices, projection and ray; hit; at vert/edge/face and misses; inRect per mode with and without occlusion;
+  seen; a translated placement; brush/stroke/lasso picks; applyPick). Passing. Open: edit-tool/paint/sculpt tools, UV,
+  mesh curves, divide, shading, remesh, inflate, bake-maps.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 121
+
+- `FP14.modelcraft.121`: **Mesh selection** (0.7 MD.2): `cc_m3d::mesh_select` ports `mesh/select.js` — `MODES`,
+  `MeshSelection` keeping the three Uint8Array selections beside the mesh (`fit`, `clear`, `all`, `invert`, `set_mode`,
+  `flush_from`, `flush`), `pick_vert`/`pick_edge` (twin synced)/`pick_face` with set/add/remove/toggle, `verts`/`edges`/
+  `faces`/`counts`/`empty`, `linked` and `linked_from` (with a stop predicate), `grow`/`shrink`, `loop_edges`/
+  `next_loop`/`next_border`/`ring_edges`/`loop_edge`/`ring_edge`/`face_loop`, `pick_edges`, `by_angle`,
+  `faces_touch_sel` and `sharp`. `cc_m3d::mesh_ws` gains `vert_flag` for the hidden-vertex rule. JS-oracle test
+  `mesh_select` (selection states across every operation, hidden face, setMode chain, grow/shrink, linked, cube loops
+  and rings, grid borders, face loops, byAngle and sharp). Passing. Open: picker/camera/lasso, UV, mesh curves, divide,
+  shading, remesh, inflate, bake-maps, the mesh tools.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 120
+
+- `FP14.modelcraft.120`: **Mesh paint and sculpt** (0.14 MW.140, 0.7 MD.7): `cc_m3d::mesh_sculpt` ports
+  `mesh/sculpt.js` — `BRUSHES`, `mirror_centers` (X/Y/Z mirror, 5 % plane rule), `falloff`, `Target` (nearest surface
+  point for Attract), `Sculptor` (neighbour lists, triangle tree with slack, vertex normals, `hit` Möller–Trumbore,
+  `near` stamped vertex search, `grab_start`, `dab` for draw/clay/smooth/grab/inflate/crease/pinch/flatten/mask/drag/
+  spike/attract/shrink/bubble/color, dynamic `detail` with `split_edge` corner layers, `reduce` with `collapse_plan`
+  link/ flip checks, `mask_all`/`mask_invert`). `cc_m3d::mesh_paint` ports `mesh/paint.js` — `MODES`/`EDGES`/`WHITE`,
+  `srgb_to_linear`/`linear_to_srgb`/`hex_to_color`/`color_to_hex`, `corner_color`, `paint_from_linear` (io/ply.js),
+  `stand_in`, the `Painter` (`hit`, `refresh`, `stroke_start`, `fill`, `dab` paint/blend/erase/smooth over soft/even/hard
+  edges with X mirror and the per-stroke cover map, `pick`, `claim`) and `color_view`. JS-oracle test
+  `mesh_sculpt_paint` (2 tests: every sculpt brush on a cube with positions/area/volume/masks/colors, grab, attract,
+  mirror, masks, splitEdge single and twin, detail, reduce on an icosphere; paint conversions, fill, all dab modes,
+  cover, mirror, standIn/claim, colorView). Passing. Open: the sculpt/paint tools, picker/camera/lasso, UV, mesh
+  curves, divide, shading, remesh, inflate, bake-maps.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 119
+
+- `FP14.modelcraft.119`: **Modifier apply and evaluate** (0.7 MD.3): `cc_m3d::mesh_modifiers` gains `apply_mod` for all
+  17 modifiers — scale, mirror (merge on the plane), array (linear/radial/curve), subsurf (adaptive view budget recorded
+  in `info.level`, render levels with the limit surface, flat), bevel, solidify (offset hull plus rim), boolean,
+  displace (noise along normal or an axis), relief (box/uv/ball lays with `relief_picture`/`relief_uv` notes and
+  ball/edge/longest/coarse info), pattern (info and notes through `mesh_pattern`), weld, decimate, smooth, lattice,
+  curve, deform (twist/bend/taper/stretch with lo/hi and lockA/lockB, `deform_flat`), shrinkwrap (nearest on triangles
+  plus offset) — and `evaluate` (on/view/render flags, `upTo`, face budget, refs map, notes, per-modifier info), with
+  `RefData` (object/curve/lattice/picture/loading), `ApplyOut`/`EvalOut`, `subdivided_faces`, `triangles_of` and
+  `from_tris`. Also ports the pure `mesh/mod-eval.js` helpers: `INLINE_FACES`, `VIEW_FACES`, `Cage`, `make_lattice`
+  and `clean_lattice`. `cc_m3d::gridbin::BoolOps` gains a default `boolean(op, a, b)` method (union/difference through
+  join/cut; intersect errors) and `cc_io_m3d::gridbin_bool::ManifoldBool` overrides it with exact
+  union/intersection/difference from the kernel (`tris_of_raw`, no 1 µm rounding). JS-oracle test
+  `mesh_modifiers_apply` (4 tests: every modifier, the boolean trait bits, evaluate flags/upTo/budget/render/refs, the
+  mod-eval helpers), with mesh_modifiers/modstack/pattern/relief/subdiv and io-m3d gridbin_solid re-run green. Passing.
+  Open: the page-side `ModEval` cache and `resolveRef`/`worldOf`/`trisOf` (need the mesh definition/placement model);
+  then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 118
+
+- `FP14.modelcraft.118`: **Pattern modifier** (0.14 MW.300): new `cc_m3d::mesh_pattern` ports `mesh/pattern-skin.js` —
+  `PATTERN_KINDS`, `FACE_LIMIT`/`JOIN_LIMIT`, `faces_of`, `merge_flat` (coplanar neighbours merged when the border is
+  one simple loop), `dual_of` (a point per face, a cell per interior vertex), `estimate` and `pattern` (wireframe
+  round/square struts with joints, outline and coplanar merge; perforated and honeycomb skins with the hole cut and
+  thickness inward, optional dual; balls with optional struts; the piece join through `gridbin::BoolOps`, the
+  `pattern_pieces`/`pattern_join_failed` notes, face-limit and sliver handling). JS-oracle test `mesh_pattern`
+  (wire_round 256/432/648 area 1.904301988 volume 0.019979490, wire_square 160/240/360 area 2.73 volume 0.033375,
+  wire_outline, balls 112/192/288 area 0.126462732 volume 0.001330215, balls+struts, perforated, perforated dual,
+  honeycomb 64/144/216 area 3.476361036 volume 0.023381306, honeycomb dual, perforated/honeycomb grid open edges,
+  pieces note over JOIN_LIMIT). Also fixes `cc_m3d::earcut` to queue each hole from its leftmost node
+  (`queue.push(getLeftmost(list))`), matching `app/earcut.js` so holes are bridged in the right order. Passing. Open:
+  applyMod/evaluate; then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 117
+
+- `FP14.modelcraft.117`: **Relief modifier maths** (0.14 MW.130): new `cc_m3d::mesh_relief` ports `mesh/relief.js` —
+  `PATTERNS`, `PERIOD`/`period`, `Picture`/`sample_picture` (bilinear repeating picture, white high), `height` (grooves,
+  knurl, honeycomb, bumps, cells, bricks, picture; sharpness remap), `edge_lengths`, `coarse_limit`, `levels_for`,
+  `ball_face`, `ball_plan` and `relief` (box lay weights |n|⁸, uv lay with seam averaging and uvScale, ball lay weights
+  (d/|d|)⁸ over the six faces, vertex motion along vertex normals, removing stored normals). JS-oracle test `mesh_relief`
+  (cube box/knurl area 6.044493082 volume 1.011142339, bricks sharp area 5.862502605, ball knurl adjust 0.000257002
+  periods 17 unchanged area 6, uv honeycomb area 6.280328129 volume 1.070894349, picture area 6.156965879, plane
+  no-UV and corner checks, samplePicture/height/ballPlan values). Passing. Open: pattern-skin.js, applyMod/evaluate;
+  sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
 
 ## 2026-12-18 — 0.14 suite integration
 
