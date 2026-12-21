@@ -2486,6 +2486,24 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
   Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
   state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D129, mitre build and build.js cut planes (FP14.detailcraft.129).** `cc_detail::connections::build_mitre(conn, parts)` ports
+  `buildMitre`: I-shape profiles only, section center lines (offset by `voff`) must meet within 1 mm, each member
+  reaches the joint from the named end and its far end lies across, angle `eA·eB`, refusal under 15° (`conn.err.mi-sharp`)
+  and in line (`conn.err.mi-line`), squareness warning (`conn.warn.mi-twisted`), size mismatch warning, plates require both
+  webs in the joint plane (`conn.err.mi-plates-web`), `mGap`/`tp` faces and `Plane`s (`member/end/n/p`), section corner
+  cuts along `out`/`w`, mitre end plates `PL<tp>x<width>` with rotation and `attachTo`, bolt rows (pitch or spread, optional
+  `outRow`), gauge/edge/pitch/flange/plate-width/stiffener-room checks with `conn.warn.*` texts, plate welds all round
+  and web-stiffener pairs with welds, `info` `{ angle, cut, J, n, out, w }` (exact key order). `cc_detail::build`:
+  `Made.planes` applied to drafts (`plane.start`/`end`, last wins per end), member part cut faces
+  `F = { c: (n·(p-o) - voff n·v)/nx, ku: -n·u/nx, kv: -n·v/nx }`, end extents `min`/`max` over the section box and length,
+  `part.endCuts = { start, end } | null` (serialized only for member and stair parts), `build.err.cut-plane` for a plane
+  along the member and `build.err.cut-to-nothing`; `Built.infos` carries each connection's `info` and `built_json` adds
+  `infos`. 1 node-oracle test on `apps/detailcraft/detail/tests/data/mitre_build_oracle.json` (13 scenarios: 90° corner
+  plain and plates-web refusal, vertical beam/column plates+bolts+welds, option set with pitch/outRow/stiffeners/mixed
+  profiles, stiffener set, 45° angle, twisted rotation, non-I, in-line, near-line, far offset, acute 4.3°; parts, bolts,
+  welds, problems and infos compared whole; the JS oracle loads the same English catalogs as Rust). Full cc-detail lib
+  suite green: 137 passed, 1 ignored. Open: mitre preview/dialog UI, stair plane cuts (`app/stair.js` has no `planes`;
+  the steel stair generator's records carry their own), plant parts in `build.rs`.
 - **D128, mitre connection model wiring (FP14.detailcraft.128).** `cc_detail::model` `add_connection_in` gains the JS
   `mitre` branch (both members exist by index or scan, `a !== b`, `aEnd`/`bEnd` `start`/`end` defaults, any end already
   named by an existing mitre — either side — is `model.err.end-taken`, params spread over `MITRE_DEFAULTS`);

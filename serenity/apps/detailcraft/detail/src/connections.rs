@@ -4,9 +4,9 @@
 //! `findBraceEnds` …) and "apply to similar". Defaults are starting values, not design; checks are EN 1993-1-8 Table
 //! 3.3 minimums and fit checks, as warnings.
 
-use crate::geom::{Frame, V3, add, dot, frame, len, mul, norm, sub};
+use crate::geom::{Frame, V3, add, cross, dot, frame, len, mul, norm, sub};
 use crate::i18n::{F, t, t0};
-use crate::js::{Obj, acos, asin, atan2, fixed_num, max, max_of, min, min_of, num_to_string, round, sign};
+use crate::js::{Obj, acos, asin, atan2, fixed_num, max, max_of, min, min_of, num_to_string, p3v, round, sign};
 use crate::profiles::{P, get_profile_str};
 use crate::state::{Conn, Mem};
 use serde_json::{Value, json};
@@ -14,6 +14,8 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 const TOL: f64 = 1.0;
+/// Degrees between the two members of a mitre; sharper is refused (the cut would run along the member).
+const MITRE_MIN_ANGLE: f64 = 15.0;
 /// Loop cap for counts taken from connection parameters (the model keeps them ≤ 10 000).
 const MAX_N: f64 = 10_001.0;
 
@@ -163,11 +165,20 @@ pub struct Setback {
     pub end: String,
     pub by: f64,
 }
+/// A cut plane a connection puts on a member end (`{ member, end, n, p }`): n points out of the member.
+#[derive(Clone, Debug)]
+pub struct Plane {
+    pub member: String,
+    pub end: String,
+    pub n: V3,
+    pub p: V3,
+}
 /// What a builder returns: `built` false = `{ problems }` only (it cannot be built).
 #[derive(Clone, Debug, Default)]
 pub struct Made {
     pub built: bool,
     pub setbacks: Vec<Setback>,
+    pub planes: Vec<Plane>,
     pub plates: Vec<PlateDraft>,
     pub holes: Vec<WHole>,
     pub bolts: Vec<Bolt>,
@@ -196,6 +207,8 @@ pub struct Draft {
     pub frame: Frame,
     pub voff: f64,
     pub setback: [f64; 2],
+    /// cut planes on the start and end (`plane.start`, `plane.end`)
+    pub plane: [Option<Plane>; 2],
 }
 /// `ctx.parts`: drafts by member id, in the state's order.
 #[derive(Default)]
@@ -809,6 +822,7 @@ pub fn build_end_plate(conn: &Conn, parts: &Drafts) -> Made {
     }
     Made {
         built: true,
+        planes: vec![],
         setbacks: vec![Setback { member: beam.clone(), end: conn.end.clone(), by: face_off + p("tp") }],
         welds,
         plates,
@@ -944,6 +958,7 @@ pub fn build_shear_tab(conn: &Conn, parts: &Drafts) -> Made {
     let colid = conn.column.clone().unwrap_or_default();
     Made {
         built: true,
+        planes: vec![],
         setbacks: vec![Setback { member: beam, end: conn.end.clone(), by: setback }],
         welds: vec![Weld {
             conn: Some(conn.id.clone()),
@@ -1153,6 +1168,7 @@ pub fn build_base_plate(conn: &Conn, parts: &Drafts) -> Made {
     }
     Made {
         built: true,
+        planes: vec![],
         setbacks: vec![Setback { member: col, end: bottom_end.into(), by: p("tp") }],
         plates,
         holes,
@@ -1371,7 +1387,7 @@ pub fn build_splice(conn: &Conn, parts: &Drafts) -> Made {
     if (n_w - 1.0) * p("webPitch") + 2.0 * 1.2 * d0 > hw + 1e-6 {
         problems.push(t0("conn.warn.sp-web-rows"));
     }
-    Made { built: true, setbacks, plates, holes, bolts, welds: vec![], problems: uniq(problems), info: None }
+    Made { built: true, planes: vec![], setbacks, plates, holes, bolts, welds: vec![], problems: uniq(problems), info: None }
 }
 
 /// `buildGusset(conn, ctx)` (`conns`: the model's connections, for a base plate under the support).
@@ -1638,6 +1654,7 @@ pub fn build_gusset(conn: &Conn, parts: &Drafts, conns: &[Conn]) -> Made {
     );
     Made {
         built: true,
+        planes: vec![],
         setbacks,
         plates,
         holes,
@@ -1646,6 +1663,321 @@ pub fn build_gusset(conn: &Conn, parts: &Drafts, conns: &[Conn]) -> Made {
         problems: uniq(problems),
         info: Some(Obj::new().set("mode", if bolt_mode { "bolt" } else { "knife" }).set("setback", setback).done()),
     }
+}
+
+/// `buildMitre(conn, ctx)`. The section center lines of the two members must meet (within 1 mm; members on one node
+/// meet there, or wherever their offsets take the center lines in the plane they share). n, the mitre plane's normal,
+/// points from a's side to b's; `out` runs in the plane toward the outside corner; `w` across (the joint plane's normal).
+pub fn build_mitre(conn: &Conn, parts: &Drafts) -> Made {
+    let (Some(a), Some(b)) = (parts.get(conn.a.as_deref()), parts.get(conn.b.as_deref())) else {
+        return fail(vec![t0("conn.err.part-missing")]);
+    };
+    let p = |k: &str| conn.p(k);
+    if a.profile.kind != "I" || b.profile.kind != "I" {
+        return fail(vec![t0("conn.err.mi-i")]);
+    }
+    let oa = add(a.frame.o, mul(a.frame.v, a.voff));
+    let ob = add(b.frame.o, mul(b.frame.v, b.voff));
+    let (xa, xb) = (a.frame.x, b.frame.x);
+    let bxd = dot(xa, xb);
+    let den = 1.0 - bxd * bxd;
+    if den < 1e-8 {
+        return fail(vec![t0("conn.err.mi-line")]);
+    }
+    let r = sub(oa, ob);
+    let (da, db) = (dot(xa, r), dot(xb, r));
+    let sa = (bxd * db - da) / den;
+    let sb = (db - bxd * da) / den;
+    let pa = add(oa, mul(xa, sa));
+    let pb = add(ob, mul(xb, sb));
+    if len(sub(pa, pb)) > TOL {
+        return fail(vec![t("conn.err.mi-meet", &[("d", fs(len(sub(pa, pb))))])]);
+    }
+    let j = mul(add(pa, pb), 0.5);
+    // each member must reach the joint with the end named (its far end on the other side)
+    let reach = 2.0 * max(a.profile.depth, b.profile.depth) + 50.0;
+    let ea = if conn.a_end == "end" { mul(xa, -1.0) } else { xa };
+    let eb = if conn.b_end == "end" { mul(xb, -1.0) } else { xb };
+    for (d, e, end, o) in [(&*a, ea, conn.a_end.as_str(), oa), (&*b, eb, conn.b_end.as_str(), ob)] {
+        let near_ = add(o, mul(d.frame.x, if end == "start" { 0.0 } else { d.frame.len }));
+        let far_ = add(o, mul(d.frame.x, if end == "start" { d.frame.len } else { 0.0 }));
+        if len(sub(near_, j)) > reach || dot(sub(far_, j), e) <= 0.0 {
+            return fail(vec![t("conn.err.mi-meet", &[("d", fs(len(sub(near_, j))))])]);
+        }
+    }
+    let cos_t = dot(ea, eb);
+    let angle = acos(max(-1.0, min(1.0, cos_t))) * 180.0 / PI;
+    if cos_t < -0.9998 {
+        return fail(vec![t0("conn.err.mi-line")]);
+    }
+    if angle < MITRE_MIN_ANGLE {
+        return fail(vec![t("conn.err.mi-sharp", &[("a", fs(angle)), ("min", F::N(MITRE_MIN_ANGLE))])]);
+    }
+    let n = norm(sub(eb, ea));
+    let out_dir = norm(mul(add(ea, eb), -1.0));
+    let w = norm(cross(ea, eb));
+    let mut problems: Vec<String> = Vec::new();
+    let in_web_plane = |d: &Draft| dot(w, d.frame.u).abs() > 0.9999;
+    let square = |d: &Draft| in_web_plane(d) || dot(w, d.frame.v).abs() > 0.9999;
+    if !square(a) || !square(b) {
+        problems.push(t0("conn.warn.mi-twisted"));
+    }
+    let (ap, bp) = (&a.profile, &b.profile);
+    if (ap.d() - bp.d()).abs() > 1.0 || (ap.bf() - bp.bf()).abs() > 1.0 {
+        problems.push(t("conn.warn.mi-size", &[("a", F::from(ap.name.as_str())), ("b", F::from(bp.name.as_str()))]));
+    }
+    let plates_f = p("plates");
+    let plates_on = plates_f.is_finite() && plates_f != 0.0;
+    if plates_on && !(in_web_plane(a) && in_web_plane(b)) {
+        problems.push(t0("conn.err.mi-plates-web"));
+        return fail(problems);
+    }
+    let a_id = conn.a.clone().unwrap_or_else(|| a.m.id.clone());
+    let b_id = conn.b.clone().unwrap_or_else(|| b.m.id.clone());
+    let off = p("mGap") / 2.0 + if plates_on { p("tp") } else { 0.0 };
+    let face_a = sub(j, mul(n, off));
+    let face_b = add(j, mul(n, off));
+    let planes = vec![
+        Plane { member: a_id.clone(), end: conn.a_end.clone(), n, p: face_a },
+        Plane { member: b_id.clone(), end: conn.b_end.clone(), n: mul(n, -1.0), p: face_b },
+    ];
+    // a member's section edge lines (u, v from its center) cut by its face: [along out, across w] from the face's point
+    let cut_at = |d: &Draft, face: V3, nn: V3, u: f64, v: f64| -> [f64; 2] {
+        let q = add(add(d.frame.o, mul(d.frame.u, u)), mul(d.frame.v, v + d.voff));
+        let k = dot(nn, sub(face, q)) / dot(nn, d.frame.x);
+        let x = sub(add(q, mul(d.frame.x, k)), face);
+        [dot(x, out_dir), dot(x, w)]
+    };
+    let corners = |d: &Draft| -> [[f64; 2]; 4] {
+        let (u2, v2) = (d.profile.width / 2.0, d.profile.depth / 2.0);
+        [[-u2, -v2], [u2, -v2], [u2, v2], [-u2, v2]]
+    };
+    let cut_a: Vec<[f64; 2]> = corners(a).iter().map(|&[u, v]| cut_at(a, face_a, n, u, v)).collect();
+    let cut_b: Vec<[f64; 2]> = corners(b).iter().map(|&[u, v]| cut_at(b, face_b, n, u, v)).collect();
+    let mut all: Vec<[f64; 2]> = Vec::with_capacity(8);
+    all.extend(cut_a.iter().copied());
+    all.extend(cut_b.iter().copied());
+    let o0 = all.iter().map(|q| q[0]).fold(f64::INFINITY, f64::min);
+    let o1 = all.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max);
+    let w0 = all.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min);
+    let w1 = all.iter().map(|q| q[1]).fold(f64::NEG_INFINITY, f64::max);
+    let wm = (w0 + w1) / 2.0;
+    let info = Obj::new()
+        .set("angle", angle)
+        .set("cut", (180.0 - angle) / 2.0)
+        .set("J", p3v(j))
+        .set("n", p3v(n))
+        .set("out", p3v(out_dir))
+        .set("w", p3v(w))
+        .done();
+    let mut out = Made {
+        built: true,
+        planes,
+        plates: Vec::new(),
+        holes: Vec::new(),
+        bolts: Vec::new(),
+        welds: Vec::new(),
+        problems: Vec::new(),
+        info: Some(info),
+        ..Made::default()
+    };
+    let d0 = p("hole");
+    let plate_grade = conn.ps("plateGrade", "A36");
+    if plates_on {
+        let mw = p("mWidth");
+        let width = if mw.is_finite() && mw != 0.0 { mw } else { round(w1 - w0) };
+        let s0 = o0 - p("extInner");
+        let s1 = o1 + p("extOuter");
+        let plate = |key: &str, member: &str, face: V3, toward: f64| -> PlateDraft {
+            let c = add(add(face, mul(n, toward * p("tp") / 2.0)), mul(w, wm));
+            let st = add(c, mul(out_dir, s0));
+            let en = add(c, mul(out_dir, s1));
+            let f0 = frame(st, en, 0.0);
+            let rot = atan2(-dot(n, f0.u), dot(n, f0.v)) * 180.0 / PI;
+            PlateDraft {
+                key: format!("{}.{}", conn.id, key),
+                role: t0("conn.role.mitre-plate"),
+                profile_name: format!("PL{}x{}", num1(p("tp")), num1(width)),
+                material: plate_grade.clone(),
+                start: st,
+                end: en,
+                rotation: rot,
+                attach_to: Some(member.to_string()),
+                loose: false,
+                outline: None,
+            }
+        };
+        let pa_plate = plate("pa", &a_id, face_a, 1.0);
+        let pb_plate = plate("pb", &b_id, face_b, -1.0);
+        let (key_a, key_b) = (pa_plate.key.clone(), pb_plate.key.clone());
+        out.plates.push(pa_plate);
+        out.plates.push(pb_plate);
+        // bolt rows along `out`: between the flanges (spread, or at a pitch about the middle), and one in the outside extension
+        let inner = |d: &Draft, face: V3, nn: V3| -> [f64; 2] {
+            let mut res = [0.0; 2];
+            for (i, &sg) in [-1.0, 1.0].iter().enumerate() {
+                res[i] = cut_at(d, face, nn, 0.0, sg * (d.profile.depth / 2.0 - d.profile.tf()))[0];
+            }
+            res
+        };
+        let ia = inner(a, face_a, n);
+        let ib = inner(b, face_b, mul(n, -1.0));
+        let c0 = max(min_of(ia), min_of(ib));
+        let c1 = min(max_of(ia), max_of(ib));
+        let rows = max(1.0, round(p("rows")));
+        let mut ts: Vec<f64> = Vec::new();
+        if p("mPitch") > 0.0 {
+            for i in 0..rows as usize {
+                ts.push((c0 + c1) / 2.0 + ((rows - 1.0) / 2.0 - i as f64) * p("mPitch"));
+            }
+        } else {
+            let a_ = c0 + p("weld") + d0;
+            let b_ = c1 - p("weld") - d0;
+            for i in 0..rows as usize {
+                ts.push(if rows == 1.0 { (a_ + b_) / 2.0 } else { a_ + i as f64 * (b_ - a_) / (rows - 1.0) });
+            }
+        }
+        let out_row_f = p("outRow");
+        let out_row = out_row_f.is_finite() && out_row_f != 0.0;
+        if out_row {
+            ts.push(o1 + p("extOuter") / 2.0);
+        }
+        let mg = p("mGauge");
+        let g = if mg.is_finite() && mg != 0.0 { mg } else { max(((2.4 * d0 / 5.0).ceil()) * 5.0, round(width / 2.0 / 5.0) * 5.0) };
+        let grip = 2.0 * p("tp") + p("mGap");
+        let bolt_len = ((grip + p("allowance")) / 5.0).ceil() * 5.0;
+        for &tt in &ts {
+            for &sg in &[1.0, -1.0] {
+                let m = add(j, add(mul(out_dir, tt), mul(w, wm + sg * g / 2.0)));
+                out.holes.push(WHole {
+                    target: key_a.clone(),
+                    world: sub(m, mul(n, p("mGap") / 2.0 + p("tp") / 2.0)),
+                    face: "plate",
+                    d: d0,
+                });
+                out.holes.push(WHole {
+                    target: key_b.clone(),
+                    world: add(m, mul(n, p("mGap") / 2.0 + p("tp") / 2.0)),
+                    face: "plate",
+                    d: d0,
+                });
+                out.bolts.push(Bolt {
+                    conn: Some(conn.id.clone()),
+                    loose: None,
+                    d: p("boltD"),
+                    length: bolt_len,
+                    grip,
+                    grade: conn.pv("grade"),
+                    head: sub(m, mul(n, p("mGap") / 2.0 + p("tp"))),
+                    axis: n,
+                    kind: "BOLT".into(),
+                    phase: f64::NAN,
+                });
+            }
+        }
+        for (d, key) in [(a, key_a), (b, key_b)] {
+            let cos_x = dot(n, d.frame.x).abs();
+            out.welds.push(Weld {
+                conn: Some(conn.id.clone()),
+                stair: None,
+                kind: "fillet",
+                size: p("weld"),
+                between: [d.m.id.clone(), key],
+                length: d.profile.perimeter / cos_x,
+                r#where: t0("conn.weld.mitre"),
+                all_round: true,
+            });
+        }
+        // checks (warnings; EN 1993-1-8 Table 3.3 minimums as for end plates)
+        let e2 = (width - g) / 2.0;
+        if e2 < 1.2 * d0 {
+            problems.push(t("conn.warn.e2", &[("e", fs(e2)), ("min", fs(1.2 * d0))]));
+        }
+        if g < 2.4 * d0 {
+            problems.push(t("conn.warn.gauge", &[("gauge", fs(g)), ("min", fs(2.4 * d0))]));
+        }
+        let mut sorted = ts.clone();
+        sorted.sort_by(|x, y| crate::js::ord(x - y));
+        for i in 1..sorted.len() {
+            let gap = sorted[i] - sorted[i - 1];
+            if gap < 2.2 * d0 - 1e-6 {
+                problems.push(t("conn.warn.pitch", &[("pitch", fs(gap)), ("min", fs(2.2 * d0))]));
+                break;
+            }
+        }
+        let e1 = if sorted.is_empty() { 0.0 } else { min(sorted[0] - s0, s1 - sorted[sorted.len() - 1]) };
+        if e1 < 1.2 * d0 {
+            problems.push(t("conn.warn.e1", &[("e", fs(e1)), ("min", fs(1.2 * d0))]));
+        }
+        let between = &ts[..ts.len().min(rows as usize)];
+        if between.iter().any(|&tt| tt - d0 / 2.0 < c0 + p("weld") - 1e-6 || tt + d0 / 2.0 > c1 - p("weld") + 1e-6) {
+            problems.push(t0("conn.warn.mi-row-flange"));
+        }
+        if g / 2.0 - d0 / 2.0 < max(ap.tw(), bp.tw()) / 2.0 + p("weld") {
+            problems.push(t0("conn.warn.gauge-tight"));
+        }
+        if out_row && p("extOuter") < 2.0 * 1.2 * d0 {
+            problems.push(t("conn.warn.mi-out-row", &[("min", fs(2.0 * 1.2 * d0))]));
+        }
+        if width < max(ap.bf(), bp.bf()) - 1e-6 {
+            problems.push(t0("conn.warn.mi-plate-narrow"));
+        }
+    }
+    // web stiffeners: a pair in each member, square to it, stiffDist past the far end of its cut
+    let stiffs_f = p("stiffs");
+    if stiffs_f.is_finite() && stiffs_f != 0.0 {
+        for (d, e, face, nn, tag, end, o) in
+            [(a, ea, face_a, n, "a", conn.a_end.as_str(), oa), (b, eb, face_b, mul(n, -1.0), "b", conn.b_end.as_str(), ob)]
+        {
+            let pr = &d.profile;
+            let far = max_of(corners(d).iter().map(|&[u, v]| {
+                let q = add(add(d.frame.o, mul(d.frame.u, u)), mul(d.frame.v, v + d.voff));
+                let k = dot(nn, sub(face, q)) / dot(nn, d.frame.x);
+                dot(sub(add(q, mul(d.frame.x, k)), j), e)
+            }));
+            let at = far + p("stiffDist") + p("stiffT") / 2.0;
+            let reach_far = dot(sub(add(o, mul(d.frame.x, if end == "start" { d.frame.len } else { 0.0 })), j), e);
+            if at + p("stiffT") / 2.0 > reach_far - 1e-6 {
+                problems.push(t0("conn.warn.mi-stiff-room"));
+                continue;
+            }
+            let h_s = pr.d() - 2.0 * pr.tf();
+            let w_s = (pr.bf() - pr.tw()) / 2.0;
+            let c = add(j, mul(e, at));
+            for &sg in &[1.0, -1.0] {
+                let cc = add(c, mul(d.frame.u, sg * (pr.tw() / 2.0 + w_s / 2.0)));
+                let st = sub(cc, mul(d.frame.v, h_s / 2.0));
+                let en = add(cc, mul(d.frame.v, h_s / 2.0));
+                let f0 = frame(st, en, 0.0);
+                let rot = atan2(-dot(e, f0.u), dot(e, f0.v)) * 180.0 / PI;
+                let key = format!("{}.s{}{}", conn.id, tag, if sg > 0.0 { "1" } else { "2" });
+                out.plates.push(PlateDraft {
+                    key: key.clone(),
+                    role: t0("conn.role.mitre-stiffener"),
+                    profile_name: format!("PL{}x{}", num1(p("stiffT")), num1(w_s)),
+                    material: plate_grade.clone(),
+                    start: st,
+                    end: en,
+                    rotation: rot,
+                    attach_to: Some(d.m.id.clone()),
+                    loose: false,
+                    outline: None,
+                });
+                out.welds.push(Weld {
+                    conn: Some(conn.id.clone()),
+                    stair: None,
+                    kind: "fillet",
+                    size: min(p("weld"), p("stiffT")),
+                    between: [d.m.id.clone(), key],
+                    length: 2.0 * h_s + 4.0 * w_s,
+                    r#where: t0("conn.weld.mitre-stiffener"),
+                    all_round: false,
+                });
+            }
+        }
+    }
+    out.problems = uniq(problems);
+    out
 }
 
 #[cfg(test)]
