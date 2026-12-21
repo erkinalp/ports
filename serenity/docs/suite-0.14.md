@@ -18,6 +18,8 @@ Branch `feat/fp-suite-0.14` merges the seven 0.14 forward-port branches into one
 The shared-state tidy is `2ac9b164`. The original integration record commit was `aba0479a`; this document was refreshed
 with the exact merge stack on 2026-12-19.
 
+All commits in this pass are authored and committed by Erkin Alp Güney (the pre-rewrite hashes remain in the local `backup/pre-authorfix-*` branches).
+
 ## Merge resolution
 
 - Shared `CHANGELOG.md`, `ROADMAP.md`, `docs/gaps.md` and `ASSETS.md` were union-merged so every app's entries remain.
@@ -53,15 +55,15 @@ SP.3 wording change and the refreshed other-apps docs.
 | App | Branch merged | Merge commit |
 |---|---|---|
 | Docs refresh + SP.3 | on the suite branch | `08a08cff`, `5010b6f7` |
-| ModelCraft | `feat/fp-modelcraft-0.14` (head `c8b8f047`, `.168`) | `38942942` |
-| PartCraft | `feat/fp-partcraft-0.14` (head `8b54acc8`, `.114`) | `a7e45e09` |
-| CivilCraft | `feat/fp-civilcraft-0.14` (head `eb34ded7`, `.141`) | `18ba3e83` |
-| DetailCraft | `feat/fp-detailcraft-0.14` (head `fe506b11`, `.131`) | `1561d441` |
-| BimCraft Path A | `feat/fp-bimcraft-0.14` (head `f89d8106`, `.104`) | `c2b3cf6d` |
-| BimCraft Path B | `feat/fp-bimcraft-0.14-b` (head `40e3027f`, `.234`) | `7357ed91` |
+| ModelCraft | `feat/fp-modelcraft-0.14` (head `914ff46c`, `.168`) | `776336ce` |
+| PartCraft | `feat/fp-partcraft-0.14` (head `8b54acc8`, `.114`) | `21c46ff1` |
+| CivilCraft | `feat/fp-civilcraft-0.14` (head `8d03aaad`, `.141`) | `d00a9227` |
+| DetailCraft | `feat/fp-detailcraft-0.14` (head `fe506b11`, `.131`) | `8b6a8c09` |
+| BimCraft Path A | `feat/fp-bimcraft-0.14` (head `77d03444`, `.104`) | `2e376ff0` |
+| BimCraft Path B | `feat/fp-bimcraft-0.14-b` (head `b7edc7fa`, `.234`) | `fa287763` |
 
-The formatting tidy after the merges is `ae8c6ab6`. In total the branch carries 320 commits since `5861dffd`:
-314 non-merge commits (311 app slices + SP.3 + the docs refresh + the fmt commit) and the 6 merge commits.
+The formatting tidy after the merges is `5ee8a9c1`; later docs/roadmap commits follow it. In total the branch carries 324 commits since `5861dffd`:
+318 non-merge commits (311 app slices + SP.3 + the docs refresh + the fmt commit + four suite/roadmap doc commits) and the 6 merge commits.
 
 ### Merge resolution
 
@@ -79,7 +81,7 @@ The formatting tidy after the merges is `ae8c6ab6`. In total the branch carries 
 
 ### Verification
 
-- `cargo fmt --all -- --check`: clean after `ae8c6ab6`.
+- `cargo fmt --all -- --check`: clean after `5ee8a9c1`.
 - Merged-suite tests on node1 under `flock`, `CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0`,
   `RUST_MIN_STACK=4294967296`, `CARGO_PROFILE_DEV_OPT_LEVEL=0`, one shared target directory:
   - `cargo test -p cc-bim --lib --locked`: **260 passed, 0 failed, 0 ignored** (15.37 s; Path A and Path B combined).
