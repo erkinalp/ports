@@ -315,6 +315,10 @@ pub enum RenameErr {
     Taken,
 }
 
+/// A name a system may not have (`saveNamed`'s `error: 'name'`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BadName;
+
 /// `findNamed(doc, name)`: the index of a saved system by name (case-insensitive, trimmed).
 pub fn find_named(doc: &Doc, name: &str) -> Option<usize> {
     let n = js::trim(name).to_uppercase();
@@ -323,10 +327,10 @@ pub fn find_named(doc: &Doc, name: &str) -> Option<usize> {
 
 /// `saveNamed(doc, name, u)`: save `u` (None = the world) under `name`; a name already there is replaced.
 /// Ok((the trimmed name, replaced)), or Err when the name is not allowed.
-pub fn save_named(doc: &mut Doc, name: &str, u: Option<Ucs>) -> Result<(String, bool), ()> {
+pub fn save_named(doc: &mut Doc, name: &str, u: Option<Ucs>) -> Result<(String, bool), BadName> {
     let name = js::trim(name).to_string();
     if !ucs_name_ok(&name) {
-        return Err(());
+        return Err(BadName);
     }
     let mut list = named_ucs(doc);
     let i = find_named(doc, &name);

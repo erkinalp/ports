@@ -213,10 +213,18 @@ mod tests {
             self.fail.clone().map_or(Ok(self.m.get(k).cloned()), Err)
         }
         fn set(&mut self, k: &str, v: Blob) -> Result<(), String> {
-            self.fail.clone().map_or_else(|| Ok(drop(self.m.insert(k.into(), v))), Err)
+            if let Some(why) = self.fail.clone() {
+                return Err(why);
+            }
+            self.m.insert(k.into(), v);
+            Ok(())
         }
         fn del(&mut self, k: &str) -> Result<(), String> {
-            self.fail.clone().map_or_else(|| Ok(drop(self.m.remove(k))), Err)
+            if let Some(why) = self.fail.clone() {
+                return Err(why);
+            }
+            self.m.remove(k);
+            Ok(())
         }
     }
 
