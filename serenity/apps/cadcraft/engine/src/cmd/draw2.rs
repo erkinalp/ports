@@ -222,7 +222,7 @@ const MTEXT_JUST: [(&str, &str, &str); 9] = [
 ];
 
 /// `textWords`: lines typed at the command line (an empty line ends) → the text, or None.
-async fn text_words(c: &Ctx) -> R<Option<String>> {
+pub(crate) async fn text_words(c: &Ctx) -> R<Option<String>> {
     let mut lines: Vec<String> = Vec::new();
     loop {
         let key = if lines.is_empty() { "cmd.mtext.enter" } else { "cmd.mtext.more" };

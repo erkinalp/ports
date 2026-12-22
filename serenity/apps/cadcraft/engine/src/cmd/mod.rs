@@ -31,6 +31,7 @@ mod layerstates;
 pub mod layout;
 mod laytrans;
 mod laywalk;
+pub mod leader;
 pub mod libplace;
 pub mod livecmd;
 pub mod mocoro;
@@ -122,6 +123,8 @@ pub struct Memo {
     pub hole_find_equal: bool,
     /// CLEANUP's gap, angle and kinds (`E.geomClean`)
     pub cleanup: Option<geomclean::CleanupMemo>,
+    /// LEADER's Format: [arrowhead on, spline] (`E.leaderFmt`; None = arrow, straight)
+    pub leader_fmt: Option<[bool; 2]>,
 }
 
 /// One command.
@@ -411,6 +414,8 @@ pub static COMMANDS: &[CmdDef] = &[
     def("CHAMFERNOTE", &["CHN"], |c| Box::pin(chamfernote::chamfernote(c))),
     CmdDef { no_repeat: true, ..def("BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
     CmdDef { no_repeat: true, ..def("-BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
+    // CadCraft 0.16.0: LEADER (leader-cmd.js)
+    def("LEADER", &["LEAD"], |c| Box::pin(leader::leader(c))),
     // CadCraft 0.14.2's hole notes (holenote-cmd.js)
     def("HOLENOTE", &["HN"], |c| Box::pin(holenote::holenote(c))),
     def("THREADNOTE", &["TN"], |c| Box::pin(holenote::threadnote(c))),
