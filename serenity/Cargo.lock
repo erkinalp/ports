@@ -335,7 +335,7 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "cadcraft"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-civil",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-cli"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-egui-serenity"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-osmesa",
  "cc-recovery",
@@ -409,7 +409,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-serenity"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-shot"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-engine",
  "cc-io-cad",
@@ -447,7 +447,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-web"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-io-dwg",
  "cc-lang",
@@ -507,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "cc-bim"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-civil",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "cc-cad"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-geom",
  "serde",
@@ -534,7 +534,7 @@ dependencies = [
 
 [[package]]
 name = "cc-cad-geom"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-drawing",
@@ -546,7 +546,7 @@ dependencies = [
 
 [[package]]
 name = "cc-civil"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-clock",
@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "cc-clock"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "jiff",
  "js-sys",
@@ -568,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "cc-detail"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "cc-drawing"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-geom",
  "serde",
@@ -593,7 +593,7 @@ dependencies = [
 
 [[package]]
 name = "cc-dwgview"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -608,7 +608,7 @@ dependencies = [
 
 [[package]]
 name = "cc-engine"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "cc-gcons"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -646,11 +646,11 @@ dependencies = [
 
 [[package]]
 name = "cc-geom"
-version = "0.15.0"
+version = "0.16.0"
 
 [[package]]
 name = "cc-io-cad"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -669,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-civil"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-civil",
@@ -691,7 +691,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-detail"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-dwg"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad-geom",
  "cc-drawing",
@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-ifc"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-manifold",
  "libm",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-m3d"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-lang",
  "cc-m3d",
@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-markup"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-m3d",
  "cc-markup",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-skp"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "crc32fast",
  "memchr",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-takeoff"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-clock",
  "cc-m3d",
@@ -779,14 +779,14 @@ dependencies = [
 
 [[package]]
 name = "cc-lang"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "cc-lisp"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -796,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "cc-live"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-takeoff",
@@ -816,7 +816,7 @@ dependencies = [
 
 [[package]]
 name = "cc-m3d"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-lang",
  "libm",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "cc-m3d-files"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-io-dwg",
  "cc-io-m3d",
@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "cc-m3d-tools"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-geom",
  "cc-io-m3d",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "cc-manifold"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "libm",
  "serde_json",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "cc-markup"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "aes-gcm",
  "cc-cad",
@@ -881,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "cc-mcp"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "cc-osmesa"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "pollster 0.4.0",
  "wgpu",
@@ -913,7 +913,7 @@ dependencies = [
 
 [[package]]
 name = "cc-part"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-lang",
@@ -927,21 +927,21 @@ dependencies = [
 
 [[package]]
 name = "cc-platform"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serenity-sys",
 ]
 
 [[package]]
 name = "cc-print"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "cc-proj"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-m3d",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "cc-recovery"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-clock",
  "serde_json",
@@ -959,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "cc-render"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-drawing",
  "cc-geom",
@@ -970,11 +970,11 @@ dependencies = [
 
 [[package]]
 name = "cc-ribbon"
-version = "0.15.0"
+version = "0.16.0"
 
 [[package]]
 name = "cc-serenity-gui"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-cad-geom",
  "cc-drawing",
@@ -983,7 +983,7 @@ dependencies = [
 
 [[package]]
 name = "cc-takeoff"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-clock",
  "cc-io-dwg",
@@ -998,7 +998,7 @@ dependencies = [
 
 [[package]]
 name = "cc-tools"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-drawing",
  "cc-geom",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "cc-ui-egui"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "cc-video"
-version = "0.15.0"
+version = "0.16.0"
 
 [[package]]
 name = "cfg-if"
@@ -5138,7 +5138,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde_json",
 ]
