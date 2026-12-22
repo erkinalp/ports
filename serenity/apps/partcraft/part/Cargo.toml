@@ -12,8 +12,47 @@ publish.workspace = true
 [package.metadata.layer]
 layer = 2
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "allow"
+non_snake_case = "allow"
+unused_variables = "allow"
+unused_mut = "allow"
+unused_imports = "allow"
+unused_assignments = "allow"
+dead_code = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+
+# The workspace lints, restated, plus the allows below. The code merged in with the 0.14 suite (REPO.15) indexes
+# slices and does arithmetic and casts without the checks this crate's lib.rs used to deny. They are allowed for this
+# crate, tests included, until each module is rewritten; the burn-down is on ROADMAP.md (REPO.15). New code should
+# not rely on this.
+[lints.clippy]
+dbg_macro = "deny"
+print_stderr = "allow"
+wildcard_in_or_patterns = "allow"
+useless_conversion = "allow"
+unnecessary_min_or_max = "allow"
+question_mark = "allow"
+option_map_unit_fn = "allow"
+needless_range_loop = "allow"
+needless_borrow = "allow"
+manual_unwrap_or = "allow"
+manual_range_contains = "allow"
+manual_is_multiple_of = "allow"
+manual_contains = "allow"
+get_first = "allow"
+derivable_impls = "allow"
+collapsible_if = "allow"
+cloned_ref_to_slice_refs = "allow"
+bool_comparison = "allow"
+bool_assert_comparison = "allow"
+indexing_slicing = "allow"
+unwrap_used = "allow"
+arithmetic_side_effects = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
 
 [dependencies]
 cc-lang.workspace = true

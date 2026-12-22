@@ -48,7 +48,7 @@ fn soften(model: &Model, path: &[f64], sel: &[Sel], deg: f64, smooth: bool, copl
 
 #[test]
 fn soften_panel_counts_preview_write_and_undo() {
-    let (mut cube, ci) = grouped(&[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]]);
+    let (cube, ci) = grouped(&[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]]);
     for (deg, want) in [(0.0, 0), (20.0, 0), (90.0, 12), (180.0, 12)] {
         let (_, _, pl) = soften(&cube, &[], &[Sel::new("i", ci)], deg, true, true);
         assert_eq!(pl.soft, want, "cube at {deg}°");

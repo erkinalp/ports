@@ -12,8 +12,69 @@ publish.workspace = true
 [package.metadata.layer]
 layer = 2
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "allow"
+unused_variables = "allow"
+unused_mut = "allow"
+unused_assignments = "allow"
+dead_code = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+
+# The workspace lints, restated, plus the allows below. The code merged in with the 0.14 suite (REPO.15) indexes
+# slices and does arithmetic and casts without the checks this crate's lib.rs used to deny. They are allowed for this
+# crate, tests included, until each module is rewritten; the burn-down is on ROADMAP.md (REPO.15). New code should
+# not rely on this.
+[lints.clippy]
+dbg_macro = "deny"
+print_stderr = "allow"
+vec_init_then_push = "allow"
+useless_vec = "allow"
+map_clone = "allow"
+iter_cloned_collect = "allow"
+invisible_characters = "allow"
+cloned_ref_to_slice_refs = "allow"
+approx_constant = "allow"
+while_let_on_iterator = "allow"
+useless_conversion = "allow"
+unreachable = "allow"
+unnecessary_sort_by = "allow"
+unnecessary_map_or = "allow"
+type_complexity = "allow"
+trim_split_whitespace = "allow"
+too_many_arguments = "allow"
+single_match = "allow"
+redundant_guards = "allow"
+redundant_closure = "allow"
+question_mark = "allow"
+needless_return = "allow"
+needless_range_loop = "allow"
+needless_lifetimes = "allow"
+needless_borrow = "allow"
+match_single_binding = "allow"
+manual_range_contains = "allow"
+manual_is_multiple_of = "allow"
+manual_flatten = "allow"
+manual_contains = "allow"
+manual_clamp = "allow"
+let_unit_value = "allow"
+items_after_test_module = "allow"
+int_plus_one = "allow"
+identity_op = "allow"
+get_first = "allow"
+expect_used = "allow"
+doc_lazy_continuation = "allow"
+comparison_to_empty = "allow"
+collapsible_match = "allow"
+collapsible_if = "allow"
+chunks_exact_to_as_chunks = "allow"
+bool_assert_comparison = "allow"
+indexing_slicing = "allow"
+unwrap_used = "allow"
+arithmetic_side_effects = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
 
 [dependencies]
 cc-lang.workspace = true

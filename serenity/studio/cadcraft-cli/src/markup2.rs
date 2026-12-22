@@ -146,6 +146,8 @@ pub fn summary(rest: &[&str]) -> ExitCode {
                 Value::Number(n) => Cell::N(n.as_f64().unwrap_or(f64::NAN)),
                 x => Cell::S(x.as_str().unwrap_or("").to_string()),
             }),
+            size: v.get("size").and_then(Value::as_str).unwrap_or("").to_string(),
+            size_mm: v.get("sizeMm").and_then(Value::as_str).unwrap_or("").to_string(),
         })
     };
     let meas = o.get("measure").and_then(Value::as_object).cloned().unwrap_or_default();

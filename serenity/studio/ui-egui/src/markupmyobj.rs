@@ -1841,7 +1841,7 @@ mod tests {
             assert_eq!(c.preview_text("http://127.0.0.1:8080/a.svg").as_deref(), Some(svg));
             assert_eq!(c.preview_text("/b.svg"), None);
             assert_eq!(c.preview_text("http://127.0.0.1:9999/c.svg"), None);
-            assert_eq!(c.preview_text("http://127.0.0.1:8080"), Some(svg.to_string()).as_deref());
+            assert_eq!(c.preview_text("http://127.0.0.1:8080"), Some(svg.to_string()));
             let reqs = log.borrow();
             assert_eq!(reqs.len(), 3);
             assert_eq!(reqs.first().map(|r| r.path.as_str()), Some("/a.svg"));
@@ -2333,7 +2333,7 @@ mod tests {
             assert!(got.contains("Content-Type: application/json\r\n"));
             assert!(got.contains("Content-Length: 7\r\n"));
             assert!(got.ends_with("\r\n\r\n{\"a\":1}"));
-            assert_eq!(HttpTransport::from_base("https://example.org").is_none());
+            assert!(HttpTransport::from_base("https://example.org").is_none());
             assert_eq!(
                 HttpTransport::from_base("http://127.0.0.1:8080/api").map(|h| (h.host, h.port, h.origin)),
                 Some(("127.0.0.1".to_string(), 8080, "http://127.0.0.1:8080".to_string()))

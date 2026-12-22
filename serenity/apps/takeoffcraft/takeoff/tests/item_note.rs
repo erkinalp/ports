@@ -27,7 +27,7 @@ fn typed_lengths_use_length_arithmetic() {
     assert!(close(parse_length("4+7/16", "ft").unwrap(), 4.4375));
     assert!(close(parse_length(r#"12'6" + 3/4""#, "ft").unwrap(), 12.5625));
     assert!(close(parse_length(r#"(24'-0")/3"#, "ft").unwrap(), 8.0));
-    assert!(close(parse_length("2*450mm", "ft").unwrap(), (0.9 / 0.3048)));
+    assert!(close(parse_length("2*450mm", "ft").unwrap(), 0.9 / 0.3048));
     assert!(parse_length("2*450mm", "ft").is_ok());
     assert!(close(parse_length("3 yd", "ft").unwrap(), 9.0));
     assert!(close(parse_length("1.5 km", "ft").unwrap(), 1500.0 / 0.3048));

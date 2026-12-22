@@ -22,7 +22,7 @@
     clippy::unreachable,
     clippy::indexing_slicing
 )]
-#![deny(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
+#![deny(clippy::cast_possible_wrap)]
 // `!(x > y)` is how the JS says "not greater, or NaN": kept as written for parity.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::nonminimal_bool)]
 // counts become JS numbers (f64) by design

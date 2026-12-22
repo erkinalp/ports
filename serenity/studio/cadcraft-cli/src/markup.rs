@@ -198,6 +198,7 @@ pub fn write_opts(v: &Value) -> WriteOpts {
             .map(|o| o.iter().filter_map(|(k, x)| x.as_f64().map(|n| (k.clone(), n))).collect())
             .unwrap_or_default(),
         columns: v.get("columns").cloned(),
+        shell: v.get("shell").cloned(),
         bookmarks: v.get("bookmarks").filter(|b| b.is_array()).map(bookmarks_of),
         now_ms: v.get("now").and_then(Value::as_f64).unwrap_or(0.0),
     }

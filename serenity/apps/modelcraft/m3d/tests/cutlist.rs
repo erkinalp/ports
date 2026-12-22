@@ -137,26 +137,25 @@ fn cut_list_lumber_parts_report_and_csv() {
     let mut m3 = Model::new();
     m3.units = "in".into();
     let inner = boxed(&mut m3, 0.75 * IN, 1.5 * IN, 12.0 * IN, 0.0);
-    let _ = m3
-        .change("mixed", |m| {
-            let d = m.root_mut().unwrap();
-            let before_f: Vec<f64> = d.faces.keys().collect();
-            let before_e: Vec<f64> = d.edges.keys().collect();
-            add_polygon(
-                d,
-                &[[1.0, 0.0, 0.0], [1.0 + 1.5 * IN, 0.0, 0.0], [1.0 + 1.5 * IN, 3.5 * IN, 0.0], [1.0, 3.5 * IN, 0.0]],
-                Some([0.0, 0.0, 1.0]),
-            )?;
-            let f = d.faces.keys().find(|k| !before_f.contains(k)).unwrap();
-            push_pull(d, f, 24.0 * IN);
-            let sel: Vec<Sel> = [Sel::new("i", inner)]
-                .into_iter()
-                .chain(d.faces.keys().filter(|k| !before_f.contains(k)).map(|id| Sel::new("f", id)))
-                .chain(d.edges.keys().filter(|k| !before_e.contains(k)).map(|id| Sel::new("e", id)))
-                .collect();
-            m.make_group("root", &sel, "group", None).map(|_| ())
-        })
-        .unwrap();
+    m3.change("mixed", |m| {
+        let d = m.root_mut().unwrap();
+        let before_f: Vec<f64> = d.faces.keys().collect();
+        let before_e: Vec<f64> = d.edges.keys().collect();
+        add_polygon(
+            d,
+            &[[1.0, 0.0, 0.0], [1.0 + 1.5 * IN, 0.0, 0.0], [1.0 + 1.5 * IN, 3.5 * IN, 0.0], [1.0, 3.5 * IN, 0.0]],
+            Some([0.0, 0.0, 1.0]),
+        )?;
+        let f = d.faces.keys().find(|k| !before_f.contains(k)).unwrap();
+        push_pull(d, f, 24.0 * IN);
+        let sel: Vec<Sel> = [Sel::new("i", inner)]
+            .into_iter()
+            .chain(d.faces.keys().filter(|k| !before_f.contains(k)).map(|id| Sel::new("f", id)))
+            .chain(d.edges.keys().filter(|k| !before_e.contains(k)).map(|id| Sel::new("e", id)))
+            .collect();
+        m.make_group("root", &sel, "group", None).map(|_| ())
+    })
+    .unwrap();
     assert_eq!(read_parts(&m3, &ReadOpts::default()).parts.len(), 1);
     let deep = read_parts(&m3, &ReadOpts { inside: 1, ..ReadOpts::default() }).parts;
     assert_eq!(deep.len(), 2);

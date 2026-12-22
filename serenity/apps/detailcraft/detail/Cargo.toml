@@ -13,8 +13,26 @@ publish.workspace = true
 [package.metadata.layer]
 layer = 3
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+
+# The workspace lints, restated, plus the allows below (REPO.15): code merged in with the 0.14 suite does not meet them.
+# Allowed for this crate, tests included, until each module is rewritten; the burn-down is on ROADMAP.md (REPO.15).
+# New code should not rely on this.
+[lints.clippy]
+dbg_macro = "deny"
+print_stderr = "allow"
+needless_borrow = "allow"
+items_after_test_module = "allow"
+err_expect = "allow"
+collapsible_if = "allow"
+cloned_ref_to_slice_refs = "allow"
+cast_sign_loss = "allow"
+cast_possible_truncation = "allow"
+bool_comparison = "allow"
+bool_assert_comparison = "allow"
 
 [features]
 # the model before S.16 (one JSON value), for the tests and fuzz targets that check the state against it
