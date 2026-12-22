@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! find_dimensions(entities, exo_per_exe) → { finds, scale, stats }
-//!   find = { kind: linear | aligned | radius | diameter, p1, p2?, c?, loc, rot?, value, measured, ratio, text,
+//!   find = { kind: linear | aligned | radius | diameter | angular, p1, p2?, c?, loc, rot?, value, measured, ratio, text,
 //!            pieces: [ids], doubt: none | units | value | shared | no-ext | far-text, text_id, text_height, comma,
 //!            feet, prefix }
 //!   exo_per_exe: the dimension style's offset ÷ extension (used when no object point shows where a line started)
@@ -13,7 +13,9 @@
 //! How it reads: a number is a text that is one number. An end mark is a narrow filled triangle, a short stroke across
 //! a line end, or a small filled dot. Marks on one straight carrier are paired with their neighbours; a number beside
 //! the middle of a pair makes it a dimension. A number with R or a diameter sign and one mark whose tip is on a circle
-//! makes a radius or diameter. Angular and ordinate dimensions, tolerances and numbers drawn as outlines are not read.
+//! makes a radius or diameter. An arc with a head at each end along it and a number with a degree sign by its middle makes an
+//! angular dimension (degrees only; MW.1139). Ordinate dimensions (the tree has no ordinate dimension to make), tolerances
+//! and numbers drawn as outlines are not read.
 //!
 //! The port is function for function, in the reference's order, because the order decides ties: the grids hand back
 //! what lies near a point in the order it was put in (a JS `Set`), and the first or the best of those wins. The limits
@@ -566,6 +568,7 @@ struct Curve {
     r: f64,
     a0: f64,
     a1: f64,
+    id: Option<u64>,
 }
 /// A point an object has (an end, a corner, a quadrant, a centre), with the line's direction when it is a line's end.
 #[derive(Clone, Copy, Debug)]
@@ -620,13 +623,13 @@ fn segments_of(ents: &[&Entity]) -> (Vec<Seg>, Vec<Curve>, Vec<ObjPoint>) {
                 points.push(ObjPoint { x: b.x, y: b.y, id: e.id, ang });
             }
             Geo::Circle(c) => {
-                curves.push(Curve { cx: c.cx, cy: c.cy, r: c.r, a0: 0.0, a1: 2.0 * PI });
+                curves.push(Curve { cx: c.cx, cy: c.cy, r: c.r, a0: 0.0, a1: 2.0 * PI, id: e.id });
                 for (x, y) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (0.0, 0.0)] {
                     points.push(ObjPoint { x: c.cx + x * c.r, y: c.cy + y * c.r, id: e.id, ang: None });
                 }
             }
             Geo::Arc(a) => {
-                curves.push(Curve { cx: a.cx, cy: a.cy, r: a.r, a0: a.a0, a1: a.a1 });
+                curves.push(Curve { cx: a.cx, cy: a.cy, r: a.r, a0: a.a0, a1: a.a1, id: e.id });
                 for t in [a.a0, a.a1] {
                     points.push(ObjPoint { x: a.cx + a.r * t.jcos(), y: a.cy + a.r * t.jsin(), id: e.id, ang: None });
                 }
@@ -640,7 +643,7 @@ fn segments_of(ents: &[&Entity]) -> (Vec<Seg>, Vec<Curve>, Vec<ObjPoint>) {
                 for q in prims(e, None) {
                     match q.k {
                         K::L => add_seg(&mut segs, pt(q.x1, q.y1), pt(q.x2, q.y2), e, single),
-                        K::A => curves.push(Curve { cx: q.cx, cy: q.cy, r: q.r, a0: q.a0, a1: q.a1 }),
+                        K::A => curves.push(Curve { cx: q.cx, cy: q.cy, r: q.r, a0: q.a0, a1: q.a1, id: e.id }),
                     }
                 }
             }
@@ -1396,9 +1399,11 @@ pub enum Kind {
     Aligned,
     Radius,
     Diameter,
+    /// the angle between two rays, written in degrees (MW.1139)
+    Angular,
 }
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Linear, Kind::Aligned, Kind::Radius, Kind::Diameter];
+    pub const ALL: [Kind; 5] = [Kind::Linear, Kind::Aligned, Kind::Radius, Kind::Diameter, Kind::Angular];
     /// The dimension's `kind` (and the tail of the reference's `dimreb.kind.*` keys).
     pub fn as_str(self) -> &'static str {
         match self {
@@ -1406,6 +1411,7 @@ impl Kind {
             Kind::Aligned => "aligned",
             Kind::Radius => "radius",
             Kind::Diameter => "diameter",
+            Kind::Angular => "angular",
         }
     }
 }
@@ -1478,6 +1484,10 @@ pub struct Find {
 /// `agrees(find, scale)`: does the number agree with the drawn size at this scale (0.5 %, or the rounding of the
 /// digits written)?
 pub fn agrees(find: &Find, scale: Option<f64>) -> bool {
+    if find.kind == Kind::Angular {
+        // an angle has no scale
+        return find.value.is_some_and(|v| v > 0.0 && (v - find.measured).abs() <= 0.5001 * 10f64.jpow(-f64::from(find.decimals)) + 1e-9);
+    }
     let (Some(value), Some(scale)) = (find.value, scale) else { return false };
     if !(value > 0.0) || !(scale > 0.0) {
         return false;
@@ -1514,27 +1524,29 @@ pub struct Stats {
     pub capped: bool,
     pub numbers: usize,
     pub marks: usize,
-    /// by [`Kind::ALL`]: linear, aligned, radius, diameter
-    pub kinds: [usize; 4],
+    /// by [`Kind::ALL`]: linear, aligned, radius, diameter, angular
+    pub kinds: [usize; 5],
     pub doubtful: usize,
 }
 impl Stats {
     pub fn kind(&self, k: Kind) -> usize {
-        let [linear, aligned, radius, diameter] = self.kinds;
+        let [linear, aligned, radius, diameter, angular] = self.kinds;
         match k {
             Kind::Linear => linear,
             Kind::Aligned => aligned,
             Kind::Radius => radius,
             Kind::Diameter => diameter,
+            Kind::Angular => angular,
         }
     }
     fn count(&mut self, k: Kind) {
-        let [linear, aligned, radius, diameter] = &mut self.kinds;
+        let [linear, aligned, radius, diameter, angular] = &mut self.kinds;
         let n = match k {
             Kind::Linear => linear,
             Kind::Aligned => aligned,
             Kind::Radius => radius,
             Kind::Diameter => diameter,
+            Kind::Angular => angular,
         };
         *n = n.saturating_add(1);
     }
@@ -1574,8 +1586,9 @@ pub fn find_dimensions(entities: &[&Entity], exo_per_exe: Option<f64>) -> Found 
     let mut stats = Stats { looked: ents.len(), capped, ..Stats::default() };
     let nums = numbers_of(ents);
     stats.numbers = nums.len();
+    let angs = angles_of(ents);
     let nothing = |stats: Stats| Found { finds: Vec::new(), scale: None, stats };
-    let mut hs: Vec<f64> = nums.iter().map(|n| n.h).collect();
+    let mut hs: Vec<f64> = if nums.is_empty() { angs.iter().map(|n| n.h).collect() } else { nums.iter().map(|n| n.h).collect() };
     hs.sort_by(|a, b| num_order(*a, *b));
     let (Some(max_h), Some(mid_h)) = (hs.last().copied(), hs.get(hs.len() >> 1).copied()) else { return nothing(stats) };
     let cell = js::max(mid_h * 4.0, 1e-9);
@@ -1593,9 +1606,6 @@ pub fn find_dimensions(entities: &[&Entity], exo_per_exe: Option<f64>) -> Found 
     let mut marks: Vec<Mark> = Vec::new();
     let mut entries = find_marks(ents, &segs, &seg_grid, max_h, &mut marks);
     stats.marks = entries.iter().map(|e| e.mark).collect::<BTreeSet<usize>>().len();
-    if entries.is_empty() {
-        return nothing(stats);
-    }
 
     let spans = spans_of(&mut entries, &marks, &segs, &seg_grid);
     let cg = curve_grid(&curves, cell);
@@ -1812,9 +1822,23 @@ pub fn find_dimensions(entities: &[&Entity], exo_per_exe: Option<f64>) -> Found 
         }
     }
 
+    // angular dimensions (MW.1139): what the older readers took is not taken again
+    {
+        let mut taken2: BTreeSet<Option<u64>> = finds.iter().flat_map(|f| f.pieces.iter().copied()).collect();
+        let mut arcs: Vec<ArcPiece> =
+            curves.iter().map(|k| ArcPiece { cx: k.cx, cy: k.cy, r: k.r, a0: k.a0, a1: k.a1, ids: vec![k.id] }).collect();
+        if !angs.is_empty() {
+            arcs.extend(chain_curves(&segs, cell));
+        }
+        for mut f in read_angles(&angs, &marks, &arcs, &taken2, &segs, &seg_grid, cell) {
+            f.layer = ents.iter().find(|e| e.id == f.text_id).and_then(|e| e.layer.clone());
+            taken2.extend(f.pieces.iter().copied());
+            finds.push(f);
+        }
+    }
     for f in &mut finds {
         f.ratio = match f.value {
-            Some(v) if v > 0.0 && f.measured > 0.0 => Some(v / f.measured),
+            Some(v) if f.kind != Kind::Angular && v > 0.0 && f.measured > 0.0 => Some(v / f.measured),
             _ => None,
         };
     }
@@ -1862,6 +1886,552 @@ fn origin_of(
         return p;
     }
     along(ext.far, ext.out, js::min(ext.over, 2.0 * num.h) * exo_per_exe)
+}
+
+// ------------------------------------------------------------------------------------------------------ angles (MW.1139)
+
+const TAU: f64 = 2.0 * PI;
+fn norm(a: f64) -> f64 {
+    ((a % TAU) + TAU) % TAU
+}
+
+/// An angle number as written: digits and a degree sign.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AngleNumber {
+    pub value: f64,
+    pub decimals: u32,
+    pub comma: bool,
+}
+
+/// `parseAngle(raw)`: an angle number: digits and a degree sign (`°` or `%%d`). Minutes and seconds are not read.
+pub fn parse_angle(raw: &str) -> Option<AngleNumber> {
+    let s: Vec<char> = js::trim(raw).chars().collect();
+    let n = digits_at(&s, 0);
+    if !(1..=3).contains(&n) {
+        return None;
+    }
+    let mut i = n;
+    let whole = text_of(&s, 0, n);
+    let mut frac = String::new();
+    let mut comma = false;
+    if let Some(sep) = s.get(i).copied().filter(|c| *c == '.' || *c == ',') {
+        let f = digits_at(&s, i.saturating_add(1));
+        if f > 0 {
+            frac = text_of(&s, i.saturating_add(1), i.saturating_add(1).saturating_add(f));
+            comma = sep == ',';
+            i = i.saturating_add(1).saturating_add(f);
+        }
+    }
+    while s.get(i).is_some_and(|c| js::is_ws(*c)) {
+        i = i.saturating_add(1);
+    }
+    let tail = text_of(&s, i, s.len());
+    if !matches!(tail.as_str(), "\u{B0}" | "\u{BA}" | "%%d" | "%%D") {
+        return None;
+    }
+    let value = js::str_to_number(&if frac.is_empty() { whole } else { format!("{whole}.{frac}") });
+    (value > 0.0 && value <= 360.0).then(|| AngleNumber { value, decimals: u32::try_from(frac.len()).unwrap_or(u32::MAX), comma })
+}
+
+/// A text that is an angle, with where it stands.
+#[derive(Clone, Debug)]
+struct AngNum {
+    value: f64,
+    decimals: u32,
+    comma: bool,
+    c: P2,
+    w: f64,
+    h: f64,
+    rot: f64,
+    raw: String,
+    id: Option<u64>,
+    ids: Vec<Option<u64>>,
+}
+
+/// `^\d{1,3}(?:[.,]\d+)?$`
+fn is_bare_angle(s: &str) -> bool {
+    let c: Vec<char> = s.chars().collect();
+    let n = digits_at(&c, 0);
+    if !(1..=3).contains(&n) {
+        return false;
+    }
+    if n == c.len() {
+        return true;
+    }
+    matches!(c.get(n), Some('.' | ','))
+        && digits_at(&c, n.saturating_add(1)) > 0
+        && n.saturating_add(1).saturating_add(digits_at(&c, n.saturating_add(1))) == c.len()
+}
+
+/// `anglesOf(ents)`: the texts that are angles. A degree sign drawn as its own text right after the number is joined to
+/// it.
+fn angles_of(ents: &[&Entity]) -> Vec<AngNum> {
+    let texts: Vec<(&Entity, &Text)> = ents
+        .iter()
+        .filter_map(|e| match &e.geo {
+            Geo::Text(t) if t.h > 0.0 && !js::truthy(e.extra.get("attdef")) => Some((*e, t)),
+            _ => None,
+        })
+        .collect();
+    let signs: Vec<(&Entity, &Text)> =
+        texts.iter().copied().filter(|(_, t)| matches!(js::trim(&t.s), "\u{B0}" | "\u{BA}" | "%%d" | "%%D")).collect();
+    let mut out = Vec::new();
+    for (e, t) in &texts {
+        let mut raw = js::trim(&t.s).to_string();
+        let mut p = parse_angle(&raw);
+        let (mut c, mut w, h, rot) = text_info(t);
+        let mut ids = vec![e.id];
+        if p.is_none() && !signs.is_empty() && is_bare_angle(&raw) {
+            let u = pt(rot.jcos(), rot.jsin());
+            for (se, st) in &signs {
+                if between(js::or(st.rot, 0.0), rot) > 2.0 * D2R {
+                    continue;
+                }
+                let (sc, sw, _, _) = text_info(st);
+                let d = sub(sc, c);
+                let gap = dot(d, u) - (w + sw) / 2.0;
+                if gap > -0.4 * t.h && gap < 0.8 * t.h && (d.y * u.x - d.x * u.y).abs() < 0.6 * t.h {
+                    raw.push('\u{B0}');
+                    p = parse_angle(&raw);
+                    ids.push(se.id);
+                    c = along(c, u, (sw + js::max(0.0, gap)) / 2.0);
+                    w += sw + js::max(0.0, gap);
+                    break;
+                }
+            }
+        }
+        if let Some(p) = p {
+            out.push(AngNum { value: p.value, decimals: p.decimals, comma: p.comma, c, w, h, rot, raw, id: e.id, ids });
+        }
+    }
+    out
+}
+
+/// An arc to read an angle on: an arc or circle object, or a run of short straight pieces that lie on one circle.
+#[derive(Clone, Debug)]
+struct ArcPiece {
+    cx: f64,
+    cy: f64,
+    r: f64,
+    a0: f64,
+    a1: f64,
+    ids: Vec<Option<u64>>,
+}
+
+/// `chainCurves(segs, cell)`: arcs that are not one object: a run of short straight pieces whose corners all lie on one
+/// circle (a PDF page gives them so).
+fn chain_curves(segs: &[Seg], cell: f64) -> Vec<ArcPiece> {
+    let mut out = Vec::new();
+    let tol = js::max(1e-9, cell * 1e-4);
+    let key = |p: P2| (cell_key(js::round(p.x / tol)), cell_key(js::round(p.y / tol)));
+    let mut ends: BTreeMap<(u64, u64), Vec<usize>> = BTreeMap::new();
+    for (i, s) in segs.iter().enumerate() {
+        for p in [s.a, s.b] {
+            ends.entry(key(p)).or_default().push(i);
+        }
+    }
+    let mut used: BTreeSet<usize> = BTreeSet::new();
+    for (s0, sg0) in segs.iter().enumerate() {
+        if used.contains(&s0) {
+            continue;
+        }
+        for start_is_a in [true, false] {
+            let start = if start_is_a { sg0.a } else { sg0.b };
+            if used.contains(&s0) || ends.get(&key(start)).map_or(0, Vec::len) != 1 {
+                continue;
+            }
+            let mut pts = vec![start];
+            let mut run = vec![s0];
+            let mut at = if start_is_a { sg0.b } else { sg0.a };
+            let mut prev = s0;
+            loop {
+                pts.push(at);
+                let here: &[usize] = ends.get(&key(at)).map_or(&[], Vec::as_slice);
+                let next: Vec<usize> = here.iter().copied().filter(|x| *x != prev).collect();
+                let (Some(n), 1, 2) = (next.first().copied(), next.len(), here.len()) else { break };
+                if run.contains(&n) || run.len() > 5000 {
+                    break;
+                }
+                run.push(n);
+                let Some(sn) = segs.get(n) else { break };
+                at = if key(sn.a) == key(at) { sn.b } else { sn.a };
+                prev = n;
+            }
+            if run.len() < 3 {
+                continue;
+            }
+            let (Some(a), Some(b), Some(c)) = (pts.first().copied(), pts.get(pts.len() >> 1).copied(), pts.last().copied()) else {
+                continue;
+            };
+            let d = 2.0 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+            if d.abs() < 1e-12 || d.is_nan() {
+                continue;
+            }
+            let (a2, b2, c2) = (a.x * a.x + a.y * a.y, b.x * b.x + b.y * b.y, c.x * c.x + c.y * c.y);
+            let ux = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
+            let uy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+            let r = js::hypot(a.x - ux, a.y - uy);
+            if !(r > 0.0) {
+                continue;
+            }
+            let mut good = true;
+            let (mut total, mut sign) = (0.0f64, 0.0f64);
+            let first = (a.y - uy).jatan2(a.x - ux);
+            let mut last = first;
+            for q in pts.iter().skip(1) {
+                if (js::hypot(q.x - ux, q.y - uy) - r).abs() > 0.003 * r + 1e-9 {
+                    good = false;
+                    break;
+                }
+                let mut turn = (q.y - uy).jatan2(q.x - ux) - last;
+                turn = ((turn + PI) % TAU + TAU) % TAU - PI;
+                if sign == 0.0 || sign.is_nan() {
+                    sign = js::sign(turn);
+                }
+                if js::sign(turn) != sign || turn.abs() > 1.2 {
+                    good = false;
+                }
+                total += turn;
+                last += turn;
+                if !good {
+                    break;
+                }
+            }
+            if !good || total.abs() >= TAU - 0.05 || total.is_nan() {
+                continue;
+            }
+            used.extend(run.iter().copied());
+            let a0 = if total > 0.0 { first } else { first + total };
+            let mut ids: Vec<Option<u64>> = Vec::new();
+            for x in run.iter().filter_map(|i| segs.get(*i)) {
+                if !ids.contains(&x.id) {
+                    ids.push(x.id);
+                }
+            }
+            out.push(ArcPiece { cx: ux, cy: uy, r, a0: norm(a0), a1: norm(a0) + total.abs(), ids });
+        }
+    }
+    out
+}
+
+/// Arcs that lie on one circle.
+struct CircleGroup {
+    cx: f64,
+    cy: f64,
+    r: f64,
+    parts: Vec<(f64, f64, Vec<Option<u64>>)>,
+}
+
+/// `circleGroups(curves)`: groups of arcs that lie on one circle.
+fn circle_groups(curves: &[ArcPiece]) -> Vec<CircleGroup> {
+    let mut groups: Vec<CircleGroup> = Vec::new();
+    for k in curves {
+        let at = groups.iter().position(|x| {
+            (x.cx - k.cx).abs() <= 0.004 * x.r + 1e-9
+                && (x.cy - k.cy).abs() <= 0.004 * x.r + 1e-9
+                && (x.r - k.r).abs() <= 0.004 * x.r + 1e-9
+        });
+        let gi = at.unwrap_or_else(|| {
+            groups.push(CircleGroup { cx: k.cx, cy: k.cy, r: k.r, parts: Vec::new() });
+            groups.len().saturating_sub(1)
+        });
+        let mut span = ((k.a1 - k.a0) % TAU + TAU) % TAU;
+        if span == 0.0 || span.is_nan() {
+            span = TAU;
+        }
+        if let Some(g) = groups.get_mut(gi) {
+            g.parts.push((norm(k.a0), span, k.ids.clone()));
+        }
+    }
+    groups
+}
+
+/// One arrow head on a circle: the mark, its angle round the circle, and the way it points (+1: the way the angle grows).
+#[derive(Clone, Copy)]
+struct Head {
+    m: usize,
+    th: f64,
+    dir: f64,
+}
+
+struct AngleOption {
+    g: usize,
+    a: Head,
+    b: Head,
+    num: usize,
+    sweep: f64,
+    mid: f64,
+    size: f64,
+    far: bool,
+    score: f64,
+}
+
+/// `readAngles(...)`: angular dimensions: an arc (broken by its number or whole) with an arrow head at each end lying
+/// along the arc, and a number with a degree sign by the middle. Pairs the heads on one circle, in both senses; the arc
+/// must be drawn between them.
+fn read_angles(
+    angs: &[AngNum],
+    marks: &[Mark],
+    curves: &[ArcPiece],
+    claimed: &BTreeSet<Option<u64>>,
+    segs: &[Seg],
+    seg_grid: &Grid,
+    cell: f64,
+) -> Vec<Find> {
+    let mut finds = Vec::new();
+    let arrows: Vec<usize> = marks
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.kind == MarkKind::Arrow && !m.ids.iter().any(|id| claimed.contains(id)))
+        .map(|(i, _)| i)
+        .collect();
+    if angs.is_empty() || arrows.len() < 2 || curves.is_empty() {
+        return finds;
+    }
+    let groups = circle_groups(curves);
+    let mut cg = Grid::new(cell);
+    for (gi, g) in groups.iter().enumerate() {
+        let n = js::min(2000.0, (TAU * g.r / (cell / 2.0)).ceil());
+        let n = js::max(8.0, n);
+        let mut j = 0.0f64;
+        while j <= n {
+            let a = j * TAU / n;
+            cg.add_point(pt(g.cx + g.r * a.jcos(), g.cy + g.r * a.jsin()), gi);
+            j += 1.0;
+        }
+    }
+    // group → heads, groups in the order their first head was found
+    let mut heads: Vec<(usize, Vec<Head>)> = Vec::new();
+    for mi in &arrows {
+        let Some(m) = marks.get(*mi) else { continue };
+        for gi in cg.near(m.pos, m.size) {
+            let Some(g) = groups.get(gi) else { continue };
+            let rad = js::hypot(m.pos.x - g.cx, m.pos.y - g.cy);
+            if (rad - g.r).abs() > js::max(0.12 * m.size, 0.004 * g.r) {
+                continue;
+            }
+            let th = (m.pos.y - g.cy).jatan2(m.pos.x - g.cx);
+            let t = pt(-th.jsin(), th.jcos());
+            let along2 = dot(m.dir, t);
+            if along2.abs() < (10.0 * D2R).jcos() {
+                continue;
+            }
+            let at = match heads.iter().position(|(h, _)| *h == gi) {
+                Some(at) => at,
+                None => {
+                    heads.push((gi, Vec::new()));
+                    heads.len().saturating_sub(1)
+                }
+            };
+            if let Some((_, l)) = heads.get_mut(at)
+                && !l.iter().any(|h| h.m == *mi)
+            {
+                l.push(Head { m: *mi, th: norm(th), dir: js::sign(along2) });
+            }
+        }
+    }
+    let mut options: Vec<AngleOption> = Vec::new();
+    for (gi, hs) in &heads {
+        let Some(g) = groups.get(*gi) else { continue };
+        if hs.len() < 2 || hs.len() > 60 {
+            continue;
+        }
+        for a in hs {
+            for b in hs {
+                let (Some(ma), Some(mb)) = (marks.get(a.m), marks.get(b.m)) else { continue };
+                if a.m == b.m {
+                    continue;
+                }
+                let sweep = norm(b.th - a.th);
+                if !(sweep * g.r > 0.2 * ma.size) || sweep > TAU - 0.01 {
+                    continue;
+                }
+                let size = (ma.size + mb.size) / 2.0;
+                if mb.size > 1.4 * ma.size || mb.size < ma.size / 1.4 {
+                    continue;
+                }
+                // inside: the start head points back (against the growing angle), the end head forward; outside: the other way
+                let inside = a.dir < 0.0 && b.dir > 0.0;
+                let outside = a.dir > 0.0 && b.dir < 0.0;
+                if !inside && !outside {
+                    continue;
+                }
+                // the arc is drawn from the start to the end, except for a break the number sits in
+                let reach = js::max(0.6 * size, 0.01 * g.r) / g.r;
+                let n = js::max(8.0, js::min(720.0, (sweep * g.r / (0.25 * size)).ceil()));
+                let mut gaps: Vec<[f64; 2]> = Vec::new();
+                let mut open: Option<[f64; 2]> = None;
+                let mut any = false;
+                let mut i = 0.0f64;
+                while i <= n {
+                    let phi = a.th + sweep * i / n;
+                    let at = sweep * i / n;
+                    let cov = g.parts.iter().any(|(a0, span, _)| norm(phi - a0 + reach) <= span + 2.0 * reach);
+                    if cov {
+                        any = true;
+                    }
+                    if !cov && open.is_none() {
+                        open = Some([at, at]);
+                    } else if !cov {
+                        if let Some(o) = open.as_mut() {
+                            o[1] = at;
+                        }
+                    } else if let Some(o) = open.take() {
+                        gaps.push(o);
+                    }
+                    i += 1.0;
+                }
+                if let Some(o) = open {
+                    gaps.push(o);
+                }
+                if !any || gaps.len() > 1 {
+                    continue;
+                }
+                let mid = a.th + sweep / 2.0;
+                for (ni, num) in angs.iter().enumerate() {
+                    let rel = sub(num.c, pt(g.cx, g.cy));
+                    let dr = js::hypot(rel.x, rel.y);
+                    let rel_ang = rel.y.jatan2(rel.x);
+                    if (dr - g.r).abs() > 1.8 * num.h + 0.5 * num.w * (num.rot - rel_ang - PI / 2.0).jsin().abs() {
+                        continue;
+                    }
+                    if size < 0.3 * num.h || size > 3.0 * num.h {
+                        continue;
+                    }
+                    let mut off = ((rel_ang - mid) % TAU + TAU) % TAU;
+                    if off > PI {
+                        off -= TAU;
+                    }
+                    let off_len = off.abs() * g.r;
+                    if off_len > sweep * g.r / 2.0 + num.w / 2.0 + 2.5 * size {
+                        continue;
+                    }
+                    let tan = rel_ang + PI / 2.0;
+                    if between(num.rot, tan) > 15.0 * D2R && between(num.rot, 0.0) > 2.0 * D2R {
+                        continue;
+                    }
+                    if let Some(gap) = gaps.first() {
+                        // the broken form: the number is in the gap
+                        let gc = a.th + (gap[0] + gap[1]) / 2.0;
+                        let mut d = ((rel_ang - gc) % TAU + TAU) % TAU;
+                        if d > PI {
+                            d -= TAU;
+                        }
+                        if d.abs() * g.r > (gap[1] - gap[0]) * g.r / 2.0 + 0.5 * num.h || (gap[1] - gap[0]) * g.r > num.w + 4.0 * num.h {
+                            continue;
+                        }
+                    }
+                    options.push(AngleOption {
+                        g: *gi,
+                        a: *a,
+                        b: *b,
+                        num: ni,
+                        sweep,
+                        mid,
+                        size,
+                        far: off_len > js::max(1.5 * num.h, sweep * g.r * 0.04),
+                        score: (dr - g.r).abs() / num.h
+                            + off_len / js::max(sweep * g.r, 4.0 * num.h) * 2.0
+                            + (if inside { 0.0 } else { 0.3 }),
+                    });
+                }
+            }
+        }
+    }
+    options.sort_by(|x, y| num_order(x.score, y.score));
+    let (mut used_num, mut used_head): (BTreeSet<usize>, BTreeSet<usize>) = (BTreeSet::new(), BTreeSet::new());
+    for o in &options {
+        let (Some(g), Some(num), Some(ma), Some(mb)) = (groups.get(o.g), angs.get(o.num), marks.get(o.a.m), marks.get(o.b.m)) else {
+            continue;
+        };
+        let deg = o.sweep / D2R;
+        let tol = 0.5001 * 10f64.jpow(-f64::from(num.decimals)) + 1e-9;
+        if used_num.contains(&o.num) || used_head.contains(&o.a.m) || used_head.contains(&o.b.m) {
+            continue;
+        }
+        // the reflex side: the number fits 360 minus the sweep, not the sweep
+        if (num.value - deg).abs() > tol && (num.value - (360.0 - deg)).abs() <= tol {
+            continue;
+        }
+        used_num.insert(o.num);
+        used_head.insert(o.a.m);
+        used_head.insert(o.b.m);
+        let pol = |th: f64, r: f64| pt(g.cx + r * th.jcos(), g.cy + r * th.jsin());
+        let mut pieces = IdSet::default();
+        for id in &num.ids {
+            pieces.add(*id);
+        }
+        for id in ma.ids.iter().chain(mb.ids.iter()) {
+            pieces.add(*id);
+        }
+        for (a0, span, ids) in &g.parts {
+            let rel = norm(a0 - o.a.th + 1e-6);
+            if rel <= o.sweep + 1e-3 || rel + span > TAU + 1e-3 {
+                for id in ids {
+                    pieces.add(*id);
+                }
+            }
+        }
+        // the sides: the far end of the extension line drawn on each ray, else the end of the arc
+        let mut side = |th: f64| -> P2 {
+            let u = pt(th.jcos(), th.jsin());
+            let c = pt(g.cx, g.cy);
+            let mut best: Option<(usize, f64)> = None;
+            for si in seg_grid.near(pol(th, g.r), 4.0 * o.size) {
+                let Some(s) = segs.get(si) else { continue };
+                if !s.single || claimed.contains(&s.id) {
+                    continue;
+                }
+                let (sa, sb) = (dot(sub(s.a, c), u), dot(sub(s.b, c), u));
+                let perp = |p: P2| ((p.y - c.y) * u.x - (p.x - c.x) * u.y).abs();
+                if perp(s.a) > 0.15 * o.size || perp(s.b) > 0.15 * o.size {
+                    continue;
+                }
+                let (lo, hi) = (js::min(sa, sb), js::max(sa, sb));
+                if lo < 0.15 * o.size || lo > g.r || hi < g.r + 0.2 * o.size || hi > g.r + 3.0 * o.size {
+                    continue;
+                }
+                if best.is_none_or(|(_, h)| hi > h) {
+                    best = Some((si, hi));
+                }
+            }
+            match best {
+                Some((si, hi)) => {
+                    if let Some(s) = segs.get(si) {
+                        pieces.add(s.id);
+                    }
+                    pol(th, hi)
+                }
+                None => pol(th, g.r),
+            }
+        };
+        let p1 = side(o.a.th);
+        let p2 = side(o.b.th);
+        finds.push(Find {
+            kind: Kind::Angular,
+            p1,
+            p2: Some(p2),
+            c: Some(pt(g.cx, g.cy)),
+            loc: pol(o.mid, g.r),
+            rot: None,
+            value: Some(num.value),
+            decimals: num.decimals,
+            prefix: Prefix::None,
+            comma: num.comma,
+            feet: false,
+            unit: "\u{B0}".to_string(),
+            text: num.raw.clone(),
+            text_id: num.id,
+            text_height: num.h,
+            layer: None,
+            flags: Flags { shared: false, far: o.far, no_ext: false },
+            measured: deg,
+            ratio: None,
+            pieces: pieces.list,
+            doubt: None,
+        });
+    }
+    finds
 }
 
 #[cfg(test)]
@@ -2045,7 +2615,7 @@ mod tests {
         let r = find(&sh.hand(0.0, 40.0, 0.0, "40"));
         assert_eq!(brief(&r), vec![row("linear", "40", "40.000", "no-ext", 4)]);
         assert!(same(r.finds[0].p1, (0.0, 0.0), 1e-6) && same(r.finds[0].p2.expect("p2"), (40.0, 0.0), 1e-6), "the ends of the line");
-        assert_eq!(r.stats, Stats { looked: 4, capped: false, numbers: 1, marks: 2, kinds: [1, 0, 0, 0], doubtful: 1 });
+        assert_eq!(r.stats, Stats { looked: 4, capped: false, numbers: 1, marks: 2, kinds: [1, 0, 0, 0, 0], doubtful: 1 });
 
         let comma = sh.explode(
             json!({ "kind": "linear", "p1": { "x": 0, "y": 0 }, "p2": { "x": 12.5, "y": 0 }, "loc": { "x": 6, "y": 9 }, "rot": 0 }),
@@ -2229,7 +2799,7 @@ mod tests {
         table.push(sh.head((30.0, -20.0), 0.0));
         let r = find(&table);
         assert!(r.finds.is_empty() && r.scale.is_none());
-        assert_eq!(r.stats, Stats { looked: 39, capped: false, numbers: 25, marks: 1, kinds: [0; 4], doubtful: 0 });
+        assert_eq!(r.stats, Stats { looked: 39, capped: false, numbers: 25, marks: 1, kinds: [0; 5], doubtful: 0 });
     }
 
     /// Scale 1, 10 and 0.0394: the numbers are that many times the drawn lengths.
@@ -2466,6 +3036,172 @@ mod tests {
         ents.push(sh.mk(json!({ "type": "point", "x": 1, "y": 1 })));
         let r = find(&ents);
         assert_eq!(brief(&r), good);
-        assert_eq!(r.stats, Stats { looked: 19, capped: false, numbers: 1, marks: 2, kinds: [1, 0, 0, 0], doubtful: 1 });
+        assert_eq!(r.stats, Stats { looked: 19, capped: false, numbers: 1, marks: 2, kinds: [1, 0, 0, 0, 0], doubtful: 1 });
+    }
+
+    // ---- angular dimensions (MW.1139). The expected briefs and points are 0.16.0's `dim-rebuild.js` run under node on
+    // the same objects (the cases of its `tests/tools/cadcraft-test/dim-rebuild.mjs`).
+
+    /// A sector of `deg` degrees at `c` (legs drawn to `leg`, the dimension arc at radius `r`): the legs and the
+    /// dimension's pieces.
+    #[allow(clippy::too_many_arguments)]
+    fn ang_dim(
+        sh: &mut Sheet,
+        deg: f64,
+        a0: f64,
+        c: (f64, f64),
+        r: f64,
+        leg: f64,
+        text: Option<&str>,
+        adec: f64,
+    ) -> (Vec<Entity>, Vec<Entity>) {
+        let (a, b) = (a0 * PI / 180.0, a0 * PI / 180.0 + deg * PI / 180.0);
+        let at = |th: f64, rr: f64| (c.0 + rr * th.cos(), c.1 + rr * th.sin());
+        let legs = vec![sh.line(c, at(a, leg)), sh.line(c, at(b, leg))];
+        let d = json!({ "kind": "angular", "c": xy(c), "p1": xy(at(a, leg)), "p2": xy(at(b, leg)), "loc": xy(at((a + b) / 2.0, r)) });
+        let mut parts = sh.explode(d, json!({ "adec": adec }));
+        // a typed number (the dimension's own text is blanked by `Sheet::explode`)
+        if let Some(want) = text {
+            for e in &mut parts {
+                if let Geo::Text(t) = &mut e.geo {
+                    t.s = want.to_string();
+                }
+            }
+        }
+        (legs, parts)
+    }
+    fn all(a: &[Entity], b: &[Entity]) -> Vec<Entity> {
+        a.iter().chain(b.iter()).cloned().collect()
+    }
+
+    #[test]
+    fn angular_dimensions_come_back_with_their_points() {
+        // (degrees, a0, centre, radius, leg, adec, p1, p2, loc, pieces)
+        type Case = (f64, f64, (f64, f64), f64, f64, f64, (f64, f64), (f64, f64), (f64, f64), usize);
+        let cases: [Case; 3] = [
+            (30.0, 0.0, (0.0, 0.0), 30.0, 50.0, 0.0, (30.0, 0.0), (25.980762, 15.0), (28.977775, 7.764571), 5),
+            (45.0, 20.0, (200.0, 0.0), 30.0, 50.0, 0.0, (228.190779, 10.260604), (212.678548, 27.189234), (222.11832, 20.267706), 5),
+            (120.5, 10.0, (400.0, 0.0), 20.0, 15.0, 1.0, (420.927165, 3.690024), (386.199229, 16.158627), (406.758334, 18.82352), 7),
+        ];
+        for (deg, a0, c, r, leg, adec, p1, p2, loc, pieces) in cases {
+            let mut sh = Sheet::new();
+            let (legs, parts) = ang_dim(&mut sh, deg, a0, c, r, leg, None, adec);
+            let found = find(&all(&legs, &parts));
+            let text = format!("{deg}\u{B0}");
+            assert_eq!(brief(&found), vec![row("angular", &text, &js::to_fixed(deg, 3), "", pieces)], "{deg}");
+            assert_eq!(found.scale, None);
+            assert_eq!(found.stats.kind(Kind::Angular), 1);
+            assert_eq!(found.stats.doubtful, 0);
+            let f = &found.finds[0];
+            assert!(same(f.p1, p1, 1e-5) && same(f.p2.expect("p2"), p2, 1e-5) && same(f.loc, loc, 1e-5), "{deg}: {f:?}");
+            assert!(same(f.c.expect("c"), c, 1e-9) && f.ratio.is_none() && f.unit == "\u{B0}");
+        }
+    }
+
+    #[test]
+    fn angular_extension_lines_degree_forms_and_runs_of_pieces() {
+        // extension lines: the side is the far end of each, and they are taken with it
+        let mut sh = Sheet::new();
+        let (legs, parts) = ang_dim(&mut sh, 45.0, 0.0, (0.0, 500.0), 60.0, 40.0, None, 0.0);
+        let r = find(&all(&legs, &parts));
+        assert_eq!(brief(&r), vec![row("angular", "45\u{B0}", "45.000", "", 7)]);
+        assert!(same(r.finds[0].p1, (61.25, 500.0), 1e-5) && same(r.finds[0].p2.expect("p2"), (43.31029, 543.31029), 1e-4));
+        // %%d is a degree sign
+        let mut sh = Sheet::new();
+        let (legs, mut parts) = ang_dim(&mut sh, 60.0, 0.0, (0.0, 700.0), 30.0, 50.0, None, 0.0);
+        let at = parts.iter().position(|e| matches!(e.geo, Geo::Text(_))).expect("a text");
+        let set = |parts: &mut Vec<Entity>, s: &str| {
+            if let Some(Geo::Text(t)) = parts.get_mut(at).map(|e| &mut e.geo) {
+                t.s = s.to_string();
+            }
+        };
+        set(&mut parts, "60%%d");
+        assert_eq!(brief(&find(&all(&legs, &parts))), vec![row("angular", "60%%d", "60.000", "", 5)]);
+        // a number without a degree sign is not an angle, and not a linear dimension along the chord
+        set(&mut parts, "60");
+        let r = find(&all(&legs, &parts));
+        assert!(r.finds.is_empty() && r.stats.numbers == 1);
+        // a degree sign drawn as its own text is joined to the number
+        let Some(Geo::Text(t)) = parts.get(at).map(|e| e.geo.clone()) else { panic!("text") };
+        let mut loose: Vec<Entity> = parts.iter().enumerate().filter(|(i, _)| *i != at).map(|(_, e)| e.clone()).collect();
+        let mut n = parts.get(at).cloned().expect("text");
+        n.id = Some(9001);
+        let mut s2 = n.clone();
+        s2.id = Some(9002);
+        if let (Geo::Text(a), Geo::Text(b)) = (&mut n.geo, &mut s2.geo) {
+            a.s = "60".into();
+            b.s = "\u{B0}".into();
+            b.x = t.x + 2.2 * t.rot.unwrap_or(0.0).cos();
+            b.y = t.y + 2.2 * t.rot.unwrap_or(0.0).sin();
+        }
+        loose.push(n);
+        loose.push(s2);
+        assert_eq!(brief(&find(&loose)), vec![row("angular", "60\u{B0}", "60.000", "", 6)]);
+    }
+
+    #[test]
+    fn angular_arc_as_a_run_of_short_pieces_is_read() {
+        for as_lines in [false, true] {
+            let mut sh = Sheet::new();
+            let (legs, parts) = ang_dim(&mut sh, 75.0, 0.0, (0.0, 1500.0), 40.0, 55.0, None, 0.0);
+            let mut flat: Vec<Entity> = Vec::new();
+            for e in &parts {
+                let Geo::Arc(a) = &e.geo else {
+                    flat.push(e.clone());
+                    continue;
+                };
+                let span = ((a.a1 - a.a0) % (2.0 * PI) + 2.0 * PI) % (2.0 * PI);
+                let pts: Vec<(f64, f64)> = (0..=14)
+                    .map(|i| {
+                        (a.cx + a.r * (a.a0 + span * f64::from(i) / 14.0).cos(), a.cy + a.r * (a.a0 + span * f64::from(i) / 14.0).sin())
+                    })
+                    .collect();
+                if as_lines {
+                    for w in pts.windows(2) {
+                        if let [p, q] = w {
+                            flat.push(sh.line(*p, *q));
+                        }
+                    }
+                } else {
+                    let v: Vec<Value> = pts.iter().map(|p| xy(*p)).collect();
+                    flat.push(sh.mk(json!({ "type": "poly", "closed": false, "pts": v })));
+                }
+            }
+            let r = find(&all(&legs, &flat));
+            let want = if as_lines { 31 } else { 5 };
+            assert_eq!(brief(&r), vec![row("angular", "75\u{B0}", "75.000", "", want)], "lines: {as_lines}");
+            assert!(same(r.finds[0].p1, (40.0, 1500.0), 1e-5) && same(r.finds[0].loc, (31.734134, 1524.350457), 1e-4));
+        }
+    }
+
+    #[test]
+    fn angular_wrong_number_and_reflex_side() {
+        // 50 degrees on an arc of 45: listed and doubtful (value)
+        let mut sh = Sheet::new();
+        let (legs, parts) = ang_dim(&mut sh, 45.0, 0.0, (0.0, 900.0), 30.0, 50.0, Some("50\u{B0}"), 0.0);
+        let r = find(&all(&legs, &parts));
+        assert_eq!(brief(&r), vec![row("angular", "50\u{B0}", "45.000", "value", 5)]);
+        assert_eq!(r.stats.doubtful, 1);
+        // the reflex side: the number is 360 minus the sweep, the other way is not offered
+        let mut sh = Sheet::new();
+        let (legs, parts) = ang_dim(&mut sh, 315.0, 0.0, (0.0, 1100.0), 30.0, 50.0, Some("45\u{B0}"), 0.0);
+        assert!(find(&all(&legs, &parts)).finds.is_empty());
+    }
+
+    #[test]
+    fn angle_numbers_and_hostile_input() {
+        let a = |s: &str| parse_angle(s).map(|p| (p.value, p.decimals, p.comma));
+        assert_eq!(a("45\u{B0}"), Some((45.0, 0, false)));
+        assert_eq!(a("120,5 \u{B0}"), Some((120.5, 1, true)));
+        assert_eq!(a("30%%d"), Some((30.0, 0, false)));
+        assert_eq!(a("360\u{BA}"), Some((360.0, 0, false)));
+        for bad in ["", "0\u{B0}", "361\u{B0}", "1234\u{B0}", "45", "45'\u{B0}", "\u{B0}", "4.\u{B0}", "-45\u{B0}", "45\u{B0}x", "%%d"] {
+            assert_eq!(a(bad), None, "{bad:?}");
+        }
+        // nothing but angle texts, a lone arc, NaN and huge sizes: no panic, no finds
+        let mut sh = Sheet::new();
+        let t = sh.mk(json!({ "type": "text", "s": "45\u{B0}", "x": 1e300, "y": f64::NAN, "h": 1e-300, "rot": 0 }));
+        let arc = sh.mk(json!({ "type": "arc", "cx": 0, "cy": 0, "r": 1e300, "a0": 0, "a1": 1 }));
+        assert!(find(&[t, arc]).finds.is_empty());
     }
 }

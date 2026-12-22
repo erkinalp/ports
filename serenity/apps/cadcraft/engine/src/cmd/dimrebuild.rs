@@ -49,6 +49,10 @@ pub fn scan_loose(doc: &Doc, ids: Option<&[u64]>) -> Found {
 
 /// Is the number what the dimension itself will say at this scale (to the digits written)?
 fn same_number(f: &Find, scale: f64) -> bool {
+    if f.kind == Kind::Angular {
+        // an angle has no scale
+        return f.value.is_some_and(|v| (v - f.measured).abs() <= 0.5001 * 10f64.jpow(-f64::from(f.decimals)) + 1e-9);
+    }
     f.value.is_some_and(|v| (v - f.measured * scale).abs() <= 0.5001 * 10f64.jpow(-f64::from(f.decimals)) + 2e-4 * f.measured * scale)
 }
 
@@ -77,18 +81,19 @@ pub fn dim_for(doc: &Doc, f: &Find, layer: &str, scale: f64) -> Entity {
         st.insert("dsep".into(), Value::String(",".into()));
     }
     let radial = matches!(f.kind, Kind::Radius | Kind::Diameter);
+    let angular = f.kind == Kind::Angular;
     let text = if keeps_text(f, factor) { f.text.clone() } else { String::new() };
     // `(st.lunit ?? 2) === 2`
     let decimal = match st.get("lunit") {
         None | Some(Value::Null) => true,
         Some(v) => v.as_f64() == Some(2.0),
     };
-    let measures = text.is_empty() && decimal;
+    let measures = text.is_empty() && decimal && !angular;
     let dim = Dim {
         kind: Some(f.kind.as_str().into()),
         p1: Some(f.p1),
         p2: if radial { None } else { f.p2 },
-        c: if radial { f.c } else { None },
+        c: if radial || angular { f.c } else { None },
         loc: Some(f.loc),
         rot: if f.kind == Kind::Linear { f.rot } else { None },
         text: Some(text),
@@ -105,6 +110,27 @@ pub fn dim_for(doc: &Doc, f: &Find, layer: &str, scale: f64) -> Entity {
         geo: Geo::Dim(dim),
         extra: Default::default(),
     };
+    if angular && text_is_empty(&e) {
+        // the angle style writes the digits the old number had; one it cannot match (minutes and seconds) keeps the text
+        let shows = |e: &Entity| {
+            let digits: String = format_measure(e, None).chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
+            js::str_to_number(&digits.replacen(',', ".", 1))
+        };
+        let want = f.value.unwrap_or(f64::NAN);
+        if !((shows(&e) - want).abs() < 1e-9) {
+            if let Geo::Dim(d) = &mut e.geo
+                && let Some(st) = &mut d.st
+            {
+                st.insert("adec".into(), Value::from(f.decimals));
+            }
+            if !((shows(&e) - want).abs() < 1e-9)
+                && let Geo::Dim(d) = &mut e.geo
+            {
+                d.text = Some(f.text.clone());
+            }
+        }
+        return e;
+    }
     if measures {
         // what the dimension would say, as a number: `Number(formatMeasure(e).replace(/[^\d.,]/g, '').replace(',', '.'))`
         let digits: String = format_measure(&e, None).chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
@@ -117,6 +143,10 @@ pub fn dim_for(doc: &Doc, f: &Find, layer: &str, scale: f64) -> Entity {
         }
     }
     e
+}
+
+fn text_is_empty(e: &Entity) -> bool {
+    matches!(&e.geo, Geo::Dim(d) if d.text.as_deref().is_none_or(str::is_empty))
 }
 
 /// `piecesLayer(f)`: the layer a find's loose pieces move to: the source's name (without a PDF import's `-TEXT` or
@@ -274,7 +304,11 @@ fn size_words(c: &Ctx, result: &Found) -> String {
 fn row_words(c: &Ctx, f: &Find) -> String {
     c.tv(
         "dimreb.row",
-        &[("kind", c.t(&format!("dimreb.kind.{}", f.kind.as_str()))), ("number", f.text.clone()), ("measured", short(f.measured, 6))],
+        &[
+            ("kind", c.t(&format!("dimreb.kind.{}", f.kind.as_str()))),
+            ("number", f.text.clone()),
+            ("measured", format!("{}{}", short(f.measured, 6), if f.kind == Kind::Angular { "\u{B0}" } else { "" })),
+        ],
     )
 }
 
