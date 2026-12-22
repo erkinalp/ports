@@ -334,6 +334,8 @@ pub static COMMANDS: &[CmdDef] = &[
     def("VIEWLABEL", &["VL"], |c| Box::pin(layout::viewlabel(c))),
     quiet(def("NAMEDVIEW", &["NV", "VIEWS"], |c| Box::pin(layout::namedview(c)))),
     quiet(def("UCS", &[], |c| Box::pin(ucscmd::ucs(c)))),
+    quiet(def("UCSICON", &[], |c| Box::pin(ucscmd::ucsicon(c)))),
+    quiet(def("UCSMAN", &["UC"], |c| Box::pin(ucscmd::ucsman(c)))),
     quiet(def("TURNLEFT", &[], |c| Box::pin(ucscmd::quarter_turn(c, -1.0)))),
     quiet(def("TURNRIGHT", &[], |c| Box::pin(ucscmd::quarter_turn(c, 1.0)))),
     quiet(def("TURNWORLD", &[], |c| Box::pin(ucscmd::quarter_turn(c, 0.0)))),

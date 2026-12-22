@@ -211,6 +211,21 @@ pub trait Host {
         None
     }
     fn set_polar_inc(&mut self, _v: f64) {}
+    /// `host.ucsIcon.state()` (UCSICON, 0.16.0): the icon's settings; None when the host has no icon controller.
+    fn ucs_icon(&self) -> Option<cc_cad_geom::ucsicon::IconState> {
+        None
+    }
+    /// `host.ucsIcon.setOn / setOrigin / setSelectable`.
+    fn set_ucs_icon(&mut self, _what: cc_cad_geom::ucsicon::IconSetting, _on: bool) {}
+    /// `host.cornerHoldsCube()`: the corner shows the view cube (UCSICON Origin says so).
+    fn corner_holds_cube(&self) -> bool {
+        false
+    }
+    /// `host.ucsMan({})` (UCSMAN): the host has a UCS manager dialog (else UCSMAN says so); `ucs_man` opens it.
+    fn has_ucs_man(&self) -> bool {
+        false
+    }
+    fn ucs_man(&mut self) {}
     /// `host.saveBlob`: hand a file to the person (COUNT's CSV) → false when the host cannot.
     fn can_save_blob(&self) -> bool {
         false

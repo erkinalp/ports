@@ -252,7 +252,7 @@ pub async fn ucs(c: Ctx) -> R {
                 Reply::Opt(o) => o.clone(),
                 _ => String::new(),
             };
-            let mut list = named_ucs(&c.doc());
+            let list = named_ucs(&c.doc());
             if kk == "?" {
                 let msg = if list.is_empty() {
                     c.t("cmd.ucs.none_saved")
@@ -276,42 +276,217 @@ pub async fn ucs(c: Ctx) -> R {
             }
             let i = list.iter().position(|(n, _)| n.to_uppercase() == js::trim(&name).to_uppercase());
             if kk == "S" {
-                if !ucs_name_ok(&name) {
+                let saved = save_named(&mut c.sh().doc.borrow_mut(), &name, cur);
+                if saved.is_err() {
                     c.print(&c.t("cmd.ucs.bad_name"));
                     return Ok(());
                 }
-                let rec = cur.unwrap_or(Ucs { x: 0.0, y: 0.0, ang: 0.0 });
-                let rec = Ucs { ang: norm_angle(rec.ang), ..rec };
-                match i {
-                    Some(i) => {
-                        if let Some(slot) = list.get_mut(i) {
-                            *slot = (name.clone(), rec);
-                        }
-                    }
-                    None => list.push((name.clone(), rec)),
-                }
-                let cur_now = current_ucs(&c.doc());
-                write_ucs(&mut c.sh().doc.borrow_mut(), cur_now, &list);
                 c.print(&c.tv("cmd.ucs.saved", &[("name", name)]));
                 return Ok(());
             }
-            let Some(i) = i else {
+            if i.is_none() {
                 c.print(&c.tv("cmd.ucs.no_such", &[("name", name)]));
                 return Ok(());
-            };
+            }
             if kk == "D" {
-                list.remove(i);
-                let cur_now = current_ucs(&c.doc());
-                write_ucs(&mut c.sh().doc.borrow_mut(), cur_now, &list);
+                delete_named(&mut c.sh().doc.borrow_mut(), &name);
                 c.print(&c.tv("cmd.ucs.deleted", &[("name", name)]));
                 return Ok(());
             }
-            let u = list.get(i).map(|(_, u)| *u);
-            set_ucs(&c, u, true);
+            restore_named(&c, &name);
             after_ucs(&c);
         }
         _ => {}
     }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the named systems
+// ucs.js (0.16.0): one set of functions for the UCS command's Named options and the UCSMAN dialog.
+
+/// Why a rename was refused (`renameNamed`'s `error`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenameErr {
+    /// there is no system of that name
+    None,
+    /// the new name is empty or has a character a name may not
+    Name,
+    /// another system has that name
+    Taken,
+}
+
+/// `findNamed(doc, name)`: the index of a saved system by name (case-insensitive, trimmed).
+pub fn find_named(doc: &Doc, name: &str) -> Option<usize> {
+    let n = js::trim(name).to_uppercase();
+    named_ucs(doc).iter().position(|(x, _)| x.to_uppercase() == n)
+}
+
+/// `saveNamed(doc, name, u)`: save `u` (None = the world) under `name`; a name already there is replaced.
+/// Ok((the trimmed name, replaced)), or Err when the name is not allowed.
+pub fn save_named(doc: &mut Doc, name: &str, u: Option<Ucs>) -> Result<(String, bool), ()> {
+    let name = js::trim(name).to_string();
+    if !ucs_name_ok(&name) {
+        return Err(());
+    }
+    let mut list = named_ucs(doc);
+    let i = find_named(doc, &name);
+    let rec = u.map_or(Ucs { x: 0.0, y: 0.0, ang: 0.0 }, |u| Ucs { ang: norm_angle(u.ang), ..u });
+    match i.and_then(|i| list.get_mut(i)) {
+        Some(slot) => *slot = (name.clone(), rec),
+        None => list.push((name.clone(), rec)),
+    }
+    let cur = current_ucs(doc);
+    write_ucs(doc, cur, &list);
+    Ok((name, i.is_some()))
+}
+
+/// `renameNamed(doc, from, to)`: a name that another system has is refused; a change of case alone is allowed.
+pub fn rename_named(doc: &mut Doc, from: &str, to: &str) -> Result<String, RenameErr> {
+    let i = find_named(doc, from).ok_or(RenameErr::None)?;
+    let to = js::trim(to).to_string();
+    if !ucs_name_ok(&to) {
+        return Err(RenameErr::Name);
+    }
+    if find_named(doc, &to).is_some_and(|j| j != i) {
+        return Err(RenameErr::Taken);
+    }
+    let mut list = named_ucs(doc);
+    if let Some(slot) = list.get_mut(i) {
+        slot.0 = to.clone();
+    }
+    let cur = current_ucs(doc);
+    write_ucs(doc, cur, &list);
+    Ok(to)
+}
+
+/// `deleteNamed(doc, name)`: the system in force stays in force, only unnamed. True when there was one.
+pub fn delete_named(doc: &mut Doc, name: &str) -> bool {
+    let Some(i) = find_named(doc, name) else { return false };
+    let mut list = named_ucs(doc);
+    list.remove(i);
+    let cur = current_ucs(doc);
+    write_ucs(doc, cur, &list);
+    true
+}
+
+/// `restoreNamed(doc, name)`: make a saved system current (UCS Previous gets the old one) -> it, or None when there is
+/// no such name (the world is Some(None)).
+pub fn restore_named(c: &Ctx, name: &str) -> Option<Option<Ucs>> {
+    let rec = {
+        let d = c.doc();
+        let i = find_named(&d, name)?;
+        named_ucs(&d).get(i).map(|(_, u)| *u)
+    };
+    Some(set_ucs(c, rec, true))
+}
+
+/// One row of the UCS manager's list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UcsRow {
+    /// "world", "prev" or "named"
+    pub kind: &'static str,
+    /// "#world", "#prev" or the name
+    pub key: String,
+    pub name: Option<String>,
+    pub ucs: Option<Ucs>,
+    pub current: bool,
+}
+
+/// `same(a, b)` of ucsman-ui.js: the same origin and X angle (the world is 0, 0, 0).
+fn same_ucs(a: Option<Ucs>, b: Option<Ucs>) -> bool {
+    let z = Ucs { x: 0.0, y: 0.0, ang: 0.0 };
+    let (p, q) = (a.unwrap_or(z), b.unwrap_or(z));
+    let d = (norm_angle(p.ang) - norm_angle(q.ang)).abs();
+    (p.x - q.x).abs() < 1e-9 && (p.y - q.y).abs() < 1e-9 && d.min(2.0 * PI - d) < 1e-9
+}
+
+/// `ucsRows(doc)`: World, Previous (when there is one: `prev` is the top of the Previous stack, None = the stack is
+/// empty, Some(None) = the world), then every saved system; the first that is the system in force is marked.
+pub fn ucs_rows(doc: &Doc, prev: Option<Option<Ucs>>) -> Vec<UcsRow> {
+    let mut rows = vec![UcsRow { kind: "world", key: "#world".into(), name: None, ucs: None, current: false }];
+    if let Some(p) = prev {
+        rows.push(UcsRow { kind: "prev", key: "#prev".into(), name: None, ucs: p, current: false });
+    }
+    for (n, u) in named_ucs(doc) {
+        rows.push(UcsRow { kind: "named", key: n.clone(), name: Some(n), ucs: clean_ucs(Some(&ucs_value(Some(u)))), current: false });
+    }
+    let cur = current_ucs(doc);
+    let mut found = false;
+    for r in &mut rows {
+        r.current = !found && (r.kind == "named" || r.kind == "world") && same_ucs(cur, r.ucs);
+        found |= r.current;
+    }
+    rows
+}
+
+// ---------------------------------------------------------------------------------------------------------------- UCSICON, UCSMAN
+
+/// UCSICON (ucsicon-cmd.js): ON, OFF, Origin, Noorigin, Selectable.
+pub async fn ucsicon(c: Ctx) -> R {
+    use cc_cad_geom::ucsicon::IconSetting;
+    let state = c.sh().host.borrow().ucs_icon();
+    let Some(state) = state else {
+        c.print(&c.t("cmd.ucsman.browser"));
+        return Ok(());
+    };
+    let options = vec![c.opt("ON", "ON"), c.opt("OFF", "OFF"), c.opt("OR", "ORigin"), c.opt("N", "Noorigin"), c.opt("S", "Selectable")];
+    let k = c.keyword(c.t("cmd.ucsicon.prompt"), Opts { options, default: Some(Def::Str("keep".into())), ..Opts::default() }).await?;
+    let key = match &k {
+        Reply::Opt(o) => o.clone(),
+        _ => String::new(),
+    };
+    let set = |what: IconSetting, on: bool| c.sh().host.borrow_mut().set_ucs_icon(what, on);
+    match key.as_str() {
+        "ON" => {
+            set(IconSetting::On, true);
+            c.print(&c.t("cmd.ucsicon.on"));
+        }
+        "OFF" => {
+            set(IconSetting::On, false);
+            c.print(&c.t("cmd.ucsicon.off"));
+        }
+        "OR" => {
+            set(IconSetting::Origin, true);
+            let cube = c.sh().host.borrow().corner_holds_cube();
+            c.print(&c.t(if cube { "cmd.ucsicon.origin.cube" } else { "cmd.ucsicon.origin" }));
+        }
+        "N" => {
+            set(IconSetting::Origin, false);
+            c.print(&c.t("cmd.ucsicon.noorigin"));
+        }
+        "S" => {
+            let cur = state.selectable;
+            let now = c.t(if cur { "cmd.ucsicon.sel.on" } else { "cmd.ucsicon.sel.off" });
+            let options = vec![c.opt("ON", "ON"), c.opt("OFF", "OFF")];
+            let def = if cur { "ON" } else { "OFF" };
+            let a = c
+                .keyword(
+                    c.tv("cmd.ucsicon.sel.prompt", &[("now", now)]),
+                    Opts { options, default: Some(Def::Str(def.into())), ..Opts::default() },
+                )
+                .await?;
+            let on = matches!(&a, Reply::Str(s) | Reply::Opt(s) if s == "ON");
+            set(IconSetting::Selectable, on);
+            c.print(&c.t(if on { "cmd.ucsicon.selectable.on" } else { "cmd.ucsicon.selectable.off" }));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// UCSMAN (ucsicon-cmd.js): opens the UCS manager, which works through the functions above. The reference has no
+/// words form; a host with no dialog gets its message.
+pub async fn ucsman(c: Ctx) -> R {
+    let has = c.sh().host.borrow().has_ucs_man();
+    if !has {
+        c.print(&c.t("cmd.ucsman.browser"));
+        return Ok(());
+    }
+    if !c.doc().in_model() {
+        c.print(&c.t("ucsman.sheet"));
+        return Ok(());
+    }
+    c.sh().host.borrow_mut().ucs_man();
     Ok(())
 }
 

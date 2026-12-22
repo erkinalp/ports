@@ -61,6 +61,7 @@ pub mod pick;
 pub mod qrencode;
 pub mod tcircle;
 pub mod tx;
+pub mod ucsicon;
 pub mod units;
 pub mod vplayerovr;
 pub mod walk;
