@@ -131,6 +131,7 @@ opt-level = 3
 libc = { path = "tools/port/vendor/libc" }   # the published libc 0.2.191 plus a SerenityOS module (tools/port/vendor/libc/SERENITY.md)
 hayro-syntax = { path = "vendor/hayro-syntax" }
 getrandom = { path = "tools/port/vendor/getrandom" }
+getrandom02 = { package = "getrandom", path = "tools/port/vendor/getrandom-0.2" }   # getrandom 0.2.17 plus the SerenityOS backend (tools/port/vendor/getrandom-0.2/SERENITY.md)
 # Mesa spike: wgpu's OpenGL backend for the SerenityOS target (two target lists) and libloading's RTLD constants
 wgpu = { path = "tools/port/vendor/wgpu" }
 wgpu-core = { path = "tools/port/vendor/wgpu-core" }
