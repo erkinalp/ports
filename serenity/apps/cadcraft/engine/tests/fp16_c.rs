@@ -222,3 +222,48 @@ fn dimrebuild_with_angle_texts_but_no_drawing_finds_nothing() {
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(h.eng.running().is_none());
 }
+
+// ---------------------------------------------------------------------------------------------- FP16.31 PBTABLE
+
+fn door() -> Value {
+    json!({
+        "blocks": [{
+            "name": "DOOR", "base": { "x": 0, "y": 0 },
+            "entities": [{ "type": "line", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "bpk": 5 }],
+            "bp": {
+                "params": [{ "name": "W", "expr": "300", "min": 100, "max": 900, "step": 50 }],
+                "tables": [{ "name": "Sizes", "cols": ["W"], "rows": [{ "name": "Small", "vals": ["300"] }, { "name": "Large", "vals": ["600"] }] }]
+            }
+        }],
+        "entities": [{ "type": "insert", "block": "DOOR", "x": 0, "y": 0 }]
+    })
+}
+
+/// PBTABLE (SIZETABLE, LOOKUPTABLE) is registered like BPARAMS, and where the window has no manager it says exactly
+/// what BPARAMS says (the reference: `bparams(c, !!c.host.blockParamsManager)` for both).
+#[test]
+fn pbtable_is_the_block_manager_and_has_two_aliases() {
+    let run = |cmd: &str| {
+        let mut d = Doc::new();
+        d.load(&door());
+        let id = d.entities().find(|e| matches!(e.geo, Geo::Insert(_))).and_then(|e| e.id).expect("an insert");
+        let mut h = H::with(d);
+        h.log.borrow_mut().selection = vec![id];
+        h.ty(&[cmd, "D"]);
+        h.since_command()
+    };
+    let h = H::with(Doc::new());
+    for name in ["PBTABLE", "SIZETABLE", "LOOKUPTABLE"] {
+        let cmd = h.eng.lookup(name).unwrap_or_else(|| panic!("{name} is a command"));
+        assert_eq!((cmd.name, cmd.no_repeat, cmd.keep_selection), ("PBTABLE", true, true), "{name}");
+    }
+    let by_manager = run("BPARAMS");
+    assert!(by_manager.iter().any(|l| l.contains("DOOR")), "{by_manager:?}");
+    for name in ["PBTABLE", "SIZETABLE", "LOOKUPTABLE"] {
+        assert_eq!(run(name), by_manager, "{name}");
+    }
+    // no block named: the same question and the same refusal
+    let mut h = H::with(Doc::new());
+    h.ty(&["PBTABLE", "NoSuchBlock"]);
+    assert!(h.since_command().iter().any(|l| l == "There is no block called NoSuchBlock."));
+}

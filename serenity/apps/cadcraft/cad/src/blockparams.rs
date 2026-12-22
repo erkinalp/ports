@@ -1661,6 +1661,171 @@ pub fn remove_table(bp: &mut BlockParams, name: &str) -> Edit<()> {
     set_dyn_list(bp, "tables", list)
 }
 
+// ---- 0.16 MW.451: the author's grid for a size table (lookup table): new table, add / remove columns and rows, edit a
+// cell, rename. One call = one edit; each goes through the same cleaning as a table made with PBLOCK, and is refused
+// (nothing kept) when the result is not sound.
+
+/// `tableByName(bp, name)`.
+fn table_by_name<'a>(bp: &'a BlockParams, name: &str) -> Option<&'a Table> {
+    bp.tables.iter().find(|t| t.name == name)
+}
+/// `putTable(bp, from, table)`: put `table` where the table `from` is (same place in the list). A table, row or column
+/// the cleaning would drop is refused instead.
+fn put_table(bp: &mut BlockParams, from: &str, table: Table) -> Edit<()> {
+    let name = text(&table.name, LIMITS.label);
+    if name.is_empty() {
+        return Edit::fail("blockparams.err.name");
+    }
+    if bp.tables.iter().any(|t| t.name != from && t.name.to_lowercase() == name.to_lowercase()) {
+        return Edit::fail("blockparams.err.tablename");
+    }
+    let next = Table { name: name.clone(), ..table };
+    let list: Vec<Value> = bp.tables.iter().map(|t| if t.name == from { table_to_value(&next) } else { table_to_value(t) }).collect();
+    let mut raw = dyn_obj(bp);
+    raw.insert("tables".into(), Value::Array(list.clone()));
+    let names: Vec<String> = bp.params.iter().map(|p| p.name.clone()).collect();
+    let vis_names: Vec<String> = bp.vis.iter().map(|v| v.name.clone()).collect();
+    let cleaned = clean_dyn(&raw, &names, &vis_names);
+    match cleaned.tables.iter().find(|t| t.name == name) {
+        Some(got) if got.cols.len() == next.cols.len() && got.rows.len() == next.rows.len() => {}
+        _ => return Edit::fail("blockparams.err.tablecell"),
+    }
+    // a list grip follows its table's new name
+    let grips = bp.grips.clone();
+    if from != name {
+        for g in &mut bp.grips {
+            if g.table.as_deref() == Some(from) {
+                g.table = Some(name.clone());
+            }
+        }
+    }
+    let r = set_dyn_list(bp, "tables", list);
+    if !r.ok {
+        bp.grips = grips;
+    }
+    r
+}
+/// `editTable(bp, name, fn)`: change a copy of the table; `fn` returns a refusal to stop.
+fn edit_table(bp: &mut BlockParams, name: &str, f: impl FnOnce(&mut Table) -> Option<Edit<()>>) -> Edit<()> {
+    let Some(mut c) = table_by_name(bp, name).cloned() else { return Edit::fail("blockparams.err.notable") };
+    if let Some(refused) = f(&mut c) {
+        return refused;
+    }
+    put_table(bp, name, c)
+}
+fn param_of<'a>(bp: &'a BlockParams, name: &str) -> Option<&'a Param> {
+    bp.params.iter().find(|p| p.name == name)
+}
+/// A new size table of one column (a parameter of the block) and one row, named for the parameter's formula now.
+pub fn new_table(bp: &mut BlockParams, name: &str, col: &str, row_name: &str) -> Edit<()> {
+    let n = text(name, LIMITS.label);
+    if n.is_empty() {
+        return Edit::fail("blockparams.err.name");
+    }
+    if bp.tables.iter().any(|t| t.name == n || t.name.to_lowercase() == n.to_lowercase()) {
+        return Edit::fail("blockparams.err.tablename");
+    }
+    let Some(p) = param_of(bp, col) else { return Edit::fail("blockparams.err.tablecol") };
+    let row = text(row_name, LIMITS.label);
+    let table = Table {
+        name: n,
+        cols: vec![col.to_string()],
+        rows: vec![TableRow { name: if row.is_empty() { "Row 1".to_string() } else { row }, vals: vec![p.expr.clone()] }],
+    };
+    let value = table_to_value(&table);
+    set_table(bp, value)
+}
+/// Rename a table (a list grip follows).
+pub fn rename_table(bp: &mut BlockParams, name: &str, to: &str) -> Edit<()> {
+    edit_table(bp, name, |tb| {
+        tb.name = to.to_string();
+        None
+    })
+}
+/// Add a column (a parameter not yet in the table); every row starts with that parameter's own formula.
+pub fn add_table_column(bp: &mut BlockParams, name: &str, col: &str) -> Edit<()> {
+    let own = param_of(bp, col).map(|p| p.expr.clone());
+    edit_table(bp, name, |tb| {
+        let Some(expr) = own else { return Some(Edit::fail("blockparams.err.tablecol")) };
+        if tb.cols.iter().any(|c| c == col) {
+            return Some(Edit::fail("blockparams.err.tablecol"));
+        }
+        tb.cols.push(col.to_string());
+        for r in &mut tb.rows {
+            r.vals.push(expr.clone());
+        }
+        None
+    })
+}
+/// Remove a column; the last one goes only with the table (`remove_table`).
+pub fn remove_table_column(bp: &mut BlockParams, name: &str, col: &str) -> Edit<()> {
+    edit_table(bp, name, |tb| {
+        let Some(i) = tb.cols.iter().position(|c| c == col) else { return Some(Edit::fail("blockparams.err.tablelast")) };
+        if tb.cols.len() < 2 {
+            return Some(Edit::fail("blockparams.err.tablelast"));
+        }
+        tb.cols.remove(i);
+        for r in &mut tb.rows {
+            if i < r.vals.len() {
+                r.vals.remove(i);
+            }
+        }
+        None
+    })
+}
+/// Add a row; its values are the block's own formulas for the columns (the row you would have with nothing changed),
+/// then edit them. `vals`: a value for a column (`None`: that column's own formula).
+pub fn add_table_row(bp: &mut BlockParams, name: &str, row_name: &str, vals: &[Option<String>]) -> Edit<()> {
+    let own: Vec<(String, String)> = bp.params.iter().map(|p| (p.name.clone(), p.expr.clone())).collect();
+    edit_table(bp, name, |tb| {
+        let row = tb
+            .cols
+            .iter()
+            .enumerate()
+            .map(|(i, c)| match vals.get(i) {
+                Some(Some(v)) => v.clone(),
+                _ => own.iter().find(|(n, _)| n == c).map_or_else(|| "0".to_string(), |(_, e)| e.clone()),
+            })
+            .collect();
+        tb.rows.push(TableRow { name: text(row_name, LIMITS.label), vals: row });
+        None
+    })
+}
+/// Remove a row; the last one goes only with the table.
+pub fn remove_table_row(bp: &mut BlockParams, name: &str, row_name: &str) -> Edit<()> {
+    edit_table(bp, name, |tb| {
+        if tb.rows.len() < 2 || !tb.rows.iter().any(|r| r.name == row_name) {
+            return Some(Edit::fail("blockparams.err.tablelast"));
+        }
+        tb.rows.retain(|r| r.name != row_name);
+        None
+    })
+}
+/// Rename a row.
+pub fn rename_table_row(bp: &mut BlockParams, name: &str, row_name: &str, to: &str) -> Edit<()> {
+    edit_table(bp, name, |tb| {
+        let Some(r) = tb.rows.iter_mut().find(|x| x.name == row_name) else { return Some(Edit::fail("blockparams.err.notable")) };
+        r.name = text(to, LIMITS.label);
+        None
+    })
+}
+/// Set one cell: the formula (a number, or a formula over the parameters) the row gives that column's parameter.
+pub fn set_table_cell(bp: &mut BlockParams, name: &str, row_name: &str, col: &str, expr: &str) -> Edit<()> {
+    edit_table(bp, name, |tb| {
+        let i = tb.cols.iter().position(|c| c == col);
+        let (Some(r), Some(i)) = (tb.rows.iter_mut().find(|x| x.name == row_name), i) else {
+            return Some(Edit::fail("blockparams.err.notable"));
+        };
+        match r.vals.get_mut(i) {
+            Some(cell) => {
+                *cell = js::trim(expr).to_string();
+                None
+            }
+            None => Some(Edit::fail("blockparams.err.tablecell")),
+        }
+    })
+}
+
 /// Set (or with `{}` clear) the values a parameter may take. The definition's own value must fit.
 pub fn set_value_set(bp: &mut BlockParams, name: &str, set: &Param) -> Edit<()> {
     let Some(i) = bp.params.iter().position(|p| p.name == name) else { return Edit::fail("blockparams.err.noparam") };
@@ -2436,5 +2601,116 @@ mod tests {
         .expect("move");
         let applied = apply_payload(&mut d, &data);
         assert_eq!(applied.refs, 0, "a reference another program moved drops its values");
+    }
+
+    /// The size table editing calls of 0.16.0 (MW.451): the same sequence run under node on `blockparams.js`; each
+    /// step's result and the tables (and grips) after it.
+    #[test]
+    fn the_size_table_grid_edits_one_cell_at_a_time() {
+        let mut b = bp(
+            json!({ "params": [{ "name": "W", "expr": "300" }, { "name": "D", "expr": "W*2" }, { "name": "H", "expr": "40" }], "vis": [] }),
+        );
+        let tables = |b: &BlockParams| Value::Array(b.tables.iter().map(table_to_value).collect());
+        let step = |b: &mut BlockParams, r: Edit<()>, want: &str, tables_now: Value| {
+            assert_eq!(if r.ok { "" } else { fails(&r) }, want);
+            assert_eq!(tables(b), tables_now);
+        };
+        let r = new_table(&mut b, "Sizes", "W", "");
+        step(&mut b, r, "", json!([{ "name": "Sizes", "cols": ["W"], "rows": [{ "name": "Row 1", "vals": ["300"] }] }]));
+        let one = tables(&b);
+        let r = new_table(&mut b, "sizes", "W", "");
+        step(&mut b, r, "blockparams.err.tablename", one.clone());
+        let r = new_table(&mut b, "T2", "Q", "");
+        step(&mut b, r, "blockparams.err.tablecol", one.clone());
+        let r = new_table(&mut b, "  ", "W", "");
+        step(&mut b, r, "blockparams.err.name", one.clone());
+        let r = add_table_column(&mut b, "Sizes", "D");
+        step(&mut b, r, "", json!([{ "name": "Sizes", "cols": ["W", "D"], "rows": [{ "name": "Row 1", "vals": ["300", "W*2"] }] }]));
+        let two = tables(&b);
+        for (col, table, want) in [
+            ("D", "Sizes", "blockparams.err.tablecol"),
+            ("Z", "Sizes", "blockparams.err.tablecol"),
+            ("H", "Nope", "blockparams.err.notable"),
+        ] {
+            let r = add_table_column(&mut b, table, col);
+            step(&mut b, r, want, two.clone());
+        }
+        let r = add_table_row(&mut b, "Sizes", "Large", &[Some("500".into())]);
+        step(
+            &mut b,
+            r,
+            "",
+            json!([{ "name": "Sizes", "cols": ["W", "D"], "rows": [
+            { "name": "Row 1", "vals": ["300", "W*2"] }, { "name": "Large", "vals": ["500", "W*2"] }] }]),
+        );
+        let r = add_table_row(&mut b, "Sizes", "Huge", &[None, Some("900".into())]);
+        let three = json!([{ "name": "Sizes", "cols": ["W", "D"], "rows": [
+            { "name": "Row 1", "vals": ["300", "W*2"] }, { "name": "Large", "vals": ["500", "W*2"] }, { "name": "Huge", "vals": ["300", "900"] }] }]);
+        step(&mut b, r, "", three.clone());
+        // a second row of the same name is refused
+        let r = add_table_row(&mut b, "Sizes", "Large", &[]);
+        step(&mut b, r, "blockparams.err.tablecell", three);
+        let r = set_table_cell(&mut b, "Sizes", "Large", "D", " W * 3 ");
+        step(
+            &mut b,
+            r,
+            "",
+            json!([{ "name": "Sizes", "cols": ["W", "D"], "rows": [
+            { "name": "Row 1", "vals": ["300", "W*2"] }, { "name": "Large", "vals": ["500", "W * 3"] }, { "name": "Huge", "vals": ["300", "900"] }] }]),
+        );
+        let cells = tables(&b);
+        let r = set_table_cell(&mut b, "Sizes", "Large", "D", "W *");
+        step(&mut b, r, "blockparams.err.tablecell", cells.clone());
+        let r = set_table_cell(&mut b, "Sizes", "Zzz", "D", "1");
+        step(&mut b, r, "blockparams.err.notable", cells.clone());
+        let r = rename_table_row(&mut b, "Sizes", "Large", "Big");
+        step(
+            &mut b,
+            r,
+            "",
+            json!([{ "name": "Sizes", "cols": ["W", "D"], "rows": [
+            { "name": "Row 1", "vals": ["300", "W*2"] }, { "name": "Big", "vals": ["500", "W * 3"] }, { "name": "Huge", "vals": ["300", "900"] }] }]),
+        );
+        let r = rename_table_row(&mut b, "Sizes", "Zzz", "Big");
+        assert_eq!(fails(&r), "blockparams.err.notable");
+        let r = remove_table_row(&mut b, "Sizes", "Huge");
+        step(
+            &mut b,
+            r,
+            "",
+            json!([{ "name": "Sizes", "cols": ["W", "D"], "rows": [
+            { "name": "Row 1", "vals": ["300", "W*2"] }, { "name": "Big", "vals": ["500", "W * 3"] }] }]),
+        );
+        let r = remove_table_row(&mut b, "Sizes", "Zzz");
+        assert_eq!(fails(&r), "blockparams.err.tablelast");
+        let r = remove_table_column(&mut b, "Sizes", "D");
+        step(
+            &mut b,
+            r,
+            "",
+            json!([{ "name": "Sizes", "cols": ["W"], "rows": [{ "name": "Row 1", "vals": ["300"] }, { "name": "Big", "vals": ["500"] }] }]),
+        );
+        let r = remove_table_column(&mut b, "Sizes", "W");
+        assert_eq!(fails(&r), "blockparams.err.tablelast");
+        // a list grip follows its table's new name; a name already taken (any case) or empty is refused
+        let r = add_grip(&mut b, json!({ "t": "list", "table": "Sizes", "x": "W", "y": "0" }));
+        assert!(r.ok, "{r:?}");
+        let r = rename_table(&mut b, "Sizes", "Bigger");
+        assert!(r.ok, "{r:?}");
+        assert_eq!(
+            (b.tables.first().map(|t| t.name.as_str()), b.grips.first().and_then(|g| g.table.as_deref())),
+            (Some("Bigger"), Some("Bigger"))
+        );
+        assert!(new_table(&mut b, "Other", "H", "").ok);
+        assert_eq!(fails(&rename_table(&mut b, "Other", "bigger")), "blockparams.err.tablename");
+        assert_eq!(fails(&rename_table(&mut b, "Other", " ")), "blockparams.err.name");
+        assert_eq!(b.grips.first().and_then(|g| g.table.as_deref()), Some("Bigger"));
+        // the last row of a table goes only with the table
+        assert!(remove_table_row(&mut b, "Bigger", "Big").ok);
+        assert_eq!(fails(&remove_table_row(&mut b, "Bigger", "Row 1")), "blockparams.err.tablelast");
+        // hostile: a name that is control characters and a very long one
+        assert_eq!(fails(&new_table(&mut b, "\u{1}\u{2}", "W", "")), "blockparams.err.name");
+        assert!(new_table(&mut b, &"x".repeat(10_000), "W", &"r".repeat(10_000)).ok);
+        assert!(b.tables.iter().all(|t| t.name.encode_utf16().count() <= LIMITS.label));
     }
 }

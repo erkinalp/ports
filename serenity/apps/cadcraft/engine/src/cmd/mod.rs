@@ -248,6 +248,7 @@ pub static COMMANDS: &[CmdDef] = &[
     def("BVSHOW", &["BVSH"], |c| Box::pin(visedit::bvshow(c))),
     quiet(def("BPARAMS", &["BPM", "BLOCKPARAMS"], |c| Box::pin(blockparams::bparams_cmd(c)))),
     quiet(def("-BPARAMS", &[], |c| Box::pin(blockparams::bparams_line(c)))),
+    quiet(def("PBTABLE", &["SIZETABLE", "LOOKUPTABLE"], |c| Box::pin(blockparams::pbtable(c)))),
     quiet(def("PBLOCK", &["PARAMBLOCK", "PBK"], |c| Box::pin(blockparams::pblock(c)))),
     def("INSERT", &["I", "DDINSERT"], |c| Box::pin(block::insert(c))),
     // ---- pcommands.js: constraints and parameters (M4.23)

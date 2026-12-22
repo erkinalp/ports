@@ -370,6 +370,11 @@ pub async fn bparams(c: Ctx, dialog: bool) -> R {
 pub async fn bparams_cmd(c: Ctx) -> R {
     bparams(c, true).await
 }
+/// `PBTABLE` (SIZETABLE, LOOKUPTABLE; 0.16.0, MW.451): the same manager, opened where the window has one (it shows the
+/// size tables); without it the command line is `-BPARAMS`'s, and `PBLOCK` makes a table by typing it.
+pub async fn pbtable(c: Ctx) -> R {
+    bparams(c, true).await
+}
 /// `-BPARAMS`: the prompts, always.
 pub async fn bparams_line(c: Ctx) -> R {
     bparams(c, false).await
