@@ -387,7 +387,13 @@ pub fn snap_cycle(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) ->
     let all = snap_gather(doc, p, r, kinds, base);
     let cands: Vec<crate::snapcycle::Cand> = all
         .iter()
-        .map(|c| crate::snapcycle::Cand { kind: c.kind.to_string(), x: c.x, y: c.y, d: (c.x - p.x).hypot(c.y - p.y), pr: f64::from(snap_priority(c.kind)) })
+        .map(|c| crate::snapcycle::Cand {
+            kind: c.kind.to_string(),
+            x: c.x,
+            y: c.y,
+            d: (c.x - p.x).hypot(c.y - p.y),
+            pr: f64::from(snap_priority(c.kind)),
+        })
         .collect();
     crate::snapcycle::snap_candidates(&cands, r, crate::snapcycle::SNAP_CYCLE_MAX)
         .iter()
@@ -561,7 +567,10 @@ mod snap_best_tests {
         assert_eq!(all[1].kind, "int", "endpoint, then the crossing");
         assert!(all.len() >= 4 && all.iter().any(|c| c.kind == "mid" && c.x == 10.0), "the midpoint comes after: {all:?}");
         let key = |c: &Snap| (snap_priority(c.kind), (c.x - p.x).hypot(c.y - p.y));
-        assert!(all.windows(2).all(|w| key(&w[0]).0 < key(&w[1]).0 || (key(&w[0]).0 == key(&w[1]).0 && key(&w[0]).1 <= key(&w[1]).1)), "priority, then distance");
+        assert!(
+            all.windows(2).all(|w| key(&w[0]).0 < key(&w[1]).0 || (key(&w[0]).0 == key(&w[1]).0 && key(&w[0]).1 <= key(&w[1]).1)),
+            "priority, then distance"
+        );
         for (i, a) in all.iter().enumerate() {
             assert!(!all.iter().take(i).any(|o| o.kind == a.kind && (o.x - a.x).hypot(o.y - a.y) < 0.1), "no two of one kind in one place");
         }

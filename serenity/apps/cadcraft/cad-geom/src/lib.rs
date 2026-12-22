@@ -54,6 +54,7 @@ pub mod layermove;
 pub mod leader;
 pub mod linetypes;
 pub mod linfile;
+pub mod newtemplate;
 mod nfd;
 pub mod outlines;
 pub mod parity;

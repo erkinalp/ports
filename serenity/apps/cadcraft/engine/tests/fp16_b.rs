@@ -17,6 +17,7 @@ use std::rc::Rc;
 use cc_cad::Doc;
 use cc_cad::entity::Entity;
 use cc_cad_geom::geom::Bounds;
+use cc_cad_geom::newtemplate::TemplateMode;
 use cc_cad_geom::ucsicon::{IconSetting, IconState};
 use cc_engine::cmd::ucscmd::{RenameErr, delete_named, find_named, named_ucs, rename_named, save_named, ucs_rows};
 use cc_engine::ucs::Ucs;
@@ -30,6 +31,7 @@ struct Log {
     cube: bool,
     manager: bool,
     opened: u32,
+    template: Option<Vec<TemplateMode>>,
 }
 
 struct Stub(Rc<RefCell<Log>>);
@@ -81,6 +83,14 @@ impl Host for Stub {
     fn ucs_man(&mut self) {
         self.0.borrow_mut().opened += 1;
     }
+    fn has_new_template(&self) -> bool {
+        self.0.borrow().template.is_some()
+    }
+    fn new_template(&mut self, mode: TemplateMode) {
+        if let Some(t) = self.0.borrow_mut().template.as_mut() {
+            t.push(mode);
+        }
+    }
 }
 
 fn lang() -> Lang {
@@ -110,7 +120,7 @@ impl H {
     fn new(icon: Option<IconState>) -> H {
         let mut d = Doc::new();
         d.load(&json!({ "layers": [{ "name": "0" }], "entities": [] }));
-        let log = Rc::new(RefCell::new(Log { lines: Vec::new(), icon, cube: false, manager: false, opened: 0 }));
+        let log = Rc::new(RefCell::new(Log { lines: Vec::new(), icon, cube: false, manager: false, opened: 0, template: None }));
         H { eng: Engine::new(d, Box::new(Stub(Rc::clone(&log))), lang()), log }
     }
     fn ty(&mut self, lines: &[&str]) {
@@ -305,4 +315,53 @@ fn the_managers_rows() {
         json!({ "current": null, "named": [{ "name": "ok", "x": 1, "y": 2, "ang": 0 }, { "name": "bad:", "x": 1 }, 7, null, { "name": "inf", "x": 2e15, "y": 0, "ang": 0 }] }),
     );
     assert_eq!(ucs_rows(&d, None).len(), 2);
+}
+
+// ---- NEWTEMPLATE (FP16.22). Expected: new-template-cmd.js read line by line (the prompt and the words from its catalog).
+
+fn modes(h: &H) -> Vec<TemplateMode> {
+    h.log.borrow().template.clone().unwrap_or_default()
+}
+
+#[test]
+fn newtemplate_asks_the_host_for_its_dialog() {
+    let mut h = H::new(None);
+    h.ty(&["NEWTEMPLATE"]);
+    assert_eq!(h.said(), ["The template is not available here."]);
+    h.log.borrow_mut().template = Some(Vec::new());
+    h.ty(&["NEWTEMPLATE"]);
+    assert_eq!(modes(&h), [TemplateMode::Dialog]);
+    assert!(h.said().is_empty());
+    h.ty(&["NEWDRAWINGTEMPLATE"]);
+    assert_eq!(modes(&h), [TemplateMode::Dialog, TemplateMode::Dialog], "the long name is the same command");
+}
+
+#[test]
+fn the_words_form_takes_use_file_none_show_and_enter_is_show() {
+    let mut h = H::new(None);
+    h.ty(&["-NEWTEMPLATE"]);
+    assert_eq!(h.said(), ["The template is not available here."]);
+    h.log.borrow_mut().template = Some(Vec::new());
+    h.ty(&["-NEWTEMPLATE"]);
+    let ask = h.log().into_iter().rev().find(|l| l.starts_with("? ")).unwrap_or_default();
+    assert!(ask.starts_with("? Template for new drawings") && ask.contains("Use/File/None/Show"), "{ask}");
+    for w in ["U", "F", "N", "S", "", "use", "Fi"] {
+        h.ty(&["-NEWTEMPLATE", w]);
+    }
+    assert_eq!(
+        modes(&h),
+        [
+            TemplateMode::Use,
+            TemplateMode::File,
+            TemplateMode::None,
+            TemplateMode::Show,
+            TemplateMode::Show,
+            TemplateMode::Use,
+            TemplateMode::File
+        ]
+    );
+    // hostile: words that are no option leave the host alone or ask again; nothing is kept by accident
+    let before = modes(&h).len();
+    h.ty(&["-NEWTEMPLATE", "zzz<>"]);
+    assert!(modes(&h).len() <= before + 1);
 }

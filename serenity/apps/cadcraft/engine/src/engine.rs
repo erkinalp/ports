@@ -226,6 +226,11 @@ pub trait Host {
         false
     }
     fn ucs_man(&mut self) {}
+    /// `host.newTemplate` (NEWTEMPLATE, 0.16.0): the host keeps or shows the template; false when it has none.
+    fn has_new_template(&self) -> bool {
+        false
+    }
+    fn new_template(&mut self, _mode: cc_cad_geom::newtemplate::TemplateMode) {}
     /// `host.saveBlob`: hand a file to the person (COUNT's CSV) → false when the host cannot.
     fn can_save_blob(&self) -> bool {
         false
