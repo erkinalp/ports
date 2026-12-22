@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [package.metadata.layer]
-layer = 3
+layer = 5
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -50,6 +50,10 @@ miniz_oxide = "0.8"
 # backend in tools/port/vendor); only the socket work is host-only for now.
 sha1 = { version = "=0.10.6", default-features = false }
 getrandom = { version = "0.3", features = ["wasm_js"] }
+
+# getrandom 0.2 (reached through rand_core 0.6 by the crypto crates) needs its `js` feature on the web build
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", target_os = "serenity")))'.dependencies]
 # mDNS (mdns.rs): SO_REUSEADDR / SO_REUSEPORT so the advertisement shares port 5353 with the OS's own responder

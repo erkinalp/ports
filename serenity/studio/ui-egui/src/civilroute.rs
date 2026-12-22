@@ -201,7 +201,12 @@ pub fn route_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
         if let Some(o) = ui.as_object() {
             for (k, x) in o {
                 if m.contains_key(k) {
-                    m.insert(k.clone(), x.clone());
+                    // a JS number is a double: `10` is stored as 10.0, as the saved state and the prefs round trip have it
+                    let x = match x {
+                        Value::Number(n) => n.as_f64().map_or_else(|| x.clone(), |f| json!(f)),
+                        _ => x.clone(),
+                    };
+                    m.insert(k.clone(), x);
                 }
             }
         }
@@ -453,8 +458,9 @@ mod tests {
         assert_eq!(cv.project.undo_stack.len(), 1, "one undo step");
         cv.project.undo();
         assert!(arr(cv.project.state.get("alignments")).is_empty());
-        // a second route with no path to make: an error
-        assert!(route_command(&mut cv, r#"{"make":true}"#).is_err());
+        // a window with no route run, so no path to make: an error
+        let mut none = flat();
+        assert!(route_command(&mut none, r#"{"make":true}"#).is_err());
     }
 
     #[test]
@@ -507,7 +513,7 @@ mod tests {
         route_command(&mut cv, r#"{"pick":true}"#).expect("pick");
         cv.click(10.0, 10.0);
         cv.finish();
-        assert_eq!(cv.message, "Click the start and the end, then press Enter.");
+        assert_eq!(cv.message, "Click the start, then the end, then press Enter.");
         assert_eq!(cv.tools.draft.len(), 1, "the draft is left for the next click");
         // an end rounded to 3 decimals, through the command
         route_command(&mut cv, r#"{"finish":[[1.23456,2.00004],[50.0,60.0],[99.9996,-0.0004]]}"#).expect("finish");

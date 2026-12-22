@@ -1648,8 +1648,9 @@ mod tests {
         m.weight = "heavy".into();
         let st = m.style_for("rect");
         assert_eq!(st.color, "#123456");
-        assert_eq!(st.width, 1.5);
+        // a rectangle starts 2 wide (model.js defaultStyle); the weight scales it: heavy 1.5x, thin 0.5x
+        assert_eq!(st.width, 3.0);
         m.weight = "thin".into();
-        assert_eq!(m.style_for("rect").width, 0.5);
+        assert_eq!(m.style_for("rect").width, 1.0);
     }
 }

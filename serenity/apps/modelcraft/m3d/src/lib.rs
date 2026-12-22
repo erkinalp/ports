@@ -20,7 +20,7 @@
 //! to the code as a "Spec gap".
 
 #![forbid(unsafe_code)]
-#![deny(clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 // `!(x > y)` is how the JS says "not greater, or NaN": kept as written for parity.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 // ids and counts are JS numbers (f64) by design

@@ -86,6 +86,9 @@ fn filter_points(nodes: &mut Vec<Node>, start: Option<usize>, end: Option<usize>
     let mut end = end.unwrap_or(p);
     let mut again;
     loop {
+        if !tick() {
+            break;
+        }
         again = false;
         if !nodes[p].steiner && (equals(nodes, p, nodes[p].next) || area(nodes, nodes[p].prev, p, nodes[p].next) == 0.0) {
             let pv = nodes[p].prev;
@@ -123,6 +126,9 @@ fn is_ear(nodes: &[Node], ear: usize) -> bool {
     let y1 = ay.max(by).max(cy);
     let mut p = nodes[c].next;
     while p != a {
+        if !tick() {
+            return false;
+        }
         if nodes[p].x >= x0
             && nodes[p].x <= x1
             && nodes[p].y >= y0
@@ -177,6 +183,9 @@ fn intersects(nodes: &[Node], p1: usize, q1: usize, p2: usize, q2: usize) -> boo
 fn intersects_polygon(nodes: &[Node], a: usize, b: usize) -> bool {
     let mut p = a;
     loop {
+        if !tick() {
+            break;
+        }
         if nodes[p].i != nodes[a].i
             && nodes[nodes[p].next].i != nodes[a].i
             && nodes[p].i != nodes[b].i
@@ -205,6 +214,9 @@ fn middle_inside(nodes: &[Node], a: usize, b: usize) -> bool {
     let px = (nodes[a].x + nodes[b].x) / 2.0;
     let py = (nodes[a].y + nodes[b].y) / 2.0;
     loop {
+        if !tick() {
+            break;
+        }
         let nx = nodes[p].next;
         if ((nodes[p].y > py) != (nodes[nx].y > py))
             && nodes[nx].y != nodes[p].y
@@ -252,6 +264,9 @@ fn cure_local_intersections(nodes: &mut Vec<Node>, start: usize, triangles: &mut
     let mut p = start;
     let mut start = start;
     loop {
+        if !tick() {
+            break;
+        }
         let a = nodes[p].prev;
         let b = nodes[nodes[p].next].next;
         if !equals(nodes, a, b) && intersects(nodes, a, p, nodes[p].next, b) && locally_inside(nodes, a, b) && locally_inside(nodes, b, a) {
@@ -274,8 +289,14 @@ fn cure_local_intersections(nodes: &mut Vec<Node>, start: usize, triangles: &mut
 fn split_earcut(nodes: &mut Vec<Node>, start: usize, triangles: &mut Vec<usize>) {
     let mut a = start;
     loop {
+        if !tick() {
+            return;
+        }
         let mut b = nodes[nodes[a].next].next;
         while b != nodes[a].prev {
+            if !tick() {
+                return;
+            }
             if nodes[a].i != nodes[b].i && is_valid_diagonal(nodes, a, b) {
                 let mut c = split_polygon(nodes, a, b);
                 let aa = nodes[a].next;
@@ -298,6 +319,9 @@ fn earcut_linked(nodes: &mut Vec<Node>, ear: Option<usize>, triangles: &mut Vec<
     let Some(mut ear) = ear else { return };
     let mut stop = ear;
     while nodes[ear].prev != nodes[ear].next {
+        if !tick() {
+            break;
+        }
         let prev = nodes[ear].prev;
         let next = nodes[ear].next;
         if is_ear(nodes, ear) {
@@ -325,7 +349,35 @@ fn earcut_linked(nodes: &mut Vec<Node>, ear: Option<usize>, triangles: &mut Vec<
         }
     }
 }
+std::thread_local! {
+    /// ring steps left in the current `earcut` call (see [`work_budget`])
+    static LEFT: core::cell::Cell<u64> = const { core::cell::Cell::new(u64::MAX) };
+}
+
+/// One step of a walk round a ring; false once the call's budget is spent.
+#[inline]
+fn tick() -> bool {
+    LEFT.with(|l| {
+        let v = l.get();
+        if v == 0 {
+            return false;
+        }
+        l.set(v - 1);
+        true
+    })
+}
+
+/// Ring steps one call may take: 64 (n + 16)^2, far above what clipping a real face takes (at most about n^2 steps).
+/// Spec gap: a self-crossing face with NaN-split corners can leave a ring that no longer passes its start (the JS
+/// spins there forever; fuzz m3d_tools `timeout-follow.bin`); here every walk stops once the budget is spent and the
+/// face keeps the triangles made so far.
+fn work_budget(n: usize) -> u64 {
+    let n = u64::try_from(n).unwrap_or(u64::MAX).saturating_add(16);
+    n.saturating_mul(n).saturating_mul(64)
+}
+
 pub fn earcut(data: &[f64], hole_indices: &[usize]) -> Vec<usize> {
+    LEFT.with(|l| l.set(work_budget(data.len() / 2)));
     let mut nodes: Vec<Node> = Vec::new();
     let dim = 2usize;
     let outer_len = if hole_indices.is_empty() { data.len() } else { hole_indices[0] * dim };
@@ -368,6 +420,9 @@ fn get_leftmost(nodes: &[Node], start: usize) -> usize {
     let mut p = start;
     let mut left = start;
     loop {
+        if !tick() {
+            break;
+        }
         if nodes[p].x < nodes[left].x || (nodes[p].x == nodes[left].x && nodes[p].y < nodes[left].y) {
             left = p;
         }
@@ -396,6 +451,9 @@ fn find_hole_bridge(nodes: &[Node], hole: usize, outer: usize) -> Option<usize> 
         return Some(p);
     }
     loop {
+        if !tick() {
+            break;
+        }
         if equals(nodes, hole, nodes[p].next) {
             return Some(nodes[p].next);
         }
@@ -422,6 +480,9 @@ fn find_hole_bridge(nodes: &[Node], hole: usize, outer: usize) -> Option<usize> 
     let mut tan_min = f64::INFINITY;
     p = m;
     loop {
+        if !tick() {
+            break;
+        }
         let nx = nodes[p].next;
         if hx >= nodes[p].x && nodes[p].x >= mx && hx != nodes[p].x {
             let (x1, x2) = if hy < my { (hx, qx) } else { (qx, hx) };

@@ -16,6 +16,7 @@ layer = 3
 [lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "allow"
+dead_code = "allow"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
 
 # The workspace lints, restated, plus the allows below (REPO.15): code merged in with the 0.14 suite does not meet them.
@@ -24,6 +25,27 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenit
 [lints.clippy]
 dbg_macro = "deny"
 print_stderr = "allow"
+useless_vec = "allow"
+redundant_closure = "allow"
+question_mark = "allow"
+needless_range_loop = "allow"
+needless_lifetimes = "allow"
+needless_late_init = "allow"
+manual_strip = "allow"
+manual_slice_fill = "allow"
+manual_range_contains = "allow"
+manual_pattern_char_comparison = "allow"
+manual_is_multiple_of = "allow"
+manual_is_ascii_check = "allow"
+manual_contains = "allow"
+let_and_return = "allow"
+indexing_slicing = "allow"
+if_same_then_else = "allow"
+collapsible_match = "allow"
+cmp_owned = "allow"
+cast_possible_wrap = "allow"
+borrow_deref_ref = "allow"
+approx_constant = "allow"
 needless_borrow = "allow"
 items_after_test_module = "allow"
 err_expect = "allow"

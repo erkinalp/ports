@@ -1397,7 +1397,9 @@ mod tests {
 
     #[test]
     fn ifc_export_line_counts_classes() {
-        let v = boxes();
+        let mut v = boxes();
+        // the boxes are loose faces until they are made a group (an instance can take a building class)
+        v.act("make-group").unwrap();
         let mut model = v.tools.host.model.clone();
         let id = model.root().unwrap().insts.keys().next().unwrap();
         let _ = model.change("class", |m| {

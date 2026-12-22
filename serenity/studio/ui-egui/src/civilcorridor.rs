@@ -171,7 +171,7 @@ mod tests {
         assert!(cv.project.state["merge"]["order"].get("a1").is_none());
         // remove: a corridor that does not exist changes nothing → an error
         assert!(corridor_command(&mut cv, r#"{"remove":{"key":"a999"}}"#).is_err());
-        corridor_command(&mut cv, r#"{"remove":{"key":"a1"}}"#).expect("remove main");
+        corridor_command(&mut cv, &json!({ "remove": { "key": new } }).to_string()).expect("remove the moved main");
         assert!(cv.project.state["alignments"][0]["corridor"].is_null());
         assert!(cv.message.contains("removed"), "the message: {}", cv.message);
     }

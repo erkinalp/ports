@@ -404,7 +404,8 @@ pub fn refine(mesh: &Value, max_edge: f64, o: &Value) -> Result<Value, RefineErr
     let eps = 1e-7 * ((hi - lo).abs() + 1.0);
     let key = |u: usize, vv: usize| -> u64 {
         let (a, b) = if u < vv { (u, vv) } else { (vv, u) };
-        a.wrapping_mul(4_294_967_296).wrapping_add(b) as u64
+        // 64-bit arithmetic: `usize` is 32 bits on the web build
+        (a as u64).wrapping_mul(4_294_967_296).wrapping_add(b as u64)
     };
     let mut passes = 0;
     while passes < 40 {

@@ -1022,7 +1022,7 @@ mod tests {
             clean_link_view(Some(&json!({ "id": " a/3 ", "box": [1.234, 2.567, 10, 20.005], "ref": "  detail\n 3\t/A-501  " }))).unwrap();
         assert_eq!(v.get("id").and_then(Value::as_str), Some("A3"));
         assert_eq!(v.get("box"), Some(&json!([1.23, 2.57, 10.0, 20.01])));
-        assert_eq!(v.get("ref").and_then(Value::as_str), Some("detail 3 /A-501"));
+        assert_eq!(v.get("ref").and_then(Value::as_str), Some("detail 3/A-501")); // the JS strips control characters (tab and newline too) before it collapses spaces
         // a degenerate box falls back to the whole sheet, keeping a non-empty id or ref
         let v = clean_link_view(Some(&json!({ "id": "x y 1", "box": [10, 0, 5, 4], "ref": "r" }))).unwrap();
         assert_eq!(v.get("id").and_then(Value::as_str), Some("XY1"));

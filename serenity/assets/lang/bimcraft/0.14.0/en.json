@@ -1,0 +1,17 @@
+{
+ "ies.nofile": "This is not an IES photometric file.",
+ "ies.notilt": "The IES file has no TILT line.",
+ "ies.tilt": "The IES file's TILT data cannot be read.",
+ "ies.numbers": "The IES file's numbers cannot be read.",
+ "ies.counts": "The IES file's angle counts are out of range.",
+ "ies.type": "Only photometric type C files can be used; this file is type {type}.",
+ "ies.short": "The IES file ends before all its candela values.",
+ "ies.angles": "The IES file's angles are not in increasing order.",
+ "ies.hangles": "The IES file's horizontal angles are not a set that can be used.",
+ "ldt.short": "The EULUMDAT file is too short.",
+ "ldt.header": "The EULUMDAT file's header cannot be read.",
+ "ldt.lamps": "The EULUMDAT file has an unusable number of lamp sets.",
+ "ldt.numbers": "The EULUMDAT file has a value that is not a number.",
+ "ldt.planes": "The EULUMDAT file's C planes do not start at 0°.",
+ "photo.empty": "The file has no light output: its candela values are zero or invalid."
+}

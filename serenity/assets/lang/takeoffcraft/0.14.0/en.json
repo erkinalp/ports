@@ -1827,5 +1827,8 @@
  "x.size.sheet": "Sheet",
  "x.size.size": "Paper size",
  "x.size.wmm": "Width (mm)",
- "x.sub": "Subcontract"
+ "x.sub": "Subcontract",
+ "eg51.undo.import": "Supplier file imported",
+ "eg51.undo.clear": "Clear the supplier files",
+ "undo.carbon": "Carbon factors"
 }

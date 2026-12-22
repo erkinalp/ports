@@ -2464,7 +2464,8 @@ mod tests {
         let frac = cc_part::part_units::units_for("infrac", 16);
         let frac_text = dim_geometry_units(&sk, &c, frac.as_ref()).map(|g| g.text).unwrap_or_default();
         assert!(frac_text.contains("1"), "{frac_text}");
-        assert!(!frac_text.ends_with("\"") || frac_text.contains(' '), "{frac_text}");
+        // 25.4 mm is exactly one inch, so the fractional form has no fraction to show
+        assert_eq!(frac_text, "1\"");
         let mut refc = c.clone();
         jv::set(&mut refc, "driven", true.into());
         assert_eq!(dim_geometry_units(&sk, &refc, None).map(|g| g.text).unwrap_or_default(), "(25.4)");

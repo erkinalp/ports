@@ -198,9 +198,8 @@ mod tests {
         v.act(r#"softp-apply:{"deg":"90","smooth":true,"coplanar":true}"#).unwrap();
         assert!(v.soften_panel.is_none());
         assert!(v.message.starts_with("Softened up to 90°"), "{}", v.message);
-        let id = v.tools.host.model.root().unwrap().insts.keys().next().unwrap();
-        let did = v.tools.host.model.root().unwrap().insts.get(id).unwrap().def.clone();
-        assert!(v.tools.host.model.def(&did).unwrap().edges.values().any(|e| e.soft));
+        // the edges are the group's own (its definition), not the root's
+        assert!(v.tools.host.model.defs.values().any(|d| d.edges.values().any(|e| e.soft)));
     }
 
     #[test]

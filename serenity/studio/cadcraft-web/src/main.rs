@@ -324,6 +324,9 @@ mod web {
                                 });
                             })),
                             fetched: Some(fetched),
+                            // My objects: no transport on the web build yet (the library is reached by its base URL only)
+                            myobjects: None,
+                            myobjects_use: None,
                         };
                         let mut app = UiApp::new(services);
                         // the language: kept setting, else ?lang=, else the browser's (0.5's "Automatic")

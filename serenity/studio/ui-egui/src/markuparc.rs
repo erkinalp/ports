@@ -132,7 +132,8 @@ mod tests {
         m.arc_press(&mut s, "f1:0", [50.0, 50.0]);
         assert_eq!(m.arc_role(), Some("angle"));
         assert!(m.arc_numeric());
-        // the pointer's preview at the third step is the arc through the angle
+        // the pointer's preview at the third step is the arc through the angle (the pointer is a quarter turn round)
+        m.mv(&s, [50.0, 80.0], [50.0, 80.0], false);
         let pv = m.preview(&s, "f1:0", None);
         assert_eq!(pv.len(), 1);
         assert_eq!(pv[0].kind, "arc");
@@ -354,7 +355,8 @@ pub mod tkarc {
 
     /// The arc while the last input follows the pointer at `cursor`; None while earlier inputs are still missing.
     pub fn preview(id: &str, last: &P, got: &[Value], cursor: &P, sg: f64) -> Option<Seg> {
-        if next_role(id, got).is_some() || got.len() + 1 != asks(id).len() {
+        // only the last input is still to come (the pointer is it)
+        if got.len() + 1 != asks(id).len() {
             return None;
         }
         let r = arcs_lib::drag(id, &vector(id, last, got, sg), &flip(cursor, sg), None);
@@ -400,7 +402,7 @@ pub mod tkarc {
         if digits == 0 {
             return None;
         }
-        let num = t.get(..i)?;
+        let num = t.get(ds..i)?; // the digits: the sign is applied below
         while b.get(i).is_some_and(|c| c.is_ascii_whitespace()) {
             i += 1;
         }

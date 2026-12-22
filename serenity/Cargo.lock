@@ -652,7 +652,7 @@ version = "0.16.0"
 
 [[package]]
 name = "cc-interop"
-version = "0.15.0"
+version = "0.16.0"
 
 [[package]]
 name = "cc-io-cad"
@@ -808,6 +808,7 @@ dependencies = [
  "cc-takeoff",
  "chacha20poly1305",
  "curve25519-dalek",
+ "getrandom 0.2.17",
  "getrandom 0.3.4",
  "hkdf",
  "hmac",
@@ -1874,8 +1875,10 @@ name = "getrandom"
 version = "0.2.17"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "wasi",
+ "wasm-bindgen",
 ]
 
 [[package]]

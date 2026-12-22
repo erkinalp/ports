@@ -74,8 +74,7 @@ impl RngCore for OsRng {
 #[cfg(not(target_arch = "wasm32"))]
 impl CryptoRng for OsRng {}
 
-/// `n` bytes from the OS's random source; None when it fails.
-#[cfg(not(target_arch = "wasm32"))]
+/// `n` bytes from the OS's random source (the browser's, on the web build, through getrandom's `wasm_js`); None when it fails.
 pub fn random(n: usize) -> Option<Vec<u8>> {
     let mut b = vec![0u8; n];
     getrandom::fill(&mut b).ok()?;

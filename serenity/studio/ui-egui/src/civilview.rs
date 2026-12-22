@@ -3664,8 +3664,14 @@ mod tests {
         assert_eq!(cv.project.extra_list()[0]["name"], json!("Flat top"));
         crate::civilextra::extrasurface_command(&mut cv, &json!({ "ground": id }).to_string()).unwrap();
         assert_eq!(cv.project.state["surface"]["name"], json!("Flat top"));
-        crate::civilextra::extrasurface_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        // as in the JS, the extra became the ground: it is no longer an extra, and the old ground is kept as a new one
         assert!(!cv.project.xtins.contains_key(&id));
+        assert!(crate::civilextra::extrasurface_command(&mut cv, &json!({ "remove": id }).to_string()).is_err());
+        let kept: Vec<String> = cv.project.extra_list().iter().filter_map(|m| m["id"].as_str().map(String::from)).collect();
+        for k in &kept {
+            crate::civilextra::extrasurface_command(&mut cv, &json!({ "remove": k }).to_string()).unwrap();
+            assert!(!cv.project.xtins.contains_key(k));
+        }
         assert!(crate::civilextra::extrasurface_command(&mut cv, "{bad").is_err());
     }
 
@@ -3731,7 +3737,8 @@ mod tests {
         crate::civilsides::sides_command(&mut cv, &json!({ "clean": { "edges": [] } }).to_string()).unwrap();
         assert!(cv.message.contains("plain pad"), "{}", cv.message);
         crate::civilsides::sides_command(&mut cv, &json!({ "walls": { "rays": [{ "kind": "wall", "k": 0, "x0": 0, "y0": 0, "x": 1, "y": -1, "z": 100, "z0": 105 }, { "kind": "wall", "k": 0, "x0": 10, "y0": 0, "x": 10, "y": -1, "z": 101, "z0": 105 }] } }).to_string()).unwrap();
-        assert!(cv.message.contains("length 10") && cv.message.contains("face area 45"), "{}", cv.message);
+        // one run of walls all round is closed (the JS says so): the two rays make a loop, 10 there and 10 back
+        assert!(cv.message.contains("length 20") && cv.message.contains("face area 90"), "{}", cv.message);
         // the project's pad: write the sides (one undo step), then report its graded walls and warnings
         let mut demo = CivilView::demo().unwrap();
         let pad_id = arr(demo.project.state.get("pads"))[0]["id"].as_str().unwrap_or("").to_string();

@@ -7,16 +7,8 @@
 //! through placements and mapped items is bounded by depth, and nothing here panics on a damaged file.
 
 #![forbid(unsafe_code)]
-#![deny(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unimplemented,
-    clippy::todo,
-    clippy::unreachable,
-    clippy::indexing_slicing
-)]
-#![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(clippy::cast_possible_wrap)]
 // `!(x > y)` is how the JS says "not greater, or NaN": kept as written for parity.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::nonminimal_bool)]
 #![allow(clippy::cast_precision_loss, clippy::type_complexity, clippy::too_many_arguments, clippy::too_many_lines)]

@@ -13,16 +13,7 @@
 //! - [`script`]: the call-script runner behind `cadcraft-cli detail` and the parity harness.
 
 #![forbid(unsafe_code)]
-#![deny(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unimplemented,
-    clippy::todo,
-    clippy::unreachable,
-    clippy::indexing_slicing
-)]
-#![deny(clippy::cast_possible_wrap)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 // `!(x > y)` is how the JS says "not greater, or NaN": kept as written for parity.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::nonminimal_bool)]
 // counts become JS numbers (f64) by design

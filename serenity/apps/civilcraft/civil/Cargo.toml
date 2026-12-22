@@ -12,8 +12,49 @@ publish.workspace = true
 [package.metadata.layer]
 layer = 2
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "allow"
+unused_assignments = "allow"
+unused_variables = "allow"
+unused_mut = "allow"
+unused_imports = "allow"
+dead_code = "allow"
+non_snake_case = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+
+# The workspace lints, restated, plus the allows below (REPO.15): code merged in with the 0.14 suite does not meet them.
+# Allowed for this crate, tests included, until each module is rewritten; the burn-down is on ROADMAP.md (REPO.15).
+# New code should not rely on this.
+[lints.clippy]
+dbg_macro = "deny"
+print_stderr = "allow"
+useless_vec = "allow"
+inconsistent_digit_grouping = "allow"
+field_reassign_with_default = "allow"
+cloned_ref_to_slice_refs = "allow"
+bool_assert_comparison = "allow"
+approx_constant = "allow"
+useless_conversion = "allow"
+unnecessary_sort_by = "allow"
+trim_split_whitespace = "allow"
+too_many_arguments = "allow"
+redundant_closure = "allow"
+question_mark = "allow"
+needless_range_loop = "allow"
+needless_lifetimes = "allow"
+needless_borrows_for_generic_args = "allow"
+map_entry = "allow"
+manual_unwrap_or = "allow"
+manual_range_contains = "allow"
+manual_contains = "allow"
+indexing_slicing = "allow"
+if_same_then_else = "allow"
+double_ended_iterator_last = "allow"
+collapsible_if = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+cast_possible_truncation = "allow"
 
 [dependencies]
 cc-lang.workspace = true

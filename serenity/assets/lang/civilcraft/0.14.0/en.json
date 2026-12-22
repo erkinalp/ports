@@ -8397,5 +8397,7 @@
  "ccdwg.read.r12_anomaly": {
   "one": "{n} R10 / R12 record could not be placed: {what}",
   "other": "{n} R10 / R12 records could not be placed: {what}"
- }
+ },
+ "tt.name.default": "Terrain template",
+ "sx.su914.sec.save": "Save as CSV"
 }

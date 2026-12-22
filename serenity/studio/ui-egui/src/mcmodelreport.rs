@@ -366,7 +366,7 @@ mod tests {
         assert!(v.report_dlg.as_ref().is_some_and(|d| d.scope.is_none()));
         v.act("report-close").unwrap();
         assert!(v.report_dlg.is_none());
-        v.act("report-close").unwrap();
+        v.act("report-copied").unwrap();
         assert_eq!(v.message, crate::modelcraft::mt("mrep.copied", &[]), "the copied message prints");
     }
 

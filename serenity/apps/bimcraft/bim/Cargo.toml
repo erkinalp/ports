@@ -12,8 +12,70 @@ publish.workspace = true
 [package.metadata.layer]
 layer = 4
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "allow"
+private_interfaces = "allow"
+noop_method_call = "allow"
+unused_mut = "allow"
+unused_imports = "allow"
+dead_code = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+
+# The workspace lints, restated, plus the allows below (REPO.15): code merged in with the 0.14 suite does not meet them.
+# Allowed for this crate, tests included, until each module is rewritten; the burn-down is on ROADMAP.md (REPO.15).
+# New code should not rely on this.
+[lints.clippy]
+dbg_macro = "deny"
+print_stderr = "allow"
+while_let_loop = "allow"
+vec_init_then_push = "allow"
+useless_vec = "allow"
+useless_format = "allow"
+useless_conversion = "allow"
+unwrap_used = "allow"
+unreachable = "allow"
+unnecessary_sort_by = "allow"
+unnecessary_map_or = "allow"
+unnecessary_lazy_evaluations = "allow"
+unnecessary_get_then_check = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+should_implement_trait = "allow"
+result_large_err = "allow"
+redundant_guards = "allow"
+redundant_closure = "allow"
+question_mark = "allow"
+ptr_arg = "allow"
+needless_update = "allow"
+needless_range_loop = "allow"
+needless_late_init = "allow"
+needless_borrows_for_generic_args = "allow"
+needless_borrow = "allow"
+manual_strip = "allow"
+manual_range_contains = "allow"
+manual_map = "allow"
+manual_contains = "allow"
+manual_clamp = "allow"
+let_and_return = "allow"
+len_zero = "allow"
+large_enum_variant = "allow"
+indexing_slicing = "allow"
+if_same_then_else = "allow"
+get_last_with_len = "allow"
+field_reassign_with_default = "allow"
+expect_used = "allow"
+doc_lazy_continuation = "allow"
+derivable_impls = "allow"
+collapsible_match = "allow"
+collapsible_if = "allow"
+cloned_ref_to_slice_refs = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+cast_possible_truncation = "allow"
+bool_assert_comparison = "allow"
+arithmetic_side_effects = "allow"
+approx_constant = "allow"
 
 [dependencies]
 cc-lang.workspace = true

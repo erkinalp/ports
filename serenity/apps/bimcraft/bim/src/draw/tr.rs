@@ -9,9 +9,13 @@ pub static CATALOG: cc_lang::Catalog = cc_lang::Catalog::new(
     include_str!("../../../../../assets/lang/bimcraft/es-MX.json"),
 );
 
+/// The words BimCraft's later slices add to the 0.5 file (`assets/lang/bimcraft/0.14.0/en.json`: the photometry reader's
+/// messages), laid over it when a key is looked up. The 0.5 file keeps its own text where both have a key.
+pub static CATALOG_0140: cc_lang::Catalog = cc_lang::Catalog::new(include_str!("../../../../../assets/lang/bimcraft/0.14.0/en.json"), "{}");
+
 /// Does the catalog have this key?
 pub fn has(key: &str) -> bool {
-    CATALOG.has(key)
+    CATALOG.has(key) || CATALOG_0140.has(key)
 }
 
 /// `fill(text, vars)`: "{name}" → its value, "{{" / "}}" → braces, unknown fills left as written.
@@ -64,7 +68,7 @@ fn category(n: &str) -> &'static str {
 
 /// `t(key, vars)`: the key itself when the catalog has no such string.
 pub fn t(key: &str, vars: &[(&str, &str)]) -> String {
-    let Some(v) = CATALOG.get(key) else { return key.to_string() };
+    let Some(v) = CATALOG.get(key).or_else(|| CATALOG_0140.get(key)) else { return key.to_string() };
     let text = match v {
         J::String(s) => s.clone(),
         J::Object(o) => {

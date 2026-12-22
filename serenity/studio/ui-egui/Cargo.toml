@@ -26,6 +26,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenit
 [lints.clippy]
 dbg_macro = "deny"
 print_stderr = "allow"
+too_many_arguments = "allow"
 items_after_test_module = "allow"
 field_reassign_with_default = "allow"
 bool_assert_comparison = "allow"

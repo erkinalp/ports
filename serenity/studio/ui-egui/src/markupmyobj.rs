@@ -1222,7 +1222,7 @@ pub fn run_pending_use(app: &mut UiApp) -> Result<(), String> {
 }
 
 /// The `markup.myobjects` commands (`pdfcmd::run`):
-/// ```
+/// ```text
 /// markup.myobjects[=open|close|refresh|signout|signin|keep|remove-no|search]
 /// markup.myobjects=token:ccu_… | search:TEXT | remove:UUID | remove-yes:UUID | move:UUID|FOLDER
 /// markup.myobjects=folder:new:PARENT|NAME | folder:rename:PATH|NAME | folder:move:FROM|INTO | folder:remove:PATH
@@ -2305,8 +2305,19 @@ mod tests {
             let port = listener.local_addr().unwrap().port();
             let handle = std::thread::spawn(move || {
                 let (mut s, _) = listener.accept().unwrap();
+                // read until the whole request is in: the headers and the body can arrive in separate reads
                 let mut buf = [0u8; 4096];
-                let n = s.read(&mut buf).unwrap_or(0);
+                let mut n = 0usize;
+                while let Some(rest) = buf.get_mut(n..).filter(|r| !r.is_empty()) {
+                    let k = s.read(rest).unwrap_or(0);
+                    if k == 0 {
+                        break;
+                    }
+                    n += k;
+                    if buf.get(..n).is_some_and(|b| b.ends_with(b"\r\n\r\n{\"a\":1}")) {
+                        break;
+                    }
+                }
                 let req = String::from_utf8_lossy(buf.get(..n).unwrap_or(&[])).into_owned();
                 let body = br#"{"status":"ok","data":{"x":1}}"#;
                 let head = format!(

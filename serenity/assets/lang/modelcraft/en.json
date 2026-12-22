@@ -11583,5 +11583,7 @@
   "ccdwg.read.r12_anomaly": {
     "one": "{n} R10 / R12 record could not be placed: {what}",
     "other": "{n} R10 / R12 records could not be placed: {what}"
-  }
+  },
+    "gridbin.err.bedd": "Error: the bed depth is not a length.",
+    "gridbin.err.bedw": "Error: the bed width is not a length."
 }

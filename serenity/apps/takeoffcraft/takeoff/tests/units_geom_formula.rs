@@ -123,12 +123,12 @@ fn preset_scales_and_calibration() {
     for n in [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 100.0] {
         assert!(near(at(&format!("e{n}"), 72.0, 1.0), n, 1e-9));
     }
-    for n in [1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0, 1000.0] {
+    for n in [1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0, 250.0, 500.0, 1000.0] {
         assert!(near(at(&format!("m{n}"), 72.0, 1.0) * 0.3048, 0.0254 * n, 1e-9));
     }
     assert!(near(at("m100", 72.0 / 25.4 * 10.0, 1.0), 1.0 / 0.3048, 1e-9));
     assert!(near(at("a1/4", 36.0, 2.0), 4.0, 1e-9));
-    assert_eq!(u::PRESETS.len(), 30);
+    assert_eq!(u::PRESETS.len(), 32);
     let (f, _) = u::calibrate(930.48, 1157.28, 930.48, 1328.28, ft("9'-6\"").unwrap()).unwrap();
     assert!(near(f, 1.0 / 18.0, 1e-12));
     assert_eq!(u::match_preset(f, 1.0, 0.005).map(|p| p.0.key), Some("a1/4"));

@@ -1173,6 +1173,11 @@ impl PdfView {
                 self.issues.force_open = true;
                 Ok(())
             }
+            // `issue:{JSON}` records the issue; the colon would otherwise match the plain `issue` arm (which opens the form)
+            "issue" if !arg.is_empty() => {
+                let spec: Value = serde_json::from_str(arg).map_err(|e| format!("markup.issues: issue: {e}"))?;
+                self.issue_record(&spec)
+            }
             "issue" => {
                 self.issue_open_form();
                 Ok(())
