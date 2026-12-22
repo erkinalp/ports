@@ -20,7 +20,7 @@ use cc_cad::js;
 use cc_cad::{Entity, Geo};
 use cc_geom::P2;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 const REL: f64 = 1e-6;
 const TAU: f64 = core::f64::consts::TAU;
@@ -155,6 +155,28 @@ fn poly_same(a: &cc_cad::entity::Poly, b: &cc_cad::entity::Poly, tol_l: f64) -> 
 
 /// Are two objects the same geometry (and, unless `props` is off, the same layer, colour, linetype and lineweight)?
 pub fn same_entity(a: &Entity, b: &Entity, tol_l: f64, props: bool) -> bool {
+    same_entity_skip(a, b, tol_l, props, &[])
+}
+
+/// The keys a plain single-line text carries (and an attribute definition can carry): position, height, turn,
+/// justification, width factor, layer, colour (0.16.0, MW.1202).
+const TEXT_KEYS: [&str; 17] =
+    ["type", "layer", "color", "x", "y", "h", "rot", "ha", "va", "wf", "s", "lt", "lw", "id", "key", "handle", "ccref"];
+
+/// `textMayDiffer(e)` (MW.1202): may this pattern object's string be left out of the comparison (so copies that differ
+/// only in their text match)? Only a plain single-line text: a text with a style, font, slant, wrap width, field or
+/// annotative flag stays compared in full.
+pub fn text_may_differ(e: &Entity) -> bool {
+    if e.typ() != "text" || cc_cad::js::truthy(e.extra.get("attdef")) {
+        return false;
+    }
+    let Some(o) = e.to_value().as_object().cloned() else { return false };
+    o.iter().all(|(k, v)| TEXT_KEYS.contains(&k.as_str()) || v.is_null())
+}
+
+/// `sameEntity(a, b, tolL, props, skip)`: as [`same_entity`], with the keys in `skip` left out of the comparison of the
+/// generic kinds (a text's string, for copies that differ only in their text).
+pub fn same_entity_skip(a: &Entity, b: &Entity, tol_l: f64, props: bool, skip: &[&str]) -> bool {
     if a.typ() != b.typ() {
         return false;
     }
@@ -175,7 +197,7 @@ pub fn same_entity(a: &Entity, b: &Entity, tol_l: f64, props: bool) -> bool {
         return rest_equal(&ao, &bo, tol_l, &["pts"], props);
     }
     let (Some(ao), Some(bo)) = (a.to_value().as_object().cloned(), b.to_value().as_object().cloned()) else { return false };
-    rest_equal(&ao, &bo, tol_l, &[], props)
+    rest_equal(&ao, &bo, tol_l, skip, props)
 }
 
 /// The points an object is found by: the first is its primary point.
@@ -316,6 +338,9 @@ pub struct Found {
     pub rot: f64,
     pub s: f64,
     pub mirrored: bool,
+    /// `texts` (only with [`FindOpts::text_free`]): the string each text-free pattern object (by its place in the pattern)
+    /// has in this copy
+    pub texts: Option<BTreeMap<usize, String>>,
 }
 /// `findRepeats` → the matches, the work done, and whether the work cap stopped it early.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -334,10 +359,12 @@ pub struct FindOpts<'a> {
     pub exclude: Option<&'a HashSet<u64>>,
     pub max_work: usize,
     pub blocks: Option<&'a Blocks>,
+    /// 0.16.0 (MW.1202): copies may differ in the string of a plain text; each match says what its texts are
+    pub text_free: bool,
 }
 impl Default for FindOpts<'_> {
     fn default() -> Self {
-        FindOpts { mirror: false, scale: false, props: true, tol: 1e-6, exclude: None, max_work: 4_000_000, blocks: None }
+        FindOpts { mirror: false, scale: false, props: true, tol: 1e-6, exclude: None, max_work: 4_000_000, blocks: None, text_free: false }
     }
 }
 
@@ -405,6 +432,8 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
     };
     let p1 = key_points(anchor).first().copied().unwrap_or(P2::new(0.0, 0.0));
     let mut p2: Option<P2> = None;
+    // the kind of the object P2 belongs to (`P2e.type`): the far point of a pattern is found on an object of that kind
+    let mut p2_typ: &str = anchor.typ();
     let mut d_max = 0.0;
     for e in &pat {
         for p in key_points(e) {
@@ -412,6 +441,7 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
             if d > d_max {
                 d_max = d;
                 p2 = Some(p);
+                p2_typ = e.typ();
             }
         }
     }
@@ -445,6 +475,8 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
         }
     }
     let mut claimed: HashSet<u64> = HashSet::new();
+    // pattern objects whose string is not compared
+    let free: Vec<bool> = pat.iter().map(|e| opts.text_free && text_may_differ(e)).collect();
     let mut matches: Vec<Found> = Vec::new();
     let mut work = 0usize;
     let mut partial = false;
@@ -485,8 +517,8 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
                 let o = m_apply(&m, p1);
                 m[4] = q1.x - o.x;
                 m[5] = q1.y - o.y;
-                if let Some(ids) = verify(&m, s, &pat, &pool, &grid, &pointless, &claimed, opts, span, &mut work) {
-                    accept(&m, &ids, &mut claimed, &mut matches);
+                if let Some((ids, texts)) = verify(&m, s, &pat, &free, &pool, &grid, &pointless, &claimed, opts, span, &mut work) {
+                    accept(&m, &ids, texts, &mut claimed, &mut matches);
                     break;
                 }
             }
@@ -504,7 +536,7 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
                 let mut cands: Vec<(f64, f64)> = Vec::new();
                 work = work.saturating_add(grid.query(q1.x, q1.y, d + ring_tol, |x, y, i| {
                     let Some(e) = pool.get(i) else { return };
-                    if e.typ() != b.typ() || e.id.is_some_and(|id| claimed.contains(&id)) {
+                    if e.typ() != p2_typ || e.id.is_some_and(|id| claimed.contains(&id)) {
                         return;
                     }
                     let dist = js::hypot(x - q1.x, y - q1.y);
@@ -521,8 +553,8 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
                 for (qx, qy) in ring {
                     let q2 = P2::new(*qx, *qy);
                     let m = similarity(p1, p2v, *q1, q2, flip);
-                    if let Some(ids) = verify(&m, s, &pat, &pool, &grid, &pointless, &claimed, opts, span, &mut work) {
-                        accept(&m, &ids, &mut claimed, &mut matches);
+                    if let Some((ids, texts)) = verify(&m, s, &pat, &free, &pool, &grid, &pointless, &claimed, opts, span, &mut work) {
+                        accept(&m, &ids, texts, &mut claimed, &mut matches);
                         break 'search;
                     }
                     if work > opts.max_work {
@@ -542,11 +574,15 @@ pub fn find_repeats(entities: &[Entity], pattern: &[Entity], opts: &FindOpts<'_>
     out
 }
 
+/// The ids of one copy, and (with `text_free`) the string of each text-free pattern object in it.
+type Verified = (Vec<u64>, Option<BTreeMap<usize, String>>);
+
 #[allow(clippy::too_many_arguments)]
 fn verify(
     m: &M,
     s: f64,
     pat: &[&Entity],
+    free: &[bool],
     pool: &[&Entity],
     grid: &Grid,
     pointless: &HashMap<String, Vec<usize>>,
@@ -554,14 +590,16 @@ fn verify(
     opts: &FindOpts<'_>,
     span: f64,
     work: &mut usize,
-) -> Option<Vec<u64>> {
+) -> Option<Verified> {
     let tol_l = js::max(1e-12, opts.tol * span * s);
     let mut used: HashSet<u64> = HashSet::new();
     let mut ids: Vec<u64> = Vec::new();
-    for e in pat {
+    let mut texts: BTreeMap<usize, String> = BTreeMap::new();
+    for (pi, e) in pat.iter().enumerate() {
+        let fr = free.get(pi).copied().unwrap_or(false);
         let tx = tx_entity(e, m);
         let kp = key_points(&tx);
-        let mut hit: Option<u64> = None;
+        let mut hit: Option<(u64, usize)> = None;
         let mut cands: Vec<usize> = Vec::new();
         if let Some(q) = kp.first() {
             *work = work.saturating_add(grid.query(q.x, q.y, tol_l, |_, _, i| cands.push(i)));
@@ -575,24 +613,31 @@ fn verify(
                 continue;
             }
             if let Some(id) = c.id.filter(|id| !claimed.contains(id) && !used.contains(id))
-                && same_entity(&tx, c, tol_l, opts.props)
+                && same_entity_skip(&tx, c, tol_l, opts.props, if fr { &["s"] } else { &[] })
             {
-                hit = Some(id);
+                hit = Some((id, i));
             }
         }
-        let id = hit?;
+        let (id, at) = hit?;
         used.insert(id);
         ids.push(id);
+        if fr {
+            let s = match pool.get(at).map(|c| &c.geo) {
+                Some(Geo::Text(t)) => t.s.clone(),
+                _ => String::new(),
+            };
+            texts.insert(pi, s);
+        }
     }
-    Some(ids)
+    Some((ids, opts.text_free.then_some(texts)))
 }
 
-fn accept(m: &M, ids: &[u64], claimed: &mut HashSet<u64>, matches: &mut Vec<Found>) {
+fn accept(m: &M, ids: &[u64], texts: Option<BTreeMap<usize, String>>, claimed: &mut HashSet<u64>, matches: &mut Vec<Found>) {
     for id in ids {
         claimed.insert(*id);
     }
     let (rot, s, mirrored) = decompose(m);
-    matches.push(Found { ids: ids.to_vec(), m: *m, rot, s, mirrored });
+    matches.push(Found { ids: ids.to_vec(), m: *m, rot, s, mirrored, texts });
 }
 
 #[cfg(test)]
@@ -700,5 +745,77 @@ mod tests {
         let r = find_repeats(&ents, &pat, &FindOpts { max_work: 1, ..FindOpts::default() });
         assert!(r.partial, "a search stopped at its work limit says so");
         assert!(r.work >= 1);
+    }
+
+    fn text(id: u64, x: f64, y: f64, s: &str, extra: serde_json::Value) -> Entity {
+        let mut v = json!({ "type": "text", "id": id, "x": x, "y": y, "h": 2.5, "rot": 0, "ha": "left", "va": "baseline", "s": s });
+        if let (Some(o), Some(x)) = (v.as_object_mut(), extra.as_object()) {
+            for (k, val) in x {
+                o.insert(k.clone(), val.clone());
+            }
+        }
+        e(v)
+    }
+
+    /// 0.16.0 (MW.1202): copies that differ only in a plain text. Expected values: `findRepeats` with `textFree`,
+    /// `textMayDiffer` and `sameEntity(.., skip)` of 0.16.0's `blockmatch.js` run under node on the same objects.
+    #[test]
+    fn copies_that_differ_only_in_their_text_match_when_asked() {
+        let pat = vec![line(1, 0.0, 0.0, 10.0, 0.0), line(2, 10.0, 0.0, 10.0, 5.0), text(3, 1.0, 1.0, "A", json!({}))];
+        let ents: Vec<Entity> = pat
+            .iter()
+            .cloned()
+            .chain([
+                line(4, 100.0, 0.0, 110.0, 0.0),
+                line(5, 110.0, 0.0, 110.0, 5.0),
+                text(6, 101.0, 1.0, "B", json!({})),
+                line(7, 200.0, 0.0, 210.0, 0.0),
+                line(8, 210.0, 0.0, 210.0, 5.0),
+                text(9, 201.0, 1.0, "A", json!({})),
+                line(10, 300.0, 0.0, 310.0, 0.0),
+                line(11, 310.0, 0.0, 310.0, 5.0),
+                text(12, 301.0, 1.0, "C", json!({ "style": "Bold" })),
+            ])
+            .collect();
+        let exclude: HashSet<u64> = [1, 2, 3].into_iter().collect();
+        let plain = find_repeats(&ents, &pat, &FindOpts { exclude: Some(&exclude), ..FindOpts::default() });
+        assert_eq!(plain.matches.iter().map(|m| (m.ids.clone(), m.texts.clone())).collect::<Vec<_>>(), vec![(vec![7, 8, 9], None)]);
+        let free = find_repeats(&ents, &pat, &FindOpts { exclude: Some(&exclude), text_free: true, ..FindOpts::default() });
+        let got: Vec<_> = free
+            .matches
+            .iter()
+            .map(|m| (m.ids.clone(), m.texts.iter().flatten().map(|(k, v)| (*k, v.clone())).collect::<Vec<_>>()))
+            .collect();
+        assert!(free.matches.iter().all(|m| m.texts.is_some()));
+        assert_eq!(got, vec![(vec![4, 5, 6], vec![(2, "B".to_string())]), (vec![7, 8, 9], vec![(2, "A".to_string())])]);
+        assert!(!free.partial);
+        // a text with a style stays compared in full, so the copy that carries one is not a copy
+        assert!(free.matches.iter().all(|m| !m.ids.contains(&12)));
+    }
+
+    #[test]
+    fn only_a_plain_text_may_differ() {
+        let t = |extra: serde_json::Value| text(1, 0.0, 0.0, "x", extra);
+        let cases = [
+            (t(json!({})), true),
+            (t(json!({ "style": "S" })), false),
+            (t(json!({ "attdef": true })), false),
+            (t(json!({ "lt": "DASHED", "lw": 0.3 })), true),
+            (line(1, 0.0, 0.0, 1.0, 1.0), false),
+            (t(json!({ "w": 5 })), false),
+            (t(json!({ "wf": 0.8, "color": 3, "layer": "T" })), true),
+        ];
+        for (ent, want) in cases {
+            assert_eq!(text_may_differ(&ent), want, "{ent:?}");
+        }
+        let (a, b, c) = (text(1, 0.0, 0.0, "a", json!({})), text(2, 0.0, 0.0, "b", json!({})), text(2, 0.0, 1.0, "b", json!({})));
+        assert!(!same_entity(&a, &b, 1e-9, true));
+        assert!(same_entity_skip(&a, &b, 1e-9, true, &["s"]));
+        assert!(!same_entity_skip(&a, &c, 1e-9, true, &["s"]));
+        // hostile: a text-free search with nothing to find and with a pattern of one text
+        let lone = vec![text(1, 0.0, 0.0, "a", json!({}))];
+        let pool = vec![text(2, 5.0, 5.0, "b", json!({})), text(3, f64::NAN, 1e300, "c", json!({}))];
+        let r = find_repeats(&pool, &lone, &FindOpts { text_free: true, ..FindOpts::default() });
+        assert!(r.matches.len() <= 2);
     }
 }
