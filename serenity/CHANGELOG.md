@@ -4644,12 +4644,35 @@ catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
   marks, `parse` / `parseTo` (feet and inches, degrees-minutes-seconds, percent, H:V, rise:run), `convert`, `format`
   and `$INSUNITS` — and `unit-prefs.js` in `cc_part::unit_prefs` — the stored `cc-units` preference (`read` / `write`),
   `unitsOn`, `starOf`, `setOn`, `setStar`, `resetUnits`, `choices`, `defaultUnit`, `optionText`. 12 unit tests.
+The features under "0.16.0 forward-port" are ported in the same way from **CadCraft 0.16.0** — the same repository, tag
+`cadcraft-v0.16.0` (published 2026-12-22), Apache-2.0. The strings that release added are in
+`assets/lang/cadcraft/0.16.0/en.json` (see `ASSETS.md`).
+
 The features under "0.15.0 forward-port" are ported in the same way from **CadCraft 0.15.0** — the same repository, tag
 `cadcraft-v0.15.0` (published 2026-12-16), Apache-2.0. The strings that release added are in
 `assets/lang/cadcraft/0.15.0/en.json` (see `ASSETS.md`).
 
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
+
+## 2026-12-22 — 0.16.0 forward-port
+
+Chosen parts of CadCraft 0.16.0. The plan and what is left for later: `docs/forward-port-0.16.0.md`; open items:
+`docs/gaps.md`, "Against 0.16.0". The version is 0.16.0 (`FP16.90`).
+
+- `FP16.10` LEADER (LEAD): a leader with its arrowhead, bends and note; Format (arrow or none, straight or spline); leaders
+  draw dot and open arrowheads and curves.
+- `FP16.11` ATTOUT and ATTIN write block attribute values to a text file (tab or comma) and read them back by handle, one
+  undo step each.
+- `FP16.12` MLEADERSTYLE (MLS) lists the multileader styles with the current one and how many multileaders use each.
+- `FP16.20` UCSICON (ON, OFF, Origin, Noorigin, Selectable) and UCSMAN; the saved coordinate systems of UCS Named and the
+  manager go through one set of functions.
+- `FP16.21` the snap list Tab steps through: every candidate at the pointer, one per kind and place, best first.
+- `FP16.22` NEWTEMPLATE keeps a drawing as the template every new drawing starts from.
+- `FP16.30` DIMREBUILD finds angular dimensions and rebuilds them with the same digits.
+- `FP16.31` PBTABLE (SIZETABLE, LOOKUPTABLE) edits the size tables of parametric blocks.
+- `FP16.32` Block matching can match copies that differ only in a plain text; a pattern anchored on a text is found.
+- `FP16.1` the 665 strings 0.16.0 adds and the 9 it changes.
 
 ## 2026-12-16 — 0.15.0 forward-port
 

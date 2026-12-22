@@ -14,13 +14,26 @@ this is a port, and it does not have everything the apps have.
 | [`packaging/serenity/`](packaging/serenity/) | the package, its installers and the SerenityOS port recipe |
 | [`docs/`](docs/) | plans, gaps and progress; start with [`docs/gaps.md`](docs/gaps.md) |
 
-**Version 0.15.0** (2026-12-16): CadCraft carries chosen parts of the 0.14.0, 0.14.2 and 0.15.0 releases, not all of
+**Version 0.16.0** (2026-12-22): CadCraft carries chosen parts of the 0.14.0, 0.14.2, 0.15.0 and 0.16.0 releases, not all of
 any of them. Test packages have been built and run in guests; no package has been published. What a release takes is
 in [`tools/port/RELEASE.md`](tools/port/RELEASE.md).
 
 ## Release notes
 
 Every change, task by task, is in [CHANGELOG.md](CHANGELOG.md).
+
+### 0.16.0 (2026-12-22)
+
+Chosen parts of CadCraft 0.16.0 ([plan and what is left for later](docs/forward-port-0.16.0.md),
+[open items](docs/gaps.md)).
+
+- **New commands:** LEADER (LEAD), ATTOUT and ATTIN (block attribute values out to a file and back in), MLEADERSTYLE (the
+  list), UCSICON and UCSMAN, PBTABLE (size tables of parametric blocks), NEWTEMPLATE.
+- **Fixes and additions:** DIMREBUILD reads angular dimensions; block matching can ignore a plain text; leaders draw dot
+  and open arrowheads and curves; the snap list Tab steps through is in the snap search.
+- **Not in it:** pasting from the system clipboard, review links, embedding, text drawn by the graphics card, the new
+  dialogs (multileader styles, coordinate systems, template, size-table grid), the PDF import's curves and fills, and the
+  other seven apps' own changes.
 
 ### 0.15.0 (2026-12-16)
 

@@ -16,6 +16,38 @@
 > [forward-port-0.14.0.md](forward-port-0.14.0.md). The 0.14.2 forward-port (a patch release, a small plan) is in
 > [forward-port-0.14.2.md](forward-port-0.14.2.md), and its section comes first.
 
+## Against 0.16.0
+
+The plan is [forward-port-0.16.0.md](forward-port-0.16.0.md); its "Left for later" lists what was not brought over.
+What landed, and what each item leaves open:
+
+- **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
+  leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
+  because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).
+- **ATTOUT and ATTIN (FP16.11)** write block attribute values to a tab or comma file and read them back by handle, one
+  undo step each. Entity handles are not read from or kept through files: a handle here is the object's `handle` key and
+  ATTOUT numbers the references itself, from 10000 (hex), as the reference does; whether the key survives a DXF or DWG
+  save is not checked. `doc.blockEdit.map` has no counterpart. A host that cannot save or pick a file ends the command
+  quietly (the reference prints `tables.export.nohost` or `tables.file.nohost`, keys no catalog file has).
+- **MLEADERSTYLE (FP16.12)** lists the styles; the model (make, set, modify, rename, delete) is tested but no command
+  can make a style yet, because the style window is not ported; the table is not written to DXF or DWG and MLEADER does
+  not read the current style. Names sort by a natural, case-insensitive compare, not ICU's.
+- **UCSICON and UCSMAN (FP16.20)** keep the icon state (ON, OFF, Origin, Noorigin, Selectable) and open the manager
+  through the host; the engine has no command-line form for UCSMAN because the reference has none. Not there: the
+  dialog, and the icon's clicks, grips, right-click menu and paint.
+- **Snap cycling (FP16.21)**: the list (one candidate per kind and place, best first, at most 24) and the wrapping step
+  are in the snap search (`pick::snap_cycle`). The Tab key and its status line are not wired in the windows.
+- **NEWTEMPLATE (FP16.22)**: the rules (20 MB, one template, replace only when asked) and the command-line form
+  (-NEWTEMPLATE: Use, File, None, Show) are in; a host without a store prints "The template is not available here."
+  NEW does not start from the template: the engine has no new-drawing path that opens a drawing from bytes.
+- **DIMREBUILD (FP16.30)** reads angular dimensions (an arc, two heads, a number with a degree sign) and rebuilds them with
+  the same digits. Ordinate dimensions are not read: the tree has no ordinate dimension kind.
+- **PBTABLE (FP16.31)**: new, rename, add or remove a column or row, rename a row and set a cell, each cleaned as PBLOCK
+  is and refused with nothing kept if unsound. No grid dialog.
+- **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
+  uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
+  text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

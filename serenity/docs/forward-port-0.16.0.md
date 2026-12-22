@@ -1,0 +1,79 @@
+# Forward-porting to CadCraft 0.16.0
+
+Status: **the slices below are committed** (2026-12-21 to 2026-12-22); what each leaves open is in `docs/gaps.md`,
+"Against 0.16.0". 0.16.0 is a minor release and this is not all of it: the slices are commands a person types and fixes
+they can see, in the CadCraft engine. Everything else is listed under "Left for later". The rules are those of the
+earlier forward-ports (`docs/forward-port-0.12.1.md`, "Rules for every slice").
+
+## What 0.16.0 is, and where it lives
+
+- Release `cadcraft-v0.16.0` in **getcadcraft/cadcraft** (tag at `82d2d9e`, published 2026-12-22). The other seven apps
+  carry the same number (`modelcraft-v0.16.0` at `4509f80`, `markupcraft-v0.16.0` at `6c8c2f4`, `takeoffcraft-v0.16.0` at
+  `cfdf94f`, `civilcraft-v0.16.0` at `807a65a`, `detailcraft-v0.16.0` at `08e86c7`, `partcraft-v0.16.0` at `b14bb83`,
+  `bimcraft-v0.16.0` at `e3a300e`); Studio is `studio-v0.16.0` (`ef8372b`). This port stood at 0.15.0.
+- The reference is the JavaScript application at the tag, read as source; expected values in the tests come from running
+  its modules under `node` and from its own tests.
+- The add-ons and the Library seed are not in the public repositories at these tags; the port does not depend on them.
+
+## The measured delta (0.15.0 to 0.16.0, CadCraft `app/`)
+
+| | 0.15.0 | 0.16.0 |
+|---|---:|---:|
+| top-level modules in `app/` | 631 | 666 (35 new, none removed) |
+| other top-level files changed (not language files) | | 81 |
+| keys in `app/lang/en.json` | 14,871 | 15,536 (665 new, 9 changed, none removed) |
+
+New commands: ATTOUT, ATTIN, LEADER (LEAD), MLEADERSTYLE (MLS), UCSICON, UCSMAN, PBTABLE (SIZETABLE, LOOKUPTABLE),
+PASTESPEC (PA), NEWTEMPLATE, REVIEWLINK, CARDTEXT. The 35 new modules: `attio`, `clipin`, `clipin-cmd`, `embed-host`,
+`embed-mode`, `embed-protocol`, `fills-store`, `gltext`, `hatch-capture`, `hosted-client`, `layout-window`, `leader-cmd`,
+`mleaderstyle`, `mleaderstyle-cmd`, `mleaderstyle-ui`, `new-template`, `new-template-cmd`, `new-template-ui`,
+`pdfimport-curves`, `pdfimport-fills`, `proposal-apply`, `reviewlink`, `reviewlink-cmd`, `reviewlink-ui`,
+`screen-tour-stops`, `snapcycle`, `supportfolder-setting`, `textrecover-ocr`, `trusted-folders`, `trusted-folders-ui`,
+`ucsicon`, `ucsicon-cmd`, `ucsicon-ui`, `ucsman-ui`, `view-page`. The biggest changes to existing modules are
+`host.js`, `dim-rebuild.js`, `supportfolder-ui.js`, `params.js`, `vault-ui.js`, `cadcraft.js`, `drawing-content.js`,
+`commands.js` and `open-ui.js`.
+
+Studio's hub (`getcadcraft/studio`, `studio-v0.15.0` to `studio-v0.16.0`): `hub/ask-engine.js`, `ask-key-card.js`,
+`connect-ai.js`, `hub.css`, `hub.js`, `live/window-live.js` and `standards-card.js` changed, plus language files; none of
+it is something this port has.
+
+## The words
+
+`assets/lang/cadcraft/0.16.0/en.json` holds the 665 keys 0.16.0's English catalog adds to 0.15.0's and the 9 whose text
+changed, laid over the 0.5, 0.12.1, 0.14.0, 0.14.2 and 0.15.0 files at run time (`cc_ui_egui::lang::CADCRAFT_0160`, the
+SerenityOS host's `serenity_lang` and `LATER_WORDS`). The reference's ATTOUT and ATTIN print two keys when the host cannot save or pick a file, `tables.export.nohost` and
+`tables.file.nohost`; they are in no catalog file from 0.5 to 0.16.0 (the reference prints the bare key). The port ends
+those two cases quietly, as LAYTRANS does, rather than print a key.
+
+## Slices
+
+| Task | What | 0.16.0 source |
+|---|---|---|
+| FP16.1 | the 665 new and 9 changed strings | `app/lang/en.json` |
+| FP16.10 | LEADER (LEAD); the leader's arrowheads (dot, open) and curve | `leader-cmd.js`, `leader.js` |
+| FP16.11 | ATTOUT, ATTIN | `attio.js`, `commands.js` |
+| FP16.12 | MLEADERSTYLE (MLS): the style model and the list | `mleaderstyle.js`, `mleaderstyle-cmd.js` |
+| FP16.20 | UCSICON, UCSMAN, and the saved coordinate systems through one set of functions | `ucsicon-cmd.js`, `ucsicon.js`, `ucs.js` |
+| FP16.21 | the snap list Tab steps through (model, in the snap search) | `snapcycle.js` |
+| FP16.22 | NEWTEMPLATE: keep a drawing as the template for new drawings | `new-template.js`, `new-template-cmd.js` |
+| FP16.23 | a refused UCS name has its own error type | |
+| FP16.30 | DIMREBUILD reads angular dimensions | `dim-rebuild.js`, `dim-rebuild-cmd.js` |
+| FP16.31 | PBTABLE (SIZETABLE, LOOKUPTABLE): size table edits for parametric blocks | `blockparams.js`, `blockparams-cmd.js` |
+| FP16.32 | block matching can ignore a plain text; a far-point search fixed | `blockmatch.js` |
+| FP16.90 | the version a person sees is 0.16.0 | |
+
+Slices that turned out to have nothing to port: `tables.js` (`moveCols`), `keynotes.js`, `pdf-vector.js` (the features
+are absent from this port).
+
+## Left for later
+
+- PASTESPEC and pasting from the system clipboard (the SerenityOS windows do not read other programs' clipboard forms);
+  REVIEWLINK, embedding in a web page (`embed-*`), the hosted connector, trusted folders and the support folder setting
+  (all web or account features); text drawn by the graphics card (CARDTEXT, `gltext.js`); a sheet in a window of its own;
+  the light viewer for prerendered views; the screen tour.
+- PDFIMPORT's curves and fills (`pdfimport-curves.js`, `pdfimport-fills.js`), hatch patterns made from lines
+  (`hatch-capture.js`), TXTRECOVER's second reader (`textrecover-ocr.js`; TXTRECOVER itself is still not here).
+- The dialogs: multileader styles, coordinate systems, the new-drawing template, the size-table grid; the UCS icon's
+  clicks, grips and menu; the Tab key and its status line for snap cycling; NEW starting from the template.
+- Ordinate dimensions in DIMREBUILD; BCONVERT's text-to-attribute plan; the multileader text style.
+- The other seven apps' own changes at 0.16.0 (the tags are recorded above).
