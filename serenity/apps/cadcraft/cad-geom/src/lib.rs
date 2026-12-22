@@ -59,6 +59,7 @@ pub mod outlines;
 pub mod parity;
 pub mod pick;
 pub mod qrencode;
+pub mod snapcycle;
 pub mod tcircle;
 pub mod tx;
 pub mod ucsicon;

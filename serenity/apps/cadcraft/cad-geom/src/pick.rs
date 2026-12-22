@@ -314,6 +314,19 @@ pub fn snap_priority(kind: &str) -> u8 {
 /// This is the one implementation: the egui frontend, the Lisp host and the SerenityOS window all answer "what would a
 /// click here snap to" with it, so a snap marker cannot disagree with the point the engine places.
 pub fn snap_best(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> Option<Snap> {
+    let mut best: Option<(Snap, u8, f64)> = None;
+    for c in snap_gather(doc, p, r, kinds, base) {
+        let d = (c.x - p.x).hypot(c.y - p.y);
+        let pr = snap_priority(c.kind);
+        if best.as_ref().is_none_or(|(_, bp, bd)| pr < *bp || (pr == *bp && d < *bd)) {
+            best = Some((c, pr, d));
+        }
+    }
+    best.map(|(s, _, _)| s)
+}
+
+/// Every snap candidate for `p` within `r` over the visible entities of `doc`, in the order they were found.
+fn snap_gather(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> Vec<Snap> {
     let mut nearby: Vec<&Entity> = Vec::new();
     for e in doc.entities() {
         if !doc.visible(e) {
@@ -333,16 +346,13 @@ pub fn snap_best(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> 
             break;
         }
     }
-    let mut best: Option<(Snap, u8, f64)> = None;
+    let mut found: Vec<Snap> = Vec::new();
     let mut consider = |c: Snap| {
         let d = (c.x - p.x).hypot(c.y - p.y);
         if d.is_nan() || d > r {
             return;
         }
-        let pr = snap_priority(c.kind);
-        if best.as_ref().is_none_or(|(_, bp, bd)| pr < *bp || (pr == *bp && d < *bd)) {
-            best = Some((c, pr, d));
-        }
+        found.push(c);
     };
     for e in &nearby {
         for c in snap_points(e, p, r, kinds, Some(&doc.blocks), base) {
@@ -368,7 +378,21 @@ pub fn snap_best(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> 
             }
         }
     }
-    best.map(|(s, _, _)| s)
+    found
+}
+
+/// The list Tab steps through at the pointer (snapcycle.js `snapCandidates` over `view.snap(.., { all: true })`): every
+/// snap for `p` within `r`, one per kind and place, best first (priority, then distance), at most 24.
+pub fn snap_cycle(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> Vec<Snap> {
+    let all = snap_gather(doc, p, r, kinds, base);
+    let cands: Vec<crate::snapcycle::Cand> = all
+        .iter()
+        .map(|c| crate::snapcycle::Cand { kind: c.kind.to_string(), x: c.x, y: c.y, d: (c.x - p.x).hypot(c.y - p.y), pr: f64::from(snap_priority(c.kind)) })
+        .collect();
+    crate::snapcycle::snap_candidates(&cands, r, crate::snapcycle::SNAP_CYCLE_MAX)
+        .iter()
+        .filter_map(|c| all.iter().find(|s| s.kind == c.kind && s.x == c.x && s.y == c.y).cloned())
+        .collect()
 }
 
 pub fn snap_points(e: &Entity, q: P2, r: f64, kinds: &[&str], blocks: Option<&Blocks>, base: Option<P2>) -> Vec<Snap> {
@@ -510,5 +534,44 @@ mod snap_best_tests {
         assert!(snap_priority("end") < snap_priority("mid"));
         assert!(snap_priority("mid") < snap_priority("quad"));
         assert!(snap_priority("quad") < snap_priority("near"));
+    }
+
+    /// The reference's snap-cycle test (tests/bin/test-cadcraft.mjs, MW.1108): a line (0,0)-(20,0) crossed by (4,-5)-(4,5),
+    /// the pointer at (1,0), kinds end, mid and int, an aperture of 10.
+    fn crossed_doc() -> Doc {
+        let mut doc = Doc::default();
+        for v in [
+            serde_json::json!({ "type": "line", "x1": 0, "y1": 0, "x2": 20, "y2": 0 }),
+            serde_json::json!({ "type": "line", "x1": 4, "y1": -5, "x2": 4, "y2": 5 }),
+        ] {
+            let e = Entity::from_value(&v);
+            doc.change("LINE", |d| d.add(e)).expect("add a line");
+        }
+        doc
+    }
+
+    #[test]
+    fn the_cycle_list_starts_with_the_best_snap_and_is_sorted() {
+        let doc = crossed_doc();
+        let kinds = ["end", "mid", "int"];
+        let p = P2::new(1.0, 0.0);
+        let best = snap_best(&doc, p, 10.0, &kinds, None).expect("a snap");
+        let all = snap_cycle(&doc, p, 10.0, &kinds, None);
+        assert!(best.kind == "end" && all[0].kind == "end" && all[0].x == best.x && all[0].y == best.y, "the first is the best pick");
+        assert_eq!(all[1].kind, "int", "endpoint, then the crossing");
+        assert!(all.len() >= 4 && all.iter().any(|c| c.kind == "mid" && c.x == 10.0), "the midpoint comes after: {all:?}");
+        let key = |c: &Snap| (snap_priority(c.kind), (c.x - p.x).hypot(c.y - p.y));
+        assert!(all.windows(2).all(|w| key(&w[0]).0 < key(&w[1]).0 || (key(&w[0]).0 == key(&w[1]).0 && key(&w[0]).1 <= key(&w[1]).1)), "priority, then distance");
+        for (i, a) in all.iter().enumerate() {
+            assert!(!all.iter().take(i).any(|o| o.kind == a.kind && (o.x - a.x).hypot(o.y - a.y) < 0.1), "no two of one kind in one place");
+        }
+    }
+
+    #[test]
+    fn nothing_under_the_pointer_is_an_empty_list() {
+        let doc = crossed_doc();
+        assert!(snap_cycle(&doc, P2::new(1.0, 0.0), 10.0, &[], None).is_empty());
+        assert!(snap_cycle(&doc, P2::new(500.0, 500.0), 10.0, &["end", "mid", "int"], None).is_empty());
+        assert!(snap_cycle(&doc, P2::new(f64::NAN, f64::NAN), 10.0, &["end"], None).is_empty());
     }
 }
