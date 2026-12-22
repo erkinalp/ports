@@ -391,19 +391,7 @@ fn seg_x(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<f64> {
     if (-1e-9..=1.0 + 1e-9).contains(&u) { Some(tt) } else { None }
 }
 fn in_poly(p: [f64; 2], poly: &[[f64; 2]]) -> bool {
-    let mut inside = false;
-    let n = poly.len();
-    let mut j = n.wrapping_sub(1);
-    for i in 0..n {
-        if let (Some(a), Some(b)) = (poly.get(i), poly.get(j))
-            && (a[1] > p[1]) != (b[1] > p[1])
-            && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]
-        {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
+    cc_cad_geom::geom2d::point_in_ring(p[0], p[1], poly)
 }
 fn edge_dist(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
     let mut best = f64::INFINITY;

@@ -5,13 +5,18 @@ fn digits(b: &[u8], i: usize) -> usize {
     b.iter().skip(i).take_while(|c| c.is_ascii_digit()).count()
 }
 
-/// ID = /^f\d{1,9}$/.
+/// ID = /^f\d{1,16}$/ (part.js ID).
 pub fn feature_id(s: &str) -> bool {
     let b = s.as_bytes();
     b.first() == Some(&b'f') && {
         let n = digits(b, 1);
-        (1..=9).contains(&n) && n.saturating_add(1) == b.len()
+        (1..=16).contains(&n) && n.saturating_add(1) == b.len()
     }
+}
+
+/// ID = /^f\d{1,16}$/ (part.js ID; the assembly readers' `has` test allows up to 16 digits).
+pub fn feature_id16(s: &str) -> bool {
+    feature_id(s)
 }
 
 /// `/^<prefix>\d{1,9}$/` (assembly ids: p parts, i instances, j joints, v views, s steps).
@@ -27,14 +32,14 @@ pub fn inst_id(s: &str) -> bool {
     prefixed_id(s, 'i')
 }
 
-/// NAME_RE = /^f\d{1,9}\.[a-z]+(:[A-Za-z0-9_:-]{1,40})?([@~]f\d{1,9}(#(\d{1,4}|m))?){0,24}$/.
+/// NAME_RE = /^f\d{1,16}\.[a-z]+(:[A-Za-z0-9_:-]{1,40})?([@~]f\d{1,9}(#(\d{1,4}|m))?){0,24}$/.
 pub fn face_name(s: &str) -> bool {
     let b = s.as_bytes();
     if b.first() != Some(&b'f') {
         return false;
     }
     let n = digits(b, 1);
-    if !(1..=9).contains(&n) {
+    if !(1..=16).contains(&n) {
         return false;
     }
     let mut i = n.saturating_add(1);
@@ -60,7 +65,7 @@ pub fn face_name(s: &str) -> bool {
             return false;
         }
         let d = digits(b, i.saturating_add(2));
-        if !(1..=9).contains(&d) {
+        if !(1..=16).contains(&d) {
             return false;
         }
         i = i.saturating_add(2).saturating_add(d);
@@ -84,14 +89,14 @@ pub fn face_name(s: &str) -> bool {
     true
 }
 
-/// BODY_RE = /^f\d{1,9}(:\d{1,4})?(@f\d{1,9}#\d{1,4}){0,24}$/.
+/// BODY_RE = /^f\d{1,16}(:\d{1,4})?(@f\d{1,16}#\d{1,4}){0,24}$/.
 pub fn body_id(s: &str) -> bool {
     let b = s.as_bytes();
     if b.first() != Some(&b'f') {
         return false;
     }
     let n = digits(b, 1);
-    if !(1..=9).contains(&n) {
+    if !(1..=16).contains(&n) {
         return false;
     }
     let mut i = n.saturating_add(1);
@@ -108,7 +113,7 @@ pub fn body_id(s: &str) -> bool {
             return false;
         }
         let d = digits(b, i.saturating_add(2));
-        if !(1..=9).contains(&d) {
+        if !(1..=16).contains(&d) {
             return false;
         }
         i = i.saturating_add(2).saturating_add(d);
@@ -212,6 +217,8 @@ mod tests {
         assert_eq!(name_features("f3.side:l1@f5#2~f9"), vec!["f3", "f5", "f9"]);
         assert_eq!(body_features("f5:2@f7#1"), vec!["f5", "f7"]);
         assert!(feature_id("f123"));
-        assert!(!feature_id("f1234567890"));
+        assert!(feature_id("f1234567890"));
+        assert!(feature_id("f1234567890123456"));
+        assert!(!feature_id("f12345678901234567"));
     }
 }

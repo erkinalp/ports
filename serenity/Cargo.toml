@@ -35,6 +35,7 @@ cc-m3d-tools = { path = "apps/modelcraft/m3d-tools" }
 cc-io-dwg = { path = "lib/io-dwg" }
 cc-io-skp = { path = "lib/io-skp" }
 cc-io-ifc = { path = "lib/io-ifc" }
+cc-interop = { path = "lib/interop" }
 cc-io-m3d = { path = "apps/modelcraft/io-m3d" }
 cc-m3d-files = { path = "apps/modelcraft/m3d-files" }
 cc-io-cad = { path = "apps/cadcraft/io-cad" }

@@ -342,7 +342,7 @@ pub fn earcut(data: &[f64], hole_indices: &[usize]) -> Vec<usize> {
             let start = hole_indices[i] * dim;
             let end = if i + 1 < hole_indices.len() { hole_indices[i + 1] * dim } else { data.len() };
             if let Some(list) = linked_list(&mut nodes, data, start, end, dim, false, true) {
-                queue.push(list);
+                queue.push(get_leftmost(&nodes, list));
             }
         }
         // sort holes by their leftmost point

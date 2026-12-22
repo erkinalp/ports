@@ -4,6 +4,853 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — roadmap SP.3 wording
+
+- **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu
+  descriptions, NOTICE, Cargo descriptions and the remaining comments/error text now say CadCraft or "the test
+  version"; the visible chip was already removed by FP14.97.
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 168
+
+- `FP14.modelcraft.168`: **Radiance HDR writer** (`exr/hdr.js` `isHdr`, `writeHdr`): new `cc_m3d::exr_hdr` with `is_hdr`
+  and `write_hdr` (RGB or RGBA input stride, 3 or 4 channels, optional RLE): the `#?RADIANCE` header, `toRgbe`
+  (largest-component exponent with the ceil(log2)/2^e correction, e ≤ 127, mantissas floored at 256/2^e, non-finite →
+  255, ≤ 1e-32 → 0), flat rows when RLE is off or width < 8 / ≥ 0x8000, and per-channel new-RLE rows otherwise (runs
+  of 3+, literal codes up to 128), with the JS `bad_image` `size or data` refusal. `exr_write::bad` is now crate-visible.
+  JS-oracle test `exr_hdr` (16 cases byte-exact: RGB/RGBA RLE and flat, widths 7/8/9/16/140, run/literal mixes,
+  negative values, five refusals, isHdr samples). Passing. Open: the HDR reader, `pt_output::exr_bytes` /
+  `write_render_file`; then `pt-wgsl`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 167
+
+- `FP14.modelcraft.167`: **EXR writer and PIZ encoder** (`exr/exr.js` `writeExr`, `exr/piz.js` `pizEncode`): new
+  `cc_m3d::exr_write` writes one-part OpenEXR files: header magic and version flags (tiled / long names), channel list,
+  compression, data and display windows from width/height/origin, line order, pixel aspect, screen window, optional
+  tiles and the caller's attributes through every `writeAttr` type the JS writer knows; channel validation and the JS
+  `bad_image` English messages. Scanline and tiled blocks with half/float/uint samples; compression none, rle, zips, zip
+  (predictor + zlib level 1) and PIZ (bitmap/LUT range table, 2D Haar wavelet with wenc14/wenc16, canonical Huffman
+  with the zero-run code table and run-length pseudo-symbol, `Bits` writer); a block that does not shrink is stored
+  raw. `piz_encode` is public for other writers. JS-oracle test `exr_write` (37 cases byte-exact: five compressions on
+  float RGB, four on RGBA half, uint channels, tiled zip/piz and tiles with decreasing line order, decreasing scanline
+  including a 36-row image, origin + display window, every attribute type, long channel/attribute names, channel name
+  sorting, PIZ runs/ramp/float cases, and 14 exact refusals). Passing. Open: the HDR writer, `pt_output::exr_bytes` /
+  `write_render_file`; then `pt-wgsl`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 166
+
+- `FP14.modelcraft.166`: **Keep-copy scheduler** (`render/keep-copy.js` `createKeeper`): `cc_m3d::keep_copy` adds `Keeper`
+  with `create_keeper(now, set_timer, clear_timer)` and `state` (on/running/queued/file/format/when/secs/pause/widened/
+  lastAt/error/writes), `subscribe`/`unsubscribe`, `start` (cleanKeep validation and writer presence), `set_when`,
+  `note_saved`, `note_changed` (pause timer at max(secs, widened) × 1000, each edit clearing and rescheduling),
+  `write_now` (also resuming after a stop), `stop(reason)`, `forget`, `timer` and `fire_timer`. One write at a time; a
+  change during a write queues exactly one more; a pause-mode write slower than the setting widens the pause; a failed
+  write turns the link off with the reason (`write failed` when the reason is empty) and clears its timer; a successful
+  write during a stop clears the error. The injected timer/clock hooks and `fire_timer` keep it headless-testable. JS-
+  oracle test `keep_copy_keeper` drives the same scripted sequence as Node (29 state snapshots, 31 listener states,
+  timer set/clear log, queued write, failure and recovery, pause widening 7 then 6, stop during write, setWhen,
+  forget, unsubscribe). Passing. Open: the page's real-clock `keeper` singleton; then the EXR writer, `pt-wgsl`,
+  USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 165
+
+- `FP14.modelcraft.165`: **Render engine registry half** (`render/engines.js`): `cc_m3d::engines` adds `clean_engine_opts`
+  (typed select/number/check/text fields, JS `Number`/`String`/truthiness coercion, min/max clamping with `??` semantics,
+  control-character stripping and a 200 UTF-16 slice; properties whose JS value is `undefined` are omitted),
+  `validate_engine` (problem codes `not_object`, `bad_id`, `gpl_program`, `no_name`, `bad_kind`, `bad_where`,
+  `no_available`, `no_render`, `no_send`, `bad_field` in JS order, with function presence supplied through `EngineFns`,
+  duplicate/format/select-option field checks), `Availability`, `EngineEntry`, `RegisterOutcome`, `DescribeRow`, and
+  `Registry` (`register` with validation, built-in reservation, `{settings: [], queueable: kind === 'render', ...def}`
+  storage and onChange; `unregister` refusing built-ins; `get`, `ids`, `resolve` with mode fallback; `describe` /
+  `describe_with` computing `saveOnly`, `studio_only`, `unknown`, name/nameKey resolution and stable built-ins-first
+  ordering). `create_registry` wraps the `fast` and `pt` built-ins. `EngineStorage` with `default_engine` and
+  `save_default_engine` covers the localStorage default engine id. JS-oracle test `engines_registry` (15 cleanEngineOpts
+  cases, 49 validateEngine cases, full web and studio registry logs incl. describe rows and onChange count, storage
+  read/save sequence). Passing. Open: the `sharedRegistry` page singleton, the async available/render/send functions and
+  engine-addon/engines-bridge; then keep-copy `createKeeper`, the EXR writer, `pt-wgsl`, USD/ACIS/IFC/3DM/raster,
+  nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 164
+
+- `FP14.modelcraft.164`: **Settings cleaning, scene presets, engine helpers and keep-copy** (`render/looks.js` part 2,
+  `render/engines.js` helpers, `render/keep-copy.js`): `cc_m3d::looks` adds `clean_settings` (every DEFAULTS field with
+  clamps, rounding, nearest camera stops and string control-character stripping; engineOpts 8×24 scalar map; mix and
+  post through `pt_mix::clean_mix`/`pt_post::clean_post`; fog/volume/adaptive; `keepCopy`; `mixPresets` ≤ 20; IES
+  ≤ 32 profiles; sun with the February day clamp; looks ≤ 512; disp ≤ 512 with `own:` rounding), `SCENE_KEYS`,
+  `night_sun`, `apply_scene`, `scene_of`, `view_hints` and `default_scene`. `cc_m3d::engines` ports the pure helpers
+  (BUILTIN, ENGINE_KINDS, WHERES, FIELD_TYPES, ENGINE_KEY, GPL_PROGRAMS, is_gpl_engine, clean_engine_id, engine_for,
+  mode_for). `cc_m3d::keep_copy` ports WHEN, SECS_MIN/MAX/DEFAULT and `clean_keep`. JS-oracle test `looks_scenes`
+  compares DEFAULTS, cleanSettings on none/empty/full/untrusted/sun-overflow inputs, cleanKeep, nightSun, applyScene,
+  sceneOf, viewHints, defaultScene and the engine helpers. Passing (1/1). Open: engine registry
+  (`validateEngine`/`cleanEngineOpts`/`createRegistry`), the keep-copy keeper scheduler, the EXR writer (`exr/exr.js`),
+  `pt-wgsl.js`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 163
+
+- `FP14.modelcraft.163`: **Reference tracer media + caustic integration** (`render/pt-ref.js` over `packScene`): fixed
+  `cc_m3d::pt_pack::assemble`'s two-level world-mesh selection to the JS `useOf` toggle quirk (an odd number of
+  placements leaves the last placement truthy, an even number leaves null), so portals and emissive slots of a
+  geometry shared three times match JS. New JS-oracle test `pt_ref_integration` builds a caustic scene (a dispersive
+  gem-diamond cube, a diffuse cube and a thin glass cube sharing one geometry, ground, sun and a lamp → caustic block)
+  and a media scene (fog + cloud grid volume) through `pack_scene`, then compares the packed buffer hashes, the caustic
+  block read, radiance samples, render accum, `lightTrace` (64 and 128 direct paths) and toBytes against node's
+  `packScene` + `makeTracer`. Passing: `pt_ref_integration`, plus regressions `pt_pack_scene`, `pt_pack_packscene`,
+  `pt_ref` (4/4). Next: `pt_output` EXR tail (`exr/exr.js` writer), `pt-wgsl`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 162
+
+- `FP14.modelcraft.162`: **Packing scene front door** (`render/pt-pack.js` `packScene`): `cc_m3d::pt_pack` adds
+  `SceneItem`/`SceneBounds`/`SceneIn`/`SceneOpts`/`PackSceneOut` and `pack_scene` — bounds centre/radius, material keys
+  (ground 0, node-material baked layers with base/data/emit in order, library textures and image layers), the ground
+  plane (120 R, lifted R·1e-4, `groundAt`), non-line items with shared-geometry identity, two-level instancing when
+  allowed (baked emissive glow mesh with `0xffffffff` material, object-space mesh per geometry, per-placement
+  material and object id, ground instance) and the one-level fallback with ground merged, `app_light_parts`, two-point
+  levelling (`cameraWords` aspect), `volume_parts` and `assemble` with the light notes. JS-oracle test
+  `pt_pack_packscene` compares eight scenes (two-level, one-level, clip, image layer, node layers + emissive two-level,
+  no ground/bounds, two-point + camera1, elements/lightMix/denoise/caustics) by array hashes, counts, keys, header,
+  bounds, groups, objOfId and notes. Passing (1/1). With this the whole `render/pt-pack.js` is ported. Next:
+  `pt-ref` media/caustic integration test, `pt_output` EXR tail, `pt-wgsl`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 161
+
+- `FP14.modelcraft.161`: **Packing app light parts** (`render/pt-pack.js` `appLightParts`): `cc_m3d::pt_pack` adds
+  `AppLightParts` and `app_light_parts` — sky choice (unknown → clear), the night fallback when no sun and the sky is
+  neither plain nor HDRI, the env gradient (`I` 1.2 on plain, rotation degrees→radians, scale `2^envExposure`), the
+  sun-up test and tinted sun, the physical Preetham sky (turbidity `|| 3`, 256×128 env map at 0.032, rotation 0, sun
+  through `sun_transmittance` against clear 3.2), HDRI `env_from_image` 2048 or the `no_hdri` note, and IES profiles
+  by lamp name (grids at 64×32; failures noted `ies:<code>:<name>`; lamps get their `ies` index). JS-oracle test
+  `pt_pack_lights` compares thirteen cases including the env-map rgb hash, HDRI and IES grid hashes, sun vectors,
+  lamp ies indices, night/sky/envI and notes. Passing (1/1). Open: `packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 160
+
+- `FP14.modelcraft.160`: **Packing material front doors** (`render/pt-pack.js`): `cc_m3d::pt_pack` adds `LibLayer` +
+  `lib_layer` (a library texture resampled to the 512 × 512 RGBA layer: rgb sRGB albedo, alpha `round(rough*255)`,
+  the tex's real size) and `material_record` (the ground with white-sky plain colour, `mat:` library entries with
+  gems' own index and Abbe dispersion, node-material `pbr` records, `img:` trailing `#rrggbb` or grey at rough 0.7,
+  looks through `looks::look_for` with solid dispersion, and the default thin-walled glass mapping). JS-oracle test
+  `pt_pack_material` compares sixteen 80-float records bit-for-bit (incl. a full textures `RecordTex` and a node
+  material pbr) and six library layer hashes/sizes plus the glass no-layer case. Passing (1/1). Open: `appLightParts`,
+  `packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 159
+
+- `FP14.modelcraft.159`: **Material looks, skies and render helpers** (`render/looks.js` part 1, 0.5 RC.11, 0.7 RN.3/
+  RN.4, 0.14 MW.521): `cc_m3d::looks` — the SKIES/NIGHT/LOOKS/DISPERSION tables and constants (MAX_SIDE, QUALITY, SIZES,
+  MODES, MINUTES, VOLUME_KINDS/RES, CAM_FSTOPS/SHUTTERS/ISOS/BLADES, PROJECTIONS, IES limits, LIGHT_SCALE, SHADOW_LAMPS),
+  `color_key`, `parse_dispersion`, `look_for` (settings look/disp, own look, fallback colour, and the JS quirk that an
+  unknown chosen look is still reported by name while matte properties are used), `lamp_candela`, `lamp_at`, `halton`,
+  `hemisphere`, `sun_disc`, `size_for` (view scales, fixed sizes, panorama/stereo/cube aspect and the 4096 clamp) and
+  `basis`/`far_plane` delegating to the existing pt_pack implementation. JS-oracle test `looks`. Passing (1/1). Open:
+  `cleanSettings`/scene presets (`engines.js`, `keep-copy.js`), then `materialRecord`/`libLayer`/`appLightParts`/
+  `packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 158
+
+- `FP14.modelcraft.158`: **Procedural material textures** (`render/textures.js`, 0.5 RC.11): `cc_m3d::textures` —
+  `rng`, `hash2`, `fbm`/`fbm2` (and gain variants), the twelve generators (brick, planks, siding, shingles, stone with
+  cells and ashlar, tile, concrete with ties, block, grass, stucco, seam, gravel) and `make_texture(spec, size)` over
+  `TexInput` (library `TexSpec` conversion, option overrides with JS `||`/`??` rules, real-shape aspect, `16..1024`
+  size clamp, `>>> 0` seed, unknown kind error), with `Uint8ClampedArray` rounding and f32 height/roughness. JS-oracle
+  test `textures` (rng/fbm/fbm2 values, all 30 library textures at 16 px with exact FNV hashes of albedo/height/rough,
+  ten at the default 256 px, brick-red pixels, twelve synthetic specs, clamping, aspect, zero/missing seed and the
+  unknown-kind refusal). Passing (1/1). Open: `looks.js`, `materialRecord`/`libLayer`/`appLightParts`/`packScene`.
+
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 157
+
+- `FP14.modelcraft.157`: **Material library** (`render/materials.js`, 0.5 RC.11/RC.7, 0.7 MT.1/MT.6, 0.14 MW.521):
+  `cc_m3d::materials` — `CATEGORIES`, `MATERIALS` (35 entries: 30 textured `TexSpec` entries with kind/colour/mortar/
+  real size/seed and kind options, two glasses, gem-diamond with index 2.417 and Abbe 55, two metals; rough/metal/
+  glass/bump), `material`/`is_material_id`, the open file's node materials (`set_document_materials` skipping library
+  ids and keeping an empty id as the JS Map does, `document_materials`, `on_materials_changed`/`off_materials_changed`,
+  `material_layers` returning `MaterialLayers` with base/data/emit, size, flags, mapping, sharpness and normal
+  strength), decals (`set_document_decals`/`document_decals`) and `planar_uv`/`planar_uvs`. Canonical-JSON JS-oracle
+  test `materials` (table fields and every texture spec, library lookup, document entries/listeners/layers/decals and
+  the planar UV cases incl. the NaN zero normal). Passing (1/1). Open: `textures.js`, `looks.js`,
+  `materialRecord`/`libLayer`/`appLightParts`/`packScene`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 156
+
+- `FP14.modelcraft.156`: **Earcut circular-hole oracle** (`app/earcut.js`, 0.7 MD.1): the `cc_m3d` earcut oracle test
+  (`m3d/tests/earcut.rs`) gains a square with a 12-point circular hole (`earcut(&circ, &[4])`), matching the JS
+  earcut output: 48 indices (16 triangles), every triangle counter-clockwise, total area 0.97 =
+  1 − 0.5·12·0.1²·sin(2π/12). Guards the hole-bridge queue fix (`getLeftmost`) landed with `.118`. Passing (1/1).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 155
+
+- `FP14.modelcraft.155`: **Packing scene front doors** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` adds —
+  `GeometryData`/`BakeItem`/`Plane`/`Baked` + `bake_triangles` (indexed and non-indexed geometry, drawRange, matrix
+  and inverse-transpose normals, Sutherland–Hodgman section planes, look and obj per triangle, f32 output as the JS
+  Grow arrays), `mesh_records` (12-float RENDER-SPEC records with material/object words, 16-float shading attributes
+  with face-normal fallback and uv), `InstIn`/`LightParts`/`VolParts`/`PackedOut`/`AssembleIn` + `assemble`
+  (build_scene + pack_v2, slot-order attributes, material records, emission_of, emissive triangle lights in world
+  space, thin-sheet glass offsets/world slots, portals_from, build_lights, light-word offset, texture layers,
+  maxBounces, header camera/sky/motion words, camera_words and auto-focus, light groups and render elements, the
+  caustic block, the volume block merge, counts/keys/bounds/objOfId), `pack_bench`/`BenchScene`/`BenchEnv`/`BenchSun`/
+  `BenchMaterial` (bounds, flat normals, uniform/gradient/black environment, sun, openpbr_record, instances,
+  assemble), and `volume_parts` (fog, cloud/plume/file grids, place_box, missing fields as JS NaN). Canonical-JSON
+  JS-oracle test `pt_pack_scene` (bakeTriangles × 6 incl. lines, missing geometry, drawRange, planes and ids;
+  volumeParts × 8 incl. fog, cloud, plume, file, missing data and bad colours; assemble × 7 incl. elements +
+  lightMix, caustics, denoise, instances, media, motion + DOF + night; packBench × 3 uniform, gradient + sun and
+  black). Fixed the light-tree region size in `build_lights` to `count.max(1) * 16` (JS `buildLightTree([])` returns
+  one zero node, 16 floats). Passing. Open: `packScene`, `appLightParts`, `materialRecord`/`libLayer` (need
+  looks.js/materials.js/textures.js and three geometry adapters), then `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 154
+
+- `FP14.modelcraft.154`: **Packing core** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` ports the DOM-free core of
+  `render/pt-pack.js` — `Param`/`RecordTex`, `OPENPBR_DEFAULTS` + `record_from` (all parameter clamps and defaults,
+  string/number coercion, texture base/data/emit layers, the THIN/BASE/ROUGH/NORMAL/METAL/OPACITY/EMIT flags, layer,
+  scale, mapping, sharpness and normalStrength words), `finish_record` (modulatedEta, coat E_F, μt, Cauchy B),
+  `openpbr_record` (hex colours and the `thin_walled` alias), `emission_of` (glow/thin/sheet/L), `basis`,
+  `portals_from` (plane-grouped rectangles with JS-number keys, area sort, 16 cap), `build_lights` (point/spot/area/
+  disc lamps with colour, lumens, direction, size and IES profiles; TRI/TRI2 lights skipping zero area; the gradient
+  or map sky; the sun; pick shares; the light tree packed into ldat; IES grids; map and CDFs; portals; RN.6 light
+  groups and group words; meta words; the ldat layout and header words), `far_plane`, `invert4` and `set_camera`
+  (level camera, far plane + inverse projection, camera words, motion). Canonical-JSON JS-oracle test `pt_pack`
+  (recordFrom × 10 incl. clamps, strings and texture layers, finishRecord × 3, openpbrRecord × 4, emissionOf × 6,
+  portalsFrom × 3 pane sets, buildLights × 2 incl. every lamp kind, IES, triangle lights, portals, gradient and map
+  skies and groups; invert4/farPlane × 3; setCamera × 5 incl. two-point + motion + parallel + equirect + kept focus).
+  Passing. Open: the three.js geometry baker (`bakeTriangles`, `meshRecords`) and `packScene`/`appLightParts`/
+  `materialRecord`/`packBench` (need looks.js/materials.js/textures.js), then `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 153
+
+- `FP14.modelcraft.153`: **Reference path tracer** (0.7 RN.1; RENDER-SPEC § 3): `cc_m3d::pt_ref` ports
+  `render/pt-ref.js` — `PackedRef`, `Tracer::new(pk, mask, caustics, measure)` (header counts, per-material params,
+  SMOOTH via `anisoAlphas`, `Lights`, the sun cone, `Media` from a `VolBlock` over `ldat`, `Caustic` from
+  `read_caustic`, `sceneFromV2`, light groups/elements/stride/lit/glow, `upAx`), `trace`, `transmit` (the wide tree
+  walk with `sheetLeaf`/`instLeaf`, smooth thin-sheet Fresnel attenuation and opacity), `surface` (positions,
+  geometric/shading normals through Rᵀ, uv, material, light index), `tex_surface` (BOX/TRIPLANAR choice with
+  `hash4`, tangent frame, normal-map blend) + `tex_lookup`, `mat_at` (base/rough/metal/opacity/emission texture
+  layers), `radiance` (camera via `camera_ray`, `lamp_hit`, environment, sun, NEE with MIS and the first bounce's
+  category splits for elements, BSDF sampling, thin straight-through, opacity cut-out, Beer–Lambert, dispersion
+  channel ×3, guides albedo/normal/depth/ids, light-group and emission/direct/indirect element accumulation, Russian
+  roulette, media event/transmit and HG phase sampling), `light_path`/`light_trace` (RN.7 particles, specular
+  chains, caustic connection, cut-out, dispersion, RR), `render` (spp, s0, x0..y1) and `to_bytes`. Canonical-JSON
+  JS-oracle test `pt_ref` (the oracle builds a packed scene: ground quad + cube with seven PBR materials including
+  thin glass, dispersive glass and a textured BOX material driven by a 512² RGBA layer; gradient sky, sun,
+  point/spot/area lamps and two emissive triangle lights; physical camera with inverse projection; 4 × 3, 2 spp:
+  six radiance samples, accum, aux for guides-only and all 10 elements with 3 light groups, `toBytes`, five
+  trace/transmit rays and lightTrace with no caustic block). Passing. Open: `pt-pack`, `pt-wgsl`. Note: the media
+  and caustic light-trace code paths are ported, but the oracle's header has `VOL_OFF` 0, so a packed
+  volume/caustic-block integration test is still pending.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 152
+
+- `FP14.modelcraft.152`: **Compute BVH (core, wide, scene)** (0.7 CU.4; RENDER-SPEC § 6.3): three modules port
+  `compute/bvh-core.js`, `bvh-wide.js` and `bvh-scene.js` — `cc_m3d::bvh_core`: `DEFERRED`, `f32down`/`f32up`
+  (outward f32 rounding), `tri_boxes`, `BuildOpts` + `build_tree` (binned SAH over primitive boxes, iterative stack,
+  longest or all axes, deferAbove, leafMax, bins clamp 2..64, deterministic ties, centroid-equal slot split),
+  `canonical` (depth-first child pairs), `refit`, `pack_v1`, `intersect_tri` (Möller–Trumbore double-sided; an
+  out-of-range triangle index returns false as JS undefined reads do), `closest_hit`/`any_hit` (slab with f32 boxes
+  × 1+4e-7, nearest-child stack) and `sah_cost`. `cc_m3d::bvh_wide`: `WORDS` 16, `Wide` (raw u32 words shared with
+  f32 bits), `to_wide` (4-wide collapse of the largest inner children, quantized child boxes with 8-bit offsets and a
+  per-axis power-of-two scale, f32-conservative ql/qh loops, nodeOffset/primOffset), `child_info`, `decode_child`,
+  `refit_wide` (bottom-up re-quantize; short primBoxes read as NaN), `Ray`/`Stack`/`new_stack` and `traverse_wide`
+  (near/far sort, leaf callback, any early out). `cc_m3d::bvh_scene`: `inv_affine_rows`, `world_box`,
+  `Instance`/`MoveInstance`/`Blas`/`Scene`, `build_scene` (one or two levels, canonical BLASes, TLAS maxLeaf 2,
+  slot-ordered triangles, instance rows and words 12..15 with material override), `scene_hit` (tri leaf,
+  instance-local rays, mesh/tri/inst/instSlot), `scene_occluded`, `move_instances` (mesh check, world boxes, TLAS
+  refit, inverse rows), `refit_mesh`, `header_words`, `scene_buffers`, `scene_view`, `pack_v2`, `scene_from_v2` and
+  the JS error messages. Canonical-JSON JS-oracle test `bvh_compute` (f32down/up 18 values, triBoxes, intersectTri
+  8 rays × 4 triangles, 42 tree builds across 7 box sets × 8 option sets with canonical/refit/packV1/sah,
+  closestHit/anyHit 9 rays, wide cases tri0/many/empty/one with childInfo/decodeChild/traverseWide/refitWide,
+  one-level and two-level scenes with summary, 9-ray hits, occlusion, packV2, sceneFromV2, buffers/view,
+  moveInstances, refitMesh and 7 error messages; a singular instance and invAffineRows). Passing. Open: `pt-ref`,
+  `pt-pack`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 151
+
+- `FP14.modelcraft.151`: **Render output** (0.7 RN.9; RENDER-SPEC § 7): `cc_m3d::pt_output` ports the DOM-free parts
+  of `render/pt-output.js` (with `exr/zlib.js`'s deflate and `webm.js`'s crc32/zipStored) — `RENDER_FORMAT`,
+  `RENDER_VERSION`, `MAX_RENDER_PIXELS`, the ACEScg chromaticities, `crc32`, `adler32`, `deflate_zlib` (zlib header
+  0x78 0x01; stored blocks for level 0 or empty input, else one final fixed-Huffman block with LZ77 hash chains,
+  15-bit head, 32768-entry prev, chain 48, max match 258, length/distance codes and extra bits, end-of-block code,
+  byte align and big-endian Adler-32), `png_bytes` (signature, IHDR, one IDAT deflated at level 6, IEND; filter-0
+  rows, 8 or 16 bits per channel, CRC-32 over type + data) and `png16` (`round(clamp01 × 65535)` through
+  `png_bytes`), `group_channel` (with the JS `safe`: non-ASCII/UTF-16 → `_`, 60 cap, empty → `x`), `exr_channels`
+  (R/G/B means or Σ, `samples` when raw; `albedo`/`normalDepth` guides scaled by the slot-0 count, Z's truthiness
+  rule; `ids` objectId/materialId plus raw ids.inst/ids.set; albedo.R/G/B plus raw albedo.count; the other render
+  elements through `elementNames`; each light group's `light_<key>.*` when aux exists and stride > nE),
+  `zip_stored`/`unzip_stored` (stored entries only, CRC check, method ≠ 0 → `not_render`), and `read_render_file`
+  (ZIP/entry checks, JSON, format, version `>= 1` else `damaged` and `> 1` → `too_new`, int32 w/h and the 8192² cap
+  → `too_big`, EXR callback size match, required channel presence and length, nE only 2 or 10, group sanitising and
+  the 8 cap, hasG, stride/aux reconstruction, wb clamp [0.01, 10], exposure clamp ±20, settings, meta app/created
+  40-char slices and samples). Canonical-JSON JS-oracle test `pt_output` (groupChannel × 10, crc/adler, deflate × 5
+  including a 70,000-byte stored stream, PNG × 6 including 16-bit and a 32 × 16 LCG image, png16 with NaN and
+  out-of-range values, exrChannels × 8 layer records in both raw and mean modes, readRenderFile × 28 files including
+  minimal, guides + groups + clamps, all elements, groups without channels, bad elements, version string, settings
+  null/array, 10 groups and every refusal code). Passing. Deferred to the EXR slice (evidence: `exrBytes` and
+  `writeRenderFile` call `exr/exr.js` `writeExr`, not ported yet): `exrBytes`, `writeRenderFile`. Open: `pt-pack`,
+  `pt-ref`, `pt-wgsl`, the EXR writer.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 150
+
+- `FP14.modelcraft.150`: **Lights** (0.7 RN.3; RENDER-SPEC § 5.2, § 5.3, § 6.5, § 6.8): `cc_m3d::pt_lights` ports
+  `render/pt-lights.js` — `Lights::new(header, ldat, materials)` reads the header words and `ldat` records, meta,
+  the light-tree nodes (as `pt_lighttree::Node`), the frames about each light's axis (SUN: direction; others: rec
+  8..10, pole fallback) and the map frame turned by `ENV_ROT`; `env_pixel` (θ from up, φ from e1 toward e2),
+  `env` (kind 1: map texel × `ENV_SCALE`; else the gradient (hor + (zen − hor)·z^0.6) / (hor + (gnd − hor)·(−z)^0.4)
+  × envI), `env_global_pdf` (1/(4π) or marginal × conditional × MW·MH / (2π² sin θ)), `env_global_sample` (uniform
+  sphere or CDF binary search + fractional cell), `portal_pdf` (ray through each portal rectangle → t²/(A|dn|),
+  averaged over portals), `env_pdf` (half global + half portal when portals exist), `env_sample` (portal half when
+  `uRest < 0.5`), `pick` (sky share, sun share, then the tree by `importance` walking with u rescaled and clamped at
+  0.99999994; the shared pick object keeps u on an early return as JS does), `pick_prob` (image bits/depth walk),
+  `spot_fall` (smoothstep between `c0` and `cos(acos(c0)(1 − rec15))`), `ies_mul` (`grid_lookup` over the 64 × 32
+  profile in the F1/F2 frame), `sample` (SUN cone with radiance E/Ω, AREA/DISC/TRI/TRI2 by area with the emission
+  of `pt_bsdf::emitted` for emissive triangles, POINT/SPOT by the cone the sphere subtends with the disc distance and
+  spot × IES factor), `pdf` per kind, `lamp_hit` (the tree as a ray BVH: slab test, sphere lamps, one-sided
+  area/disc rectangles, stack of 64), `factor`, `emit` (RN.7 caustic particles: sun disc around the scene centre ×
+  1.05 R, sphere lamp cone/IES with α = Le π r² f ω, surface cosine-weighted about the emitting side with the TRI2
+  side pick, α = em π A (×2 for TRI2)) and `group_of` (meta word 3). Canonical-JSON JS-oracle test `pt_lights`
+  (two packed light sets built by `pt-pack.js` `buildLights` — a map sky with rotation and scale, one portal, an
+  IES profile, SUN/POINT/SPOT/AREA/DISC/TRI/TRI2/ENV, and a gradient sky with one point lamp and no sun — with the
+  material params and emitted radiance from `pt-bsdf.js`; all light records, groups, factor, pick on 10 u values at
+  2 points, pickProb for every light, env, envPdf, sample over 5 u triples, pdf over 5 directions × 3 distances,
+  lampHit on 12 rays, emit on 4 u tuples per light). Passing. Open: `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 149
+
+- `FP14.modelcraft.149`: **Denoiser** (0.7 RN.5): `cc_m3d::pt_denoise` ports `render/pt-denoise.js` (the CPU path and
+  everything the GPU path shares) — `WEIGHTS_SPEC`, the PU curve (`pu_forward`/`pu_inverse`/`pu_norm`), `LAYERS`,
+  `read_tza` (TZA magic 0x41d7, version 2, table offset, tensor count ≤ 256, names ≤ 128 bytes, dims 1..4 and
+  ≤ 4096, half or f32 data ≤ 2^22, every layer present with a 4-D weight, 9 input channels and 3 output channels,
+  the `small` flag), `autoexposure` (key 0.18 over the log-average luminance in 16 × 16 bins, Rec.709 weights),
+  `prepare` (colour clamped to [0, 65504] × scale through the PU curve ÷ `puForward(65504)`, albedo clamped to
+  [0, 1], normals mapped to [0, 1], channel-major 9 · w · h), `finish` (inverse curve ÷ scale), `Map` with `conv`
+  (3 × 3 zero padding, bias, ReLU), `pool` (2 × 2 max), `up_concat`, `unet` (enc_conv0, four conv+pool stages,
+  enc_conv5a/b, four up-concat dec stages, dec_conv0), `Tile`/`tiles_for`/`tile_input` (zero-padded to multiples of
+  16)/`place_tile`, and `denoise_cpu` (tiles through the U-Net, then `finish`). `cc_m3d::exr_util` adds the
+  half-float pieces of `exr/util.js`: `half_table` (65,536-entry table built on first use), `half_to_float` and
+  `float_to_half` (round to nearest even, overflow → ±Inf). Canonical-JSON JS-oracle test `pt_denoise` (half table
+  hash/sum/nans/at, `floatToHalf` 18 values, constants, PU samples, crafted TZA tiny/half/large and 15 refused
+  files, autoexposure/prepare/finish, `tilesFor` on five layouts, `tileInput`/`placeTile` on 20 × 12, `unet` on
+  16 × 16 and 32 × 16, `denoiseCpu` on 20 × 12). Passing. Deferred as page/worker-only: `weightsUrl`, `loadWeights`,
+  `loadNet` (fetch / import.meta.resolve), `denoisePool` (compute pool and `pt-denoise-job.js`),
+  `pt-denoise-gpu.js` (WebGPU). Open: `pt-lights`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 148
+
+- `FP14.modelcraft.148`: **Caustics by light tracing** (0.7 RN.7; RENDER-SPEC § 3.3, § 6.9): `cc_m3d::pt_caustic` ports
+  `render/pt-caustic.js` — `CAUS` (DIM0 0x200000, STRIDE 64, FIXED 1048576, MAX_PATHS 262144, MIN_PATHS 4096, FLAG
+  4), `CausticLights`, `caustic_block` (flux per light kind with `hasSun` and the sun radius: SUN π(1.05R)², POINT
+  4π·0.7, SPOT 2π(1 − cos)·0.7, AREA, DISC, TRI and TRI2 ×2; only positive finite emitters; the projection, scale-safe
+  world → view rows, the eye, pixel area (4/(P0·P5) perspective, (2/P0)(2/P5) orthographic), kind, count, paths
+  clamped to max(4096, min(262144, round(w·h/2))), emitter ids in u32 words and the cumulative flux CDF ending at 1;
+  None without emitters or with P0/P5 ≤ 0) and `read_caustic` (`Caustic`: `emitter`, `cdf`, `pick` (binary search
+  over the CDF) and `connect` (projection and NDC bounds, pixel floor, perspective dist/dir/w = 1/(d² cos³θ · Aj),
+  orthographic dist/dir/w = 1/Aj)). Canonical-JSON JS-oracle test `pt_caustic` (CAUS, nine causticBlock cases —
+  hasSun false, orthographic, a scaled camera, no emitters, bad P0 and P5, 1×1 and 2000×2000 — readCaustic fields,
+  emitters and cdfs on three blocks, pick on eight u values, connect on nine points for perspective, orthographic and
+  the offset-0 block). Passing. Open: `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 147
+
+- `FP14.modelcraft.147`: **Participating media** (0.7 RN.7; RENDER-SPEC § 3.1, § 6.9): `cc_m3d::pt_volume` ports
+  `render/pt-volume.js` — `VOL` (MAX_GRIDS 4, HEAD 16, REC 32, MAX_VOXELS, DIM0, SHADOW_DIM0, STRIDE, MAX_DRAWS
+  2048, FOG/MEDIA/CAUSTIC flags), `fog_sigma` / `visibility_of` (3.912 / V), `hg_phase`, `hg_sample_cos`, `place_box`
+  (the frame about `up`, yaw, world → object rows, size), `FogSpec`/`GridSpec`, `VolBlock` (32-bit words carrying f32
+  floats and raw u32 ints as § 6.9 lays them out), `pack_volumes` (grid filter and 4 cap, voxels cap →
+  volume_too_big, flags, fog words, up, caustic offset and data, per-grid rows/counts/offset/albedo/g and data floored
+  at 0 with its max, scale, max), `Media` (`Media::new`, `grids`, `fog`, trilinear cell-centred `rho`, `to_obj`,
+  `sig_grid`, `gather` for the fog plane and each box with insertion-sorted breakpoints, `event` delta tracking with
+  component pick among fog and grids under MAX_DRAWS, `transmit` = fog exact + ratio tracking, `sigma_at`),
+  `CcvolError`/`Ccvol`, `write_ccvol`, `read_ccvol` (CCVL magic, version, dtype 0/1, nx/ny/nz, ρmax, voxel cap →
+  too_big, length mismatch → damaged, non-finite floats → 0), `cloud_grid` and `plume_grid` (h3 hash, vnoise, fbm,
+  normalise). Canonical-JSON JS-oracle test `pt_volume` (VOL, fogSigma, hg and hgSmall, five placeBox boxes, eleven
+  packVolumes cases including caustic, filtering and volume_too_big, six media cases with sigmaAt, eight rays × seeds
+  for event and transmit, ccvol write/read plus twelve refused files, cloud and plume grids at 8/5/12). Passing.
+  Open: `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 146
+
+- `FP14.modelcraft.146`: **Light mixing and render elements** (0.7 RN.6; RENDER-SPEC § 7): `cc_m3d::pt_mix` ports
+  `render/pt-mix.js` — `SHOW` (the 14 views), `MAX_PRESETS` (20), `MixGroup`/`MixEntry`/`MixMap` (ordered like a JS
+  object), `mix_key` (lamp name or kind), `clean_mix` (object check, key length ≤ 130, group filter, '#rrggbb' colour
+  or '#ffffff', stops rounded to 0.1 and clamped to ±6, `on !== false`, at most 64 entries), `is_plain_mix`,
+  `mix_gains` (hex_to_ap1 tint × 2^stops; off → 0), `hash_color` (imul hash for the objects/materials guides),
+  `mixed_linear` (the mixed picture in linear AP1 with per-group f32 accumulation) and `compose` (light path:
+  beauty / noisy / unknown or no aux; the mix only when non-plain; `denoised` or a `denoised_mix` keyed by the mix's
+  JSON standing in for the beauty; otherwise the accum mean; through pt-post with wb, exposure, post and LUT; guides:
+  albedo as AP1 → Rec.709 → sRGB without view transform, normals 0.5 + 0.5n, depth 1 − d/depthMax through
+  linearToSrgb, objects/materials as hashed ids; 8-bit bytes always). Canonical-JSON JS-oracle test `pt_mix` (mixKey
+  on six groups, cleanMix on 11 inputs plus one with groups, isPlainMix, mixGains on four mixes and the empty group
+  list, mixedLinear on two mixes, compose on 21 cases including denoised, denoisedMix match and mismatch, LUT, float
+  and every guide). Passing. Open: `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`,
+  `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 145
+
+- `FP14.modelcraft.145`: **Post and colour** (0.7 RN.8; RENDER-SPEC § 2, § 7): `cc_m3d::pt_post` ports
+  `render/pt-post.js` — `VIEWS`, `STREAKS`, `PostSettings` (the `POST_DEFAULTS`), `clean_post` (finite-number
+  clamps and rounding: contrast ±0.5, highlights/bloom/glare/vignette 0…1, bloomSize 0.005…0.1, lutStrength 0…1,
+  streaks in {4, 6, 8}, lutName with control characters stripped and 120 characters, view in `VIEWS` else aces),
+  `is_plain_post`, `view_transform` (aces = `aces_filmic`; agx = Rec.2020 inset, log2 encoding over
+  [−12.47393, 4.026069] stops, the polynomial sigmoid, outset, 2.2 power, back to Rec.709; filmic = Hable's curve
+  divided by hable(11.2); standard = clamp; unknown → aces), `blur` (three box passes per axis, edges clamp),
+  `bloom_pass` (three dyadic blurs, energy preserving), `glare_pass` (streaks from values above 1 with exponential
+  fall-off; out-of-range typed-array reads/writes follow JS semantics) and `post` (AP1 × white balance → Rec.709 ×
+  2^exposure → bloom/glare → vignette → highlight knee → contrast power → view transform → sRGB → LUT → RGBA bytes
+  or float). Canonical-JSON JS-oracle test `pt_post` (cleanPost on ten inputs, isPlainPost on eleven, viewTransform
+  for five kinds × nine colours, bloomPass ×4, glarePass ×4 on the JS image literal, post ×11 covering default,
+  agx+wb+exposure, filmic, standard, contrast+highlights+vignette+bloom+glare, float output, LUT strength 0 / 0.7 /
+  1, raw null settings and an agx float case). Passing. Open: `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 144
+
+- `FP14.modelcraft.144`: **Adaptive sampling and .cube LUTs** (0.7 RN.7 / RN.8; RENDER-SPEC § 3.2). `cc_m3d::pt_adapt`
+  ports `render/pt-adapt.js`: `PASS` (4), `FLOOR` (0.02), `min_passes` (`min || 16`, at least four passes), `Adaptive`
+  (active mask, count, `update` judging each active pixel from the AP1 luminance of its accumulation: pass mean
+  m = ΔY/ΔN, S1/S2 accumulators, J = round(N/4), μ, v, se, converged when se ≤ noise·(μ + FLOOR)) and
+  `run_adaptive` (passes of PASS samples until converged or spp, with an optional initial accumulation).
+  `cc_m3d::exr_cube` ports `exr/cube.js`: `CubeError` (`damaged`, with the English `ccexr.cube.*` sentences and
+  `{fill}` substitution; the page's i18n catalog is not consulted), `Cube`, `read_cube` (line split, `#` comments,
+  `TITLE` quoted or bare, `LUT_1D_SIZE` 2…65536 and `LUT_3D_SIZE` 2…256, `DOMAIN_MIN`/`DOMAIN_MAX`,
+  `LUT_*_INPUT_RANGE`, unknown keywords collected into one skipped note, 1D rows then 3D rows; errors for no size,
+  bad size, bad line, wrong count, keyword after rows, impossible domain), `write_cube` (7 significant digits as
+  `toPrecision(7)` then JS number text, quotes in the title → `'`, DOMAIN lines only when non-default), `identity_cube`,
+  `apply_cube` (1D shaper first when present, clamp01 with NaN → 0, trilinear by default and tetrahedral) and
+  `apply_cube_to_image`. Canonical-JSON JS-oracle test `pt_adapt_cube` (minPasses including null, makeAdaptive
+  over 8 passes with a mock tracer, defaults, a no-progress update, runAdaptive in two cases with call logs, six
+  readCube texts with their writeCube output, 17 refused files with messages, two identity cubes, applyCube on three
+  tables including NaN and out-of-domain inputs, applyCubeToImage on 4- and 3-channel buffers). Passing. Open:
+  `pt-post` (now unblocked by `apply_cube`), `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`,
+  `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 143
+
+- `FP14.modelcraft.143`: **Many-light sampling tree** (0.7 RN.3; RENDER-SPEC § 5.2, § 6.5): `cc_m3d::pt_lighttree` ports
+  `render/pt-lighttree.js` — `NODE_FLOATS`, `LightItem`, `Node` (the 16-float layout as fields: bounds, power,
+  orientation cone, θe, child/light index and flags with leaf and two-sided bits, f32-rounded as the Float32Array
+  stores them), `LightTree` (nodes, bits, depth, leaf_of, count), `cone_union` (pbrt-v4's DirectionCone union
+  including the opposite-axis and −1 cases), `build_light_tree` (iterative build; per-node bounds, power, cone and
+  minimum cos θe; median split on the longest axis of the lights' centres with a stable tie-break; path bits, depth
+  and leafOf; depth capped at 31), `importance` (pbrt-v4's LightBounds::Importance: bounding-sphere angle, inside →
+  every direction, two-sided |cos|, cone differences, optional surface normal), `pick` (child probabilities ∝ each
+  child's importance, u rescaled and clamped to 0.99999994, leaf light + pdf, None when no light reaches p) and
+  `pdf_of` (walk by the light's path bits; mirrors the JS quirk that an out-of-range light returns 1 when the root
+  has importance). Canonical-JSON JS-oracle test `pt_lighttree` (nine item sets — empty, one, two, three, five,
+  eight, nine, zeroPower, coneOpposite — with each tree's bits/depth/leafOf/nodes, importance over every node ×
+  3 points × 2 normals, pick over six u values, pdfOf for every light, and out-of-range lights). Passing. Open:
+  `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`,
+  `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 142
+
+- `FP14.modelcraft.142`: **Physical camera** (0.7 RN.4; RENDER-SPEC § 6.1 words 86–92, § 6.12): `cc_m3d::pt_camera`
+  ports `render/pt-camera.js` — `PROJ`, `STEREO_IPD`, `ev100` and `camera_stops` (defaults 8, 1/125, 100; camera
+  mode adds the settings' stops), `cct_to_xy` (1667…25000, both fits), `white_balance` (via XYZ → AP1, gains keeping
+  luminance, 6500 K ±1 → [1,1,1]), `level_camera` (only proj[11] = −1 and |s| ≤ 0.97; rebuilt basis; frame shifted by
+  P5 · tan α), `lens_point` (Shirley–Chiu disk, regular polygon of blades with rotation), `camera_words` (PROJ,
+  LENS_R, FOCUS, BLADES, BLADE_ROT, STEREO_IPD as header words with f32 bit patterns; radius from DOF, f-stop and
+  focal length), `write_motion` (word 91 = 1, the closing camera's world and inverse projection in words 96–127) and
+  `camera_ray` (pinhole through the f32 header matrices, motion blend, thin lens with circle or polygon aperture,
+  equirect/stereo/cube panoramas). Canonical-JSON JS-oracle test `pt_camera` (ev/stops, cctToXy, whiteBalance,
+  six levelCamera setups, lensPoint, ten cameraWords cases, 26 cameraRay cases across seven header setups,
+  writeMotion). Passing. Open: `pt-lighttree`, `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`,
+  `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 141
+
+- `FP14.modelcraft.141`: **OpenPBR BSDF** (0.7 RN.2; RENDER-SPEC § 5.1), redone after the reset that lost the first
+  attempt: `cc_m3d::pt_bsdf` ports `render/pt-bsdf.js` — the `P` params record and `params()` (record indices,
+  clamps, the THIN flag, eta default, beer from mut), `eta_for` (Cauchy n(λ) per dispersion channel, front/back),
+  `inside_of`, the lobe categories (`CAT_DIFFUSE`/`CAT_SPECULAR`/`CAT_TRANSMISSION`/`CAT_ALL`, `K_*`), `weigh` (the
+  directional-albedo tables, coat-roughened specular roughness, coat darkening Δ with coatEF, layer weights, the nine
+  lobe selection probabilities normalised, inside a solid → glass only), `coat_pass`, `spec_f`/`metal_f` (thin film
+  per wavelength), `eval_bsdf` (fuzz, coat, metal with Kulla–Conty multiple scattering, dielectric specular, coupled
+  glass reflection/refraction or thin sheet, subsurface, EON diffuse, masks, pdf), `sample_bsdf` (lobe pick,
+  cosine/VNDF/delta sampling, mirror/refract, CAT tag, weight = f·cos/pdf) and `emitted` (under the coat).
+  Canonical-JSON JS-oracle test `pt_bsdf` (16 material variants: params, etaFor, evalBsdf over sides × wo × wi,
+  masks, sampleBsdf with several u triples, extra glass/sheet/sss samples, wo.z ≤ 0, emitted). Passing. Open:
+  `pt-camera`, `pt-lighttree`, `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 140
+
+- `FP14.modelcraft.140`: **Physical sky and environment maps** (0.7 RN.3; RENDER-SPEC § 5.3): `cc_m3d::pt_sky` ports
+  `render/pt-sky.js` — `optical_mass` (Kasten), `sun_transmittance` (Rayleigh × Ångström at 650/550/450 nm),
+  `preetham` (Perez distribution from the Appendix A.2 coefficients, turbidity clamped to 1.7…10, zenith luminance
+  and chromaticity matrices, xyY → XYZ → linear Rec.709, sun-at-or-above-horizon clamp, below-horizon colour), the
+  equirectangular map convention (`frame` with rotation, `env_dir`, `env_pixel`), `bake_env_map`, `env_from_image`
+  (box-filter down to ≤ max_w, non-finite texels skipped, negative values floored, Rec.709 → AP1), `env_tables`
+  (marginal and conditional CDFs ∝ luminance · sin θ, total), `find_cdf`, `sample_env` (direction and solid-angle
+  pdf), `env_pdf` and `lookup_env` (nearest pixel, the one the tables describe). Canonical-JSON JS-oracle test
+  `pt_sky` (opticalMass, sunTransmittance, six Preetham skies including turbidity clamps and other up vectors,
+  envDir/envPixel, two baked maps with checksums, envFromImage on synthetic images including a NaN texel and
+  negatives, tables checksums, sampleEnv, envPdf, lookupEnv). Passing. Open: `pt-bsdf` (the first .140 attempt —
+  the module and its test — was lost when a hardware reset zero-filled the recovery copy; the oracle survives as
+  `oracle140_bsdf.json` and the port must be redone), `pt-camera`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-lighttree`, `pt-adapt`/`pt-post`/`pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 139
+
+- `FP14.modelcraft.139`: **IES photometric files** (0.7 RN.3; RENDER-SPEC § 5.2): `cc_m3d::pt_ies` ports
+  `render/pt-ies.js` — `IesError` (`code` + `message`), `MAX_ANGLES`, `MAX_VALUES`, `MAX_TEXT`, `read_ies` (header
+  formats LM-63-1986/1991/1995/2002 and IESNA91; keywords capped at 200 keys with 500-character values and space
+  joining; TILT=NONE or TILT=INCLUDE with an angle count and two lists, any other TILT refused; the ten header
+  numbers and three skipped; integer angle counts capped; type C only; vertical and horizontal angles strictly
+  increasing and in range; candela scaled by the multiplier, floored at 0; flux > 0), `candela_at` (vertical range →
+  0; rotational, quadrant, bilateral and full-set horizontal symmetry; bilinear), `profile_grid` (nTheta × nPhi
+  f32 multiplier, candela · 4π / flux) and `grid_lookup` (acos → θ, φ wraps, bilinear). Canonical-JSON JS-oracle
+  test `pt_ies` (five synthetic LM-63 files including TILT=INCLUDE with keywords, sixteen refused files with codes
+  and messages, `candela_at` on four files, `profile_grid` checksums at 64×32 and 16×8, `grid_lookup` cases).
+  Passing. Open: `pt-bsdf`, `pt-lights`, `pt-sky`, `pt-camera`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-pack`,
+  `pt-output`, `pt-ref`, `pt-wgsl` and the rest.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 138
+
+- `FP14.modelcraft.138`: **Path-tracing scattering, blue noise and albedo tables** (0.7 RN.2): three modules join
+  the render layer in `cc_m3d`. `pt_ggx` ports `render/pt-ggx.js`: `LAMBDA_NM`, `fr_dielectric`, `schlick`, `f82`,
+  `f82_avg` (μ̄ = 1/7, F82_K), `modulated_eta`, `thin_film` (Airy sum; a metal base with phase π when metal_r ≥ 0),
+  `aniso_alphas`, `ggxd`, `ggx_lambda`, `ggx_g1`, `ggx_g2`, `ggx_dv`, `sample_vndf` (Heitz 2018), `refract` (Snell,
+  writing out only on success), `charlie_d`, `charlie_v`, `eon_albedo`, `eon_avg` and `eon_eval`. `pt_sampler`
+  ports `render/pt-sampler.js`: `BN_SIZE` 64, the 32-bit RNG, `void_and_cluster` over a toroidal Gaussian kernel,
+  `blue_noise` (cached 64 × 64 × 4 mask, seeds 1 + c·7919, `libm::exp` so the mask matches V8) and `sample`
+  (d < 45: additive recurrence rotated by blue noise in 32-bit fixed point; else the PCG hash). `pt_tables` ports
+  `render/pt-tables.js`: `N_SPEC` 16, `N_COND` 32, `N_FUZZ` 32, `Q` 256, the `TABLE_LAYOUT` offsets/sizes,
+  `TABLE_FLOATS` 6176, `tables()` (Hammersley/VNDF quadrature into cached f32 words), `lookup_spec` (trilinear),
+  `lookup_cond` / `lookup_fuzz` (bilinear) and `lookup_cond_avg`. Canonical-JSON JS-oracle test
+  `pt_ggx_sampler_tables` (every ggx function on sample inputs including negative cosines and total internal
+  reflection; the mask's checksum, first/last bytes and `sample()` cases; the tables' length, checksum, first
+  entries and lookups; negative zero canonicalised as JSON does). Passing. Open: `pt-volume`, `pt-caustic`,
+  `pt-ies`, `pt-bsdf`, `pt-lights`, `pt-sky`, `pt-camera`, `pt-mix`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`
+  and the rest of the render layer.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 137
+
+- `FP14.modelcraft.137`: **Path-tracing spec constants** (0.7 RN.1; RENDER-SPEC): `cc_m3d::pt_spec` ports
+  `render/pt-spec.js` — `SPEC_VERSION`, `MAGIC`, `HEADER_WORDS`, the float counts, `TEX_SIZE`, `SUN_HALF_ANGLE_DEG`,
+  `MAX_LAMPS`, `RR_START`, `MIN_ALPHA`; the tables `LIGHT`, `HW` (RN.3/RN.4/RN.6 header words), `MAX_GROUPS`,
+  `ELEMENTS` / `ELEMENT_COUNT` / `GUIDE_COUNT`, `GROUND_OBJ`, `IES_THETA` / `IES_PHI` / `PORTAL_FLOATS` /
+  `MAX_PORTALS` / `MAX_TRI_LIGHTS`, `MAT_FLAG`, `MAPPING`, `TEXPROJ_DIM0`, `HDR_FLAG`, `DIMS`, `LIGHT_SCALE`; the
+  row-major matrices `REC709_TO_AP1`, `AP1_TO_REC709`, `ACES_IN`, `ACES_OUT` with `mul3`; `srgb_to_linear` /
+  `linear_to_srgb`; `hex_to_ap1` (bad text → neutral grey) and `rgb_to_ap1`; `aces_filmic` (× 2^stops / 0.6, the
+  fitted curve, clamped); `display_pixel` (AP1 → Rec.709, white-balance gains, non-finite → 0, half-LSB sRGB
+  bytes and 255); `pcg`, `hash4`; `R2_A`, `GOLD_A`, `alpha_for`, `u32_to_unit`. Canonical-JSON JS-oracle test
+  `pt_spec` (every constant and table, `mul3`, sRGB, 11 hex inputs, `rgb_to_ap1`, `aces_filmic`,
+  `display_pixel` including NaN and white balance, `pcg`/`hash4`, `alpha_for` for −1..25, `u32_to_unit`). Passing.
+  The `pcg` / `MAPPING` / `REC709_TO_AP1` copies in `shading_lib` and `shading_bake` may now defer to this module;
+  the existing tests are unchanged. Open: `pt-wgsl.js`, `pt-ref.js`, `pt-pack.js` and the rest of the path tracer
+  and render modules.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 136
+
+- `FP14.modelcraft.136`: **My objects folders** (0.14 MW.503): `cc_m3d::myobjects_folders` ports
+  `myobjects/folders.js` — `DEPTH` (4), `PART` (40), `clean_path` (whitespace runs collapsed, each part 1–40
+  characters, at most 4 levels, "" the top level, None when invalid), `base_name`, `parent_of`, `join`, `depth_of`,
+  `within`, `clean_name`, `folder_paths` (the paths in use or empty with their ancestors, sorted case-insensitively
+  as the JS `localeCompare` sensitivity base does for these names), `build_tree` ({path, name, children, objects},
+  children and objects sorted by name), `objects_in`, `plan_move_object`, `plan_move_folder` (rename and move as
+  one; errors folder/inside/exists/deep; changes, empties and the path map, identity when unchanged),
+  `plan_drop_folder` (into a folder keeping its name), `plan_remove_folder` (objects up to the parent, inner folders
+  up a level, the folder's empty entry dropped), `search` (name, maker, model, category and folder joined and
+  lowercased; every word must match) and `still_empty`. Canonical-JSON JS-oracle test `myobjects_folders`
+  (cleanPath/cleanName edge cases, the simple helpers, folderPaths with and without empties, the whole tree,
+  objectsIn, all four plan families with map samples and errors, search, stillEmpty). Passing. Open: the
+  browser-only my-objects pieces are deferred in gaps.md — `myobjects/keep-store.js` (IndexedDB `KeepStore`) and
+  `myobjects/my-objects.js` (DOM panel, IndexedDB and the fetch API client).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 135
+
+- `FP14.modelcraft.135`: **Unit table and unit preferences** (0.7 UNITS): ModelCraft's `app/unit-table.js` and
+  `app/unit-prefs.js` are byte-identical to BimCraft's copies (`diff -q`), so the verified BimCraft port came across
+  into `cc_m3d` as `unit_table` (the generated 69-row `unit_data.rs`, `KINDS`, `BASE`, `UNITS`, `unit`, `units_of`,
+  `factor`, `exact`, `to_base`, `from_base`, `convert` with temperature and slope rules, `angle_to_slope` /
+  `slope_to_angle`, `unit_of_mark` with exact and case-sensitive rules, `read_number`, `parse` / `parse_to` with
+  `ParseCode` empty/unit/number/bare, `format` for ft-in, dms, H:V and rise:run with marks and trimming,
+  `by_insunits` / `insunits_of`; plus a new `unit_name(id, tr)` translation hook) and `unit_prefs` (`PREFS_KEY`,
+  `CHANGE_EVENT`, `UnitPrefs::from_json` / `to_json`, `units_on`, `is_on`, `star_of`, `set_on`, `set_star`,
+  `reset_units`, `choices`, `default_unit`; localStorage and the selects stay in the UI). `cc-m3d` gained
+  `regex = "1"` (the dependency BimCraft's copy has; the lock gained one line) and `js::str_num`. Canonical-JSON
+  JS-oracle test `unity` from ModelCraft's own JS files (all 69 rows, factor/exact/convert/toBase/fromBase, angle,
+  37 marks, readNumber, 42 parse cases, 8 parseTo, 27 format, unitName, byInsunits/insunitsOf, prefs defaults and 13
+  mutation steps with the stored JSON); the ported module's own 8 unit tests also pass. Passing. Open: the
+  my-objects pure store; DOM/GPU-only items already deferred in gaps.md.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 134
+
+- `FP14.modelcraft.134`: **Shared pure utilities** (0.12.1 / 0.14): `cc_m3d::undo_report` ports `undo-report.js`
+  (EG.77's app side: `UndoReporter` — step_done, undone, redone, on_message for `undo.probe` and `undo.run` with
+  step ids kept beside the stack depth, unknown/moved/failed rules and the `edit.done` posts);
+  `cc_m3d::scale_factors` ports `scale-factors.js` (`SHRINK_MODES`, `parse_factor` with comma→point, whitespace
+  strip, optional sign, percent and exponent, and the 1e-6..1e6 range; `parse_factors` with ';' or comma lookahead
+  splitting; `shrink_factor` add/exact for 0 ≤ pct < 50); `cc_m3d::lumber_sizes` ports `lumber-sizes.js` (`LUMBER`,
+  the 17 named softwood sizes with dressed metres, `LUMBER_TOL` = 1/32 inch, `lumber_for`);
+  `cc_m3d::pinned_sizes` ports `pinned-sizes.js` (`PIN_AXES`, `pins_of`, `toggle_pin` in place dropping the key when
+  empty, `clean_pins`, `pin_lines` with mmul/apply, the axis scale from the placement's own matrix and the outward
+  direction); `cc_m3d::workspaces` ports the registry of `workspaces.js` (`ORDER`, `MODEL_GROUPS`, the built-in
+  Model workspace, `register` with the JS's programmer-facing messages, `get`, `list` by ORDER rank then
+  registration order, `workspace_of_cmd`; the markup helpers are not ported). Canonical-JSON JS-oracle test
+  `shared134` (undo reporter sequences and the failing undo, parseFactor/parseFactors/shrinkFactor tables, lumber
+  lookup, pins/toggle/clean/pinLines, the workspace registry with 20 error cases and stored defaults). Passing. Open:
+  `unit-table.js`/`unit-prefs.js`, the my-objects pure store, `undo-hook.js` (needs the model), viewports, shell
+  mount and workspace markup (DOM).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 133
+
+- `FP14.modelcraft.133`: **Decals** (0.7 MT.6): `cc_m3d::shading_decal` ports `shading/decal.js` — `LIMIT` (256 decals
+  per file), `LIFT` (0.5 mm), `new_decal_id` ('d' + 8 base-36 digits from a supplied random source, retried while
+  taken), `make_decal` (n made unit or +z, across direction level along walls / along X on level faces turned by rot
+  degrees about n, size clamped 0.001..1000, depth max(0.01, min(w,h)/2), angle 70, name 80 characters),
+  `clean_decal` (id `d` + 8 base-36, material `m` + 8 base-36, o/n/u three finite numbers under 1e7, n and u made
+  unit, u made square to n, path of up to 32 strings (64 chars each) or integers, size pair clamped (default
+  [1,1]), depth 0.001..100 default min/2, angle 1..89 default 70, name 80 chars), `decal_at` ([s, t] 0–1 inside the
+  box and |z| ≤ depth), `decal_geometry` (triangles facing the projector within cos(angle), decal-space corners, box
+  reject, six axis clips against a 12-corner scratch polygon, fan back to the definition's coordinates lifted along
+  the face normal, UVs in metres from the lower-left corner, f32 outputs and triangle count) and `decal_graph` (x 360,
+  tile size, mapping uv, specular_roughness 0.6, a Picture node with the image key; colour → base_color, alpha →
+  geometry_opacity). Canonical-JSON JS-oracle test `shading_decal` (newDecalId retry sequence, 7 makeDecal inputs, 26
+  cleanDecal inputs, 5 decalAt points, geometry on 3 decals including clipping and a rotated frame, 2 decalGraph
+  cases). Passing. Open: `bake-gpu.js` (page-only WebGPU), `doc.js`, `editor.js`, `library.js` (UI/storage),
+  `images.js` `libraryImage` (render/textures.js) and `decodeImage` (canvas).
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 132
+
+- `FP14.modelcraft.132`: **Shading WGSL codegen** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_wgsl` ports
+  `shading/compile-wgsl.js` with the `wgsl()` of every node type in `shading/nodes.js` — `f` (WGSL f32 literals) and
+  `js_num_str`, `convert`, `literal`; `GraphFns`/`graph_functions` (functions emitted lazily in the JS order as the
+  output's inputs are asked for, `input(id, uv)` with link conversion or uv/constant fall-through, `code()`), the
+  `wgsl()` of all 28 node types (output, texcoord, value, rgb, image, library, checker, noise, voronoi, wave, brick
+  and tiles through the shared grid generator, wood, marble, gradient, wear, mix, ramp, hsv, brightcontrast, invert,
+  gamma, separate, combine, math, maprange, bump with ±e inputs, normalmap); and `compile_wgsl` — binding declarations
+  `IMGS`/`OUT_BASE`/`OUT_DATA`/`OUT_EMIT`/`OUT_HEIGHT`, the layer bodies calling the output's inputs in the JS
+  order, the `avg3`/`avg2`/`q8`/`qn`/`pack4` helpers, the `img` texture_2d_array lookup (with 512, the IMG_SIZE), the
+  8 × 8 compute `main`, and the code joined as bindings, `WGSL_LIB`, helpers, img (when images), the graph functions
+  and main. Canonical-JSON JS-oracle test `shading_wgsl` comparing exact shader strings: the all-28-node graph at
+  size 64 with imageKeys, `graphFunctions` inputs and code, a small no-image graph at size 32, an empty graph at
+  size 16, with plan and bindings. Passing. Open: `bake-gpu.js`, `doc.js`, `decal.js`, `editor.js`, `library.js`,
+  remaining shading UI. Note: the 0.14 list's `divide` has no DOM-free engine module in modelcraft-v0.14.0 (no
+  divide*.js anywhere under app/, no command or feature named divide; only the Math `divide` op and `subdivide`
+  wording) — recorded in gaps.md as UI/deferred.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 131
+
+- `FP14.modelcraft.131`: **Texture sets to material graphs** (0.7 MT.3): `cc_m3d::shading_texset` ports
+  `shading/texset.js` — `ROLES`, `role_of` (the role of a texture-set file by the usual words: colour by albedo /
+  base colour / diffuse / color, rough, gloss/smooth, metal, normal/nor/norm/nrm with the dx/directx convention,
+  height/displacement/disp/bump, ao/ambient occlusion/occlusion, opacity/alpha/mask/cutout, emissive/emission/emit;
+  packed maps — arm, orm, rma, mra, packed — and previews — preview, thumb(nail), render, sphere — left out; path
+  base after the last slash, picture extension only, runs of `_ - .` read as spaces), `pick_maps` (one file per role:
+  an OpenGL normal before a DirectX one, PNG before JPEG before WebP, displaced files in `skipped`, gloss dropped
+  when roughness is present, the normal convention kept) and `texture_set_graph` (Picture nodes into the output:
+  colour → base_color, roughness or 1 − gloss through a Math `oneminus` node → specular_roughness, metalness →
+  base_metalness, normal → Picture + Normal map node with the convention → normal, opacity → geometry_opacity,
+  emission → emission_color with emission_luminance 100, height → displacement, ao left unlinked; output layout
+  x/y, width/height the tile, mapping uv, displacement_scale 0; a custom key function; the result through
+  `clean_graph`). Canonical-JSON JS-oracle test `shading_texset` (ROLES, roleOf on 53 names, pickMaps on 5 sets,
+  textureSetGraph on 5 map sets). Passing. Open: `compile-wgsl.js`, `doc.js`, the editor and library, `decal.js`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 130
+
+- `FP14.modelcraft.130`: **Shading images and bake** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_images` ports the
+  DOM-free part of `shading/images.js` — `IMG_SIZE` (512), `resample` (identity copy, area average down, bilinear up
+  with wrapping and the row flip) and `image_keys` (the `image` and `library` keys a graph names, in node then
+  param order). `cc_m3d::shading_bake` ports `shading/bake.js` — `LAYER_INPUTS`, `plan_bake` (which layers are
+  needed, the linked inputs in link order and the linked inputs outside any layer, `averaged`), the `q8`/`qn`
+  quantisers, `bake_material` (the reference bake at size × size: base = sRGB colour + roughness, data = normal bytes
+  ⌊127x + 128.5⌋ + metalness + opacity, emit = sRGB + 255, height as f32) and `finish_bake` (the OpenPBR record:
+  constants by kind with colours → AP1, linked non-layer inputs averaged over a 64 × 64 grid with notes,
+  `geometry_thin_walled`, the layer means for base colour/roughness/metalness/opacity and emission colour, the colour
+  from afar by `linear_hex`, flags, size, mapping, sharpness, normalStrength, displacementScale, glass, linked).
+  `Val`'s accessors became public so the bake can read values. The `MAPPING` codes and `REC709_TO_AP1`/`rgb_to_ap1`
+  of `render/pt-spec.js` are copied here until that module is ported. Canonical-JSON JS-oracle test `shading_bake`
+  (planBake, bakeMaterial at size 8 with a 2 × 2 test image, finishBake on synthetic size 4 pixels, the empty-links
+  plan, imageKeys, resample up/down/flip). Passing. Open: `libraryImage` (`render/textures.js`) and `decodeImage`
+  (page only), `compile-wgsl.js`, `doc.js`, the editor and library.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 129
+
+- `FP14.modelcraft.129`: **Shading JS evaluator** (0.7 MT.1): `cc_m3d::shading_compile` ports `shading/compile-js.js`
+  with the `js()` of every node type in `shading/nodes.js` — `Val` (number, v2, v3), `const_value` (unlinked input
+  constants by kind), `convert_js` (the socket converters: f broadcast, colour → f by luminance, v3/v2 → f by mean,
+  v2 ↔ colour/v3), `CompileCtx` (size, tile metres, image lookup), `compile_js` with the compile-time cycle check
+  (error `cycle`), `Compiled::input`/`linked`/`output`, a per-node cache for the last (u, v) asked, and the evaluators
+  of all 28 node types: output, texcoord (90/180/270 rotations), value, rgb, image (bilinear lookup, sRGB or data),
+  library (albedo and data images), checker, noise (colour worked out only when that output is read), voronoi, wave,
+  brick and tiles (the shared brick/tile grid), wood, marble, gradient (linear, vertical, diagonal, quadratic, radial,
+  spherical), wear (curvature/occlusion thresholds), mix (all blend modes), ramp (stops, linear/constant/smooth), hsv,
+  brightcontrast, invert, gamma, separate, combine, math (all ops), maprange, bump (central differences one texel
+  apart through `I.at`) and normalmap. Canonical-JSON JS-oracle test `shading_compile` (a graph with all 28 node
+  types, cleaned and compiled, all 30 output inputs evaluated at 7 tile points with a 3 × 2 test image, linked
+  flags, constValue cases, all 16 convertJs pairs, cycle error). Note: the oracle snapshots array values
+  (`x.slice()`), since the JS evaluator hands out its reused output arrays. Passing. Open: `compile-wgsl.js`,
+  `bake.js`, `images.js`, `doc.js`, the editor and library.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 128
+
+- `FP14.modelcraft.128`: **Shading graph data** (0.7 MT.1): `cc_m3d::shading_graph` ports `shading/graph.js` —
+  `FORMAT`/`VERSION`/`LIMITS`, `new_graph`, `output_node`, `next_id`, `link_into`, `clean_node` (socket values by
+  kind: colour hex or linear array, v3, f clamped to the socket's range; settings: enum compared as JS `String(x)`,
+  int rounded with JS `Math.round`, float, bool `=== true`, colour, image/library keys by pattern, stops; x/y clamped
+  to ±1e5), `would_cycle`, `clean_graph` (format check, id/type/duplicate/second-output rules, missing output added
+  with the next id, link endpoint and socket checks, cycle check, replacement of an input's old link counted as
+  dropped, 256-node / 1024-link limits, dropped count) and `order` (the output's inputs first, then the rest).
+  Canonical-JSON JS-oracle test `shading_graph` (every cleanNode socket and setting kind, bad-graph cases, links,
+  cycles, limit overflow). Passing. Open: the node JS evaluators of `compile-js.js`, `compile-wgsl.js`, `bake.js`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 127
+
+- `FP14.modelcraft.127`: **Shading maths and node tables** (0.7 MT.1; MT.2): `cc_m3d::shading_lib` ports
+  `shading/lib.js` — the RENDER-SPEC § 4 pcg (copied from render/pt-spec.js until that module is ported), `hash01`,
+  `smooth`, `vnoise` (wrapping value noise), `fbm`, `voronoi` (3 × 3 wrapping search), `wave_profile`,
+  `srgb_decode`/`srgb_encode`, `hex_linear`/`linear_hex`, `luminance`, `rgb_to_hsv`/`hsv_to_rgb`, and the `WGSL_LIB`
+  source extracted verbatim. `cc_m3d::shading_nodes` ports the node tables of `shading/nodes.js` — `KINDS`,
+  `CATEGORIES`, `PBR_INPUTS` (the 30 OpenPBR sockets with ranges and `more`), `MIX_MODES`, `MATH_OPS`/`MATH_ARITY`,
+  and all 28 node types (output, texcoord, value, rgb, image, library, checker, noise, voronoi, wave, brick, tiles,
+  wood, marble, gradient, wear, mix, ramp, hsv, brightcontrast, invert, gamma, separate, combine, math, maprange,
+  bump, normalmap) with their inputs, outputs and settings; plus `node_type`, `default_values`, `default_params`,
+  `clean_stops`, `image_at` and `Img`. Canonical-JSON JS-oracle test `shading_nodes` (lib values, `WGSL_LIB` length
+  and head, the whole node table with defaults and limits, `clean_stops` cases, `image_at` taps). Passing. Open:
+  shading `graph.js` (cleanNode/cleanGraph/order), the node JS evaluators of `compile-js.js`, `compile-wgsl.js`,
+  `bake.js`.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 126
+
+- `FP14.modelcraft.126`: **UV tools** (0.7 MD.5; 0.14 MW.141): `cc_m3d::mesh_uv` ports `mesh/uv.js` — seams
+  (`mark_seams`, `clear_seams`, `seams_from_sharp`, `seams_from_islands`), islands and wedges (union-find corners,
+  boundary flag, closed), LSCM by CGLS with column scaling, ABF angles (Newton on the constraint Schur complement by
+  PCG, wheel-closure rows), `unwrap` (angle/conformal, pins and first guess, mirror fix, packing, `closed` and
+  `angle_fell` notes), projections (`project_box`, `project_cylinder`, `project_sphere`, `project_view`, wrap fix),
+  `uv_islands`, `hull`/`best_angle`, `pack` (shelf widths with margins, exact gap packer by halving, `failed`),
+  `stretch` (singular values; angle and area), and the second set `uv.1` (`tris_overlap` SAT, `overlaps` over a
+  triangle grid, `check_set`, `copy_first_to_second`, `remove_second_set`, `unusable`, `box_side`, `unwrap_second`
+  with sharp and box-side cuts, `flat_face`, `charts`, `make_second_set` with `uv_range`/`uv_nofaces`/`uv_margin`
+  errors, first and unwrap sources). UV writes and reads are rounded to f32 (`put_uv`/`read_uv`) so values match the
+  JS `Float32Array` layer, whose rounding decides island packing order; the Rust mesh itself keeps attributes in f64.
+  JS-oracle test `mesh_uv` (seams, islands, unwrap UV sums/squares/corners for cube, grid, cylinder and icosphere
+  packed and unpacked, projections, bestAngle, uvIslands, pack margins/rotate/gap/failure/groups, stretch,
+  trisOverlap, overlaps, checkSet, copy/remove, makeSecondSet first/unwrap/folded and its errors). Passing. Open:
+  shading, divide, the edit/paint/sculpt tools, mesh panels, the mod-eval page cache and resolveRef.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 125
+
+- `FP14.modelcraft.125`: **Mesh curves and Inflate** (0.7 MD.6, 0.13 MW.84): `cc_m3d::mesh_curve` ports
+  `mesh/curve.js` — `clean_curve` (untrusted splines/points/taper/text/inflate cleaning), `new_curve` (bezier,
+  bezier-circle, nurbs, nurbs-circle, path), `handles` (auto/vector), `sample` (poly, Bézier, NURBS by de Boor with
+  dedupe, tangents, arc length, radius/tilt), `curve_mesh` (sweep with rotation-minimizing frames by double reflection,
+  Catmull-Rom taper, bevel/extrude profiles, caps, outward facing; closed flat loops filled with holes by earcut and
+  mitred offset rings; inflated curves through `inflate_curve`), `curve_lines`, `insert_after`, `add_point`,
+  `from_points`, `reverse`, `to_type`. `cc_m3d::mesh_inflate` ports `mesh/inflate.js` — `PROFILES`, `clean_inflate`,
+  `outline_problem`, `inflate_outline` (resample, grid fill, Bowyer–Watson Delaunay with jittered points, conforming
+  outline split, round/flat/pointed heights, three relax passes, shared rim, heightMode share, z, sides one),
+  `curve_outlines`, `effective_curve` and `inflate_curve`. JS-oracle test `mesh_curve` (clean/new/handles/sample
+  values, every curveMesh shape, curve lines, editing helpers, inflate errors and meshes, curveOutlines/effectiveCurve/
+  inflateCurve). Note: JS `addPoint` mutates the point object it is handed; the Rust port clones it (fresh-point
+  behaviour matches). Passing. Open: uv.js, shading, divide, the edit/paint/sculpt tools, mesh panels, the mod-eval
+  page cache and resolveRef.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 124
+
+- `FP14.modelcraft.124`: **Bake maps** (0.14 MW.596 lane 2): `cc_m3d::mesh_bake` ports `mesh/bake-maps.js` — `BAKE`
+  limits and defaults, `bake_error` (`same`/`no-uv`/`no-faces`) and `bake_maps` (the detailed mesh's triangles with
+  smooth corner normals, paints and color layer, a BoxTree over them, the simple mesh's UV texel walk with the
+  tangent-space normal, golden-angle cosine-weighted AO, interpolated hit color, Uint8ClampedArray rounding, margin
+  dilation, and the JS progress/cancel checks as callbacks instead of awaits). JS-oracle test `mesh_bake` (error cases;
+  a painted 1.6 cube over a coloured icosphere: hits/texels, sums, sample texels, AO histogram and covered/filled hashes;
+  color-only; short-reach normal-only; cancelled). Passing. Open: curve/inflate, UV, shading, divide, the
+  edit/paint/sculpt tools, a LevelSet implementer for remesh.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 123
+
+- `FP14.modelcraft.123`: **Remesh helpers** (0.7 MD.8): `cc_m3d::mesh_remesh` ports `mesh/remesh.js` —
+  `sdf_grid` (signed distance on a grid of spacing voxel/2 with two voxels of room each side, exact distances in a
+  two-voxel band, the sign by the winding count along +x rows, f32 sample storage as the JS Float32Array, `Err("grid")`
+  over 24,000,000 samples, `None` for a mesh without bounds or faces), `surface_near` (`nearestOnTris`) and
+  `project_verts`. The `voxel_remesh` wrapper and its `LevelSet` trait port the notes and mesh construction, but no
+  implementer ships: the Rust manifold wrapper has no level set yet, so the voxel remesh itself stays open. JS-oracle
+  test `mesh_remesh` (grids at voxel 0.5 and 1 with lattice sums/min/max/negative count and sampled values, the flat grid
+  ramp, the grid refusal, a face-less mesh, projection onto a plane, nearest queries). Passing. Open: a LevelSet
+  implementer; curve/inflate, UV, shading, divide, bake-maps, the edit/paint/sculpt tools.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 122
+
+- `FP14.modelcraft.122`: **Mesh picker, paint select and lasso pick** (0.7 MD.2, 0.14): `cc_m3d::mesh_pick` ports
+  `mesh/pick.js` — the `ViewCamera` trait a page camera implements, `Ray`, `PickHit`/`Pick`/`Rect` and `MeshPicker`
+  (`fresh`, `build` triangle tree, `hit` Möller–Trumbore, `world`, `at` for vert/edge/face with nearest-face-centre
+  fallback, `nearest_face_center`, `seen` for perspective and parallel views, `in_rect` with occlusion, `lift_point`).
+  `cc_m3d::mesh_paint_select` ports `mesh/paint-select.js` — `brush_pick` (screen circle tests with facing/occlusion),
+  `stroke_pick` (circle every half radius) and `apply_pick` (set/add/remove into a `MeshSelection`, twin synced).
+  `cc_m3d::mesh_lasso::lasso_pick` ports `lassoPick` (`thin` + `make_loop` + `in_loop` with the same facing test).
+  `cc_m3d_tools::camera::Camera` implements `ViewCamera`. JS-oracle test `mesh_pick` in m3d-tools over the real camera
+  (camera matrices, projection and ray; hit; at vert/edge/face and misses; inRect per mode with and without occlusion;
+  seen; a translated placement; brush/stroke/lasso picks; applyPick). Passing. Open: edit-tool/paint/sculpt tools, UV,
+  mesh curves, divide, shading, remesh, inflate, bake-maps.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 121
+
+- `FP14.modelcraft.121`: **Mesh selection** (0.7 MD.2): `cc_m3d::mesh_select` ports `mesh/select.js` — `MODES`,
+  `MeshSelection` keeping the three Uint8Array selections beside the mesh (`fit`, `clear`, `all`, `invert`, `set_mode`,
+  `flush_from`, `flush`), `pick_vert`/`pick_edge` (twin synced)/`pick_face` with set/add/remove/toggle, `verts`/`edges`/
+  `faces`/`counts`/`empty`, `linked` and `linked_from` (with a stop predicate), `grow`/`shrink`, `loop_edges`/
+  `next_loop`/`next_border`/`ring_edges`/`loop_edge`/`ring_edge`/`face_loop`, `pick_edges`, `by_angle`,
+  `faces_touch_sel` and `sharp`. `cc_m3d::mesh_ws` gains `vert_flag` for the hidden-vertex rule. JS-oracle test
+  `mesh_select` (selection states across every operation, hidden face, setMode chain, grow/shrink, linked, cube loops
+  and rings, grid borders, face loops, byAngle and sharp). Passing. Open: picker/camera/lasso, UV, mesh curves, divide,
+  shading, remesh, inflate, bake-maps, the mesh tools.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 120
+
+- `FP14.modelcraft.120`: **Mesh paint and sculpt** (0.14 MW.140, 0.7 MD.7): `cc_m3d::mesh_sculpt` ports
+  `mesh/sculpt.js` — `BRUSHES`, `mirror_centers` (X/Y/Z mirror, 5 % plane rule), `falloff`, `Target` (nearest surface
+  point for Attract), `Sculptor` (neighbour lists, triangle tree with slack, vertex normals, `hit` Möller–Trumbore,
+  `near` stamped vertex search, `grab_start`, `dab` for draw/clay/smooth/grab/inflate/crease/pinch/flatten/mask/drag/
+  spike/attract/shrink/bubble/color, dynamic `detail` with `split_edge` corner layers, `reduce` with `collapse_plan`
+  link/ flip checks, `mask_all`/`mask_invert`). `cc_m3d::mesh_paint` ports `mesh/paint.js` — `MODES`/`EDGES`/`WHITE`,
+  `srgb_to_linear`/`linear_to_srgb`/`hex_to_color`/`color_to_hex`, `corner_color`, `paint_from_linear` (io/ply.js),
+  `stand_in`, the `Painter` (`hit`, `refresh`, `stroke_start`, `fill`, `dab` paint/blend/erase/smooth over soft/even/hard
+  edges with X mirror and the per-stroke cover map, `pick`, `claim`) and `color_view`. JS-oracle test
+  `mesh_sculpt_paint` (2 tests: every sculpt brush on a cube with positions/area/volume/masks/colors, grab, attract,
+  mirror, masks, splitEdge single and twin, detail, reduce on an icosphere; paint conversions, fill, all dab modes,
+  cover, mirror, standIn/claim, colorView). Passing. Open: the sculpt/paint tools, picker/camera/lasso, UV, mesh
+  curves, divide, shading, remesh, inflate, bake-maps.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 119
+
+- `FP14.modelcraft.119`: **Modifier apply and evaluate** (0.7 MD.3): `cc_m3d::mesh_modifiers` gains `apply_mod` for all
+  17 modifiers — scale, mirror (merge on the plane), array (linear/radial/curve), subsurf (adaptive view budget recorded
+  in `info.level`, render levels with the limit surface, flat), bevel, solidify (offset hull plus rim), boolean,
+  displace (noise along normal or an axis), relief (box/uv/ball lays with `relief_picture`/`relief_uv` notes and
+  ball/edge/longest/coarse info), pattern (info and notes through `mesh_pattern`), weld, decimate, smooth, lattice,
+  curve, deform (twist/bend/taper/stretch with lo/hi and lockA/lockB, `deform_flat`), shrinkwrap (nearest on triangles
+  plus offset) — and `evaluate` (on/view/render flags, `upTo`, face budget, refs map, notes, per-modifier info), with
+  `RefData` (object/curve/lattice/picture/loading), `ApplyOut`/`EvalOut`, `subdivided_faces`, `triangles_of` and
+  `from_tris`. Also ports the pure `mesh/mod-eval.js` helpers: `INLINE_FACES`, `VIEW_FACES`, `Cage`, `make_lattice`
+  and `clean_lattice`. `cc_m3d::gridbin::BoolOps` gains a default `boolean(op, a, b)` method (union/difference through
+  join/cut; intersect errors) and `cc_io_m3d::gridbin_bool::ManifoldBool` overrides it with exact
+  union/intersection/difference from the kernel (`tris_of_raw`, no 1 µm rounding). JS-oracle test
+  `mesh_modifiers_apply` (4 tests: every modifier, the boolean trait bits, evaluate flags/upTo/budget/render/refs, the
+  mod-eval helpers), with mesh_modifiers/modstack/pattern/relief/subdiv and io-m3d gridbin_solid re-run green. Passing.
+  Open: the page-side `ModEval` cache and `resolveRef`/`worldOf`/`trisOf` (need the mesh definition/placement model);
+  then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 118
+
+- `FP14.modelcraft.118`: **Pattern modifier** (0.14 MW.300): new `cc_m3d::mesh_pattern` ports `mesh/pattern-skin.js` —
+  `PATTERN_KINDS`, `FACE_LIMIT`/`JOIN_LIMIT`, `faces_of`, `merge_flat` (coplanar neighbours merged when the border is
+  one simple loop), `dual_of` (a point per face, a cell per interior vertex), `estimate` and `pattern` (wireframe
+  round/square struts with joints, outline and coplanar merge; perforated and honeycomb skins with the hole cut and
+  thickness inward, optional dual; balls with optional struts; the piece join through `gridbin::BoolOps`, the
+  `pattern_pieces`/`pattern_join_failed` notes, face-limit and sliver handling). JS-oracle test `mesh_pattern`
+  (wire_round 256/432/648 area 1.904301988 volume 0.019979490, wire_square 160/240/360 area 2.73 volume 0.033375,
+  wire_outline, balls 112/192/288 area 0.126462732 volume 0.001330215, balls+struts, perforated, perforated dual,
+  honeycomb 64/144/216 area 3.476361036 volume 0.023381306, honeycomb dual, perforated/honeycomb grid open edges,
+  pieces note over JOIN_LIMIT). Also fixes `cc_m3d::earcut` to queue each hole from its leftmost node
+  (`queue.push(getLeftmost(list))`), matching `app/earcut.js` so holes are bridged in the right order. Passing. Open:
+  applyMod/evaluate; then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 117
+
+- `FP14.modelcraft.117`: **Relief modifier maths** (0.14 MW.130): new `cc_m3d::mesh_relief` ports `mesh/relief.js` —
+  `PATTERNS`, `PERIOD`/`period`, `Picture`/`sample_picture` (bilinear repeating picture, white high), `height` (grooves,
+  knurl, honeycomb, bumps, cells, bricks, picture; sharpness remap), `edge_lengths`, `coarse_limit`, `levels_for`,
+  `ball_face`, `ball_plan` and `relief` (box lay weights |n|⁸, uv lay with seam averaging and uvScale, ball lay weights
+  (d/|d|)⁸ over the six faces, vertex motion along vertex normals, removing stored normals). JS-oracle test `mesh_relief`
+  (cube box/knurl area 6.044493082 volume 1.011142339, bricks sharp area 5.862502605, ball knurl adjust 0.000257002
+  periods 17 unchanged area 6, uv honeycomb area 6.280328129 volume 1.070894349, picture area 6.156965879, plane
+  no-UV and corner checks, samplePicture/height/ballPlan values). Passing. Open: pattern-skin.js, applyMod/evaluate;
+  sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
 ## 2026-12-18 — 0.14 suite integration
 
 - **Suite merge.** The seven 0.14 app branches now meet on `feat/fp-suite-0.14`; shared docs/catalogs were unioned, the
@@ -4008,7 +4855,7 @@ expected values in this repository's tests come from running the release's modul
 - Commands `model.edit=class:<sel>|<cls>|<status>`, lang keys `bc.*` and `mrep.*` in en and es-MX (Spanish written for
   this port), tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` plus the IFC export
   checks. Plan and the remaining slices: `docs/forward-port-modelcraft-0.14.md`.
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router and the reroute planner (FP14.bimcraft.1–57)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router the reroute planner, the steel stair build, the MEP run model read/write and the MEP run layout engine and the pipe-spec/family model store, MEP-against-structure openings, the run part writer geometry/types, its element/pset/port writer, the port plumbing, the planning/fingerprint/write loop, regenMep, the run operations, run schedules and the drainage/slope modules and the drain plan/sizing/reslope wrappers, the Connections check, fuel-gas sizing and the flex/standard/loose-fittings modules, spool sheets, the model's spool sheets and photometry with the duct cut list of the model, the shared PCF interop crate PCF in and out of the pipe runs, and the calculation units, the MEP results as Problems and cable fills with carrier problems, HVAC line sets with capacities and routing, the HVAC equipment pack, the plant pack with its property sets, line-set planning, the underfloor-loop read half with the loose-loop check, the UFH geometry core and the UFH loop planner, gravity drainage, the domestic water supply, the refrigerant lines, the route-systems adapter, fee against time, the heating manifold zone, the 3D MEP router adapter, the 2D drawing import, the PV yearly yield, the PV shading, the fire weather index, the future climate EPW morphing and the climate futures data pack (FP14.bimcraft.1–104, 201–234)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -4149,9 +4996,345 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **MEP reroute** (FP14.bimcraft.57): `cc_bim::mep_reroute` (`mep/reroute.js`: networkOf/openEnds over run
   ends, planReroute with the 13 router variants, fixed port ends (source/terminals/unsupported), kept sizes and old-run
   chain/items/drop, valve filtering, layout callback with new-run guids).
-  Tests: `cc_bim --lib` 131 passed (90 new).
+- **Steel stair build** (FP14.bimcraft.58): `cc_bim::steel_stair` (`app/steelstair/steelstair.js`: `build` parts, welds,
+  flights, landings, rails, steps and stats; stringer floor/plumb end-cut planes; landing posts on base plates with
+  anchor holes; `cutList`/`cutListCsv`; `treadDetail`; `bimElement`).
+  Tests: `cc_bim --lib` 139 passed (93 new).
+- **MEP run model read/write** (FP14.bimcraft.59): `cc_bim::mep_model` (`app/mep-model.js`: `readRuns` over
+  `CadCraft_MepRun` with untrusted JSON checked, `writeDef`/`instText`/`relabel`/`setRunIn`, `sectionOf` with flexible
+  round duct and carrier minimum, `carrierOf`/`ductTypeOf`/`inlineFits`, `runDefaults`/`drainMinimum`, `syncMepData` of
+  the project's pipe specs and families).
+  Tests: `cc_bim --lib` 142 passed (101 new).
+- **MEP run layout engine** (FP14.bimcraft.60): `cc_bim::mep_layout` (`app/mep-model.js`: `mepLayout` segments,
+  elbows, tees/wyes, reducers, valves and their ports; `runVertices` with slope; width sides and bend radius;
+  `mep.err.points`/`back`/`short` with `detail`/`valve`).
+  Tests: `cc_bim --lib` 144 passed (103 new).
+- **Pipe specs and families in the model** (FP14.bimcraft.61): `cc_bim::pipe_specs_model`
+  (`app/mep/pipe-specs-model.js`: `specUse`/`familyUse` counts, `saveSpecs`/`saveFamily`/`removeFamily` with the
+  in-use refusals, the project's `CadCraft_MepPipeSpecs` psets and the storeys to remake). Also fixes the `storey_of`
+  lookups in the MEP reads (`mep_model`, `mep_equipment`, `mep_ports`, `res_elec`): they used `id as u64` against the
+  map's `id_key` keys, so run and equipment storeys were always null.
+  Tests: `cc_bim --lib` 146 passed (105 new).
+- **MEP against the structure** (FP14.bimcraft.62): `cc_bim::mep_structure` (`app/mep/structure.js`: clash sets and
+  `setKeys`, soft `clearances` from triangles, `openings` where a run's centre line crosses walls and slabs,
+  `openingsCsv` and BCF `openingTopics`).
+  Tests: `cc_bim --lib` 147 passed (106 new).
+- **MEP run part writer: geometry and types** (FP14.bimcraft.63): `cc_bim::mep_write` (`app/mep-model.js` writer half:
+  `profileFor`/`ovalOutline`/`outlinePts`, `bodyOf`/`inlineBody`/`loft` swept solids and meshes, `typeOf`,
+  `specSegmentType`, `inlineDef`, `portsOfParts`, `sameSec`, `hexRgb`).
+  Tests: `cc_bim --lib` 148 passed (107 new).
+- **MEP run part writer** (FP14.bimcraft.64): `cc_bim::mep_write::write_part` (`app/mep-model.js` `writePart`: element
+  lines in IFC4/IFC2X3, placement under the storey, Body/Axis representations, surface style, type/spec-type relation,
+  material, `CadCraft_Pipe`/`Duct`/`Valve`/`MepFitting` and spec psets, QTO, distribution ports and nests).
+  Tests: `cc_bim --lib` 149 passed (108 new).
+- **MEP port plumbing and `along`** (FP14.bimcraft.65): `cc_bim::mep_write` (`connectedPorts`, `portAt`/`portOwner`,
+  `placeIn`, `readFixturePorts` over `CadCraft_Connector`, `linkTouching`, `joinPorts`, `connectPorts`, `along`,
+  `runLength`).
+  Tests: `cc_bim --lib` 150 passed (109 new).
+- **MEP run planning, fingerprint and writeChanged** (FP14.bimcraft.66): `cc_bim::mep_write` (`planLayout` with spool
+  cuts/breaks, `refuseLayout` with `mep.err.short.at` fills, `fingerprint` as the JS JSON string hashed FNV-1a,
+  `writeChanged` writing changed runs' parts/aggregates/spool psets/QTO/Layout/system assignment).
+  Tests: `cc_bim --lib` 151 passed (110 new).
+- **MEP regenMep** (FP14.bimcraft.67): `cc_bim::mep_write` (`regen_mep`: equipment-fixed ends moved to their ports via
+  `mep_follow` or re-routed via `mep_reroute`, open ends with `OpenWhy` and notes, `take_mep_notes`, `make_run_element`).
+  Tests: `cc_bim --lib` 152 passed (111 new).
+- **MEP run operations** (FP14.bimcraft.68): `cc_bim::mep_write` (`place_run_in`, `change_run`, `remove_runs`, `add_valve`,
+  `set_regulator_kpa`, `remove_valve`, `replace_valve`; `run_from_json`/`apply_run_json`; `regen_mep_opt`).
+  Tests: `cc_bim --lib` 153 passed (112 new).
+- **MEP run schedules** (FP14.bimcraft.69): `cc_bim::mep_write::run_schedules` (pipe, duct and fitting rows with counts,
+  lengths, duct areas, `pipeSize` records and part ids).
+  Tests: `cc_bim --lib` 154 passed (113 new).
+- **MEP drainage and slope modules** (FP14.bimcraft.70): `cc_bim::mep_drainage` (`capacity`, `smallest_size`,
+  `drain_network`, `upstream_first`, `MAIN_MIN_DN`) and `cc_bim::mep_slope` (`horiz_len`, `vertex_heights`,
+  `end_heights`, `slope_of_ends`, `with_slope`, `with_end_heights`, `height_along`, `reslope`).
+  Tests: `cc_bim --lib` 156 passed (115 new).
+- **MEP drain plan, sizing and reslope wrappers** (FP14.bimcraft.71): `cc_bim::mep_write` (`drain_plan`, `size_drains`,
+  `plan_reslope`, `reslope_drains`).
+  Tests: `cc_bim --lib` 157 passed (116 new).
+- **MEP Connections check with the run side** (FP14.bimcraft.72): `cc_bim::mep_check::check_connections` (open ports and
+  ends with the move's reason, kind/system/size, fixed-gone, spec-fitting, family-gone/family-size, no-source).
+  Tests: `cc_bim --lib` 158 passed (117 new).
+- **Fuel-gas pipe sizing** (FP14.bimcraft.73): `cc_bim::mep_gas` (flow equations, presets and gas factor, `TYPICAL`, and
+  `size_gas` with zones behind regulators, longest-length sizing, path pressures, problems and proposals).
+  Tests: `cc_bim --lib` 159 passed (118 new).
+- **Flexible-duct limit, plumbing standard and loose fittings** (FP14.bimcraft.74): `cc_bim::mep_flex` (`flex_max`,
+  `save_flex_max`), `cc_bim::mep_standard` (`read_model_standard`, `save_model_standard`), `cc_bim::mep_loose`
+  (`find_loose`, `read_loose`, `remove_loose`), and `flex-long`/`loose` raised by `mep_check::check_connections`.
+  Tests: `cc_bim --lib` 163 passed (122 new).
+- **Spool sheets as PDF and CSV** (FP14.bimcraft.75): `cc_bim::mep_spool_sheet` (`spool_pdf`, `spool_csv_rows`).
+  Tests: `cc_bim --lib` 164 passed (123 new).
+- **Spool sheets of the model** (FP14.bimcraft.76): `cc_bim::mep_spools::spool_sheet` and `sheets_for` (cuts, fittings,
+  welds, bill of materials and centre lines per spool).
+  Tests: `cc_bim --lib` 165 passed (124 new).
+- **Photometry and the model's duct cut list** (FP14.bimcraft.77): `cc_bim::mep_photometry` (IES LM-63 and EULUMDAT
+  files, candela, direct illuminance, grid, statistics, target checks, CSV/heat map, lighting report) and
+  `cc_bim::mep_spools::duct_cut_list_of`.
+  Tests: `cc_bim --lib` 167 passed (126 new).
+- **Shared PCF interop** (FP14.bimcraft.78): new shared crate `lib/interop` (`cc-interop`, layer 3):
+  `cc_interop::pcf` (`read_pcf`, `write_pcf`, `connect`, `length_of`, `component_rule`, `clean`, `fmt`, the PCF model).
+  Tests: `cc_interop --lib` 1 passed; `cc_bim --lib` 167 passed (unchanged).
+- **PCF in and out of the pipe runs** (FP14.bimcraft.79): `cc_bim::mep_pcf` (`export_pcf`, `import_pcf`, `dn_of_nps`,
+  `nps_of_dn`) over `cc-interop`.
+  Tests: `cc_bim --lib` 168 passed (127 new); `cc_interop --lib` 1 passed (unchanged).
+- **Calc units and MEP problems** (FP14.bimcraft.80): `cc_bim::mep_calc_units` (value, mark, show, field, read,
+  duct_size_text) and `cc_bim::mep_problems` (network, pipe, duct and lighting problems, the lighting note, the
+  sprinkler helper).
+  Tests: `cc_bim --lib` 170 passed (129 new).
+- **Cable fills by carrier run and carrier problems** (FP14.bimcraft.81): `cc_bim::mep_carrier::fill_by_run` and
+  `cc_bim::mep_problems::carrier_problems`.
+  Tests: `cc_bim --lib` 171 passed (130 new).
+- **HVAC line sets, capacities and routing** (FP14.bimcraft.82): `cc_bim::mep_hvac` (the line-set table and its
+  clean-up, capacities, tube choices, roleOf and routeBetween).
+  Tests: `cc_bim --lib` 172 passed (131 new).
+- **HVAC equipment pack** (FP14.bimcraft.83): the seven HVAC kinds (split-wall, split-cassette, split-ducted,
+  split-outdoor, vrf-outdoor, refnet, fancoil) in `cc_bim::mep_equipment`.
+  Tests: `cc_bim --lib` 173 passed (132 new).
+- **Plant pack** (FP14.bimcraft.84): `cc_bim::mep_plant` (flows, pipe_for, water_size, clearances_of, plant_info,
+  plant_sets) and `chiller-air`/`chiller-water`/`heatpump-aw` in `cc_bim::mep_equipment` with their property sets (and
+  the VRF unit's `CadCraft_HvacPlant`).
+  Tests: `cc_bim --lib` 175 passed (134 new).
+- **Line-set planning** (FP14.bimcraft.85): `cc_bim::mep_hvac::plan_line_set` (the liquid and gas runs between two
+  placed pieces: port pairing, downstream size, ACR class, route, refusals).
+  Tests: `cc_bim --lib` 176 passed (135 new).
+- **UFH loop reading half and the loose-loop check** (FP14.bimcraft.86): `cc_bim::mep_ufh_model` (`read_loops`,
+  `pipe_of_size`, `size_text`, `ufh_defaults`) and `ufh-loose` in `cc_bim::mep_check`.
+  Tests: `cc_bim --lib` 178 passed (137 new).
+- **UFH geometry core** (FP14.bimcraft.87): `cc_bim::mep_ufh_geom` (in_poly, poly_area/room_area, clip_band/
+  band_area, rect_seg_dist, tidy_path, bends_of, fillet_path, path_clash).
+  Tests: `cc_bim --lib` 179 passed (138 new).
+- **UFH planner** (FP14.bimcraft.88): `cc_bim::mep_ufh_geom::plan_ufh` (grid, flood, planar order, heap route
+  search, lead offsets, feature lines, coil blocks/tree/cycle, join, retry loop, refusals; deterministic budget unit
+  for the JS time budget).
+  Tests: `cc_bim --lib` 180 passed (139 new).
+- **Gravity drainage** (FP14.bimcraft.89): `cc_bim::mep_route_gravity` (`plan_drainage`, `gravity_tree`, `arc_of`,
+  `slope_rise`) over `mep_route_network`; compared with the Node oracle of `mep-route/gravity.js`. Also fixes a
+  parallel-test race in `mep_hvac` (the process-global line-set table).
+  Tests: `cc_bim --lib` 181 passed (140 new).
+- **Domestic water supply** (FP14.bimcraft.90): `cc_bim::mep_route_water` (`plan_water`, `boxes_of_runs`, `hot_from`)
+  over `mep_route_network` and `mep_route`; compared with the Node oracle of `mep-route/water.js` (plain supply and
+  recirculation loop).
+  Tests: `cc_bim --lib` 182 passed (141 new).
+- **Refrigerant lines** (FP14.bimcraft.91): `cc_bim::mep_route_refrigerant` (`plan_refrigerant` with branch kits,
+  lengths, checks and heights; `lateral0`, `stacked_lateral`, `offset_path`, `lateral_at`, `port_lateral`) over
+  `mep_route_network`; compared with the Node oracle of `mep-route/refrigerant.js`.
+  Tests: `cc_bim --lib` 183 passed (142 new).
+- **Route systems adapter** (FP14.bimcraft.92): `cc_bim::mep_route_systems` (`plan_drain`, `plan_water_systems`,
+  `plan_refrigerant`, `drain_fixtures`, `water_fixtures`, `hot_ports`, `size_table`, `joint_spec`).
+  Tests: `cc_bim --lib` 184 passed (143 new).
+- **Fee against time** (FP14.bimcraft.93): `cc_bim::fee_time` (`Clock`, `totals`, `by_day`, `add_edit`, `to_csv`,
+  `from_csv`, `merge_records`, `clean_record`, `day_of` over `cc-clock`); `cc-bim` depends on `cc-clock`.
+  Tests: `cc_bim --lib` 185 passed (144 new).
+- **Heating manifold zone** (FP14.bimcraft.94): `cc_bim::mep_manifold` (`plan_manifold`, `radiators_for`,
+  `generators_for`; `connectManifold` waits on the model-ops layer).
+  Tests: `cc_bim --lib` 186 passed (145 new).
+- **3D MEP router adapter** (FP14.bimcraft.95): `cc_bim::mep_autoroute` (`plan_ducts`, `obstacles_from`,
+  `to_plan_of`, `loads_of`; `place_network` waits on the model-ops layer); the duct network is checked against the
+  Node oracle of `mep-route/network.js`.
+  Tests: `cc_bim --lib` 187 passed (146 new).
+- **Build 3D from a 2D drawing** (FP14.bimcraft.96): `cc_bim::mep_from2d` (`plan_from2d`, `record_of`,
+  `entities_from_json`, `map_eq`, `ifc_guid`; `build_from2d` and `entities_from_model` wait on the model-ops layer and
+  a DXF model reader); the plan is checked against the Node oracle of `app/mep/from2d.js`.
+  Tests: `cc_bim --lib` 188 passed (147 new).
+- **PV array yearly yield** (FP14.bimcraft.97): `cc_bim::pv_yield` (`yield_of`, `cell_temperature`, `module_dc`,
+  `sky_year`, `sun_grid_of`); three cases checked against the Node oracle of `app/pv-yield.js`.
+  Tests: `cc_bim --lib` 189 passed (148 new).
+- **PV array shading** (FP14.bimcraft.98): `cc_bim::pv_shade` (`shade_grid`, `blocked`, `sample_points`,
+  `beam_loss`, `obstructions`); checked against the Node oracle of `app/pv-shade.js`.
+  Tests: `cc_bim --lib` 190 passed (149 new).
+- **Fire weather index** (FP14.bimcraft.99): `cc_bim::climate_fwi` (`fwi_day`, `fwi_series`, the Canadian FWI
+  system); checked against the Node oracle of `app/climate/fwi.js`.
+  Tests: `cc_bim --lib` 191 passed (150 new).
+- **Future climate EPW morphing** (FP14.bimcraft.100): `cc_bim::climate_morph` (`morph_epw`, `epw_columns`,
+  `monthly_stats`, `dew_point`); checked against the Node oracle of `app/climate/morph.js`.
+  Tests: `cc_bim --lib` 192 passed (151 new).
+- **Future-climate data pack** (FP14.bimcraft.101): `cc_bim::climate_pack` (`read_pack_json`, `read_pack_str`,
+  `future_at`, `nearest`, `distance_km`); checked against the Node oracle of `app/climate/pack.js`.
+  Tests: `cc_bim --lib` 193 passed (152 new).
+- **ASCE 7 design response spectrum** (FP14.bimcraft.102): `cc_bim::frame_spectrum` (`design_spectrum`, `spectrum_points`); checked against the Node oracle of `app/frame/spectrum-asce7.js`.
+  Tests: `cc_bim --lib` 194 passed (1 new).
+- **Beams cut back at columns** (FP14.bimcraft.103): `cc_bim::beam_cuts` (`column_span`, `beam_pieces`, `near_miss`); checked against the Node oracle of `app/beam-cuts.js`.
+  Tests: `cc_bim --lib` 195 passed (1 new).
+- **Frame analysis charts** (FP14.bimcraft.104): `cc_bim::frame_chart` (`line_chart`, `bar_chart`, `thin`); checked against the Node oracle of `app/frame/frame-chart.js`.
+  Tests: `cc_bim --lib` 196 passed (1 new).
+- **Guide lines** (FP14.bimcraft.201): `cc_bim::arch_guides` (`clean_guides`, line maths, clip/snap, view/plane guides, style, grips).
+  Tests: `cc_bim --lib` 170 passed (2 new).
+- **Room acoustics** (FP14.bimcraft.202): `cc_bim::ctx_acoustics` (Sabine/Eyring octave-band reverberation, ISO 9613-1 air absorption, materials/furnishings, `rt_problems`).
+  Tests: `cc_bim --lib` 172 passed (2 new).
+- **Planting placement** (FP14.bimcraft.203): `cc_bim::arch_planting` (mulberry32, `plant_area`/`plant_line`, keep-outs, pinned, `count_by`).
+  Tests: `cc_bim --lib` 174 passed (2 new).
+- **Rooms and building outline geometry** (FP14.bimcraft.204): `cc_bim::arch_rooms` (`plan_loops`, `loop_at`, `ceiling_loop`, area/perimeter/centroid/label points).
+  Tests: `cc_bim --lib` 176 passed (2 new).
+- **Floor by outline** (FP14.bimcraft.205): `cc_bim::arch_floor_outline` (`resolve_face`, `wall_edge`, `join_edges`, `outline_of`, `check_outline`).
+  Tests: `cc_bim --lib` 178 passed (2 new).
+- **Permit package** (FP14.bimcraft.206): `cc_bim::doc_permit_package` (`review_comments`, `problem_comments`, `permit_markdown`, `comments_csv`, `package_entries`, `package_files`).
+  Tests: `cc_bim --lib` 180 passed (2 new).
+- **Trim profiles** (FP14.bimcraft.207): `cc_bim::arch_profiles` (`flatten_loop`, `validate_profile`, `clean_profiles`, `starting_profiles`, `triangulate`, `profile_text`/`profile_from_text`).
+  Tests: `cc_bim --lib` 182 passed (2 new).
+- **Floor falls to drains** (FP14.bimcraft.208): `cc_bim::arch_floor_falls` (`clean_falls`, `on_floor`/`drain_on_floor`, `nearest`/`height_at`, `falls_mesh` with ridges/arrows/stats, `parse_fall`/`ratio_text`/`percent_text`).
+  Tests: `cc_bim --lib` 184 passed (2 new).
+- **Sweeps along paths** (FP14.bimcraft.209): `cc_bim::arch_sweeps` (`wall_face`, `chain_segments`, `loop_run`, `gaps_for`, `cut_run`, `sweep_mesh`, `plan_outlines`).
+  Tests: `cc_bim --lib` 186 passed (2 new).
+- **Room impulse response** (FP14.bimcraft.210): `cc_bim::ctx_acoustics_ir` (`fft`, `band_filter`, `synth_ir`, `measure_rt`, `dry_sample`, `convolve`, `listen`, `wav_bytes`).
+  Tests: `cc_bim --lib` 188 passed (2 new).
+- **Markdown blocks and DOCX** (FP14.bimcraft.211): `cc_bim::doc_docx` (`inline`, `parse_markdown`, `doc_docx` WordprocessingML zip parts).
+  Tests: `cc_bim --lib` 190 passed (2 new).
+- **Document templates and field registry** (FP14.bimcraft.212): `cc_bim::doc_templates` (`templates`, `template_tags`, `missing_tags`, `DocFields` registry/figures, `md_escape`/`md_table`).
+  Tests: `cc_bim --lib` 192 passed (2 new).
+- **Guides on the project** (FP14.bimcraft.213): `cc_bim::guides_model` (`read_guide_set`/`read_guides`, `save_guides`, `CadCraft_Guides` pset with `guides.err.*` refusals).
+  Tests: `cc_bim --lib` 194 passed (2 new).
+- **Furnish rooms** (FP14.bimcraft.214): `cc_bim::ctx_furnish` (`plan_furnish`, `furnish_problems`, `footprint`/`boxes_overlap`/`room_edges`/`door_zones`/`window_zones`).
+  Tests: `cc_bim --lib` 196 passed (2 new).
+- **Furniture fit check** (FP14.bimcraft.215): `cc_bim::ctx_fit_check` (`check_fit`, `will_it_fit`, `passes_door`, `fit_problems`).
+  Tests: `cc_bim --lib` 198 passed (2 new).
+- **Point-cloud crop box** (FP14.bimcraft.216): `cc_bim::ctx_cloud_crop` (`normalize_crop`, `keeps`, `box_to_model`/`model_to_box`, `fit_bounds`/`union_bounds`, `move_face`, `encode_crop`/`decode_crop`).
+  Tests: `cc_bim --lib` 199 passed (1 new).
+- **Point-cloud slice and square-up** (FP14.bimcraft.217): `cc_bim::ctx_cloud_slice` (`plan_matrix`, `slice_points`, `SliceGrid`, `square_angle`, `floor_z`, `rot_z`/`move_z`/`plan_adjust`).
+  Tests: `cc_bim --lib` 201 passed (2 new).
+- **Curtain roof cut** (FP14.bimcraft.218): `cc_bim::arch_curtain_roof_cut` (`top_line`, `cut_curtain`, sliver join, heads/horizontals/uprights, totals).
+  Tests: `cc_bim --lib` 203 passed (2 new).
+- **Sheet marks** (FP14.bimcraft.219): `cc_bim::doc_sheet_marks` (revision clouds/arcs/items, revision rows/table, scale bar, north mark, hull, key plan).
+  Tests: `cc_bim --lib` 205 passed (2 new).
+- **Query language and evaluator** (FP14.bimcraft.220): `cc_bim::doc_query` (kinds, parser/describe, resolver, joins, conditions/units, aggregates/grouping/ordering, CSV, completions, kept reports).
+  Tests: `cc_bim --lib` 207 passed (2 new).
+- **Sheet keynotes, standard notes and saved view positions** (FP14.bimcraft.221): `cc_bim::doc_keynotes` (keynote file, legend, text, wrapped layout and items), `cc_bim::doc_sheet_notes` (clean, pick, height, items), `cc_bim::doc_sheet_positions` (clean, area/anchor, make, apply).
+  Tests: `cc_bim --lib` 210 passed (3 new).
+- **Plan symbol sets** (FP14.bimcraft.222): `cc_bim::arch_symbol_sets` (readSet, registry/search, problems, bounds/plan/svg, favourites).
+  Tests: `cc_bim --lib` 212 passed (1 new).
+- **Collada 1.4.1 writer** (FP14.bimcraft.223): `cc_bim::export_collada` (escaping/numbers/names, geometry/instance/node, effects/materials, geo extra, document parts and text, KML).
+  Tests: `cc_bim --lib` 213 passed (1 new).
+- **Sheet sets, publish receipts and file names** (FP14.bimcraft.224): `cc_bim::doc_sheet_sets` (set cleaning/operations, file-name patterns, unique names, byte print, receipts and issue matching, advice, project pset read/save).
+  Tests: `cc_bim --lib` 214 passed (2 new).
+- **Issue fields, views and made issues** (FP14.bimcraft.225): `cc_bim::doc_issue_fields` (closed/late, lists, filterSort, editTopic, views, IDS/clash items, mergeMade).
+  Tests: `cc_bim --lib` 216 passed (2 new).
+- **View folders (model half)** (FP14.bimcraft.226): `cc_bim::doc_view_folders` (cleanFolders, folderTree, add/rename/delete/move, dropViewsIn/placeBesideIn, psets).
+  Tests: `cc_bim --lib` 218 passed (2 new).
+- **View browser schemes** (FP14.bimcraft.227): `cc_bim::doc_view_schemes` (cleanScheme/cleanProps, ready-made, save/delete/setViewProps, passes/groupViews).
+  Tests: `cc_bim --lib` 220 passed (2 new).
+- **Shared issue history** (FP14.bimcraft.228): `cc_bim::doc_issue_history` (revisions, prints, cleaning, pack/compare, plan/changes/records, changelog table/CSV/Markdown, JSON/merge/fromSheetIssues).
+  Tests: `cc_bim --lib` 221 passed (1 new).
+- **Ready looks, colour schemes and view looks** (FP14.bimcraft.229): `cc_bim::doc_view_looks` (kindOf, lookBy white/pastel × light/dark, scheme read/apply, fill, faces far-to-near, resolver; view keys, cleanSpec, CadCraft_ViewLooks pset read/save/copy).
+  Tests: `cc_bim --lib` 223 passed (2 new).
+- **Linked models and link looks** (FP14.bimcraft.230): `cc_bim::model_links` (cleanTable/cleanLook/lookFor/isAsIs/kindOfClass/paleMix/penOf, `CadCraft_LinkLooks` per-view looks, readLinks/addLink/changeLink/removeLink, mapMatrix/pairsMatrix/sceneAdjust/fileOfScene).
+  Tests: `cc_bim --lib` 225 passed (2 new).
+- **Pin core and drawn floors (read half)** (FP14.bimcraft.231): `cc_bim::pin_core` (PIN_PSET, pinKindOf, isPinned, pinnedAmong, pinWho, pinGuard) and `cc_bim::model_floors` (polyProblem, inside, ptsOf/ptsText, readDrawnFloors with voided openings and area).
+  Tests: `cc_bim --lib` 227 passed (2 new).
+- **Floor finish with falls (model half)** (FP14.bimcraft.232): `cc_bim::floor_falls_model` (readFalls, fallsOf, setFalls with IfcCovering/mesh/pset/QTO and refusals, rigidMap, syncFloorFalls).
+  Tests: `cc_bim --lib` 229 passed (2 new).
+- **People rooms and furnishing room rows** (FP14.bimcraft.233): `cc_bim::people_model` (UNOCCUPIED, namedRooms, roomCounts) and `cc_bim::furnish_model` (guessKind, levelRooms).
+  Tests: `cc_bim --lib` 231 passed (2 new).
+- **Acoustics rooms from the model** (FP14.bimcraft.234): `cc_bim::acoustics_model` (MODEL_FINISH, DEFAULT_FINISHES, furnishings, acousticsRooms with model finishes/openings/people/furniture and reverb results).
+  Tests: `cc_bim --lib` 232 passed (1 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Underground utility networks from OpenStreetMap** (`FP14.civilcraft.136`, C12): new `cc_civil::utilnet` (utilnet.js) — `ATTRIBUTION`, `services` (`SERVICES`: the six services with layer / ACI / cable), `NODE_KINDS`, `layer_defs` (`LAYER_DEFS`), `defaults` (`DEFAULTS`: the placeholder depths, size, clearance, minClear), `empty_utilities`, `clean_utilities` (`cleanUtilities`: the untrusted network — `ur…` runs of two points or more and `un…` nodes with a service and a kind, ids unique across both, every text cleaned and bounded, the depths / sizes defaulted, the OSM attribution block), `run_length` (`runLength`), `diameter_mm` (`diameterMm`: mm unless the tag says in / " / ft / \' / cm / m), `from_overpass` (`fromOverpass`: the Overpass answer — hydrant / manhole / valve nodes, pipeline / power / telecom / drain ways with their diameter and depth from the tags, the `skipped` counters, the `nextId` ids), `crossings` (`crossings`: where two runs cross in plan, the clear height between the lower one\'s top and the upper one\'s bottom from `zAt`, flagged under minClear, the levels), `crossings_along` (`crossingsAlong`), `trench` (`trench`: diameter + clearance each side, side slope, area, volume), `scene_items` (`sceneItems`: the run and node layers, the 1.4 mm node squares, the names, the OSM attribution text) and `ifc_model` (`ifcModel`); 1 more test (`utilnet.rs`, against the reference JS in Node).
+- **Water mains as drawn things** (`FP14.civilcraft.137`, C12): new `cc_civil::water_objects` (water-objects.js) — `FITTING_KINDS`, `MAX_FITTINGS`, `cover_of` (`COVER`), `layer_defs` (`LAYER_DEFS`), `clean_fittings` (`cleanFittings`: untrusted placed fittings — known kind, a `wf1..16` id unique, a host on a node (a hydrant only) or along a pipe with `t` clamped 0..1 default 0.5, a numeric positive `dia`, the name / note cleaned and cut), `layout` (`layout`: the mains `cover` under the ground from the node z else `zAt`, a reservoir or tank at its ground, the placed fittings and the fittings the layout implies at junctions — cross, tee, bend with its angle, reducer, cap), `schedule` / `schedule_csv` (`schedule` / `scheduleCsv`: the fittings and pipes take-off sorted, the CSV with the formula guard), `scene_items` (`sceneItems`: the C-WATR-MAIN / -HYDR / -VALV / -FITT / -TEXT layers, the size and kind texts, the hydrant circle and cross, the valve bow-tie, the fitting symbols), `water_network` (`waterNetwork`: the mains as a LandXML pipe network — structures with their rims and the hydrant `desc`, pipes with inverts) and `water_from_network` (`waterFromNetwork`: the network back as mains with the ground from the rim or the highest invert plus the cover); 1 more test (`water_objects.rs`, against the reference JS in Node).
+- **Water mains solver** (`FP14.civilcraft.138`, C12): new `cc_civil::water` (water.js part 1) — `PSI_PER_FT`, `KPA_PER_M`, `limits` (`LIMITS`), `defaults`, `empty_water`, `clean_water` (`cleanWater`: untrusted nodes / pipes / settings with every clamp — tank levels put in order, ids unique, `wf…` fittings via the water-objects cleaner), `pump_curve` (`pumpCurve`: one point → shutoff 1.33334 H and 2 Q at 0 head; three points with or without the shutoff point → the power law), `hw_loss` (`hwLoss`), `solve` (`solve`: the global gradient method over (node, link) — the Hazen–Williams head loss with the minor-loss form, pumps, PRVs, check valves and closed links, the active-status checks, reachability from the fixed heads, the sparse SPD system solved by dense Cholesky up to 250 unknowns else Jacobi-preconditioned conjugate gradient, results in project units, problems `noelev` / `pumpcurve` / `nodiameter` / `nolength` / `noconverge` / `isolated` / `lowp` / `highp` / `negp` / `fast` / `pumpfar`, totals, inflows); 1 more test (`water.rs`, against the reference JS in Node: one pipe ft / m, a ring, a two-loop network, the pump curves and operating points, PRV / check valve / closed pipe, untrusted input / tanks / empty, and the 600-node grid on the PCG path).
+- **Water mains fire flow, extended period and EPANET text** (`FP14.civilcraft.139`, C12): `cc_civil::water` gains `fire_flow` (`fireFlow`: the pressures with a draw at a node, the available flow that brings the lowest pressure to the residual by bisection with the upper bound doubling up to six times, `node` refused for a non-junction), `extended` (`extended`: the tank levels and the demand pattern over the states, the pumps' on/off pattern, the tank clamps named `tankfull` / `tankempty`), `write_inp` (`writeInp`: the EPANET sections, the pattern in rows of six, the timestep text, the pipe length from the plan distance when unset) and `read_inp` (`readInp`: the untrusted text — comments and whitespace, section headers, the units option (GPM / LPS only; others refused with a note), Darcy–Weisbach and non-PRV valves and pump power noted, junctions / reservoirs / tanks, pipes with their status and check, curves, pumps, PRVs, patterns, coordinates, and the Pattern Timestep repeated to fill the hydraulic step); 1 more test (`water.rs`: fire flow at a node / without a draw / at a reservoir / in metres, the tank and pumped extended periods and the dry tank, the EPANET text in ft and m out and back, the unknown units and head-loss note, the pattern expansion, the pump-power / non-PRV notes, the too-big file and the odd pattern / 1-minute step / computed-length writer case).
+- **Make it rain: the grid, painting, depressions and the design storm** (`FP14.civilcraft.140`, C12): new `cc_civil::rain` (rain.js part 1) — `G`, `Dem` / `dem_from_grid` `from_grid`, `dem_from_surface` (`demFromSurface`: the cell centres over the surface's bounds, the cell coarsened by 1.25 while over `maxCells`, the mask turning cells to NaN), `dem_json`, `paint` (`paint`: cells whose centres lie in any polygon, block / n / loss fields), `cell_at`, `find_depressions` (`findDepressions`: the Priority-Flood fill with the edge and no-ground cells as outlets and walls unused; each pond's cells, area, volume, deepest water, sill, lowest cell and its coordinate; `depressions_json`), `rain_at` (`rainAt`), `hyeto_depth` (`hyetoDepth`) and `alternating_block` (`alternatingBlock`); 1 more test (`rain.rs`, against the reference JS in Node: the pyramid basin, the mixed grid with a pit and NaN holes, paint counts and arrays, rainAt / hyetoDepth / alternatingBlock, and demFromSurface in ft, m with bounds and mask, automatic cell, maxCells coarsening and the null cases).
+- **Make it rain: the simulation** (`FP14.civilcraft.141`, C12): `cc_civil::rain::RainSim` (rain.js part 2) — the constructor's options and defaults, the live cells, drain and gauge cells, the ponds and their rims; `step` (the local inertial face flows on x and y faces with the Froude cap, the edge / hole / side openings with their closed or open edges, rain and losses with depression storage then the infiltration rate, the continuity limiter scaling shared faces, the max depth / speed / first-wet tracking, drains, the edge / rim spill, the pond overtopping checks, the hydrograph and gauge recording, the pond volumes and the frames); `advance`, `run`, `result` (volumes with the mass error, hydrograph, max depth / speed, first wet, end depth, frames, ponds with peak / end volume / overtopping, drains with bypass, gauges, the peak outflow and the problems negative / balance / overtop) and `run_sliced`; 1 more test (`rain.rs`: the closed pyramid pit against the Node oracle, the plane with a drain, gauges, frames and slices against the oracle plus the kinematic-wave rising limb and equilibrium, and the overtopping basin against the oracle).
+- **Storm-drain inlets** (`FP14.civilcraft.135`, C12): new `cc_civil::inlet` (inlet.js) — `KINDS`, `LOCATIONS`, `inlet_defaults` (ft / m), `gutter_flow` (`gutterFlow`: T·Sx^(5/3) or the depressed section's wedge then Sx), `gutter` (`gutter`: the spread by bisection over 100 steps, kerb depth, flow area, velocity, frontal-flow ratio and Sw; the gutter's own `units` override), `frontal_flow`, `inlet_on_grade` (`inletOnGrade`: grate efficiency Eo·Rf + Rs·(1−Eo), the curb / slotted opening against LT = Kc·Q^0.42·SL^0.3·(1/(n·Se))^0.6, the combined inlet — the grate alone at Lc ≤ L, else a sweeper's curb opening upstream of the grate — the capture cut by clogging; null for an unknown kind or a gutter that cannot be worked with), `inlet_in_sag` (`inletInSag`: the ponded depth by bisection over the weir / orifice capacity, the spread at that depth), `run_inlet` (`runInlet`: on grade by location, in a sag by location or a flat gutter), `bypass_loop` (`bypassLoop`) and `clean_inlet` (`cleanInlet`); 1 more test (`inlet.rs`, against the reference JS in Node).
+- **Sanitary sewer design: the flows and the sizing** (`FP14.civilcraft.134`, C12 start): new `cc_civil::sewer` (sewer.js) — `GAL_FT3`, `sewer_sizes` (`SEWER_SIZES`: inches for ft projects, millimetres for m), `sewer_defaults`, `clean_sewer` (every bound; pfMin / pfMax put in order), `clean_sew_load` (a structure's `{ pop, area }` or null), `peaking_factor` (Harmon 1 + 14 / (4 + √(P/1000)), Babbitt 5 / (P/1000)^0.2, held between pfMin and pfMax; zero people pfMax), `flow_text` (L/s or gpm and cfs), `sewer_flows` (`sewerFlows`: the structures' populations and areas accumulated downstream in the network's `flowOrder`, each pipe's domestic flow × peaking factor + infiltration, the slope from the inverts, the full capacity and velocity (`hydro::manning_full`), the normal depth and velocity, and the problems `san.p.flat` / `.over` / `.slow` / `.fast` and `hy.loop`) and `size_sewers` (`sizeSewers`: the least diameter on the sizes list carrying the flow at `maxFull`, refused at the largest when none does or the pipe has no slope); 1 more test (`sewer.rs`, against the reference JS in Node).
+- **Swept paths: the swept envelope and its dense grid** (`FP14.civilcraft.133`, C11): `cc_civil::swept` gains `swept_envelope` (swept-envelope.js, FX.351: the sparse envelope — only the cells the bodies touch kept, as runs per row of a fine cell, default the tolerance 0.04 of the narrowest body at most 0.1 over 2.2, coarsened only when the rows touched exceed `maxRuns` (6 million); the boundary edges joined into loops with the swept side on the left — a pinch takes the left turn — collinear points dropped and Douglas–Peucker at 1.5 cells; `{ loops, area, cell, cells, error }`), `envelope` (`envelope`: the frames\' body rectangles — 1 + trailers each — to the sparse envelope unless `grid` is set) and `envelope_grid` (`envelopeGrid`: the 0.6 dense grid over the whole bounding box, the cell the narrowest width / 40 unless given, coarsened by 1.5 until it fits `maxCells` (4 million), the filled cells\' outline loops thinned at half a cell, `{ loops, area, cell, cells }`); 1 more test (`swept_envelope.rs`, against the reference JS in Node).
+- **Swept paths: the plan items of a swept path** (`FP14.civilcraft.132`, C11): `cc_civil::swept::swept_items` (`sweptItems`): the envelope's outline loops of three points or more (`C-ROAD-SWPT`, closed), the wheel paths furthest out on each side (the first tractor wheel pair's outer ones and the last unit's — the first, second, last-but-one and last paths, the JS's list kept as it is — thinned to at most 600 points, dashed) and the name at the tractor's first frame (`C-ROAD-SWPT`, text, mm 1.8); 1 more test (`swept_items.rs`, against the reference JS in Node).
+- **Swept paths: vehicles, the drive and the path** (`FP14.civilcraft.131`, C11 start): new `cc_civil::swept` (swept.js, 0.6 WL.28) — `MAX_TRAILERS` (3), `vehicles` (`VEHICLES`: the named placeholder design vehicles in project units — car, SU, bus, semi and their trailers, ft or m scaled by 0.3048 and rounded), `clean_vehicle` (`cleanVehicle`: the untrusted vehicle of a project file with every length bound), `steady_radii` (`steadyRadii`: the front axle on a circle for ever → each rear axle\'s radius about the same centre, √(R² − L²), and each hitch\'s), `clean_swept` (`cleanSwept`: the swept-path record `{ id, name, vehicle, mode, from }` with its `w*` / `f*` / `a*` ids and the vehicle\'s name as the default), `alignment_path` (`alignmentPath`: the alignment\'s lines and arcs as a path with bulges, + left), `simulate` (`simulate`: the tractor and up to three trailers driven forward or in reverse at the step — the front axle on the path, the tractor\'s rear axle by the tractrix, each hitch dragging the next trailer, the steering and articulation extremes and the problems for the tight turns), `body_outline` (`bodyOutline`: a body\'s four corners in a frame); `cc_civil::featureline` gains `OnSeg` and `point_on_seg` (`pointOnSeg`: the plan point and travel direction at fraction u of a line or arc); 8 more tests (`tests/swept_vehicle.rs` 4 and `tests/swept_sim.rs` 4, against the reference JS in Node).
+- **Railway turnouts placed on an alignment** (`FP14.civilcraft.130`, C10): new `cc_civil::rail_turnouts` (rail-turnouts.js, CV.1) — `place_turnout` (`placeTurnout`: the turnout item placed at its station, clamped to the alignment, in project coordinates along the alignment's point and direction — toe, frog point, centreline from the toe past the frog by `tail` (default half the lead, 0 for a crossover), the stations abreast of its points, the two rails ± gauge / 2 along each point's normal, the diverging speed from the closure radius and the rail's cant deficiency limit, the crossover (the second turnout turned half a turn about the middle: spacing, straight, length, centre, far), the branch PIs (switch straight, closure curve of radius R, on at the frog angle); `tur.noalignment` without an alignment, the turnout's problems when it does not build), `place_all` (`placeAll`: the items of one alignment), `turnout_checks` (`turnoutChecks`: `rail.turnout.geometry`, `.spacing`, `.range`, `.curve` from the non-line elements, `.cant` from the cant plan at the toe / middle / end, `.vertical` from the profile's vertical curves, the `.speed` note when the diverging speed is under the line's by more than 0.5 km/h, `.overlap`), `turnout_scene_items` (`C-RAIL-TURN` rails, dashed centreline, ticks at the toe and the frog, the label) and `turnout_lines_3d` (the rails at the profile's elevation, stations without one left out) with `default_label`; 1 more test (`rail_turnouts.rs`, against the reference JS in Node).
+- **Railway clearance sweep, check and plan items** (`FP14.civilcraft.129`, C10): `cc_civil::rail_clearance` gains `sweep` (`sweep(al, cl, opts)`: the clearance section at each station — key stations, the step stations rounded to 6 places, the start and end — per track centre: the outline tilted by the cant and widened by the curvature, the total left / right reach, the top, one track's reach and the centres; the automatic step = length / 400, at least 5 ft, or the clearance's own step), `check` (`check(al, rows, opts)`: obstacles densified and placed by station / offset, inside a track's polygon when the height is known else inside the envelope's reach, the worst point of each as a hit with `what` / `sta` / `off` / `u` words, `rail.clear.hit` or `rail.clear.track` for a track obstacle; the least spacing of this alignment's own tracks by bisection with `rail.clear.spacing` when they overlap or the centres are short; the platform edge's gap to the envelope with `rail.clear.platform` when negative), `clearance_scene_items` (`C-RAIL-CLRN` edges and the crosses at the hits) and `other_track_obstacles` (other tracks as obstacles with their reach); the alignment is the `RailAlign` closure set; 1 more test (`rail_clearance_check.rs`, against the reference JS in Node).
+- **Turnout geometry** (`FP14.civilcraft.128`, C10): new `cc_civil::turnout` (turnout.js, 0.8 CV.1) — `frog_angle` / `frog_number` (θ = 2·atan(1/(2N))), `turnout` (the straight switch then the circular closure to the frog point, the centreline points, θ / β / R / lead / tfp / heel / length, the `tur.geometry` refusal), `crossover` (the straight at θ between parallel tracks, `tur.spacing` when negative), `diverging_speed` (V = √(R·(E+D)/(rail/127.12))), `curve_allowance` (b²/8R inside, (L²−b²)/8R outside), `envelope_at` (the outline tilted about the low rail, widened by the curve allowance toward the inside / pushed out on the outside), and the polygon tests `pip` / `seg_x` / `overlap` / `clashes` / `min_spacing` (bisection) with `points_of`; 1 more test (`tests/turnout.rs`, against the reference JS in Node).
+- **Railway track geometry checks** (`FP14.civilcraft.127`): new `cc_civil::rail_checks` — `check_limits(units)` (`CHECK_LIMITS`: the placeholders for metres / feet), `curvature_at(al, sta)` (the signed 1/R along the line), `track_checks(al, prof, rail, speed, units, id, name, plan)` (`trackChecks`: the least horizontal radius, the shortest arc and the shortest straight at line speed, the rate of change of cant deficiency over the transitions, the profile's grades in mm/m, the vertical curves' radius and length and whether a vertical curve lies under a cant ramp, with the warnings `rail.horiz.radius` / `.arc` / `.straight`, `rail.cant.defrate`, `rail.vert.grade` / `.radius` / `.length` / `.ontransition` / `.none`, the rail limits overriding the placeholders, the empty answer when the alignment is broken or the rail is off); 3 more tests (`tests/rail_checks.rs`, against the reference JS in Node).
+- **Railway cant plan** (`FP14.civilcraft.126`): `cc_civil::alignment::Pi` carries `tr` and `cant` (read through `trOf`, written when non-default) and `Alignment::curves()` returns the circular arcs' curve records (`CurveRec`: piIndex, r, ccw, d, ls1 / ls2 0, tr clothoid, ts = sc, cs = st); `cc_civil::rail` gains `cant_plan` (cantPlan: the curve records with equilibrium cant, deficiency and excess at line / minimum speed, the ramps on the transition or on the straight where there is none, the cant gradient and its rate over the limits, the `rail.cant.notransition` / `.gradient` / `.rate` / `.max` / `.deficiency` / `.excess` warnings, `rail.speed.none`, the ramp overlap, the IFC cant segments with rail heights for the low / inner / centre pivot and the stations) and `cant_at` (cantAt: `{E, L, R}` at a station); 4 more tests (`tests/rail_cant.rs`, against the reference JS in Node).
+- **Railway track section, quantities and plan items** (`FP14.civilcraft.125`): `cc_civil::rail` gains `track_shape` (`trackShape`: the rails, sleepers, ballast top and slope, sub-ballast crown and areas, z0 — one to three tracks, positive and negative cant, ft units), `track_quantities` (`trackQuantities`: the corridor sections' average end areas, track and rail lengths along each line, sleepers, volumes and the ballast displaced at the crib) and `rail_scene_items` (`railSceneItems`: the C-RAIL-TRAK rails and the C-RAIL-CNTR centres); 1 more test (`rail_track.rs`).
+- **Railway settings, standards and clearance envelope** (`FP14.civilcraft.124`, C10 start): new `cc_civil::rail_standard` — `standards` (`STANDARDS`), `CITE_KEYS`, `clean_std`, `clean_cites`, `cite_of`; new `cc_civil::rail_clearance` — `outlines` (`OUTLINES`), `clean_clearance`, `outline_of`, `envelope_on`, `envelope_edges`; new `cc_civil::rail` — `gauges`, `rail_profiles`, `sleepers`, `pivots`, `MAX_TRACKS`, `more_limits`, `rail_defaults`, `clean_rail`, `base_of`, `kmh`, `to_m`, `mm_to`, `equilibrium_cant`, `ramp_shape`, `ramp_peak`, `shape_of`, `cant_type` (rail.js / rail-standard.js / rail-clearance.js's pure parts); 1 more test (`rail_settings.rs`).
+- **Point table freeze / thaw** (`FP14.civilcraft.123`): `cc_civil::point_table::PointTable` gains `freeze` (the autosave's token — a copy of the table as it is now, so later row edits do not change what it holds) and `thaw` (the JS frees its blocks; here the tokens are copies and stay snapshots); 1 more test (`point_table.rs`: the freeze token holds its rows, block JSON and version through append / set_row / remove_at / truncate, a second token, and an empty table).
+- **Point table Worker blocks** (`FP14.civilcraft.122`): `cc_civil::point_table` gains `Block`, `Parts` (`transfer_lengths`, `to_json`), `BlockWriter` (`new`, `add`, `close`, `done`), `point_blocks` (`pointBlocks`: the point columns with names / descs as arrays or NUL-joined, `blk` pairs) and `PointTable::from_parts` (`PointTable.fromParts`: rows rebuilt from the blocks' dict, the UTF-16 name offsets, z NaN and the block references); 1 more test (`point_table_parts.rs`).
+- **Compressed LAZ fixture test** (`FP14.civilcraft.121`): `cc-io-civil` `tests/cloud_laz.rs` builds a LAZ 1.2 point-format-3 file in the test with the `laz` crate's compressor (the LAS header with the compressed format bit, the `laszip encoded` VLR 22204 carrying the LazVlr record, the compressed points with their chunk table recorded as the file offset), checks `las_info` (kind `laz`, the count from the compressed header, `compressed: true`, format 3) and `load_cloud_any` (the three records decoded through `las::scan_records`: the same points as the raw file, colours, intensities, classes, class counts, no note); 1 more test.
+- **E57 cloud load** (`FP14.civilcraft.120`): new `cc_io_civil::cloud_e57` — `e57_note_key` (`E57_NOTES`), `load_e57` (`loadE57`: `decode_e57_native` feeding the viewer's Keeper / Bounds, the rate-1 keeper fill, the reader's bounds, the info updated with the points read / flags / `e57` scans and images, the notes in the viewer's words, the `coordinateMetadata` WKT named through `crs::crs_from_prj` or the `pc.e57.crs` note, `finish`) and the failure messages (`pc.e57.bad`, `pc.empty`, `pc.e57.load` with the 6,000,000-point cap); `cloud_las::load_cloud_any` now dispatches e57 there; 1 more test (`cloud_e57.rs`, cc-io-civil).
+- **LAS / LAZ cloud info and load** (`FP14.civilcraft.119`): new `cc_io_civil::cloud_las` — `color_at`, `las_info` (`lasInfo` over `io_civil::las::read_las_header_lenient`: the 2000 MB limit, the 1024 MB LAZ limit, kind las / laz, the count, the bounds, the format and version, the colour / intensity / class flags, the CRS, code, crsNote, unit / zUnit and the `pc.degrees` note, the header as `las`), `scan_las` (`scanLas` via `las::scan_records` and pointcloud.js's `recordDecoder`: intensity, class, RGB, the class counts, the keeper) and `load_cloud_any` (`loadCloud` for every kind — LAS / LAZ here, the rest through `cc_civil::pointcloud::load_cloud`); 1 more test (`cloud_las.rs`, cc-io-civil).
+- **PTX scan and the cloud load** (`FP14.civilcraft.118`): `pointcloud_scan::scan_ptx` (`scanPtx`: the 10-line scan headers, the 4 × 4 transform, the missing zero rows, the skipped lines, several scans, a broken header) and `pointcloud_load::load_cloud` (`loadCloud`: the 1000..20,000,000 budget clamp, the keep rate, the keeper with the info's colour / intensity / class flags, the text / PLY / PCD / PTX dispatch, `pc.empty`, `finish`); 1 more test (`pointcloud_ptx.rs`).
+- **Point cloud PLY and PCD scan loaders** (`FP14.civilcraft.117`): `cc_civil::pointcloud::scan_ply` (`scanPly`: ascii rows with the elements before the vertices stepped over and lists stepped over; binary little / big endian with the fixed-stride fast path; the colour rules, the intensity column and the `pc.nan` / `pc.read_short` notes) and `scan_pcd` (`scanPcd`: ascii rows, the packed colour's bits or r g b, the stride, offsets and views of the binary records, the cut-off note); shared change: `pointcloud.rs` split into `pointcloud` (core, with the re-exports), `pointcloud_info`, `pointcloud_load` and `pointcloud_scan`; 1 more test (`pointcloud_scan.rs`).
+- **Point cloud loading core** (`FP14.civilcraft.116`): `cc_civil::pointcloud` gains `Keeper` (`new`, `want`, `halve`, `put`), `Bounds`, `clamp16`, `intensities`, `ptx_info`, `scan_text`, `CloudRead` (with `to_cloud`) and `finish` (the origin, the float32 positions, the 8-bit colours with the 16-bit shift and the `pc.no_color` note, the 0..65535 intensity stretch, the classes, the units and the short-LAS note); 1 more test (`pointcloud_load.rs`).
+- **Point cloud header parsers** (`FP14.civilcraft.115`): `cc_civil::pointcloud` gains `plain_info`, `us_num`, `text_info`, `ply_info` and `pcd_info` (textInfo / plyInfo / pcdInfo — the PTS count line, the column layout and the estimate, the PLY header with its elements, properties, xyz / colour / intensity and the faces note, the PCD header with its field arrays, data encoding, record layout and viewpoint note); 1 more test (`pointcloud_info.rs`).
+- **E57 scans** (`FP14.civilcraft.114`): new `cc_civil::e57` — `E57_MAX_POINTS`, `parse_xml` / `XmlNode`, `e57_contents`, `e57_detail` (field kinds, limits, pictures, `unsupported` for an unknown field type), `E57Error`, `E57Read` and the native in-process reader `decode_e57_native` (the paged file, CompressedVector data packets with the bit-packed codecs, poses, colours / intensity stretching, pictures, notes, budget thinning); 1 more test (`e57.rs`).
+- **Point table and visible point groups** (`FP14.civilcraft.113`): new `cc_civil::point_table` — `BLOCK` / `MAX_BLOCK`, `PointTable` (`from_points`, `get`, `at`, `x` / `y` / `z` / `name` / `desc`, `count_with_z`, `names` / `name_set`, `index_of_name`, `where_name` / `indexes_where_name`, `to_array`, `rows`, `block_count` / `block_range` / `block_rows_json` / `block_rows_pretty`, `append`, `set_row`, `remove_at`, `insert_at`, `truncate`, `set_xy`, `get_xy`) and `point_groups::visible_table`; 1 more test (`point_table.rs`).
+- **Create points from survey arithmetic** (`FP14.civilcraft.112`): new `cc_civil::point_create` — `PARALLEL` / `TANGENT` / `MAX_ROWS`, `polar`, `turned`, `bearing_bearing`, `distance_distance`, `bearing_distance`, `slope_z`, `station_offset_point`, `at_interval`, `between`, `number_for` and `add_points` (point-create.js); es-MX catalog: authored `cp.err.none`, `cp.undo.one`, `cp.undo.many` (the 0.14.0 es-MX draft has no cp.* keys); 1 more test (`point_create.rs`).
+- **Point cloud model and colouring** (`FP14.civilcraft.111`): new `cc_civil::pointcloud` — `limits`, `sniff_cloud`, `native_error`, `native_card`, `text_columns`, `class_colors`, `class_name`, `Cloud`, `colorize`, `color_modes`, `slice_of`, `point_at`, `nearest_on_screen`, `cloud_summary` and `numbers` (pointcloud.js); 1 more test (`pointcloud.rs`).
+- **Design points** (`FP14.civilcraft.110`): new `cc_civil::design_points` — `design_blk`, `is_design`, `source_of`, `number_of`, `clean_range`, `next_number`, `check_design_point`, `add_design_point`, `design_points` and `set_source` (design-points.js); 1 more test (`design_points.rs`).
+- **Point group editing and reports** (`FP14.civilcraft.109`): `cc_civil::point_groups` gains `add_group`, `update_group`, `rename_group`, `delete_group`, `bulk_edit`, `report_rows`, `report_csv` and `pnezd_csv`; shared core: `points::write_points` now carries the 0.14 formula guard and CR/LF quoting; 1 more test (`point_groups.rs`).
+- **Point groups model** (`FP14.civilcraft.108`): new `cc_civil::point_groups` — `MAX_GROUPS`, `parse_ranges`, `ranges_text`, `clean_rules`, `clean_group`, `clean_groups`, `has_rules`, `is_design` / `point_source`, `matcher`, `by_number`, `members`, `member_names` and `group_count` (point-groups.js); 1 more test (`point_groups.rs`).
+- **Point cloud file types** (`FP14.civilcraft.107`): new `cc_civil::cloud_types` — `CLOUD_READ`, `cloud_native`, `cloud_accept`, `cloud_signature`, `native_cloud` and `is_cloud_file` (cloud-types.js); 1 more test (`cloud_types.rs`).
+- **Parking record cleaners** (`FP14.civilcraft.106`): new `cc_civil::parking_apply` — `MAX_LOTS`, `clean_opts` and `clean_parking` (parking-apply.js); 1 more test (`parking_apply.rs`).
+- **Parking scene items and schedule** (`FP14.civilcraft.105`): `cc_civil::parking` gains `layer_defs`, `scene_items`, `schedule_rows` and `schedule_csv`; 1 more test (`parking.rs`).
+- **Parking drains and dish grading** (`FP14.civilcraft.104`): `cc_civil::parking` gains `pick_drains` and `dish_grade`; 1 more test (`parking.rs`).
+- **Parking layout** (`FP14.civilcraft.103`): `cc_civil::parking::layout` (the stall / aisle / island layout search, accessible assignment, counts, areas and checks); 1 more test (`parking.rs`).
+- **Parking defaults and accessible counts** (`FP14.civilcraft.102`): `cc_civil::parking` gains `tables`, `region_ids`, `region_of`, `defaults`, `accessible_count`, `van_count` and `poly_area`; 1 more test (`parking.rs`).
+- **Parking regional tables** (`FP14.civilcraft.101`): new `cc_civil::parking_regions` — `regions`, `ids`, `cited_for` and `for_units` (landscape/parking-regions.js); 1 more test (`parking_regions.rs`).
+- **PV string design** (`FP14.civilcraft.100`): new `cc_civil::pv_string` — `default_string`, `voc_at`, `vmp_at`, `string_window` and `design_strings`; 1 more test (`pv_string.rs`).
+- **Named time zones for the sun hours** (`FP14.civilcraft.99`): `cc_clock::zone_offset_seconds` (shared core, jiff's tzdb) and `cc_civil::sunhours::utc_offset_for` resolving named IANA zones for the date; 1 more test (`sunhours.rs`).
+- **PV array on the project** (`FP14.civilcraft.98`): new `cc_civil::solar_run` (`ground_of`, `site_of`, `plan_array`) and `cc_io_civil::solar_run::crs_site`; shared core: `Project::memo` / `surface_deps` / `grade_deps` are `pub(crate)`; 3 tests (`solar_run.rs` in civil and io-civil).
+- **PV ground yield** (`FP14.civilcraft.97`): `cc_civil::solar` gains `yield_ground` (the year's energy of the planned tables with the tables' self-shading, the horizon profile and the no-array refusal); 1 more test (`solar.rs`).
+- **PV shadows** (`FP14.civilcraft.96`): new `cc_civil::pv_shade` — `obstructions`, `table_tris`, `blocked`, `sample_points`, `shade_grid`, `frac_json` and `beam_loss`; 1 more test (`pv.rs`).
+- **PV year energy** (`FP14.civilcraft.95`): new `cc_civil::pv_yield` — `DEFAULT_LOSSES` / `losses_of`, `DEFAULT_TAMB`, `cell_temperature`, `module_dc`, `sky_year`, `sun_grid_of` and `yield_of`; 1 more test (`pv.rs`).
+- **PV sun, sky and hour light** (`FP14.civilcraft.94`): `cc_civil::pv` gains `pv_site`, `sun_at`, `daily_extraterrestrial`, `monthly_diffuse_fraction`, `climate_for`, `clear_sky`, `day_irradiance` (with `Sky` / `sky_of` and `PvHour` / `DayIrradiance`) and `poa`; 1 more test (`pv.rs`).
+- **PV horizon profile and table rows** (`FP14.civilcraft.93`): `cc_civil::solar` gains `horizon_profile` and `table_rows`; 1 more test (`solar.rs`).
+- **PV ground planner and table modules** (`FP14.civilcraft.92`): `cc_civil::solar` gains `plan_ground` and `module_geometry`; 1 more test (`solar.rs`).
+- **PV winter pitch and ground rows** (`FP14.civilcraft.91`): `cc_civil::pv` gains `day_of_year`, `pv_sun_position`, `solar_to_clock`, `winter_pitch` and `ground_layout`; 1 more test (`pv.rs`).
+- **PV roof module packing** (`FP14.civilcraft.90`): `cc_civil::pv::fit_face` / `in_union` (modules inside a roof face); 1 more test (`pv.rs`).
+- **PV roof faces** (`FP14.civilcraft.89`): `cc_civil::pv::roof_faces` (upward triangles clustered into roof faces); 1 more test (`pv.rs`).
+- **Solar-run helpers** (`FP14.civilcraft.88`): `cc_civil::solar` gains `region_of`, `keep_outs_of`, `summary_of`; 1 more test (`solar.rs`).
+- **Solar array project state** (`FP14.civilcraft.87`): `cc_civil::solar` gains `clean_solar_array` and `clean_solar`
+  (solar-state.js); 1 more test (`solar.rs`).
+- **PV module CSV and array kWp** (`FP14.civilcraft.86`): `cc_civil::pv` gains `modules_csv`, `parse_modules_csv` and
+  `array_kwp`; 1 more test (`pv.rs`).
+- **PV site frame and plane geometry** (`FP14.civilcraft.85`): `cc_civil::pv` gains `frame_of`, `bearing`, `plane_normal`,
+  `tilt_azimuth_of`, `basis_of`, `basis_of_normal`; 1 more test (`pv.rs`).
+- **PV inverter and module list** (`FP14.civilcraft.84`): `cc_civil::pv` gains `starter_inverter()` and `clean_modules`
+  (`{ modules, errors }`, duplicates and bad rows listed); 1 more test (`pv.rs`).
+- **PV module table** (`FP14.civilcraft.83`): new `cc_civil::pv` — `starter_module()` and `clean_module` (`{ ok, module,
+  errors }`); 1 test (`pv.rs`).
+- **Solar array options model** (`FP14.civilcraft.82`): new `cc_civil::solar` — `defaults()` and `clean_options` (the 15
+  PV options bounded, coerced and rounded); 1 test (`solar.rs`).
+- **Sun hours worker split** (`FP14.civilcraft.81`): `cc_civil::sunhours::run_sun_hours` (the days dealt round-robin
+  to up to `workers` jobs, each `sun_hours`, then `merge_results`; one day runs whole); 1 more test (`sunhours.rs`).
+- **Sun hours analysis** (`FP14.civilcraft.80`): `cc_civil::sunhours` `sun_hours` (the ground grid, masked cells,
+  wall points per edge / floor, the day loop, means), `merge_results`, `facade_summary`, `facade_csv`, `ground_csv`,
+  the `Ground` / `Facade` / `FacadePoint` / `SunResult` structures; 1 more test (`sunhours.rs` — the site a day oracle).
+- **Sun hours core** (`FP14.civilcraft.79`): new `cc_civil::sunhours` — `utc_offset_for` (typed offsets; named zones
+  open), `sun_samples` (the day's above-horizon sun directions, altitudes and hours from drive.js's sun), the
+  `Raster` / `terrain_raster` / `sample_raster` terrain grid, `make_world` (building prisms + shifted terrain), `is_lit`
+  (exact footprint crossings and the terrain marched a cell at a time); 4 tests (`sunhours.rs`).
+- **Target picking** (`FP14.civilcraft.78`): `cc_civil::target_lines::seg_dist` (the distance to a plan polyline) and
+  `target_near(project, wx, wy, tol, kinds)` (the nearest feature line, alignment or offset alignment within the
+  tolerance, the kinds limit, a tie in feature / alignment / offset order); 2 tests (`target_near.rs`).
+- **Corridor pavement courses** (`FP14.civilcraft.77`): `CP` carries `part` / `layers` (the point of a part with
+  courses); `corridor_patch` builds `info.courses` (each part with courses, its inner / outer edges at every section);
+  `corridor_parts::course_quantities` (plan area, volume, length per course); `Info.courses`; 1 test
+  (`corridor_courses.rs`).
+- **Corridor WL.25 targets and target lines** (`FP14.civilcraft.76`): new `cc_civil::target_lines` (`seg_of`,
+  `alignment_line`, `offset_line`, `target_ids`); `Assembly.targets`; `compute_graded` resolves feature / alignment /
+  offset target lines and template use `u.lines`; `corridor_patch` counts targets (`found`/`of`/`missing`/`noz`) and
+  applies the width / elevation targets in the simple path, the parts path (`walk_side` lane run and last width part)
+  and the template sweep (`u.lines` hit); `info.targets`; 4 tests (`corridor_targets.rs`).
+- **Corridor parts path** (`FP14.civilcraft.75`): `Assembly` reads `corridor.parts` (`clean_sides`); `corridor_patch`
+  picks the custom path (templates off, a side has parts), `nc_of` / `lane_run_width` feed the super plan and section
+  slopes; `walk_side` walks the parts from the centre out (lanes, shoulder, gutter, curb TOC / BOC / BC, strip, walk,
+  codes, the daylight cut / fill, a `noEnd` edge); lines include the per-code lines (CL_L, FL_L, TOC_L, WALK_L …);
+  3 tests (`corridor_parts_path.rs`).
+- **Corridor parts and targets model** (`FP14.civilcraft.74`): new `cc_civil::corridor_parts` — `default_part`,
+  `preset_parts` (urban / rural, ft / m), `clean_layers` / `default_layer` (pavement courses), `clean_parts` /
+  `clean_sides` (the untrusted side parts, one daylight last, 12 cap), `nc_of`, `lane_run_width`, `clean_targets`
+  (one per side / kind / point, feature / corridor line / alignment / offset), `section_hit` (the ray crossing of a 3D
+  polyline); 2 node-oracle tests (`corridor_parts.rs`).
+- **Corridor named values and assembly noEnd** (`FP14.civilcraft.73`): `read_assembly` reads `corridor.named` (cleaned,
+  only with regions) and `corridor.noEnd`'s exact L / R sides and stores the project's units; `walk_templates_side`
+  merges `named_at` at the station over the use's own params; `corridor_patch` sections at a named row's `sta0` / `sta1`
+  and the simple lane / shoulder path stops a `noEnd` side at the edge (flat, eps out); the region side `noEnd` fallback
+  uses the edge point; 2 tests (`corridor_named.rs`).
+- **Template binding check and named values** (`FP14.civilcraft.72`): `cc_civil::templates` `binding_check` (the draft's
+  binding report: each param's key / kind / value / uses and badkey / dupkey / missing / kind / unused problems in the
+  JS order), `clean_named` / `named_value_at` / `named_at` (named values by station: untrusted cleaning, linear ramp,
+  held stop between rows, a stop before its start becomes a point); 2 node-oracle tests (`templates_named.rs`).
+- **Best-route window** (`FP14.civilcraft.71`): `civilroute.rs` — `civil.route` (open / settings / run / make an alignment
+  in one undo / pick / finish), `civil.route.csv`, the `eg71` prefs, the `eg-route` tool and the best-route window over
+  the `.70` model; 4 UI command tests; UI check pending (not built on this host).
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,
   profile, CSV) / failure keys / ui_alignment_pis / ui_ends_from_tool for eg-ui's best route window; 3 tests; the UI
   compile check still hits the host's rustc SIGSEGV (pending).
@@ -4374,6 +5557,61 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.131`: USDC binary layer writer (`writeUsdc`): value packing/dedupe, FIELDS/FIELDSETS/SPECS, TOKENS/STRINGS, PATHS tree, sections + TOC; byte-exact 1 node-oracle test.
+- `FP14.detailcraft.130`: USDZ packages (readUsdz/writeUsdz/isZip/crc32) with 64-byte alignment, ZIP64/compression refusals and limits; 1 node-oracle test.
+- `FP14.detailcraft.129`: Mitre build (`buildMitre`: planes, plates/bolts/welds/stiffeners/checks/info) and build.js cut planes → `part.endCuts`; `Built.infos`; 1 node-oracle test (13 scenarios).
+- `FP14.detailcraft.128`: Mitre connection model wiring: `addConnection`/read/param defaults/typed `bEnd`/mitre `membersOf`; reference `to_json` gains `formatVersion: 3` and the version 3/4 rules (fixes `.127` reference parity).
+- `FP14.detailcraft.127`: RC model/file wiring: Tx `addRc`/`updateRc`/`removeRc`/`saveMeshType`/`deleteMeshType`/`setRcSettings`/`addLoose`/`removeLoose`, rc phases and version 4 / formatVersion 3 on save, file read keeping cleaned `rc`.
+- `FP14.detailcraft.126`: `readRebar` over IFC (`cc_io_detail::read_rebar`): `IfcReinforcingBar` bodies that are `IfcSweptDiskSolid` / `IfcSweptDiskSolidPolygonal` (or through `IfcMappedItem` with a `CartesianTransformationOperator`), directrix curves as polylines, indexed polycurves (arc segments as their tangent-intersection vertex, the radius kept) and composite curves (polyline + trimmed circle with `SenseAgreement`), nominal or swept diameter, tag/name, `BarLength`, hosts from `IfcRelAggregates`/`IfcRelNests` (spatial containers skipped) and the skip reasons (`curve`, `trim-params`, `half-circle`, `no-shape`, `not-swept-disk`, `far`).
+- `FP14.detailcraft.125`: `rcBuild(state, t)` — the RC structure built: each element's `elementBars` and `checkElement` items with a by-id map, the loose-bar groups, the bar schedule over the structure (loose bars as an `X` element when any), the mesh sheets marked together with `meshList`, the settings and the element labels (default settings and empty lists when the state has no `rc`).
+- `FP14.detailcraft.124`: RC element checks: `checkElement` (lap size and lap length, refused set-out rules, lap-plan issues, anchorage at the supports and hook room; beams: cover, clear spacing, stirrup spacing, As,min, As,max, skin bars, tail note; columns: cover, rho limits, bar count, clear spacing, tie spacing/size/zones, crossties, base lap from a footing or the column below; slabs and walls: per-layer cover/clear/spacing, trim notes, mesh cover/edge/lap/dropped/many, replaced layers, dropped meshes, minimum steel per direction) in ACI 318-19 and EN 1992 as the code branch chooses, and `startersBelow` (a footing's starters or the spliced column below).
+- `FP14.detailcraft.122`: USD geometry (`usd_geom`: matrices, transform ops, values at a time, stage/world matrices, visibility/purpose, meshes with their primvars, built-in shapes, units/up axis), the SDF layer model (`usd_sdf`: type table and kinds, identifier/property names, paths, layer/field edits, attribute/relationship/variant specs) and the USDA text writer (`usd_usda`: values, metadata, prim and layer text).
+- `FP14.detailcraft.121`: RC element bars: `elementBars`/`panelBars` — beam layers (supports found at columns or typed, hooked/straight ends, lap runs with the lap plan, lap marks, anchors, skin bars, stirrups by zones/rules), column bars (perimeter positions, splice/hook tops, laps, ties), slab and wall mats (mesh-replaced layers, rules, openings cut with trims, edge U-bars, splice extensions), the bar collector grouping (role/bar/shape/dims/length), lap and set-out issue lists.
+- `FP14.detailcraft.123`: USD foundation (`ccusd.*` messages, limits/errors, half floats, byte reader/writer, LZ4 block+chunk wrapper, 32/64-bit integer coding).
+- `FP14.detailcraft.120`: RC element bodies (`bodyOf`: beam/column box, slab/wall panel frame with opening rectangles) and `rcAnchor` (a loose bar's middle point or the middle of an element body's top face; null for unknown references).
+- `FP14.detailcraft.119`: `cleanRc` (untrusted rc file: settings, cleaned elements with default ids and phases 1..999, loose bars with auto `Ø<d>` names and dropped count, mesh sheet types, warnings; null when empty), `errText`; `rc::loose::bar_of` public and `table_sizes` for the loose-bar table.
+- `FP14.detailcraft.118`: RC elements part 1: cleanSettings and cleanElement (beam/column/slab/wall untrusted input with set-out rules, lap plans and mesh layers), layout, stations/stationsByRule (refused rules noted), trueSpacing, pieces, codeOpts, beam/column/panel frames and aciCover; `cleanMesh`/`cleanSheetType`/`cleanMeshLayers` accept arrays as JS objects do (they refused them with a different code).
+- `FP14.detailcraft.117`: framing shop sheet — `panelPage` (A3 landscape page list: border, pieces to scale with marks, rafters as lines, dashed openings, overall dimensions, cut-list band in two columns, title block, note) and `panelsPdf` (one page per panel, titles from `names`, default "Framing panels"); the panel generators now return `{ spec, pieces, issues, … }` with the spec nested as the JS does.
+- `FP14.detailcraft.116`: erection picks (weight, centre of gravity, boxes per assembly), the supports/sequence (phases, tiers, type rank, cycle fallback) and the crane plan (radius, capacity, util, hook, travel/time, statuses, issues, summary).
+- `FP14.detailcraft.115`: framing constants (MATERIALS, TIMBER_DENSITY).
+- `FP14.detailcraft.114`: erection problems list and movie data.
+- `FP14.detailcraft.113`: RC adapter tail: roleText, looseGroups, checkText, rcProblems.
+- `FP14.detailcraft.112`: RC adapter helpers: barOf custom sizes, mergeInto, cleanMeshTypes, rcLabels, mergeSchedule, meshTable.
+- `FP14.detailcraft.111`: constructability engine: bolt wrench access, bolt spacing, fillet weld limits, torch access to all-round welds and hollow-section water/galvanising rules.
+- `FP14.detailcraft.110`: mitre discovery: defaults, bEnd on connections, mitre membersOf, findMitres/freeMitres/similarMitres.
+- `FP14.detailcraft.109`: switched DetailCraft point-in-polygon/shoelace overlaps to the shared cc_cad_geom::geom2d.
+- `FP14.detailcraft.108`: shared lencalc evaluator (cc-cad) and numtext readNum (cc-detail).
+- `FP14.detailcraft.107`: shared geometry helpers (geom2d + geom-vec) consolidated in the shared cc-cad-geom crate.
+- `FP14.detailcraft.106`: My objects object-picture engine: itemPlanBounds and plan strokes (line/circle/arc/poly with bulges).
+- `FP14.detailcraft.105`: Studio Live state-diff core: stateCore diff/apply/invert/touched/keyOf/get/idsOf/strip and canonical.
+- `FP14.detailcraft.104`: IFC file → IDS source adapter: IfcSourceFile over cc-io-ifc::IfcFile for the IDS access model and checker.
+- `FP14.detailcraft.103`: IDS problems (stable ids, found hashes, more notes, summary) and session (remembered record, run, summary, view, changed detection).
+- `FP14.detailcraft.102`: IDS checker: facetMatch for entity/attribute/property/classification/material/partOf, candidates, and checkIds with failures, spec.none/spec.prohibited, versionMismatch and counts.
+- `FP14.detailcraft.101`: IDS access model: value conversion, predefined types, property sets/quantities/bounded values, SI units, classifications, materials, partOf parents and labels over an IfcSource trait.
+- `FP14.detailcraft.100`: IFC schema tables (type codes, entities, subtypes, CONSTANTS) and IDS reader (parameters, facets, audit, facetText).
+- `FP14.detailcraft.99`: IDS foundations: XML reader, XSD regex matcher with block/category escapes, and value matching/paramText/valueText.
+- `FP14.detailcraft.98`: unit-prefs: stored on/star preferences, unitsOn/isOn/starOf, setOn/setStar/resetUnits, choices, defaultUnit and optionText.
+- `FP14.detailcraft.97`: reference pictures engine: areaclip (clip/PNG/overlay/fit), ids record (cyrb53 hash, record/ref, text store) and picture (clean/fromClip/readPictures/corners/clipboard recency).
+- `FP14.detailcraft.96`: steel stair generator: rule sets with citations, defaults/clean/solve, build (parts, holes, end cuts, treads, landings, rails, welds), cut list/CSV, tread detail and BIM element.
+- `FP14.detailcraft.95`: issuelog/history part 2: changelog/table/CSV/Markdown, historyJson/readHistoryJson, mergeHistory, fromSheetIssues.
+- `FP14.detailcraft.94`: issuelog/history part 1: nextRev, text/sheet/element prints, clean history/records, pack/unpack/compare prints, plan/add/remove issues, changesSince, records.
+- `FP14.detailcraft.93`: unit-table: the 69-unit table, conversions with exact fractions, mark lookup, parse/parseTo (ft-in, DMS, slopes), format and DXF $INSUNITS.
+- `FP14.detailcraft.92`: frame-design designTables report tables (assumptions, summary, clauses, service, governing member checks).
+- `FP14.detailcraft.91`: frame-concrete concreteTables report tables; cleanConcrete defaults for missing/null numeric fields.
+- `FP14.detailcraft.90`: app/frame plate-draw: plateGeometry, plateEdgesDeflected and plateTables for plate result views and reports.
+- `FP14.detailcraft.89`: app/frame plate-bim addPlates/floorLoadCases and fem slabsAndWalls (slabs/walls meshed into plates, cleaned and converted to a FEM model).
+- `FP14.detailcraft.88`: app/fem frame-dyn: response spectrum (modal combinations, base shear, scale modes) and time history (modal superposition and direct Newmark).
+- `FP14.detailcraft.87`: app/fem frame-push drivers: pushoverOfFrame (bordered Newton, load pattern, curve/events/hinges) and nlTimeHistoryOfFrame (Newmark + Newton, Rayleigh damping, series/drifts/residual).
+- `FP14.detailcraft.86`: app/fem frame-push core: nlSystem (hinges, releases, P-delta, gravity), newState, closest-point hinge return mapping and tangent, assemble, linSolve and fixControl.
+- `FP14.detailcraft.85`: app/fem dyn-core: spectrumFn, ccqc/combine/directional, influence/csrComb, parseGroundMotion/resample/syntheticMotion, sdofStep/modalDamping/modalHistory and Newmark integration.
+- `FP14.detailcraft.84`: app/fem bim (fromFrame, frameLoads, resolveAreaLoads) and frame-fem (modalOfFrame with effective modal masses and warnings, modeSolution mode result set).
+- `FP14.detailcraft.83`: app/fem mixed model: beam/shell/solid build with rigid links, diaphragms, springs and releases, solveStatic/reactions, subspace modal, shellResult/solidStress/beamEnds.
+- `FP14.detailcraft.82`: app/fem tet10: shapes/dMatrix, tetVolume, tetK (Stroud rule), tetM, tetStress/vonMises and faceLoad pressure.
+- `FP14.detailcraft.81`: app/fem shell: shellAxes, shellK (MITC4/DKQ bending, Taylor incompatible membrane, drilling), toLocal, shellMass, rotaryLump, shellResultants and areaLoad.
+- `FP14.detailcraft.80`: app/fem linalg: Coo/Csr with duplicate summing, IC(0) PCG (ic0/jacobi/none), cyclic Jacobi eigenproblem and dense solve.
+- `FP14.detailcraft.79`: app/fem hinge `rectBiaxial` (exact tilted-neutral-axis plastic N/My/Mz).
+- `FP14.detailcraft.78`: plate mesher (`plate-mesh.js`): meshOutline grid/transfinite/split with quality, slabPlates and wallPlates.
+- `FP14.detailcraft.77`: frame-solve `combine` wrapper (linear combination of sets, plate results and rigid-floor masters via combineShell).
 - `FP14.detailcraft.76`: frame plate/floor shell solve: prepareShell, runShellSet, combineShell, plateCentre, plateNodeResults, shell dispatch and second-order-plates warning.
 - `FP14.detailcraft.75`: frame plate shell element (plate.js): MITC4 bending/shear, incompatible-mode membrane, resultants.
 - `FP14.detailcraft.74`: app/fem hinge plasticOf/rectsMoment/gauge (0.9 SU.1056).
@@ -4495,6 +5733,236 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Lip and groove** (FP14.partcraft.114): new `cc_part::lipgroove` ports `lipgroove.js` — `LIP_MODES`, `LIP_SIDES`,
+  `LIP_FITS`, `MAX_TAPER`, `MIN_WALL_LEFT`, `SIZE_KEYS`, `LIPGROOVE_BASE`, `LIPGROOVE_ICONS`, `lipgroove_defaults`,
+  `lipgroove_problem` (mode, side, sizes, gap, taper, chamfer, the lip's chamfer / tip and the groove's tip),
+  `cut_sizes`, `wall_beside` (the wall left inside / outside), `sizes_of`, `good_sizes`, `read_lipgroove` (one face
+  with the name / at checks, the sizes, mode, the six sizes copied) and `uses_lipgroove`; `lipgroove` joins
+  `part::TYPES` (47), `base_name`, `defaults` and `read_part`; checked against the JS under Node by
+  `tests/asm_part_lipgroove_oracle.mjs` (9 hashes); 2 tests. Open: `lipgroove-mesh.js` and the kernel call.
+- **Cutter from outline** (FP14.partcraft.113): new `cc_part::cutter` ports `cutter.js` — `CUTTER_SIDES`, `CUTTER_BASE`,
+  `CUTTER_ICONS`, `cutter_default_pairs`, `field_key`, `in_poly`, `nest_of` (depth and smallest holder), `nearest_on`,
+  `clean_cutter`, `cutter_problem` (side, positive sizes, bridges, edge vs wall, edge height vs height),
+  `cutter_facts` (the ring, wall and exact volume of a round cutter), `read_cutter` (sizes, side, bridges with at most
+  200 points, the cleared sketch set by `read_part`) and `uses_cutter`; `cutter` joins `part::TYPES` (46), `base_name`,
+  `defaults`, `depends_on` and `read_part`; checked against the JS under Node by `tests/asm_part_cutter_oracle.mjs`
+  (10 hashes); 2 tests. Open: `cutter-mesh.js` and the kernel call.
+- **Kerf bend and deform features** (FP14.partcraft.112): new `cc_part::kerfbend` ports `kerfbend.js` — the constants,
+  `kerfbend_default_pairs`, `kerfbend_problem`, `saw_numbers` (cut depth, the per-cut closing angle, cuts, zone length,
+  radius, spacing, land, minimum radius, the `thin` warning and the `length_short` / `radius_small` / `too_many_cuts` /
+  `skin_thick` errors), `saw_centers`, `slot_layout` (rows and staggered slots, edge margins, `tooMany`), `wrap_point`,
+  `bent_triangles` (split along the zone and wrapped), `read_kerfbend` (one face, optional edge, defaults, the field
+  range and problem checks) and `uses_kerfbend`; new `cc_part::deform_body` ports `deform-body.js` — `deform_defaults`,
+  `deform_amount`, `deform_problem` (limits, amount ranges per kind, turn, fineness), `read_deform`, `deform_deps`,
+  `uses_deform`, `deform_frame`, `DeformMap` (twist / taper / bulge / stretch / bend, symmetric, the JS developer
+  errors), `deform_points`, `bend_reach`, `refine` (edge splitting at `lo` / `hi` and midpoints with parent triangles,
+  `RefineErr` with the triangle count), `auto_fineness` and `face_axis_dir`; both types join `part::TYPES` (45),
+  `base_name`, `defaults`, `depends_on` and the part reader; checked against the JS under Node by
+  `tests/asm_part_kerfbend_deform_oracle.mjs` (24 hashes); 5 tests. Open: their mesh-kernel builders.
+- **Helix and coil features** (FP14.partcraft.111): new `cc_part::helix` ports `helix.js` — the constants and defaults
+  (`HELIX_TYPES` / `HELIX_BASE` / `HELIX_HANDS` / `HELIX_BY` / `HELIX_ICONS`, `helix_defaults`), `coil_ends`, the
+  closed / ground end path `coil_path` (total turns, centre-line rise, `rise_at`, errors `end_pitch` / `end_turns` /
+  `end_blend`), `coil_lengths`, `helix_dims`, `helix_problem`, `helix_frame`, `helix_point`, `helix_polyline`,
+  `helix_length` (closed form, tapered sum, closed-end rise sum), `circle_loop`, `coil_volume` (Pappus) and
+  `read_helix` / `helix_deps` / `uses_helix` / `uses_coil_ends`; both types join `part::TYPES` (43), `base_name`,
+  `defaults`, `depends_on`, `file_version` (`uses_helix`) and the part reader; `readers::ref_deps_each`; checked
+  against the JS under Node by `tests/asm_part_helix_oracle.mjs` (19 hashes); 4 tests. Open: `earClip` / `coilMesh` (the
+  mesh kernel builder) and the kernel call.
+- **Print-plate orientation and plate core** (FP14.partcraft.110): new `cc_part::asm_print_plate` ports the pure core of
+  `asm-print-plate.js` — `downRot` (the shortest turn taking a face normal to −Z, the Z-up turn and the quarter turns),
+  `suggestDown` (flat-face normals clustered on a 1° grid by normal and offset, the largest supporting face, else the
+  thinnest bounding-box side, with `mw62.reason.flat` / `.box`), `orientMesh` (Z up, lowest point at Z 0, f32
+  positions as the JS Float32Array), `boxOf`, `layPlates` (shelf packing on plates, biggest depth first, turned items,
+  `tooBig`) and `meshVolumeOf` (signed tetrahedra); checked against the JS under Node by
+  `tests/asm_print_plate_oracle.mjs` (5 hashes); 1 test.
+- **Emboss and gear features** (FP14.partcraft.109): new `cc_part::emboss` ports `emboss.js` (`EMBOSS_MODES`,
+  `EMBOSS_METHODS`, `EMBOSS_WAYS`, `HEX_COLOUR` / `hex_colour`, `emboss_problem`, `read_emboss`, `inlays_of` for Flush
+  inlays, `uses_emboss`, `ref_axes`, `wrap_map` with cylinder / cone `at` / `normal` / `angle_of`, `up_flip`, `place_of`,
+  `angle_gap`) and new `cc_part::gear` ports the data half of `gear.js` (`GEAR_KINDS`, `GEAR_OPS`, `GEAR_HANDS`,
+  `FORM_KINDS`, `PAIR_KINDS`, `BORE_SHAPES`, `gear_fields` / `gear_fields_shown`, `USUAL_SHAFTS`, `gear_defaults`,
+  `read_gear` with every kind, field range, face-coupling check, the optional 0.14 fields, `gear_deps`, `uses_gear`,
+  `uses_gear_bore`, `uses_gear_more`); both types join `part::TYPES` (41), `base_name`, `defaults` and the part reader
+  (emboss reads its sketch first, gear's plane face is a dependency); checked against the JS under Node by
+  `tests/asm_part_emboss_gear_oracle.mjs` (13 hashes); 1 test.
+- **Dome, knurl, scale face, corner relief and defeature models and readers** (FP14.partcraft.108): new
+  `cc_part::dome` (`DOME_SHAPES`, `dome_problem`, `dome_profile`, `dome_share`, `read_dome`, `uses_dome`), `cc_part::knurl`
+  (`KNURL_STYLES`, `knurl_problem`, `groove_count`, `read_knurl`, `uses_knurl`), `cc_part::scaleface` (`SCALEFACE_MODES`,
+  `SCALEFACE_AXES`, `scaleface_problem`, `read_scaleface`, `uses_scaleface`), `cc_part::corner_relief` (`RELIEF_STYLES`,
+  `RELIEF_SIDES`, `relief_problem`, `read_corner_relief`, `uses_corner_relief`, `relief_deps`, `tool_diameters`) and
+  `cc_part::defeature_model` (`DEFEATURE_KINDS`, `read_defeature`, `uses_defeature`); the five types join `part::TYPES`,
+  `base_name`, `defaults` and the part reader, and a corner relief's `from` is a dependency; checked against the JS under
+  Node by `tests/asm_part_p9_oracle.mjs` (9 hashes); 1 test.
+- **Part mate rules, standard parts and reference pictures** (FP14.partcraft.107): new `cc_part::mate_read` ports
+  `mate-read.js` (`MATE_INTO`, `MATE_JOINTS`, `read_mate` — into / joint, diameter bounds, the face through
+  `readers::read_plane`, angle / offset defaults, axis feature with integer index or `at`, thread — and `read_std_part`
+  with family / size / length / modelled thread / clearance / check); new `cc_part::fastener_check` starts
+  `fastener-check.js` (`CLASSES`, `CONDITIONS`, `SHARE`, `PROOF_OF_YIELD`, `WRENCH`, `MIN_ENGAGE_D`, `SHEAR`, `KSI`,
+  `TAPS`, `default_class`, `series_of_class`, `class_data`, `stress_area`, `clean_check`); new `cc_part::refpic`
+  (`MAX_PICS`, `MAX_PIC_BYTES`, `MAX_TOTAL_BYTES`, `MAX_SIDE`, `plane_frame`, `clean_pics` with dropped reasons) and
+  `cc_part::refpic_file` (`uses_ref_pics`, `pics_of`, `set_pics`, `read_ref_pics`, `take_dropped`); `part::read_part`
+  reads `mate`, `stdPart` and `refpics` / `refpicData`; compared with the JS under Node in 11 hashed cases
+  (`tests/asm_part_mate_refpic_oracle.mjs`); 1 test.
+- **Print lists complete** (FP14.partcraft.106): `cc_part::print_lists` gains the lists clean and file text, reading and
+  loading/saving through storage callbacks, the choice helpers, bed fit, masses and costs, weights, bed migration and the
+  list edits, completing print-lists.js; compared with the JS under Node in 16 hashed cases
+  (`tests/asm_print_lists_oracle.mjs`); 1 test.
+- **Print choice** (FP14.partcraft.105): new `cc_part::print_lists` starts print-lists.js with `clean_printer`,
+  `clean_material`, `clean_choice` and `choice_nozzle`, read as `printChoice` by `part::read_part`; compared with the JS
+  under Node in 7 hashed cases (`tests/asm_part_print_choice_oracle.mjs`); 1 test.
+- **Print clearance and follow fields** (FP14.partcraft.104): `cc_part::threads` gains `good_print_clearance`, `followers`,
+  `hole_followers`, `hole_made`, `made_size`, `read_hole_gap`, `sync_clearance` and `set_print_clearance`; the thread and
+  hole readers keep `followClearance` and `holeGap`; `part::read_part` reads `printClearance`; compared with the JS under
+  Node in 13 hashed cases (`tests/asm_part_clearance_oracle.mjs`); 1 test.
+- **Sheet limits and make rules** (FP14.partcraft.103): new `cc_part::sheet_limits` and `cc_part::make_rules` complete
+  sheet-limits.js and make-rules.js, read as `sheetCheck` and `makeRules` by `part::read_part`; compared with the JS under
+  Node in 10 hashed cases (`tests/asm_part_sheet_rules_oracle.mjs`); 1 test.
+- **Expectation checking** (FP14.partcraft.102): `cc_part::expect` gains `shown`, `describe`, `check_expects`, `failed` and
+  `side_from_text`; compared with the JS under Node in 6 hashed cases (`tests/asm_expect_check_oracle.mjs`); 1 test.
+- **Clean expectations** (FP14.partcraft.101): new `cc_part::expect` starts expect.js with `clean_expects` (kinds, ops,
+  expression parse, tolerance, note and id rules), read as `expects` by `part::read_part`; compared with the JS under Node in
+  9 hashed cases (`tests/asm_part_expects_oracle.mjs`); 1 test.
+- **Code part, build when and print findings** (FP14.partcraft.100): `part::read_part` gains `codePart`, feature `buildWhen`
+  and `printFindings` (with the JS height coercion and KEPT_FIELDS order); compared with the JS under Node in 4 hashed
+  cases (`tests/asm_part_more_oracle.mjs`); 1 test.
+- **Saved views in the part reader** (FP14.partcraft.99): `part::read_part` reads `savedViews` through `read_views` and cleans
+  the hide lists with `clean_views` (body ids through `body_features`, sketch ids against the file's features); compared
+  with the JS under Node in 6 hashed cases (`tests/asm_part_views_oracle.mjs`); 1 test.
+- **Kept part-file settings** (FP14.partcraft.98): `part::read_part` gains `combView`, `mirrored`, `webPage`, `paramSweep`,
+  `deleted` (with the ISO date parse and `toISOString` form) and `exportOnSave`; compared with the JS under Node in 7
+  hashed cases (`tests/asm_part_keep_oracle.mjs`); 1 test.
+- **Small part-file keys** (FP14.partcraft.97): `part::read_part` gains `fileColours`, `exportVisibleOnly`, `measureUnits` and
+  `nozzle`; compared with the JS under Node in 7 hashed cases (`tests/asm_part_extra_oracle.mjs`); 1 test.
+- **Notes after a rebuild and note tables** (FP14.partcraft.96): `cc_part::part_notes` gains `resolve_items`, `resolve_notes`,
+  `resolve_asm_notes`, `part_notes_in`, `on_label` and `notes_csv`, completing part-notes.js; compared with the JS under Node
+  in 11 hashed cases (`tests/asm_notes_resolve_oracle.mjs`); 1 test.
+- **Topo-ref tables and lookup** (FP14.partcraft.95): `cc_part::topo_refs` gains `tables` (faces, edges, the vertex table),
+  `ref_of`, `find`, `nearest`, `describe` and `resolve_list`, completing topo-refs.js; compared with the JS under Node in 6
+  hashed cases (`tests/asm_topo_refs_oracle.mjs`); 1 test.
+- **Laser controller forms** (FP14.partcraft.94): `cc_part::laser` gains the whole of laser-controllers.js (`FORMS`,
+  `CONTROLLERS`, `form_of`, `is_grbl`, `s_range`, `power_word`, `top_power`, `can_do`, with `clean_lines` shared); compared
+  with the JS under Node in 8 hashed cases (`tests/asm_laser_controllers_oracle.mjs`); 1 test.
+- **Assembly link core** (FP14.partcraft.93): `cc_part::asm_links` gains `file_hash`, `link_of`, `is_edited`, `list_links`,
+  `touch_link`, `break_link` and `seen_of` (with the link stamp); compared with the JS under Node in 10 hashed cases
+  (`tests/asm_links_oracle.mjs`); 1 test.
+- **Drag solve pins and path** (FP14.partcraft.92): `cc_part::asm_drag` starts `asm-drag-solve.js` with `read_pins`,
+  `is_pinned`, `set_pinned` and `path_joints` (plus the drag limits); compared with the JS under Node in 5 hashed cases
+  (`tests/asm_drag_pins_oracle.mjs`); 1 test.
+- **Offcut stock** (FP14.partcraft.91): `cc_part::nest` starts nest.js with `flatten`, `loop_area` and `region_area`;
+  `cc_part::nest_stock` starts nest-stock.js with `new_stock`, `stock_id` and `clean_stock`; `read_assembly` reads `stock`
+  (out of the verbatim list) and `part::read_part` reads it before `laser`; compared with the JS under Node in 4 hashed
+  cases (`tests/asm_stock_oracle.mjs`) plus a reader test; 2 tests.
+- **Stack-up CSV** (FP14.partcraft.90): `cc_part::stackup` gains `csv` and `csv_vector` with the RFC 4180 cell guard,
+  `f4` formatting, the CSV catalog texts, the instance-name callback and the per-direction blocks, completing stackup.js;
+  compared with the JS under Node in 6 hashed cases (`tests/asm_stackup_csv_oracle.mjs`); 1 test.
+- **Stack-up analysis** (FP14.partcraft.89): `cc_part::stackup` gains `normal_tail`, `analyze` (rows, shares, ranks,
+  spec conformance, normal tail and ppm), `from_picks`, `from_picks3`, `directions_for`, `projected` (swing links),
+  `analyze_vector`, `GDT_CHAR` / `from_gdt`, `ISO2768` / `general_tol`; compared with the JS under Node in 10 hashed cases
+  (`tests/asm_stackup_analysis_oracle.mjs`); 1 test.
+- **Note follow helpers** (FP14.partcraft.88): `cc_part::part_notes` gains `nearest_on` (vertex, face plane, edge circle
+  or segment) and `sketch_holds` (a sketch note holds while its step and item are there); compared with the JS under Node
+  in 2 hashed cases (`tests/asm_notes_follow_oracle.mjs`); 1 test.
+- **Note editing helpers** (FP14.partcraft.87): `cc_part::part_notes` gains `by_id`, `add_note`, `edit_note`,
+  `add_reply`, `remove_note`, `renumber`, `counts`, `state_of` and `filtered` (UTC today / now helpers included);
+  compared with the JS under Node in 8 hashed cases (`tests/asm_notes_edit_oracle.mjs`); 1 test.
+- **Notes and stable references** (FP14.partcraft.86): `cc_part::topo_refs` starts `topo-refs.js` with `clean_ref`,
+  `kind_of_ref`, `features_of` and the limits; `cc_part::part_notes` starts `part-notes.js` with `clean_on`, `clean_notes`
+  and `clean_asm_notes`; `read_assembly` reads `notes` (out of the verbatim list) and `part::read_part` reads them too;
+  compared with the JS under Node in 5 hashed cases (`tests/asm_notes_oracle.mjs`); 1 test.
+- **Code templates: reading and writing a code** (FP14.partcraft.85): `cc_part::code_template` gains `flat_fields`,
+  `read_code`, `write_code`, `match_code` and `read_code_part` (fixed text with the flex whitespace rule, numbers with
+  scale / range / step, choices longest first with backtracking, optional groups, the JS number text with decimals and
+  padded digits, strict choice values, failure codes and offsets); compared with the JS under Node in 5 hashed cases
+  (`tests/asm_code_template_code_oracle.mjs`); 1 test.
+- **Laser model: the rest** (FP14.partcraft.84): `cc_part::laser` gains `job_for`, `s_value`, `rotary_scale`,
+  `rotary_circumference`, `layer_ops`, `set_layer_ops`, `burn_order`, `move_in_order`, `settings_of`, `paste_settings`,
+  `sent_state`, `turn_all_off`, `put_back` and `only_this`; compared with the JS under Node in 10 hashed cases
+  (`tests/asm_laser_rest_oracle.mjs`); 1 test.
+- **Part reader: code templates and laser** (FP14.partcraft.83): `part::read_part` now reads `codeTemplates` through
+  `code_template::read_templates` and `laser` through `laser::clean_job` (each kept only when non-empty after cleaning);
+  1 test.
+- **Laser program settings** (FP14.partcraft.82): `cc_part::laser` starts `laser/laser-model.js` with `clean_job`
+  (machine, zAxis, plasma, controllers, start / end lines, rotary; layers with per-mode operations, `more`, image screens,
+  mask, depth; starts, tabAt, order, place, register), `new_layer`, `default_machine`, `clean_lines`, the constants and
+  `DEFAULTS`; `read_assembly` reads `laser`; compared with the JS under Node in 7 hashed cases
+  (`tests/asm_laser_oracle.mjs`); 1 test.
+- **Code templates** (FP14.partcraft.81): `cc_part::code_template` starts `code-template.js` with `checkTemplate`
+  (untrusted text or object, every refusal code, targets standard / generator / partfile, fields text / number / choice /
+  group with all option checks) and `readTemplates` (up to 40, unique names); `read_assembly` reads `codeTemplates`;
+  compared with the JS under Node in 4 hashed cases (`tests/asm_code_template_oracle.mjs`); 1 test.
+- **View turns and part ids** (FP14.partcraft.80): `cc_part::viewcube` ports viewcube.js `basis`, `slerpView` and
+  `viewAngle`, `named_views::blend_frame` ports named-views.js `blendFrame`, and the part-level feature-id, face-name and
+  body-id regexes accept 16 digits as the JS does; compared with the JS under Node in 5 hashed cases
+  (`tests/asm_viewcube_oracle.mjs`); 1 test.
+- **Stack-ups** (FP14.partcraft.79): `cc_part::stackup` starts `stackup.js` with `read_stackups` (links, directions,
+  sources, tolerances, specs, ids and defaults), `unit`, `is_vector`, `LIMITS` and `SOURCES`; `read_assembly` reads
+  `stackups` and `grids` / `stackups` are no longer copied verbatim; compared with the JS under Node in 4 hashed cases
+  (`tests/asm_stackups_oracle.mjs`); 1 test.
+- **Grids of positions** (FP14.partcraft.78): `cc_part::asm_place::read_grids` ports `readGrids` from `asm-place.js` and
+  `read_assembly` reads `grids` (out of the verbatim list); `re::feature_id16` makes the assembly, mirror and grid plane
+  readers accept up to 16-digit feature ids as the JS does; compared with the JS under Node in 6 hashed cases
+  (`tests/asm_grids_oracle.mjs`) and the `read_assembly` test now covers a good and a bad grid; 1 test.
+- **Preserved blocks: named views, motion, traces, pins** (FP14.partcraft.77): `cc_part::named_views` ports
+  `named-views.js` (view list, unique names, `goodCam`, add / rename / update / move / remove, `clean_views`, `read_views`,
+  `cam_frame`), `cc_part::motion_trace_read` ports `motion-trace-read.js` (`read_traces` with `maxRef`), and
+  `cc_part::asm_motion` ports `readMotionSpec`; `read_assembly` reads `savedViews`, `motion`, `traces` and `pins`
+  (and no longer copies the raw `mirrors` block over its reader's result); compared with the JS under Node in 10 hashed
+  cases (`tests/asm_preserved_oracle.mjs`) and a `read_assembly` test; 2 tests.
+- **Mutable placement entry point** (FP14.partcraft.76): `asm::place_all_mut` walks the joints and then runs
+  `asm_pattern::place_patterns`, `asm_mirror::place_mirrors` and `asm_holeset::place_hole_sets` so pattern, mirror and
+  hole-set copies get their world matrices and stored places written as in the JS `placeAll`; 1 test.
+- **Mirrored components** (FP14.partcraft.75): `cc_part::asm_mirror` ports `asm-mirror.js` — the symmetry plane from
+  surface moments and the BVH sample test, opposite-hand and same-part mirrors, sub-assembly mirror sets, break /
+  delete / drop, `world_plane`, `mirror_place`, `place_mirrors`, `sync_mirrors` and `read_mirrors`; wired into
+  `asm::remove_instance` (with the remaining JS drop hooks) and `read_assembly` (mirrors read); compared with the JS under
+  Node in 13 hashed cases (`tests/asm_mirror_oracle.mjs`); 1 test.
+- **Component patterns** (FP14.partcraft.74): `cc_part::asm_pattern` ports `asm-pattern.js` — the linear (rows / skip),
+  circular and path `pattern_matrix`, `add_pattern`, `edit_pattern`, `sync_path_patterns`, `break_pattern`,
+  `delete_pattern`, `pattern_drop`, `place_patterns`, `read_patterns` and `is_copy`, plus the helper queries; wired into
+  `asm::remove_instance` and `read_assembly` (patterns are read and leave the verbatim list); compared with the JS under
+  Node in 19 hashed cases (`tests/asm_pattern_oracle.mjs`); 1 test.
+- **Component-pattern paths** (FP14.partcraft.73): `cc_part::asm_path` ports `asm-path.js` — `curve_of` over the
+  sketch's one run (lines / arcs / circles closed form, splines and conics by 64-piece Gauss quadrature with Newton,
+  clamped or wrapped `at`), `world_path` (frame, world matrix, normal and world tangent), `path_choices` (sketches that
+  can be a path, unused first), `fit_count` and `turn_between`; compared with the JS under Node in 9 hashed cases
+  (`tests/asm_path_oracle.mjs`); 1 test.
+- **Clearance distance, closest points and clash** (FP14.partcraft.72): `cc_part::asm_clash` ports
+  `asm-clearance.js`'s check — the local exact `bvh.js` `BoxTree`, `closest_points`, `check_clearance` (interference
+  with touching faces, solids through `cc-manifold` and `min_gap`, box-gap prefilter, sorted rows), `view_clearance`,
+  `clash_points` and `csv_text`; compared with the JS under Node in 5 hashed cases (`tests/asm_clash_oracle.mjs`) and
+  checked in Rust with `cc-manifold`; 1 test.
+- **Simplified assembly copy** (FP14.partcraft.71): `cc_part::asm_simplify` ports `asm-simplify.js` — the 26-direction
+  look (`seen_from`, depth buffer with pixel owners, `MIN_PIXELS`, extreme-face keeping), `weld` / `cancel_flaps`,
+  `inner_shells` (closed hollows dropped, open meshes as given), `simplify` / `simplify_steps` with their stats,
+  `box_of` and `directions`, and `joined` merging the kept solids through `cc-manifold`; compared with the JS under
+  Node in 12 hashed cases (`tests/asm_simplify_oracle.mjs`), `joined` tested in Rust; 1 test.
+- **The packing worker op** (FP14.partcraft.70): `cc_part::asm_pack_ops` ports `asm-pack-ops.js` — `pack_opts` and
+  `op_pack_volume` (pieces `{ id, copy, positions, indices }`, the `Packer` options a worker message carries, progress
+  messages `{ done, total, cell, placed }` and the answer `{ placed, notFitted, cell }`); compared with
+  `worker-ops.js`'s `OPS.packVolume` under Node in 8 hashed cases (`tests/asm_pack_ops_oracle.mjs`); 1 test.
+- **Assembly Parts tree rows** (FP14.partcraft.69): `cc_part::asm_tree` ports `asm-tree.js` — `family_name`, `asm_rows`
+  (nested sub-assembly rows, copies folded into `family` rows, patterns and rigid groups gathered, search keeping the
+  groups above with their `all` members, flipped / open rules and every group open while searching) and `reveal_flips`;
+  compared with the JS under Node in 21 hashed cases (`tests/asm_tree_oracle.mjs`); 1 test.
+- **Placed-part configurations** (FP14.partcraft.68): `cc_part::asm_config` ports `asm-config-read.js` (`read_entry_cfg`,
+  `label_of`, `restore_saved`, `base_of`, `has_name`, `missing_configs`); `read_assembly` cleans each part's `cfg`,
+  restores the saved part when the configuration name is gone, keeps `handedOf` only for a mirrored part and orders
+  `box` / `cfg` / `link` / `handedOf` as the JS does; compared with the JS under Node in 8 hashed cases
+  (`tests/asm_config_oracle.mjs`); 1 test.
+- **Joint rest positions** (FP14.partcraft.67): `cc_part::asm_rest` ports `assembly.js`'s rest helpers (`rest_of`,
+  `rest_problem`, `read_rest` / `read_rest_safe`, `rest_problems`, `away_from_rest`) and `asm-rest.js` (`rest_targets`,
+  `drag_returns`, `apply_targets`, `away_count`); `read_assembly` keeps a joint's `rest` / `restReturn` only when the
+  shape-only reader accepts them; compared with the JS under Node in 16 hashed cases (`tests/asm_rest_oracle.mjs`); 1 test.
+- **What makes an assembly slow** (FP14.partcraft.66): `cc_part::asm_slow` ports `asm-slow.js` — the build-time and
+  triangle report over an assembly (`tris_of`, `slow_report`: per-part rows with shares, heavy rows, totals, and the
+  advice rules many-tris-many-copies / slow-build / detail-in-copies / loose-copies / joints-open / lightweight-off /
+  nothing), the plain text `table` and `csv` with the dash and percent formatting; compared with the JS under Node in
+  10 hashed cases (`tests/asm_slow_oracle.mjs`); 1 test.
+- **Hole sets: the light half** (FP14.partcraft.65): `cc_part::asm_holeset` ports `asm-holeset-read.js` — `hole_set_of`,
+  `forget_hole_set`, `hole_set_drop` (the host takes its screws, a screw removed alone leaves the set, a repeated part's
+  source takes its copies), `place_hole_sets`, `read_opts` and `read_hole_sets` (ids, seed, holes / face, off, opts,
+  items up to 8 each, `repeat` sources, the `hs` marks); `read_assembly` reads `holeSets` and it left the verbatim list,
+  `remove_instance` drops the set's other copies recursively and `place_all` places the set copies after the joint
+  walk; checked against the JS under Node by `tests/asm_holeset_oracle.mjs` (10 hashes); 2 tests.
 - **The voxel packing solver** (FP14.partcraft.64): `asm_pack` now carries the `Packer` of `asm-pack3d.js` — the 24
   rotations and up-turns, z-up meshes, oriented volumes and surface cells; placement by sorted corners with the lowest-top
   turning and the shaped-part cell slide; `packVolume` with its time / stop / progress hooks, `restorePacker`, `fillWith`,

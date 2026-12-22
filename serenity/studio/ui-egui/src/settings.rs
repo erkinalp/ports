@@ -489,7 +489,7 @@ pub fn window(app: &mut UiApp, ctx: &egui::Context) {
                                     crate::shell::note(ui, &t, &t0(&STUDIO, "settings.lang.hint"));
                                 }
                                 "shell.settings.theme" => {
-                                    // the three looks the Rust test version adds are plain English (0.5 has no words for them)
+                                    // the three looks the test version adds are plain English (0.5 has no words for them)
                                     for (v, k) in [
                                         ("model", s("shell.settings.theme.model")),
                                         ("paper", s("shell.settings.theme.paper")),

@@ -1,6 +1,6 @@
 [package]
 name = "cadcraft"
-description = "CadCraft (Rust test version): cadcraft"
+description = "CadCraft: cadcraft"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

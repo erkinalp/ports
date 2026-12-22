@@ -252,6 +252,23 @@ pub fn push_num(out: &mut String, x: f64) {
         out.push_str(&e.unsigned_abs().to_string());
     }
 }
+/// `Number(s)` for a string (decimal or exponent text; Infinity and 0x hex as JS reads them).
+pub fn str_num(s: &str) -> f64 {
+    let t = s.trim();
+    if t.is_empty() {
+        return 0.0;
+    }
+    match t {
+        "Infinity" | "+Infinity" => return f64::INFINITY,
+        "-Infinity" => return f64::NEG_INFINITY,
+        _ => {}
+    }
+    if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        return u128::from_str_radix(h, 16).map(|v| v as f64).unwrap_or(f64::NAN);
+    }
+    t.parse::<f64>().unwrap_or(f64::NAN)
+}
+
 /// `String(x)` for a number.
 pub fn num_str(x: f64) -> String {
     let mut s = String::new();

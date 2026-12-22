@@ -129,6 +129,113 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.modelcraft.118: ModelCraft Pattern modifier (0.14 MW.300): cc_m3d::mesh_pattern wireframe/perforated/honeycomb/balls with piece join, estimate/mergeFlat/dualOf, and the earcut hole leftmost-node fix, with JS-oracle test.
+- 2026-12-20 FP14.modelcraft.119: ModelCraft modifier apply/evaluate (0.7 MD.3): cc_m3d::mesh_modifiers apply_mod for all 17 modifiers, evaluate (flags/upTo/budget/refs/info/notes), mod-eval helpers make_lattice/clean_lattice, gridbin::BoolOps::boolean with ManifoldBool exact ops, JS-oracle test mesh_modifiers_apply.
+- 2026-12-20 FP14.modelcraft.120: ModelCraft mesh paint and sculpt (0.14 MW.140, 0.7 MD.7): cc_m3d::mesh_sculpt (Sculptor brushes, Target, splitEdge/detail, collapsePlan/reduce, masks) and cc_m3d::mesh_paint (Painter fill/dab/pick, standIn, colorView) with JS-oracle test mesh_sculpt_paint.
+- 2026-12-20 FP14.modelcraft.121: ModelCraft mesh selection (0.7 MD.2): cc_m3d::mesh_select MeshSelection (modes, pick, flush, linked/grow/shrink, loops/rings, byAngle, sharp) with JS-oracle test mesh_select.
+- 2026-12-20 FP14.modelcraft.122: ModelCraft mesh picker, paint select and lasso pick: cc_m3d::mesh_pick MeshPicker/ViewCamera, mesh_paint_select brushPick/strokePick/applyPick, lasso_pick, Camera implements ViewCamera, JS-oracle test mesh_pick.
+- 2026-12-20 FP14.modelcraft.123: ModelCraft remesh helpers (0.7 MD.8): cc_m3d::mesh_remesh sdfGrid/surfaceNear/projectVerts and voxelRemesh wrapper behind a LevelSet trait, JS-oracle test mesh_remesh.
+- 2026-12-20 FP14.modelcraft.124: ModelCraft bake maps (0.14 MW.596 lane 2): cc_m3d::mesh_bake bake_maps/bake_error (normal/AO/color maps, margin, cancel) with JS-oracle test mesh_bake.
+- 2026-12-20 FP14.modelcraft.125: ModelCraft mesh curves and Inflate: cc_m3d::mesh_curve (sample/curveMesh/editing) and cc_m3d::mesh_inflate (inflateOutline, curveOutlines, effectiveCurve, inflateCurve), JS-oracle test mesh_curve.
+- 2026-12-20 FP14.modelcraft.126: ModelCraft UV tools: cc_m3d::mesh_uv (seams, islands, LSCM/ABF unwrap, projections, pack, stretch, second UV set), JS-oracle test mesh_uv.
+- 2026-12-20 FP14.modelcraft.127: ModelCraft shading maths and node tables: cc_m3d::shading_lib and cc_m3d::shading_nodes (28 node types, defaults, clean_stops, image_at, WGSL_LIB), JS-oracle test shading_nodes.
+- 2026-12-20 FP14.modelcraft.128: ModelCraft shading graph: cc_m3d::shading_graph (new_graph, clean_node, clean_graph, would_cycle, order), JS-oracle test shading_graph.
+- 2026-12-20 FP14.modelcraft.129: ModelCraft shading JS evaluator: cc_m3d::shading_compile (const_value, convert_js, compile_js, node JS evaluators of all 28 types), JS-oracle test shading_compile.
+- 2026-12-20 FP14.modelcraft.130: ModelCraft shading images and bake: cc_m3d::shading_images (resample, image_keys) and cc_m3d::shading_bake (plan_bake, bake_material, finish_bake), JS-oracle test shading_bake.
+- 2026-12-20 FP14.modelcraft.131: ModelCraft texture sets to material graphs: cc_m3d::shading_texset (role_of, pick_maps, texture_set_graph), JS-oracle test shading_texset.
+- 2026-12-20 FP14.modelcraft.132: ModelCraft shading WGSL codegen: cc_m3d::shading_wgsl (graph_functions, compile_wgsl, node wgsl generators), exact-string JS-oracle test shading_wgsl.
+- 2026-12-20 FP14.modelcraft.133: ModelCraft decals: cc_m3d::shading_decal (make/clean/at/geometry/graph), JS-oracle test shading_decal.
+- 2026-12-20 FP14.modelcraft.134: ModelCraft shared pure utilities: undo_report, scale_factors, lumber_sizes, pinned_sizes, workspaces registry, JS-oracle test shared134.
+- 2026-12-20 FP14.modelcraft.135: ModelCraft unit table and unit prefs: cc_m3d::unit_table + unit_prefs (byte-identical shared JS copied from the verified BimCraft port, + unit_name), JS-oracle test unity.
+- 2026-12-20 FP14.modelcraft.136: ModelCraft my-objects folders: cc_m3d::myobjects_folders (clean paths/names, folder tree, move/drop/remove plans, search), JS-oracle test myobjects_folders.
+- 2026-12-20 FP14.modelcraft.137: ModelCraft render/pt-spec.js: constants, matrices, AP1/ACES colour, sRGB, hex/ap1, acesFilmic, displayPixel, pcg/hash4, alphaFor, u32ToUnit; JS-oracle test pt_spec.
+- 2026-12-20 FP14.modelcraft.138: ModelCraft render pt-ggx/pt-sampler/pt-tables: cc_m3d::pt_ggx, pt_sampler, pt_tables; JS-oracle test pt_ggx_sampler_tables.
+- 2026-12-20 FP14.modelcraft.139: ModelCraft render/pt-ies.js: cc_m3d::pt_ies (IES LM-63 reader, candela_at, profile_grid, grid_lookup); JS-oracle test pt_ies.
+- 2026-12-20 FP14.modelcraft.140: ModelCraft render/pt-sky.js: cc_m3d::pt_sky (Preetham sky, equirectangular maps, CDF tables, sampling/pdf/lookup); JS-oracle test pt_sky.
+- 2026-12-20 FP14.modelcraft.141: ModelCraft render/pt-bsdf.js redone: cc_m3d::pt_bsdf (OpenPBR params, eval/sample/emitted with CAT masks); JS-oracle test pt_bsdf.
+- 2026-12-20 FP14.modelcraft.142: ModelCraft render/pt-camera.js: cc_m3d::pt_camera (exposure, white balance, level camera, lens aperture, header words, motion, camera ray incl. panoramas); JS-oracle test pt_camera.
+- 2026-12-20 FP14.modelcraft.143: ModelCraft render/pt-lighttree.js: cc_m3d::pt_lighttree (light tree build, importance, pick, pdfOf); JS-oracle test pt_lighttree.
+- 2026-12-20 FP14.modelcraft.144: ModelCraft pt-adapt.js + exr/cube.js: cc_m3d::pt_adapt (adaptive sampling) and cc_m3d::exr_cube (.cube LUT read/write/apply); JS-oracle test pt_adapt_cube.
+- 2026-12-20 FP14.modelcraft.145: ModelCraft render/pt-post.js: cc_m3d::pt_post (clean settings, view transforms aces/agx/filmic/standard, bloom, glare, post with LUT); JS-oracle test pt_post.
+- 2026-12-20 FP14.modelcraft.146: ModelCraft render/pt-mix.js: cc_m3d::pt_mix (mix keys, cleanMix, gains, mixedLinear, compose beauty/elements/guides); JS-oracle test pt_mix.
+- 2026-12-20 FP14.modelcraft.147: ModelCraft render/pt-volume.js: cc_m3d::pt_volume (fog/grid volumes, delta + ratio tracking, .ccvol, procedural grids); JS-oracle test pt_volume.
+- 2026-12-20 FP14.modelcraft.148: ModelCraft render/pt-caustic.js: cc_m3d::pt_caustic (caustic block, readCaustic pick/connect); JS-oracle test pt_caustic.
+- 2026-12-20 FP14.modelcraft.149: ModelCraft render/pt-denoise.js: cc_m3d::pt_denoise (TZA weights reader, PU curve, autoexposure, prepare/finish, U-Net conv/pool/upConcat/unet, tilesFor/tileInput/placeTile, denoiseCpu) and cc_m3d::exr_util (half table, halfToFloat, floatToHalf); JS-oracle test pt_denoise.
+- 2026-12-20 FP14.modelcraft.150: ModelCraft render/pt-lights.js: cc_m3d::pt_lights (Lights: sky gradient/map, env/portal pdf+sampling, pick/pickProb through the light tree, sample/pdf for SUN/POINT/SPOT/AREA/DISC/TRI/TRI2/ENV with IES, lampHit, emit, factor, groupOf); JS-oracle test pt_lights.
+- 2026-12-20 FP14.modelcraft.151: ModelCraft render/pt-output.js: cc_m3d::pt_output (png_bytes/png16 with exact deflateZlib level 6 + crc32, exr_channels/group_channel, zip_stored/unzip_stored, read_render_file with EXR reader callback, crc32/adler32/deflate_zlib); JS-oracle test pt_output. Deferred: exrBytes/writeRenderFile need exr/exr.js writeExr (EXR slice).
+- 2026-12-20 FP14.modelcraft.152: ModelCraft compute BVH (compute/bvh-core.js, bvh-wide.js, bvh-scene.js): cc_m3d::bvh_core (f32down/up, triBoxes, buildTree, canonical, refit, packV1, intersectTri, closestHit, anyHit, sahCost), cc_m3d::bvh_wide (toWide, childInfo, decodeChild, refitWide, traverseWide), cc_m3d::bvh_scene (invAffineRows, buildScene, sceneHit, sceneOccluded, moveInstances, refitMesh, headerWords, sceneBuffers/View, packV2, sceneFromV2); JS-oracle test bvh_compute.
+- 2026-12-20 FP14.modelcraft.153: ModelCraft render/pt-ref.js: cc_m3d::pt_ref (Tracer: trace/transmit, surface with box/triplanar textures and normal maps, matAt, radiance with NEE+BSDF MIS/RR/sheets/cut-outs/Beer-Lambert/dispersion, elements+groups, media event/transmit/phase, caustic light paths, render, lightTrace, toBytes); JS-oracle test pt_ref.
+- 2026-12-20 FP14.modelcraft.154: ModelCraft render/pt-pack.js core: cc_m3d::pt_pack (Param/RecordTex/record_from/finish_record/openpbr_record, emission_of, basis/portals_from, build_lights for every lamp kind/IES/triangle lights/portals/skies/groups, far_plane, invert4, set_camera); JS-oracle test pt_pack.
+- 2026-12-20 FP14.modelcraft.155: ModelCraft render/pt-pack.js scene front doors: cc_m3d::pt_pack (bake_triangles, mesh_records, assemble with light parts/instances/cameras/vol parts/caustics/elements, pack_bench, volume_parts); JS-oracle test pt_pack_scene.
+- 2026-12-20 FP14.modelcraft.156: ModelCraft earcut circular-hole oracle (tests/earcut.rs): square with a 12-point circular hole — 48 indices, 16 CCW triangles, area 0.97 per JS earcut; guards the .118 hole-leftmost fix.
+- 2026-12-21 FP14.modelcraft.157: ModelCraft render/materials.js library: cc_m3d::materials (CATEGORIES, MATERIALS 35, material/is_material_id, document materials/listeners/layers, decals, planarUV/planarUVs); JS-oracle test materials.
+- 2026-12-21 FP14.modelcraft.158: ModelCraft render/textures.js procedural textures: cc_m3d::textures (rng, hash2, fbm/fbm2, 12 generators, make_texture with TexInput); JS-oracle test textures.
+- 2026-12-21 FP14.modelcraft.159: ModelCraft render/looks.js part 1: cc_m3d::looks (SKIES/NIGHT/LOOKS/DISPERSION tables, colorKey, parseDispersion, lookFor, lampCandela/lampAt, halton/hemisphere/sunDisc, sizeFor, basis/farPlane); JS-oracle test looks.
+- 2026-12-21 FP14.modelcraft.160: ModelCraft render/pt-pack.js material front doors: cc_m3d::pt_pack lib_layer + material_record (ground, mat: library/gems/node pbr, img: hex, looks/dispersion, textures); JS-oracle test pt_pack_material.
+- 2026-12-21 FP14.modelcraft.161: ModelCraft render/pt-pack.js appLightParts: cc_m3d::pt_pack AppLightParts/app_light_parts (skies, night, sun, physical Preetham, HDRI, IES profiles by lamp name); JS-oracle test pt_pack_lights.
+- 2026-12-21 FP14.modelcraft.162: ModelCraft render/pt-pack.js packScene: cc_m3d::pt_pack pack_scene (material keys/layers, ground, two-level instancing, one-level, lights, camera, volumes, assemble + notes); JS-oracle test pt_pack_packscene.
+- 2026-12-21 FP14.modelcraft.163: ModelCraft pt-ref media + caustic integration: assemble useOf toggle fix + pt_ref_integration test (pack_scene-built caustic and fog/cloud scenes, radiance, accum, lightTrace, toBytes).
+- 2026-12-21 FP14.modelcraft.164: ModelCraft looks.js part 2 (clean_settings, scene presets, view hints), engines.js pure helpers and keep-copy.js cleanKeep; JS-oracle test looks_scenes.
+- 2026-12-21 FP14.modelcraft.165: ModelCraft engines.js registry half: cc_m3d::engines cleanEngineOpts/validateEngine/createRegistry/defaultEngine/saveDefaultEngine with JS-oracle test.
+- 2026-12-21 FP14.modelcraft.166: ModelCraft keep-copy.js createKeeper scheduler: cc_m3d::keep_copy Keeper with JS-oracle test.
+- 2026-12-21 FP14.modelcraft.167: ModelCraft EXR writer + PIZ encoder: cc_m3d::exr_write write_exr/piz_encode with 37-case byte-exact JS-oracle test.
+- 2026-12-21 FP14.modelcraft.168: ModelCraft HDR writer (exr/hdr.js isHdr/writeHdr): cc_m3d::exr_hdr with 16-case byte-exact JS-oracle test.
+- 2026-12-20 FP14.modelcraft.117: ModelCraft relief modifier maths (0.14 MW.130): cc_m3d::mesh_relief patterns/height/edgeLengths/coarseLimit/levelsFor/ballFace/ballPlan/relief with JS-oracle test.
+- 2026-12-21 FP14.detailcraft.131: DetailCraft USDC binary layer writer (writeUsdc); byte-exact 1 oracle test, full cc-detail suite 139 passed/1 ignored.
+- 2026-12-21 FP14.detailcraft.130: DetailCraft USDZ packages (readUsdz/writeUsdz/isZip/crc32); 1 oracle test, full cc-detail suite 138 passed/1 ignored.
+- 2026-12-21 FP14.detailcraft.129: DetailCraft buildMitre + build.js planes/endCuts (mitre plates, bolts, welds, stiffeners, checks, info; part endCuts); 1 oracle test (13 scenarios), full cc-detail suite 137 passed/1 ignored.
+- 2026-12-21 FP14.detailcraft.128: DetailCraft mitre connection model wiring (addConnection, file read, param defaults, typed bEnd, reference to_json formatVersion); 1 oracle test (+ full cc-detail suite 136 passed/1 ignored).
+- 2026-12-21 FP14.detailcraft.127: DetailCraft RC model/file wiring (addRc/updateRc/removeRc, mesh types, loose bars, rc phases, version 4 / formatVersion 3, file read); 1 oracle test.
+- 2026-12-21 FP14.detailcraft.126: DetailCraft readRebar (IFC IfcReinforcingBar → loose bars: swept disks and mapped items, polylines/indexed polycurves with arc vertices, composite curves with trimmed circles, hosts from aggregates/nests, skip reasons); 1 oracle test.
+- 2026-12-20 FP14.detailcraft.125: DetailCraft rcBuild (the RC structure built: element items with bars and checks, loose-bar groups, the schedule over the structure, mesh sheets marked together, settings, byId and labels); 1 oracle test.
+- 2026-12-20 FP14.detailcraft.124: DetailCraft RC element checks (checkElement: laps/anchorage/set-out/lap-plan issues, beam/column/slab/wall checks in ACI and EC2, mesh layers and minimum steel) and startersBelow; 1 oracle test (8 elements × ACI/EC2 + starters).
+- 2026-12-20 FP14.detailcraft.122: DetailCraft USD geometry reading (transforms, valueAt, meshes, built-in shapes, units/up axis), SDF layer model (type table, paths, layer/field edits, variants) and the USDA text writer; 5 oracle tests.
+- 2026-12-20 FP14.detailcraft.121: DetailCraft RC element bars (elementBars/panelBars: beams, columns, slabs, walls with laps, anchors, mesh layers, trims, edge U-bars); 1 oracle test (8 elements).
+- 2026-12-20 FP14.detailcraft.123: DetailCraft USD foundation (cc-usd messages/util/lz4/intcode: messages, limits, half floats, byte reader/writer, LZ4, integer coding); 3 oracle tests.
+- 2026-12-20 FP14.detailcraft.120: DetailCraft RC element bodies (bodyOf) and rcAnchor markers; 1 oracle test.
+- 2026-12-20 FP14.detailcraft.119: DetailCraft cleanRc (rc file settings, elements with ids/phases, loose bars, mesh types, warnings); 1 oracle test.
+- 2026-12-20 FP14.detailcraft.118: DetailCraft RC element clean + placing helpers (rc/elements.js part 1: cleanSettings, cleanElement, layout/stations/pieces/frames/aciCover); mesh clean guards accept arrays as JS objects; 1 oracle test.
+- 2026-12-20 FP14.detailcraft.117: DetailCraft framing panel shop sheet (panelPage) and panelsPdf; panels now nest their spec as the JS does; 1 oracle test.
+- 2026-12-20 FP14.detailcraft.116: DetailCraft erection picks, sequence and crane plan; 1 oracle test (2 fixture states).
+- 2026-12-20 FP14.detailcraft.115: DetailCraft framing constants (MATERIALS, TIMBER_DENSITY); 1 test.
+- 2026-12-20 FP14.detailcraft.114: DetailCraft erection problems + movie data; 1 test.
+- 2026-12-20 FP14.detailcraft.113: DetailCraft RC adapter tail (roleText, looseGroups, checkText, rcProblems); 1 test.
+- 2026-12-20 FP14.detailcraft.112: DetailCraft RC adapter helpers (barOf, mergeInto, cleanMeshTypes, rcLabels, mergeSchedule, meshTable); 1 test.
+- 2026-12-20 FP14.detailcraft.111: DetailCraft constructability engine (access/bolts/weld/weldaccess/water) over clash solids; 1 test.
+- 2026-12-20 FP14.detailcraft.110: DetailCraft mitre discovery (defaults, bEnd, membersOf, find/free/similar mitres); 1 test.
+- 2026-12-20 FP14.detailcraft.109: Switch DetailCraft overlaps (clash/drawings/plate_shape/sections) to shared cc_cad_geom::geom2d; existing tests pass.
+- 2026-12-20 FP14.detailcraft.108: Shared lencalc (cc-cad) + DetailCraft numtext number boxes; 2 tests.
+- 2026-12-20 FP14.detailcraft.107: Shared geom2d/geom-vec helpers consolidated in cc-cad-geom (shared change); 1 test.
+- 2026-12-20 FP14.detailcraft.106: DetailCraft My objects object-picture plan bounds/strokes; 1 test.
+- 2026-12-20 FP14.detailcraft.105: DetailCraft Studio Live state-diff core (diff/apply/invert/touched/keyOf/strip + canonical); 1 test.
+- 2026-12-20 FP14.detailcraft.104: DetailCraft IFC file → IDS source adapter (IfcSourceFile in cc-io-detail); 1 test.
+- 2026-12-20 FP14.detailcraft.103: DetailCraft IDS problems + session (problem ids/found hashes/more, summary, session run/view/changed); 1 test.
+- 2026-12-20 FP14.detailcraft.102: DetailCraft IDS checker (facetMatch, candidates, checkIds); 1 test.
+- 2026-12-20 FP14.detailcraft.101: DetailCraft IDS access model (types/predefined, psets/quantities, units→SI, classifications, materials, partOf, labels); 1 test.
+- 2026-12-20 FP14.detailcraft.100: DetailCraft IFC schema tables + IDS reader (readParam/readIds/audit/facetText); 2 tests.
+- 2026-12-20 FP14.detailcraft.99: DetailCraft IDS foundations (XML reader, XSD regex engine, values match/paramText/valueText); 3 tests.
+- 2026-12-20 FP14.detailcraft.98: DetailCraft unit-prefs (stored prefs, setOn/setStar/reset, choices, defaultUnit, optionText); 1 test.
+- 2026-12-20 FP14.detailcraft.97: DetailCraft reference pictures engine (areaclip, ids/record, picture); 3 tests.
+- 2026-12-20 FP14.detailcraft.96: DetailCraft steel stair generator (rules, solve, build parts, cut list/CSV, tread detail, BIM element); 1 test.
+- 2026-12-20 FP14.detailcraft.95: DetailCraft issuelog history part 2 (changelog table/CSV/Markdown, JSON exchange, merge, fromSheetIssues); 1 test.
+- 2026-12-20 FP14.detailcraft.94: DetailCraft issuelog history part 1 (prints, clean, pack, plan/add/remove, changesSince, records); 1 test.
+- 2026-12-20 FP14.detailcraft.93: DetailCraft unit-table (69 units, convert/parse/parseTo/format, marks, INSUNITS); 1 test.
+- 2026-12-20 FP14.detailcraft.92: DetailCraft frame-design designTables; 1 test.
+- 2026-12-20 FP14.detailcraft.91: DetailCraft frame-concrete concreteTables + cleanConcrete defaults fix; 1 test.
+- 2026-12-20 FP14.detailcraft.90: DetailCraft plate-draw (geometry/colours/labels, deflected edges, report tables); 1 test.
+- 2026-12-20 FP14.detailcraft.89: DetailCraft plate-bim addPlates/floorLoadCases + bim slabsAndWalls; 1 test (app/fem complete).
+- 2026-12-20 FP14.detailcraft.88: DetailCraft app/fem frame-dyn responseSpectrum + timeHistory; 1 test.
+- 2026-12-20 FP14.detailcraft.87: DetailCraft app/fem pushoverOfFrame + nlTimeHistoryOfFrame; 1 test.
+- 2026-12-20 FP14.detailcraft.86: DetailCraft app/fem frame-push core (nlSystem, hinge return mapping, assemble, linSolve/fixControl); 1 test.
+- 2026-12-20 FP14.detailcraft.85: DetailCraft app/fem dyn-core (spectrum, combinations, ground-motion I/O, SDOF/modal history, Newmark); 1 test.
+- 2026-12-20 FP14.detailcraft.84: DetailCraft app/fem bim fromFrame/frameLoads/resolveAreaLoads + frame-fem modalOfFrame/modeSolution; 1 test.
+- 2026-12-20 FP14.detailcraft.83: DetailCraft app/fem mixed model (build, static solve, reactions, modal, shell/solid/beam results); 1 test.
+- 2026-12-20 FP14.detailcraft.82: DetailCraft app/fem tet10 (shapes, Stroud stiffness, consistent mass, stress, face pressure); 1 test.
+- 2026-12-20 FP14.detailcraft.81: DetailCraft app/fem shell element (axes, MITC4/DKQ bending, incompatible membrane, drilling, mass, resultants, area load); 1 test.
+- 2026-12-20 FP14.detailcraft.80: DetailCraft app/fem linalg (Coo/Csr, IC(0) PCG, Jacobi eig, dense solve); 1 test.
+- 2026-12-20 FP14.detailcraft.79: DetailCraft app/fem rectBiaxial exact plastic N/My/Mz; 1 test (5 oracle cases).
+- 2026-12-20 FP14.detailcraft.78: DetailCraft plate mesher (meshOutline grid/transfinite/split, slabPlates/wallPlates); 2 tests.
+- 2026-12-20 FP14.detailcraft.77: DetailCraft frame-solve `combine` wrapper (sets + plate/floors); 1 test.
 - 2026-12-19 FP suite integration: the seven 0.14 app branches are merged on `feat/fp-suite-0.14` at `aba0479a` (merge commits `2550774d`, `f030e5cf`, `da532fd6`, `d78f5900`, `21cfc33d`, `a16ad582`); MarkupCraft/TakeoffCraft shared state was separated in `2ac9b164`; the merged UI check passes through MarkupCraft+TakeoffCraft and currently hits rustc's stack limit with all seven apps — see `docs/suite-0.14.md`.
 - 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test.
 - 2026-12-15 FP14.modelcraft.115: ModelCraft mesh ops finish (0.7 MD.2): subdivide, loopCut/ringFrom, bridgeLoops, spin, bisect, knife, gridFill with JS-oracle tests; all ops.js exports ported.
@@ -669,6 +776,159 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-21 FP14.civilcraft.136: C12 underground utility networks (OSM) — new utilnet::services / layer_defs / clean_utilities / diameter_mm / from_overpass / crossings / crossings_along / trench / scene_items / ifc_model; 1 more test.
+- 2026-12-21 FP14.civilcraft.137: C12 water mains as drawn things — new water_objects::clean_fittings / layout / schedule / schedule_csv / scene_items / water_network / water_from_network; 1 more test.
+- 2026-12-21 FP14.civilcraft.138: C12 water mains solver — new water::defaults / empty_water / clean_water / pump_curve / hw_loss / solve (dense Cholesky and Jacobi PCG); 1 more test.
+- 2026-12-21 FP14.civilcraft.139: C12 water mains fire flow / extended period / EPANET text — water::fire_flow / extended / write_inp / read_inp; 1 more test.
+- 2026-12-21 FP14.civilcraft.140: C12 make it rain grid and depressions — new rain::Dem / dem_from_grid / dem_from_surface / paint / cell_at / find_depressions / rain_at / hyeto_depth / alternating_block; 1 more test.
+- 2026-12-21 FP14.civilcraft.141: C12 make it rain simulation — rain::RainSim (new / step / advance / run / result) + run_sliced; 1 more test.
+- 2026-12-21 FP14.civilcraft.135: C12 storm-drain inlets — new inlet::gutter_flow / gutter / frontal_flow / inlet_on_grade / inlet_in_sag / run_inlet / bypass_loop / clean_inlet; 1 more test.
+- 2026-12-21 FP14.civilcraft.134: C12 sanitary sewer design — new sewer::sewer_defaults / clean_sewer / clean_sew_load / peaking_factor / flow_text / sewer_flows / size_sewers; 1 more test.
+- 2026-12-20 FP14.civilcraft.133: C11 swept envelope and dense grid — swept::swept_envelope / envelope / envelope_grid (trace_loops, simplify); 1 more test.
+- 2026-12-20 FP14.civilcraft.132: C11 swept path plan items — swept::swept_items (loops, outer wheel paths thinned, the name); 1 more test.
+- 2026-12-20 FP14.civilcraft.131: C11 swept paths (part 1) — new swept::vehicles / clean_vehicle / steady_radii / clean_swept / alignment_path / simulate / body_outline; featureline::point_on_seg; 8 more tests.
+- 2026-12-20 FP14.civilcraft.130: C10 railway turnouts placed on an alignment — new rail_turnouts::place_turnout / place_all / turnout_checks / turnout_scene_items / turnout_lines_3d; 1 more test.
+- 2026-12-20 FP14.civilcraft.129: C10 railway clearance sweep, check and plan items — rail_clearance::sweep / check / clearance_scene_items / other_track_obstacles (RailAlign closures); 1 more test.
+- 2026-12-20 FP14.civilcraft.128: C10 turnout geometry — new turnout::frog_angle / frog_number / turnout / crossover / diverging_speed / curve_allowance / envelope_at / pip / seg_x / overlap / clashes / min_spacing; 1 more test.
+- 2026-12-20 FP14.civilcraft.127: C10 railway track geometry checks — rail_checks::check_limits / curvature_at / track_checks (horizontal radius / arc / straight, cant deficiency rate, grades, vertical curves, the Problems warnings); 3 more tests.
+- 2026-12-20 FP14.civilcraft.126: C10 railway cant plan and the cant at a station — alignment::Pi tr / cant + Alignment::curves() (CurveRec), rail::cant_plan / cant_at (ramps, segments, warnings, heights, pivots); 4 more tests.
+- 2026-12-20 FP14.civilcraft.125: C10 railway track section, quantities and plan items — rail::track_shape / track_quantities / rail_scene_items; 1 more test.
+- 2026-12-20 FP14.civilcraft.124: C10 railway settings, standards and clearance envelope — rail_standard / rail_clearance / rail (pure parts); 1 more test.
+- 2026-12-20 FP14.civilcraft.123: C7 point table freeze / thaw — PointTable::freeze / thaw (snapshot tokens); 1 more test.
+- 2026-12-20 FP14.civilcraft.122: C7 point table Worker blocks — point_table::Block / Parts / BlockWriter / point_blocks / PointTable::from_parts; 1 more test.
+- 2026-12-20 FP14.civilcraft.121: C7 compressed LAZ fixture test — io_civil cloud_laz.rs builds a LAZ with laz-rs; las_info + load_cloud_any decode it; 1 more test.
+- 2026-12-20 FP14.civilcraft.120: C7 E57 cloud load — io_civil::cloud_e57::load_e57 (decode_e57_native → Keeper / Bounds / notes / CRS / finish), load_cloud_any e57 dispatch; 1 more test.
+- 2026-12-20 FP14.civilcraft.119: C7 LAS / LAZ cloud info and load — io_civil::cloud_las::las_info / scan_las / load_cloud_any over io_civil::las; 1 more test.
+- 2026-12-20 FP14.civilcraft.118: C7 PTX scan and the cloud load — pointcloud_scan::scan_ptx, pointcloud_load::load_cloud (budget clamp, dispatch, finish); 1 more test.
+- 2026-12-20 FP14.civilcraft.117: C7 PLY and PCD scan loaders — pointcloud_scan::scan_ply / scan_pcd; pointcloud.rs split into core / info / load / scan with re-exports; 1 more test.
+- 2026-12-20 FP14.civilcraft.116: C7 point cloud loading core — pointcloud::Keeper / Bounds / clamp16 / intensities / ptx_info / scan_text / CloudRead / finish; 1 more test.
+- 2026-12-20 FP14.civilcraft.115: C7 point cloud header parsers — pointcloud::text_info / ply_info / pcd_info (textInfo / plyInfo / pcdInfo), plain_info, us_num; 1 more test.
+- 2026-12-20 FP14.civilcraft.114: C7 E57 scans — e57::parse_xml / e57_contents / e57_detail / decode_e57_native (paged file, data packets, bit-packed codecs, poses, pictures); 1 more test.
+- 2026-12-20 FP14.civilcraft.113: C7 point table and visible groups — point_table::PointTable (views / rows / block JSON and pretty / edits), point_groups::visible_table; 1 more test.
+- 2026-12-20 FP14.civilcraft.112: C7 create points from survey arithmetic — point_create::polar / turned / bearing_bearing / distance_distance / bearing_distance / slope_z / station_offset_point / at_interval / between / number_for / add_points; es-MX cp keys; 1 more test.
+- 2026-12-20 FP14.civilcraft.111: C7 point cloud model and colouring — pointcloud::sniff_cloud / native_card / text_columns / Cloud / colorize / color_modes / slice_of / point_at / nearest_on_screen / cloud_summary; 1 more test.
+- 2026-12-20 FP14.civilcraft.110: C7 design points — design_points::design_blk / is_design / source_of / clean_range / next_number / check_design_point / add_design_point / design_points / set_source; 1 more test.
+- 2026-12-20 FP14.civilcraft.109: C7 point group editing and reports — point_groups::add_group / update_group / rename_group / delete_group / bulk_edit / report_rows / report_csv / pnezd_csv; shared write_points 0.14 rules; 1 more test.
+- 2026-12-20 FP14.civilcraft.108: C7 point groups model — point_groups::parse_ranges / ranges_text / clean_rules / clean_group / clean_groups / has_rules / matcher / members / group_count; 1 more test.
+- 2026-12-20 FP14.civilcraft.107: C7 point cloud file types — cloud_types::CLOUD_READ / cloud_native / cloud_accept / cloud_signature / native_cloud / is_cloud_file; 1 more test.
+- 2026-12-20 FP14.civilcraft.106: C6 parking record cleaners — parking_apply::MAX_LOTS / clean_opts / clean_parking; 1 more test.
+- 2026-12-20 FP14.civilcraft.105: C6 parking scene items and schedule — parking::layer_defs / scene_items / schedule_rows / schedule_csv; 1 more test.
+- 2026-12-20 FP14.civilcraft.104: C6 parking drains and dish grading — parking::pick_drains / dish_grade; 1 more test.
+- 2026-12-20 FP14.civilcraft.103: C6 parking layout — parking::layout (bands, islands, accessible, checks); 1 more test.
+- 2026-12-20 FP14.civilcraft.102: C6 parking defaults and accessible counts — parking::tables / region_of / defaults / accessible_count / van_count / poly_area; 1 more test.
+- 2026-12-20 FP14.civilcraft.101: C6 parking regional tables — parking_regions::regions / ids / cited_for / for_units; 1 more test.
+- 2026-12-20 FP14.civilcraft.100: C3 PV string design — pv_string::voc_at / vmp_at / string_window / design_strings; 1 more test.
+- 2026-12-20 FP14.civilcraft.99: C3 named time zones for the sun hours — cc_clock::zone_offset_seconds, sunhours::utc_offset_for named zones; 1 more test.
+- 2026-12-20 FP14.civilcraft.98: C3 PV array on the project — solar_run::ground_of / site_of / plan_array, io_civil::solar_run::crs_site; 3 tests.
+- 2026-12-20 FP14.civilcraft.97: C3 PV ground yield — solar::yield_ground (self-shading, horizon, yield_of); 1 more test.
+- 2026-12-20 FP14.civilcraft.96: C3 PV shadows — pv_shade::obstructions / table_tris / blocked / sample_points / shade_grid / beam_loss; 1 more test.
+- 2026-12-20 FP14.civilcraft.95: C3 PV year energy — pv_yield::losses_of / cell_temperature / module_dc / sky_year / sun_grid_of / yield_of; 1 more test.
+- 2026-12-20 FP14.civilcraft.94: C3 PV sun, sky and hour light — pv::sun_at / clear_sky / day_irradiance / poa; 1 more test.
+- 2026-12-20 FP14.civilcraft.93: C3 PV horizon profile and table rows — solar::horizon_profile / table_rows; 1 more test.
+- 2026-12-20 FP14.civilcraft.92: C3 PV ground planner and table modules — solar::plan_ground / module_geometry; 1 more test.
+- 2026-12-20 FP14.civilcraft.91: C3 PV winter pitch and ground rows — pv::pv_sun_position / solar_to_clock / winter_pitch / ground_layout; 1 more test.
+- 2026-12-20 FP14.civilcraft.90: C3 PV roof module packing — pv::fit_face / in_union; 1 more test.
+- 2026-12-20 FP14.civilcraft.89: C3 PV roof faces — pv::roof_faces (face clustering, normal / basis / tilt / azimuth / area / centroid); 1 more test.
+- 2026-12-20 FP14.civilcraft.88: C3 solar-run helpers — solar::region_of / keep_outs_of / summary_of; 1 more test.
+- 2026-12-20 FP14.civilcraft.87: C3 solar array project state — solar::clean_solar_array / clean_solar; 1 more test.
+- 2026-12-20 FP14.civilcraft.86: C3 PV module CSV and array kWp — pv::modules_csv / parse_modules_csv / array_kwp; 1 more test.
+- 2026-12-20 FP14.civilcraft.85: C3 PV site frame and plane geometry — pv::frame_of / bearing / plane_normal / tilt_azimuth_of / basis_of / basis_of_normal; 1 more test.
+- 2026-12-20 FP14.civilcraft.84: C3 PV inverter and module list — pv::starter_inverter / clean_modules; 1 more test.
+- 2026-12-20 FP14.civilcraft.83: C3 PV module table — cc_civil::pv starter_module / clean_module; 1 test.
+- 2026-12-20 FP14.civilcraft.82: C3 solar array options model — cc_civil::solar defaults / clean_options (the 15 PV options); 1 test.
+- 2026-12-20 FP14.civilcraft.81: C3 sun-hours worker split — run_sun_hours (round-robin day chunks, sun_hours per chunk, merge_results); 1 more test.
+- 2026-12-20 FP14.civilcraft.80: C3 sun-hours analysis — sun_hours (ground grid, masked cells, wall points, day loop, means), merge_results, facade_summary, facade_csv, ground_csv; 1 more test.
+- 2026-12-20 FP14.civilcraft.79: C3 sun hours core — utc_offset_for (typed), sun_samples, terrain_raster / sample_raster, make_world, is_lit (prism crossings + terrain march); 4 tests.
+- 2026-12-20 FP14.civilcraft.78: target picking — target_lines::seg_dist and target_near (nearest feature / alignment / offset line within the tolerance, kinds filter); 2 tests.
+- 2026-12-20 FP14.civilcraft.77: the corridor pavement courses — CP part / layers, info.courses (inner / outer edges per section), course_quantities (area / volume / length); 1 test.
+- 2026-12-20 FP14.civilcraft.76: the corridor WL.25 targets and target lines — target_lines (seg_of / alignment_line / offset_line / target_ids), Assembly.targets, project line resolution (feature / alignment / offset, use u.lines), corridor_patch target counts, simple / parts / template target hooks, info.targets; 4 tests.
+- 2026-12-20 FP14.civilcraft.75: the corridor parts path — Assembly parts (clean_sides), nc_of / lane_run_width in the super plan and section slopes, walk_side (parts, curb, codes, daylight, noEnd), per-code lines; 3 tests.
+- 2026-12-20 FP14.civilcraft.74: the corridor parts and targets model — new cc_civil::corridor_parts (default_part, preset_parts, clean_layers / default_layer, clean_parts / clean_sides, nc_of, lane_run_width, clean_targets, section_hit); 2 node-oracle tests.
+- 2026-12-20 FP14.civilcraft.73: the corridor named values and assembly noEnd wired into the sweep — read_assembly named/noEnd/units, namedAt over the use params, row-end sections, the simple path edge DL and the region side noEnd edge point; 2 tests.
+- 2026-12-20 FP14.civilcraft.72: the template binding check and named values — binding_check (the draft's bound params and problems), clean_named / named_value_at / named_at (ramp / hold / point rows, untrusted cleaning); 2 node-oracle tests.
+- 2026-12-20 FP14.civilcraft.71: the best-route window and command — civil.route / civil.route.csv, the eg71 prefs, the eg-route tool, the window over the .70 model; 4 UI command tests; UI check pending (not built on this host).
+- 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open (landed in .71); UI check crashed (rustc SIGSEGV), pending.
+- 2026-12-20 FP14.bimcraft.58: steel stair build (`cc_bim::steel_stair`; parts/welds/flights/landings/rails/steps, stringer end cuts and post base plates, cut list/CSV, tread detail, BIM element); cc-bim --lib 139 tests green.
+- 2026-12-20 FP14.bimcraft.59: MEP run model read/write (`cc_bim::mep_model`; readRuns/writeDef/relabel/setRunIn, sectionOf, inlineFits, okEnds/okInstruments/okPoints, runDefaults/drainMinimum, syncMepData); cc-bim --lib 142 tests green.
+- 2026-12-20 FP14.bimcraft.60: MEP run layout engine (`cc_bim::mep_layout`; mepLayout segments/elbows/tees/wyes/reducers/valves with ports, runVertices, bendR, refusals with detail); cc-bim --lib 144 tests green.
+- 2026-12-20 FP14.bimcraft.61: MEP pipe-spec and family use/save in the model (`cc_bim::pipe_specs_model`; specUse/familyUse, saveSpecs/saveFamily/removeFamily with in-use refusals and project psets); cc-bim --lib 146 tests green.
+- 2026-12-20 FP14.bimcraft.62: MEP against the structure (`cc_bim::mep_structure`; clash sets, soft clearances, openings, CSV and BCF topics); cc-bim --lib 147 tests green.
+- 2026-12-20 FP14.bimcraft.63: MEP run part writer geometry and types (`cc_bim::mep_write`; profileFor, outlinePts, bodyOf, inlineBody, loft, typeOf, specSegmentType, inlineDef, portsOfParts); cc-bim --lib 148 tests green.
+- 2026-12-20 FP14.bimcraft.64: MEP run part writer (`cc_bim::mep_write::write_part`; element lines, placement, Body/Axis reps, styles, types, materials, psets, QTO, ports/nests); cc-bim --lib 149 tests green.
+- 2026-12-20 FP14.bimcraft.65: MEP port plumbing and run along (`cc_bim::mep_write`; connectedPorts, portAt/portOwner, placeIn, readFixturePorts, linkTouching, joinPorts, connectPorts, along/runLength); cc-bim --lib 150 tests green.
+- 2026-12-20 FP14.bimcraft.66: MEP planning, fingerprint and writeChanged (`cc_bim::mep_write`; planLayout, refuseLayout, fingerprint, writeChanged with spool psets and systems); cc-bim --lib 151 tests green.
+- 2026-12-20 FP14.bimcraft.67: MEP regenMep (`cc_bim::mep_write`; equipment-fixed ends, follow/reroute, open-end notes, makeRunElement); cc-bim --lib 152 tests green.
+- 2026-12-20 FP14.bimcraft.68: MEP run operations (`cc_bim::mep_write`; placeRunIn, changeRun, removeRuns, addValve/setRegulatorKpa/removeValve/replaceValve); cc-bim --lib 153 tests green.
+- 2026-12-20 FP14.bimcraft.69: MEP run schedules (`cc_bim::mep_write::run_schedules`; pipe/duct/fitting rows, pipeSize records, lengths and duct areas); cc-bim --lib 154 tests green.
+- 2026-12-20 FP14.bimcraft.70: MEP drainage and slope modules (`cc_bim::mep_drainage`, `cc_bim::mep_slope`; capacity/smallestSize/drainNetwork/upstreamFirst, slope helpers and reslope); cc-bim --lib 156 tests green.
+- 2026-12-20 FP14.bimcraft.71: MEP drain plan, sizeDrains, planReslope and reslopeDrains (`cc_bim::mep_write`); cc-bim --lib 157 tests green.
+- 2026-12-20 FP14.bimcraft.72: MEP Connections check with the run side (`cc_bim::mep_check::check_connections`); cc-bim --lib 158 tests green.
+- 2026-12-20 FP14.bimcraft.73: Fuel-gas pipe sizing (`cc_bim::mep_gas`; equations, presets, sizeGas zones/proposals); cc-bim --lib 159 tests green.
+- 2026-12-20 FP14.bimcraft.74: Flexible-duct limit, plumbing standard and loose fittings (`cc_bim::mep_flex`, `mep_standard`, `mep_loose`; flex-long and loose wired into `mep_check`); cc-bim --lib 163 tests green.
+- 2026-12-20 FP14.bimcraft.75: Spool sheets as PDF and CSV (`cc_bim::mep_spool_sheet`; spoolPdf, spoolCsvRows); cc-bim --lib 164 tests green.
+- 2026-12-20 FP14.bimcraft.76: Spool sheets of the model (`cc_bim::mep_spools::spool_sheet`, `sheets_for`); cc-bim --lib 165 tests green.
+- 2026-12-20 FP14.bimcraft.77: Photometry (IES/EULUMDAT parsing, candela, grid, checks, CSV/heat map) and `duct_cut_list_of`; cc-bim --lib 167 tests green.
+- 2026-12-20 FP14.bimcraft.78: Shared PCF interop in the new `lib/interop` crate `cc-interop` (read_pcf, write_pcf, connect, length_of, fmt); cc-interop --lib 1 test green, cc-bim --lib 167 green.
+- 2026-12-20 FP14.bimcraft.79: PCF in and out of the pipe runs (`cc_bim::mep_pcf`: export_pcf, import_pcf, dn_of_nps, nps_of_dn) over cc-interop; cc-bim --lib 168 tests green.
+- 2026-12-20 FP14.bimcraft.80: Calc units and the MEP results as Problems (`cc_bim::mep_calc_units`, `cc_bim::mep_problems`); cc-bim --lib 170 tests green.
+- 2026-12-20 FP14.bimcraft.81: Cable fills by carrier run (`mep_carrier::fill_by_run`) and `carrier_problems`; cc-bim --lib 171 tests green.
+- 2026-12-20 FP14.bimcraft.82: HVAC line sets, capacities and routing (`cc_bim::mep_hvac`); cc-bim --lib 172 tests green.
+- 2026-12-20 FP14.bimcraft.83: HVAC equipment pack (seven kinds in `cc_bim::mep_equipment`); cc-bim --lib 173 tests green.
+- 2026-12-20 FP14.bimcraft.84: Plant pack (chillers and heat pump, flows/waterSize/clearances/plantSets, pack psets wired); cc-bim --lib 175 tests green.
+- 2026-12-20 FP14.bimcraft.85: Line-set planning between two placed pieces (`cc_bim::mep_hvac::plan_line_set`); cc-bim --lib 176 tests green.
+- 2026-12-20 FP14.bimcraft.86: UFH loops reading half (mep_ufh_model) and the `ufh-loose` check in mep_check; cc-bim --lib 178 tests green.
+- 2026-12-20 FP14.bimcraft.87: UFH geometry core (`cc_bim::mep_ufh_geom`: areas, bends/fillet, path clash); cc-bim --lib 179 tests green.
+- 2026-12-20 FP14.bimcraft.88: UFH planner (`cc_bim::mep_ufh_geom::plan_ufh`); cc-bim --lib 180 tests green.
+- 2026-12-20 FP14.bimcraft.89: gravity drainage (`cc_bim::mep_route_gravity`: `plan_drainage`, `gravity_tree`), Node-oracle compared; cc-bim --lib 181 tests green.
+- 2026-12-20 FP14.bimcraft.90: domestic water supply (`cc_bim::mep_route_water`: `plan_water`, `boxes_of_runs`, `hot_from`), Node-oracle compared; cc-bim --lib 182 tests green.
+- 2026-12-20 FP14.bimcraft.91: refrigerant lines (`cc_bim::mep_route_refrigerant`: `plan_refrigerant`, `offset_path`, `lateral0`, `port_lateral`), Node-oracle compared; cc-bim --lib 183 tests green.
+- 2026-12-20 FP14.bimcraft.92: route systems adapter (`cc_bim::mep_route_systems`: `plan_drain`, `plan_water_systems`, `plan_refrigerant`); cc-bim --lib 184 tests green.
+- 2026-12-20 FP14.bimcraft.93: fee against time (`cc_bim::fee_time`, `app/fee-time.js`, over `cc-clock`); cc-bim --lib 185 tests green.
+- 2026-12-20 FP14.bimcraft.94: heating manifold zone (`cc_bim::mep_manifold`: `plan_manifold`, `radiators_for`, `generators_for`); cc-bim --lib 186 tests green.
+- 2026-12-21 FP14.bimcraft.95: 3D MEP router adapter (`cc_bim::mep_autoroute`: `plan_ducts`, `obstacles_from`, `to_plan_of`, `loads_of`; duct network vs Node oracle); cc-bim --lib 187 tests green.
+- 2026-12-21 FP14.bimcraft.96: build 3D from a CadCraft MEP drawing (`cc_bim::mep_from2d`: `plan_from2d`, `record_of`, `entities_from_json`, the 2D equip/port/symbol tables), Node-oracle compared; cc-bim --lib 188 tests green.
+- 2026-12-21 FP14.bimcraft.97: PV array yearly yield (`cc_bim::pv_yield`: `yield_of`, `cell_temperature`, `module_dc`, `sky_year`), Node-oracle compared; cc-bim --lib 189 tests green.
+- 2026-12-21 FP14.bimcraft.98: PV array shading (`cc_bim::pv_shade`: `shade_grid`, `blocked`, `sample_points`, `beam_loss`, `obstructions`), Node-oracle compared; cc-bim --lib 190 tests green.
+- 2026-12-21 FP14.bimcraft.99: fire weather index (`cc_bim::climate_fwi`: `fwi_day`, `fwi_series`, the Canadian FWI system), Node-oracle compared; cc-bim --lib 191 tests green.
+- 2026-12-21 FP14.bimcraft.100: future climate EPW morphing (`cc_bim::climate_morph`: `morph_epw`, `epw_columns`, `monthly_stats`, `dew_point`), Node-oracle compared; cc-bim --lib 192 tests green.
+- 2026-12-21 FP14.bimcraft.101: future-climate data pack (`cc_bim::climate_pack`: `read_pack_json`, `read_pack_str`, `future_at`, `nearest`, `distance_km`), Node-oracle compared; cc-bim --lib 193 tests green.
+- 2026-12-21 FP14.bimcraft.102: ASCE 7 design response spectrum (`cc_bim::frame_spectrum`: `design_spectrum`, `spectrum_points`), Node-oracle compared; cc-bim --lib 194 tests green.
+- 2026-12-21 FP14.bimcraft.103: beams cut back at columns (`cc_bim::beam_cuts`: `column_span`, `beam_pieces`, `near_miss`), Node-oracle compared; cc-bim --lib 195 tests green.
+- 2026-12-21 FP14.bimcraft.104: frame analysis charts (`cc_bim::frame_chart`: `line_chart`, `bar_chart`, `thin`), Node-oracle compared; cc-bim --lib 196 tests green.
+- 2026-12-20 FP14.bimcraft.201: Guide lines (`cc_bim::arch_guides`: cleanGuides, line maths, clip/snap, view/plane guides, style, grips); cc-bim --lib 170 tests green.
+- 2026-12-20 FP14.bimcraft.202: Room acoustics by octave band (`cc_bim::ctx_acoustics`: air absorption, materials/furnishings, reverb, rtProblems); cc-bim --lib 172 tests green.
+- 2026-12-20 FP14.bimcraft.203: Planting placement (`cc_bim::arch_planting`: mulberry32, plantArea, plantLine, countBy); cc-bim --lib 174 tests green.
+- 2026-12-20 FP14.bimcraft.204: Rooms and building outline geometry (`cc_bim::arch_rooms`: planLoops, loopAt, ceilingLoop, area/perim/centroid/labelPoint); cc-bim --lib 176 tests green.
+- 2026-12-20 FP14.bimcraft.205: Floor by outline from picked walls (`cc_bim::arch_floor_outline`: resolveFace/wallEdge/joinEdges/outlineOf/checkOutline); cc-bim --lib 178 tests green.
+- 2026-12-20 FP14.bimcraft.206: Permit package (`cc_bim::doc_permit_package`: review/problem comments, markdown cover, CSV, packageEntries/Files); cc-bim --lib 180 tests green.
+- 2026-12-20 FP14.bimcraft.207: Trim profiles (`cc_bim::arch_profiles`: flattenLoop, validate/clean profiles, starters, bounds/area, triangulate, profileText/FromText); cc-bim --lib 182 tests green.
+- 2026-12-20 FP14.bimcraft.208: Floor falls to drains (`cc_bim::arch_floor_falls`: cleanFalls/onFloor/nearest/heightAt, plan mesh and fallsMesh with ridges, arrows and stats, parseFall/ratioText/percentText); cc-bim --lib 184 tests green.
+- 2026-12-20 FP14.bimcraft.209: Sweeps along paths (`cc_bim::arch_sweeps`: wallFace, chainSegments, loopRun, gapsFor, cutRun, sweepMesh, planOutlines); cc-bim --lib 186 tests green.
+- 2026-12-20 FP14.bimcraft.210: Computed room impulse response and listening (`cc_bim::ctx_acoustics_ir`: fft, bandFilter, synthIR, measureRT, drySample, convolve/listen, wavBytes); cc-bim --lib 188 tests green.
+- 2026-12-20 FP14.bimcraft.211: Markdown blocks and Word documents (`cc_bim::doc_docx`: inline/parseMarkdown, docDocx parts and zip); cc-bim --lib 190 tests green.
+- 2026-12-20 FP14.bimcraft.212: Trade document templates and field registry (`cc_bim::doc_templates`: template tags, seven templates, missingTags, DocFields registry/figures, mdEscape/mdTable); cc-bim --lib 192 tests green.
+- 2026-12-20 FP14.bimcraft.213: Guides on the project (`cc_bim::guides_model`: read_guide_set/read_guides, save_guides with guides.err.* refusals, CadCraft_Guides pset); cc-bim --lib 194 tests green.
+- 2026-12-20 FP14.bimcraft.214: Furnish rooms (`cc_bim::ctx_furnish`: pieces/presets, plan_furnish, furnish_problems, footprint/overlap/edge/zone helpers); cc-bim --lib 196 tests green.
+- 2026-12-20 FP14.bimcraft.215: Furniture fit check (`cc_bim::ctx_fit_check`: check_fit/checkFit rows, way check, passes_door, will_it_fit, fit_problems); cc-bim --lib 198 tests green.
+- 2026-12-20 FP14.bimcraft.216: Point-cloud crop box (`cc_bim::ctx_cloud_crop`: normalizeCrop/keeps, box/model matrices, union/fit bounds, moveFace, encode/decode); cc-bim --lib 199 tests green.
+- 2026-12-20 FP14.bimcraft.217: Point-cloud plan slice, snapping grid and square-up (`cc_bim::ctx_cloud_slice`: plan_matrix, slice_points, SliceGrid, square_angle, floor_z, transforms); cc-bim --lib 201 tests green.
+- 2026-12-20 FP14.bimcraft.218: Curtain system cut by the roof line (`cc_bim::arch_curtain_roof_cut`: top_line, cut_curtain, sliver join, heads/horizontals/uprights); cc-bim --lib 203 tests green.
+- 2026-12-20 FP14.bimcraft.219: Sheet marks (`cc_bim::doc_sheet_marks`: revision clouds/arcs/items, revision rows/table, scale bar, north mark, hull, key plan); cc-bim --lib 205 tests green.
+- 2026-12-20 FP14.bimcraft.220: Query language and evaluator (`cc_bim::doc_query`: parser/describe, kinds, resolver, joins/conditions, aggregates/grouping/ordering, CSV, completions, reports); cc-bim --lib 207 tests green.
+- 2026-12-20 FP14.bimcraft.221: Sheet keynotes, standard notes and saved view positions (`cc_bim::doc_keynotes`, `doc_sheet_notes`, `doc_sheet_positions`: keynote legend/text/wrap/items, notes clean/pick/height/items, positions clean/make/apply); cc-bim --lib 210 tests green.
+- 2026-12-20 FP14.bimcraft.222: Plan symbol sets (`cc_bim::arch_symbol_sets`: readSet, registry/search, problems, bounds/plan/svg, favourites); cc-bim --lib 212 tests green.
+- 2026-12-20 FP14.bimcraft.223: Collada 1.4.1 writer (`cc_bim::export_collada`: escaping, geometry/node/effects/materials, geo extra, document parts/text, KML); cc-bim --lib 213 tests green.
+- 2026-12-20 FP14.bimcraft.224: Sheet sets, publish receipts and file names (`cc_bim::doc_sheet_sets`: sets/naming/receipts/advice, CadCraft_SheetSets pset read/save); cc-bim --lib 214 tests green.
+- 2026-12-21 FP14.bimcraft.225: Issue fields, views and made issues (`cc_bim::doc_issue_fields`: lists/filters/edits, view add/remove/move, IDS and clash items, mergeMade); cc-bim --lib 216 tests green.
+- 2026-12-21 FP14.bimcraft.226: View folders model (`cc_bim::doc_view_folders`: cleanFolders, folderTree, add/rename/delete/move, dropViewsIn/placeBesideIn, psets); cc-bim --lib 218 tests green.
+- 2026-12-21 FP14.bimcraft.227: View browser schemes (`cc_bim::doc_view_schemes`: cleaning, ready-made, save/delete/setViewProps, passes/groupViews); cc-bim --lib 220 tests green.
+- 2026-12-21 FP14.bimcraft.228: Shared issue history (`cc_bim::doc_issue_history`: revisions/prints/cleaning, packPrints/compare, planIssue/changesSince/records, changelog table/CSV/markdown, JSON/merge/fromSheetIssues); cc-bim --lib 221 tests green.
+- 2026-12-21 FP14.bimcraft.229: Ready looks, colour schemes and view looks (`cc_bim::doc_view_looks`: kindOf/lookBy, schemes read/apply, fill, faces far-to-near, resolver, view keys/cleanSpec, CadCraft_ViewLooks psets); cc-bim --lib 223 tests green.
+- 2026-12-21 FP14.bimcraft.230: Linked models and link looks (`cc_bim::model_links`: look cleaning/lookFor/pens/kindOfClass/paleMix, per-view `CadCraft_LinkLooks`, linked models IfcDocumentReference + `CadCraft_Links`, map/pairs/scene matrices); cc-bim --lib 225 tests green.
+- 2026-12-21 FP14.bimcraft.231: Pin core and drawn floors read half (`cc_bim::pin_core`: pin kind/test/guard/who; `cc_bim::model_floors`: polyProblem, inside, readDrawnFloors with openings, area); cc-bim --lib 227 tests green.
+- 2026-12-21 FP14.bimcraft.232: Floor finish with falls model half (`cc_bim::floor_falls_model`: readFalls, fallsOf, setFalls with covering/pset/QTO and refusals, rigidMap, syncFloorFalls); cc-bim --lib 229 tests green.
+- 2026-12-21 FP14.bimcraft.233: People rooms and furnishing room rows (`cc_bim::people_model`: UNOCCUPIED, namedRooms, roomCounts; `cc_bim::furnish_model`: guessKind, levelRooms); cc-bim --lib 231 tests green.
+- 2026-12-21 FP14.bimcraft.234: Acoustics rooms from the model (`cc_bim::acoustics_model`: furnishings, acousticsRooms room boxes, model finishes, openings, people/furniture sabins, reverb results); cc-bim --lib 232 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
@@ -838,6 +1098,56 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-21 FP14.partcraft.114: P9 lip and groove model and reader (`lipgroove`: problem, cut sizes, wall beside, good sizes, readLipgroove; type, defaults and part reader); 2 tests (204 cc-part tests) and 9 Node-oracle hashes (`tests/asm_part_lipgroove_oracle.mjs`).
+- 2026-12-21 FP14.partcraft.113: P9 cutter from outline model and reader (`cutter`: inPoly, nestOf, nearestOn, cleanCutter, cutterProblem, cutterFacts, readCutter; type, defaults, deps and part reader); 2 tests (202 cc-part tests) and 10 Node-oracle hashes (`tests/asm_part_cutter_oracle.mjs`).
+- 2026-12-21 FP14.partcraft.112: P9 kerf bend and deform models, maths and readers (`kerfbend`, `deform_body`; types, defaults, deps and the part reader); 5 tests (200 cc-part tests) and 24 Node-oracle hashes (`tests/asm_part_kerfbend_deform_oracle.mjs`).
+- 2026-12-21 FP14.partcraft.111: P9 helix and coil model, centre-line maths, closed / ground ends and file reader (`helix`; types, defaults, deps, file version and part reader); 4 tests (195 cc-part tests) and 19 Node-oracle hashes (`tests/asm_part_helix_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.110: orientation and plate core of asm-print-plate.js (`asm_print_plate`: downRot, suggestDown, orientMesh, boxOf, layPlates, meshVolumeOf); 1 test (191 cc-part tests) and 5 Node-oracle hashes (`tests/asm_print_plate_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.109: P9 emboss and gear models/readers (`emboss` with its wrap mapping and inlays, `gear` with every kind / field / optional 0.14 field, fields, defaults and deps; types, defaults and the part reader); 1 test (190 cc-part tests) and 13 Node-oracle hashes (`tests/asm_part_emboss_gear_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.108: P9 model/readers for dome, knurl, scaleface, corner relief and defeature (`dome`, `knurl`, `scaleface`, `corner_relief`, `defeature_model`; types, defaults and the part reader); 1 test (189 cc-part tests) and 9 Node-oracle hashes (`tests/asm_part_p9_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.107: part mate rules, standard parts and reference pictures (`mate_read`, `fastener_check` start, `refpic`, `refpic_file`; `mate` / `stdPart` / `refpics` / `refpicData` read by `part::read_part`); 1 test (188 cc-part tests) and 11 Node-oracle hashes (`tests/asm_part_mate_refpic_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.106: the rest of print-lists.js (`print_lists::clean_lists`, `lists_file_text`, `read_lists_file`, `load_lists`, `save_lists`, `keep_choice`, `choice_state`, `update_choice`, `effective_bed`, `body_material`, `body_own_material`, `group_by_material`, `mass_and_cost`, `fits_bed`, `weights`, `migrate_bed`, `add_entry`, `change_entry`, `remove_entry`), completing the module; 1 test (187 cc-part tests) and 16 Node-oracle hashes (`tests/asm_print_lists_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.105: print choice (`print_lists::clean_printer`, `clean_material`, `clean_choice`, `choice_nozzle`) read as `printChoice` by the part reader; 1 test (186 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_print_choice_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.104: print clearance and follow fields (`threads::good_print_clearance` / `followers` / `hole_followers` / `hole_made` / `made_size` / `read_hole_gap` / `sync_clearance` / `set_print_clearance`; `followClearance` on threads and modelled holes; `printClearance` read); 1 test (185 cc-part tests) and 13 Node-oracle hashes (`tests/asm_part_clearance_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.103: sheet metal limits and make rules (`sheet_limits` and `make_rules` complete for sheet-limits.js and make-rules.js), read as `sheetCheck` and `makeRules` by the part reader; 1 test (184 cc-part tests) and 10 Node-oracle hashes (`tests/asm_part_sheet_rules_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.102: expect.js checking half (`expect::shown`, `describe`, `check_expects`, `failed`, `side_from_text`); 1 test (183 cc-part tests) and 6 Node-oracle hashes (`tests/asm_expect_check_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.101: `expect.js` clean expectations (`expect::clean_expects`) read as `expects` by the part reader; 1 test (182 cc-part tests) and 9 Node-oracle hashes (`tests/asm_part_expects_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.100: `codePart`, feature `buildWhen` and `printFindings` in the part reader; 1 test (181 cc-part tests) and 4 Node-oracle hashes (`tests/asm_part_more_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.99: saved views in the part reader (`named_views::read_views` + `clean_views` against feature and body ids); 1 test (180 cc-part tests) and 6 Node-oracle hashes (`tests/asm_part_views_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.98: six more kept part-file settings (`combView`, `mirrored`, `webPage`, `paramSweep`, `deleted`, `exportOnSave` with the JS date parsing and toISOString); 1 test (179 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_keep_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.97: four small part-file keys (`part::read_part`: `fileColours`, `exportVisibleOnly`, `measureUnits`, `nozzle`); 1 test (178 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_extra_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.96: notes after a rebuild and note tables (`part_notes::resolve_items`, `resolve_notes`, `resolve_asm_notes`, `part_notes_in`, `on_label`, `notes_csv`), completing part-notes.js; 1 test (177 cc-part tests) and 11 Node-oracle hashes (`tests/asm_notes_resolve_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.95: topo-ref tables and lookup (`topo_refs::tables`, `ref_of`, `find`, `nearest`, `describe`, `resolve_list`), completing topo-refs.js; 1 test (176 cc-part tests) and 6 Node-oracle hashes (`tests/asm_topo_refs_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.94: laser controller forms (`laser::form_of` / `is_grbl` / `s_range` / `power_word` / `top_power` / `can_do` / `FORMS` / `CONTROLLERS` from laser-controllers.js); 1 test (175 cc-part tests) and 8 Node-oracle hashes (`tests/asm_laser_controllers_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.93: assembly link core (`asm_links::file_hash`, `link_of`, `is_edited`, `list_links`, `touch_link`, `break_link`, `seen_of` from asm-links.js); 1 test (174 cc-part tests) and 10 Node-oracle hashes (`tests/asm_links_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.92: drag-solve pins and joint path (`asm_drag::read_pins` / `is_pinned` / `set_pinned` / `path_joints` from asm-drag-solve.js); 1 test (173 cc-part tests) and 5 Node-oracle hashes (`tests/asm_drag_pins_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.91: offcut stock (`nest::flatten` / `loop_area` / `region_area` from nest.js and `nest_stock::clean_stock` / `new_stock` / `stock_id` from nest-stock.js) wired into read_assembly and the part reader; 2 tests (172 cc-part tests) and 4 Node-oracle hashes (`tests/asm_stock_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.90: stack-up CSV texts (`stackup::csv`, `csv_vector`, `csv_cell`), completing stackup.js; 1 test (170 cc-part tests) and 6 Node-oracle hashes (`tests/asm_stackup_csv_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.89: stack-up analysis (`stackup::analyze`, `normal_tail`, `from_picks`, `from_picks3`, `directions_for`, `projected`, `analyze_vector`, `from_gdt`, `general_tol`, `GDT_CHAR`, `ISO2768`); 1 test (169 cc-part tests) and 10 Node-oracle hashes (`tests/asm_stackup_analysis_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.88: note follow helpers (`part_notes::nearest_on`, `sketch_holds`); 1 test (168 cc-part tests) and 2 Node-oracle hashes (`tests/asm_notes_follow_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.87: note editing helpers (`part_notes::by_id` / `add_note` / `edit_note` / `add_reply` / `remove_note` / `renumber` / `counts` / `state_of` / `filtered`); 1 test (167 cc-part tests) and 8 Node-oracle hashes (`tests/asm_notes_edit_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.86: notes and stable references (`part_notes::clean_notes` / `clean_on` / `clean_asm_notes` with `topo_refs::clean_ref` from part-notes.js / topo-refs.js), wired into read_assembly and the part reader; 1 test (166 cc-part tests) and 5 Node-oracle hashes (`tests/asm_notes_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.85: the rest of code-template.js (`flatFields`, `readCode`, `writeCode`, `matchCode`, `readCodePart`) in `code_template`; 1 test (165 cc-part tests) and 5 Node-oracle hashes (`tests/asm_code_template_code_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.84: rest of laser-model.js (`jobFor`, `sValue`, rotary helpers, layer ops, burn order, settings copy/paste, sent state, all-off / put-back / only-this) in `laser`; 1 test (164 cc-part tests) and 10 Node-oracle hashes (`tests/asm_laser_rest_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.83: part reader reads `codeTemplates` and `laser` through code_template / laser; 1 test (163 cc-part tests).
+- 2026-12-20 FP14.partcraft.82: Laser program settings (`laser::clean_job` + clean_op / new_layer / default_machine / clean_lines from laser-model.js) wired into read_assembly; 1 test (162 cc-part tests) and 7 Node-oracle hashes (`tests/asm_laser_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.81: code templates (`code_template::check_template` + `read_templates` from code-template.js) wired into read_assembly; 1 test (161 cc-part tests) and 4 Node-oracle hashes (`tests/asm_code_template_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.80: viewcube `basis` / `slerp_view` / `view_angle` + `named_views::blend_frame`, and part feature-id / face-name / body-id regexes raised to 16 digits as in the JS; 1 test (160 cc-part tests) and 5 Node-oracle hashes (`tests/asm_viewcube_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.79: stack-ups (`stackup::read_stackups`, unit, isVector, limits / sources from stackup.js) wired into read_assembly (grids un-verbatim fix); 1 test (159 cc-part tests) and 4 Node-oracle hashes (`tests/asm_stackups_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.78: grids of positions (`asm_place::read_grids` from asm-place.js) wired into read_assembly; `re::feature_id16` for assembly / mirror / grid plane feature ids; 1 test (158 cc-part tests) and 6 Node-oracle hashes (`tests/asm_grids_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.77: preserved blocks named views, motion spec, traces and pins (`named_views`, `motion_trace_read`, `asm_motion`) wired into read_assembly (savedViews cleaned, traces maxRef in seq; mirrors un-verbatim fix); 2 tests (157 cc-part tests) and 10 Node-oracle hashes (`tests/asm_preserved_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.76: mutable placement entry point (`asm::place_all_mut`) running the joint walk then placePatterns / placeMirrors / placeHoleSets with the copies' places written; 1 test (155 cc-part tests).
+- 2026-12-20 FP14.partcraft.75: mirrored components (`asm_mirror`, asm-mirror.js) — symmetryPlane, hand/same mirrors, sub-assembly sets, break/delete/drop, worldPlane / mirrorPlace / placeMirrors, syncMirrors, readMirrors wired into remove_instance and read_assembly; 1 test (154 cc-part tests) and 13 Node-oracle hashes (`tests/asm_mirror_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.74: component patterns (`asm_pattern`, asm-pattern.js) — linear / circular / path matrices, add / edit / break / delete / drop, placePatterns, readPatterns wired into remove_instance and read_assembly; 1 test (153 cc-part tests) and 19 Node-oracle hashes (`tests/asm_pattern_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.73: component-pattern paths (`asm_path`, asm-path.js) — curveOf (lines / arcs / circles / splines by Gauss quadrature), worldPath, pathChoices, fitCount, turnBetween; 1 test (152 cc-part tests) and 9 Node-oracle hashes (`tests/asm_path_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.72: clearance distance, closest points and clash (`asm_clash`, asm-clearance.js) — local bvh.js BoxTree, closestPoints, checkClearance with interference touch and minGap, viewClearance, clashPoints, csvText; 1 test (151 cc-part tests), 5 Node-oracle hashes (`tests/asm_clash_oracle.mjs`) and Rust manifold checks.
+- 2026-12-20 FP14.partcraft.71: simplified assembly copy (`asm_simplify`, asm-simplify.js) — 26-direction look / seenFrom, weld / cancel flaps, inner shells, simplify / simplifySteps, boxOf, joined on cc-manifold; 1 test (150 cc-part tests) and 12 Node-oracle hashes (`tests/asm_simplify_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.70: compute-worker packing op (`asm_pack_ops`, asm-pack-ops.js) — pack_opts and op_pack_volume with progress messages and answer; 1 test (149 cc-part tests) and 8 Node-oracle hashes (`tests/asm_pack_ops_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.69: assembly Parts tree rows (`asm_tree`, asm-tree.js) — familyName, asmRows with family / pattern / rigid folding and search, revealFlips; 1 test (148 cc-part tests) and 21 Node-oracle hashes (`tests/asm_tree_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.68: placed-part configuration entries (`asm_config`, asm-config-read.js) — readEntryCfg, labelOf, restoreSaved / baseOf, hasName / missingConfigs, cleaned and restored by read_assembly (plus `handedOf` and part-entry key order); 1 test (147 cc-part tests) and 8 Node-oracle hashes (`tests/asm_config_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.67: joint rest positions (`asm_rest`, assembly.js + asm-rest.js) — restOf / restProblem / readRest, awayFromRest, restTargets / dragReturns / applyTargets, cleaned by read_assembly; 1 test (146 cc-part tests) and 16 Node-oracle hashes (`tests/asm_rest_oracle.mjs`).
+- 2026-12-20 FP14.partcraft.66: "What makes an assembly slow?" (`asm_slow`, asm-slow.js) — tris / build-time report, heavy rows, advice rules, table and CSV; 1 test (145 cc-part tests) and 10 Node-oracle hashes (`tests/asm_slow_oracle.mjs`).
+- 2026-12-17 FP14.partcraft.65: hole sets read / placed / dropped (`asm_holeset`, asm-holeset-read.js) wired into read_assembly, remove_instance and place_all; 2 tests (144 cc-part tests) and the Node-oracle hashes (`tests/asm_holeset_oracle.mjs`, 10 cases).
 - 2026-12-17 FP14.partcraft.64: the voxel `Packer` of `asm-pack3d.js` — rotations / orient / surface cells, `place` with corner points and the shaped-part cell slide, `packVolume` / `restorePacker` / `fillWith`, cell-aware violations and hand moves; 2 tests (142 cc-part tests) and 16 Node-oracle hashes (`tests/asm_pack_oracle.mjs`).
 - 2026-12-15 FP14.partcraft.63: pack summary / violations / move helpers (the voxel packer still open); 1 test (140 cc-part tests).
 - 2026-12-15 FP14.partcraft.62: pack settings reader (`asm_pack`) wired into read_assembly; 1 test (139 cc-part tests).
@@ -941,7 +1251,14 @@ THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES; FP142.10–15, FP142.40), the UNI
 a problem in the PRO-cad1 title bar (FP142.30), the 353 new strings (FP142.1). The CadCraft-only window has the words
 of the later releases (FP142.2) and takes typed answers as typed (FP142.16). Version 0.14.2 (FP142.90).
 - 2026-12-12 FP14.97: the "Rust test version" chip is gone from the app bar and the start screen (owner's word that
-day). The Start menu descriptions, the desktop and browser window titles and NOTICE still say "Rust test version".
+day). SP.3 (2026-12-20): the remaining wording is gone too — the Start menu and Linux menu descriptions, the desktop
+and browser window titles, NOTICE and the Cargo descriptions no longer say "Rust test version".
+- 2026-12-21 ROADMAP-SP close-out: SP.3 landed (`5010b6f7`); SP.5 cleared the yanked crates and advisories
+(`e102258a`, `c46ec674`); SP.6 made `platform::create_dir_all` follow a symlink to a folder and added its test
+(`cb39250d`, `aa6f43ea`); SP.10's documentation names `getcadcraft/ports`, `serenity/` and `tools/port/release.sh`
+(web repo); SP.12's fuzz smoke ran in the full `cargo xtask ci` on ws11a (2026-12-19); SP.18's label is recorded in
+the README (0.15.0, chosen parts). Still open: SP.2, SP.4, SP.7, SP.8, SP.9, SP.11, SP.13, SP.14, SP.15 (remaining
+small-window panels and the getrandom cross-build), SP.16 and SP.17.
 - 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a
 DWG or DXF opened by any way in is opened for editing, so CadCraft always shows the layout's title bar and ribbon;
 before, an opened file or the sample was shown read-only under the old app bar and only New drawing gave the layout.
@@ -951,9 +1268,9 @@ TakeoffCraft). 1,890 tests pass. Open items: `docs/gaps.md`, "Against 0.14.0".
 - 2026-12-11 REPO.1–REPO.11: the tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under
 `serenity/`, with its whole history (the same commits and authors); `cadcraft-rust` is archived with a pointer. The
 crates are sorted into `studio/`, `apps/<app>/` and `lib/`; the port's build directory is `tools/port`. CI runs in
-`serenity/`: on GitHub the gate passes every step but `deny` (five advisories, four yanked crates); a Windows checkout
-works since `gcons`' `con.rs` became `constraint.rs`, and the Windows tests have not finished a run yet; on macOS two
-tests of `lib/platform` fail. The page's "Clone and run" is the flow run in a guest that day, and building the
+`serenity/`: on GitHub the gate passes every step now — `deny` is clean after SP.5 cleared the yanked crates and
+advisories (RUSTSEC-2026-0620 accepted with its reason in `deny.toml`), the macOS `lib/platform` tests pass after SP.6,
+and the fuzz smoke runs in the gate after SP.12; the Windows tests have still not finished a run (SP.7 open). The page's "Clone and run" is the flow run in a guest that day, and building the
 package from a fresh clone on a set-up machine took 287 s.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).

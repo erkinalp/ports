@@ -5,6 +5,7 @@
 pub mod aci318;
 pub mod anchorage;
 pub mod bars;
+pub mod elements;
 pub mod laps;
 pub mod loose;
 pub mod mesh;

@@ -7,7 +7,7 @@ use cc_civil::junction_corner::*;
 use serde_json::{Value, json};
 
 fn al(a: (f64, f64), b: (f64, f64)) -> Alignment {
-    build_alignment(&[Pi { x: a.0, y: a.1, r: 0.0 }, Pi { x: b.0, y: b.1, r: 0.0 }], 0.0)
+    build_alignment(&[Pi { x: a.0, y: a.1, r: 0.0, ..Default::default() }, Pi { x: b.0, y: b.1, r: 0.0, ..Default::default() }], 0.0)
 }
 fn near(a: f64, b: f64, tol: f64, m: &str) {
     assert!((a - b).abs() <= tol, "{m}: {a} vs {b} (±{tol})");

@@ -48,9 +48,9 @@ Chosen parts of CadCraft 0.15.0 ([plan and what is left for later](docs/forward-
   one Undo takes back a whole command when the undo list is full.
 - **Not in it:** text from lines, multiline editing, rulers and guides, blend modes and clipping masks, SVG and `.ai`
   export, and the new screen layouts and dialogs.
-- **Checked:** the quality gate's tests pass (2,003); its dependency check reports five security advisories and one
-  withdrawn crate that were there before. Both programs start in two of three test images; in the third, without the
-  LibGfx patch, only CadCraft Studio does. The new commands have not been typed in a SerenityOS guest.
+- **Checked:** the quality gate's tests pass (2,003); its dependency check is clean after the lockfile bumps and the
+  accepted RUSTSEC-2026-0620 note in `deny.toml` (SP.5). Both programs start in two of three test images; in the third,
+  without the LibGfx patch, only CadCraft Studio does. The new commands have not been typed in a SerenityOS guest.
 
 ### 0.14.2 (2026-12-13)
 

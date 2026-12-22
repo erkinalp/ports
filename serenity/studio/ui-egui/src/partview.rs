@@ -16,7 +16,7 @@ use crate::view3d::{Scene3D, View3};
 use crate::{ImportedFile, Params, UiApp};
 
 /// The built-in sample: a bracket with parameters, a fillet, chamfers, bolt holes in a pattern and a slot (our own
-/// part, written for the Rust test version in PartCraft's script form; `.pcscript` 1).
+/// part, written for the test version in PartCraft's script form; `.pcscript` 1).
 pub static SAMPLE_SCRIPT: &str = include_str!("../../../assets/samples/partcraft-bracket.pcscript");
 
 /// Largest part file opened (partcraft.js `openFile`: 50 MB).
@@ -411,7 +411,7 @@ impl PartView {
         }
         let head: String = text.chars().take(400).collect();
         if head.contains("\"partcraft-assembly\"") {
-            return Err(format!("{name}: assemblies do not open in the Rust test version yet"));
+            return Err(format!("{name}: assemblies do not open in the test version yet"));
         }
         let raw: Value =
             serde_json::from_str(&text).map_err(|e| format!("{}: {e}", trv("app.file.cannot_open", &[("name", name.to_string())])))?;

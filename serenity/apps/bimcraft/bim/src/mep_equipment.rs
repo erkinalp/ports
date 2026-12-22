@@ -64,7 +64,7 @@ pub const PIPE_SYSTEMS: [&str; 14] =
     ["cw", "hw", "hwr", "san", "vent", "storm", "chw", "hhw", "gas", "fire", "refl", "refg", "cond", "cdw"];
 pub const DUCT_SYSTEMS: [&str; 6] = ["supply", "return", "exhaust", "outside", "tray", "conduit"];
 pub const MANIFOLD_OUTLETS: [&str; 11] = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
-pub const KINDS: [&str; 15] = [
+pub const KINDS: [&str; 25] = [
     "ahu",
     "fan",
     "pump",
@@ -80,6 +80,16 @@ pub const KINDS: [&str; 15] = [
     "boiler_wall",
     "manifold",
     "gas_meter",
+    "split-wall",
+    "split-cassette",
+    "split-ducted",
+    "split-outdoor",
+    "vrf-outdoor",
+    "refnet",
+    "fancoil",
+    "chiller-air",
+    "chiller-water",
+    "heatpump-aw",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -190,6 +200,114 @@ fn fields_of(kind: &str) -> Option<&'static [Field]> {
             Field { name: "height", ty: "len", default: "300" },
             Field { name: "depth", ty: "len", default: "180" },
             Field { name: "size", ty: "nps", default: "3/4" },
+        ],
+        "split-wall" => &[
+            Field { name: "capacity", ty: "choice:2.0,2.5,3.5,5.0,7.1", default: "3.5" },
+            Field { name: "liquidline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "gasline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "length", ty: "len", default: "900" },
+            Field { name: "depth", ty: "len", default: "230" },
+            Field { name: "height", ty: "len", default: "300" },
+            Field { name: "drain", ty: "nps", default: "1/2" },
+        ],
+        "split-cassette" => &[
+            Field { name: "capacity", ty: "choice:2.5,3.5,5.0,7.1,10.0,12.5,14.0", default: "5.0" },
+            Field { name: "liquidline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "gasline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "panel", ty: "len", default: "950" },
+            Field { name: "body", ty: "len", default: "840" },
+            Field { name: "height", ty: "len", default: "250" },
+            Field { name: "drain", ty: "nps", default: "3/4" },
+        ],
+        "split-ducted" => &[
+            Field { name: "capacity", ty: "choice:2.5,3.5,5.0,7.1,10.0,12.5,14.0,16.0,22.4,28.0", default: "7.1" },
+            Field { name: "liquidline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "gasline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "length", ty: "len", default: "1000" },
+            Field { name: "width", ty: "len", default: "700" },
+            Field { name: "height", ty: "len", default: "270" },
+            Field { name: "supplyW", ty: "len", default: "800" },
+            Field { name: "supplyH", ty: "len", default: "180" },
+            Field { name: "returnW", ty: "len", default: "800" },
+            Field { name: "returnH", ty: "len", default: "200" },
+            Field { name: "drain", ty: "nps", default: "3/4" },
+        ],
+        "split-outdoor" => &[
+            Field { name: "capacity", ty: "choice:2.5,3.5,5.0,7.1,10.0,12.5,14.0,16.0", default: "3.5" },
+            Field { name: "liquidline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "gasline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "width", ty: "len", default: "800" },
+            Field { name: "depth", ty: "len", default: "300" },
+            Field { name: "height", ty: "len", default: "550" },
+        ],
+        "vrf-outdoor" => &[
+            Field { name: "capacity", ty: "choice:22.4,28.0,33.5,40.0,45.0,50.0,56.0,61.5,68.0", default: "28.0" },
+            Field { name: "liquidline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "gasline", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "width", ty: "len", default: "930" },
+            Field { name: "depth", ty: "len", default: "765" },
+            Field { name: "height", ty: "len", default: "1690" },
+            Field { name: "mode", ty: "choice:cooling,heatpump,heatrecovery", default: "heatpump" },
+        ],
+        "refnet" => &[
+            Field { name: "line", ty: "choice:liquid,gasline", default: "gasline" },
+            Field {
+                name: "loada",
+                ty: "choice:2.0,2.5,3.5,5.0,7.1,10.0,12.5,14.0,16.0,22.4,28.0,33.5,40.0,45.0,50.0,56.0,61.5,68.0",
+                default: "7.1",
+            },
+            Field {
+                name: "loadb",
+                ty: "choice:2.0,2.5,3.5,5.0,7.1,10.0,12.5,14.0,16.0,22.4,28.0,33.5,40.0,45.0,50.0,56.0,61.5,68.0",
+                default: "5.0",
+            },
+            Field { name: "insize", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "asize", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "bsize", ty: "choice:auto,6.35,9.52,12.7,15.88,19.05,22.22,28.58,34.92,41.28", default: "auto" },
+            Field { name: "length", ty: "len", default: "300" },
+            Field { name: "flow", ty: "choice:level,rising,falling", default: "level" },
+            Field { name: "branch", ty: "choice:left,right,over,under", default: "left" },
+            Field { name: "offset", ty: "len", default: "80" },
+        ],
+        "fancoil" => &[
+            Field { name: "pipes", ty: "choice:2-pipe,4-pipe", default: "2-pipe" },
+            Field { name: "length", ty: "len", default: "1000" },
+            Field { name: "width", ty: "len", default: "600" },
+            Field { name: "height", ty: "len", default: "270" },
+            Field { name: "supplyW", ty: "len", default: "700" },
+            Field { name: "supplyH", ty: "len", default: "150" },
+            Field { name: "returnW", ty: "len", default: "700" },
+            Field { name: "returnH", ty: "len", default: "200" },
+            Field { name: "coil", ty: "nps", default: "3/4" },
+            Field { name: "coilSys", ty: "sys:pipe", default: "chw" },
+            Field { name: "heat", ty: "nps", default: "1/2" },
+            Field { name: "drain", ty: "nps", default: "3/4" },
+        ],
+        "chiller-air" => &[
+            Field { name: "capacity", ty: "choice:100,150,200,300,400,500,700,1000", default: "300" },
+            Field { name: "length", ty: "len", default: "4000" },
+            Field { name: "width", ty: "len", default: "2200" },
+            Field { name: "height", ty: "len", default: "2400" },
+            Field { name: "size", ty: "choice:auto,2,3,4,5,6,8,10,12", default: "auto" },
+            Field { name: "supply", ty: "choice:v400,v460,v575", default: "v400" },
+        ],
+        "chiller-water" => &[
+            Field { name: "capacity", ty: "choice:100,150,200,300,400,500,700,1000", default: "300" },
+            Field { name: "length", ty: "len", default: "3200" },
+            Field { name: "width", ty: "len", default: "1200" },
+            Field { name: "height", ty: "len", default: "1900" },
+            Field { name: "size", ty: "choice:auto,2,3,4,5,6,8,10,12", default: "auto" },
+            Field { name: "supply", ty: "choice:v400,v460,v575", default: "v400" },
+        ],
+        "heatpump-aw" => &[
+            Field { name: "capacity", ty: "choice:16,25,40,60,80,120,160,250", default: "40" },
+            Field { name: "length", ty: "len", default: "2000" },
+            Field { name: "width", ty: "len", default: "950" },
+            Field { name: "height", ty: "len", default: "1500" },
+            Field { name: "size", ty: "choice:auto,2,3,4,5,6,8,10,12", default: "auto" },
+            Field { name: "system", ty: "sys:pipe", default: "hhw" },
+            Field { name: "drain", ty: "nps", default: "1" },
+            Field { name: "supply", ty: "choice:v230,v400,v460", default: "v400" },
         ],
         _ => return None,
     })
@@ -357,6 +475,106 @@ pub struct Built {
     pub d: f64,
     pub h: f64,
     pub ports: Vec<Port>,
+}
+
+/// The ACR tube OD name → OD in mm (`acrOd(name)` of mep/hvac.js).
+fn acr_od_mm(name: &str) -> f64 {
+    crate::mep_pipes::ACR.iter().find(|(k, ..)| *k == name).map(|(_, od, ..)| od * 25.4).unwrap_or(0.0)
+}
+
+/// `tube(v, kw, line)`: an `auto` (or empty) field takes the line-set table's tube for the capacity and line; a metric
+/// mark is looked up in the ACR table.
+fn acr_tube(v: &BTreeMap<String, J>, field: &str, kw: f64, line: &str) -> String {
+    crate::mep_hvac::tube(sv(v, field), kw, line).unwrap_or_default()
+}
+
+/// `ref(name, which, size, at, axis)`: a refrigerant port (ACR tube, direction both, refl for liquid, refg for gas).
+fn ref_port(name: &str, which: &str, tube: &str, at: [f64; 3], axis: [f64; 3]) -> Port {
+    Port {
+        name: name.into(),
+        kind: "pipe",
+        system: if which == "liquid" { "refl" } else { "refg" }.into(),
+        direction: "both",
+        shape: "round",
+        size: acr_od_mm(tube),
+        h: None,
+        nominal: Some(tube.into()),
+        at,
+        axis,
+    }
+}
+
+/// `indoorPorts(v, at, step, axis, drainAt)`: refrigerant ports + condensate for an indoor unit: liquid and gas side by
+/// side, condensate beside them, all facing `axis`.
+fn indoor_ports(v: &BTreeMap<String, J>, at: [f64; 3], step: [f64; 3], axis: [f64; 3], drain_at: Option<[f64; 3]>) -> Vec<Port> {
+    let kw = fv(v, "capacity");
+    let l = acr_tube(v, "liquidline", kw, "liquid");
+    let g = acr_tube(v, "gasline", kw, "gas");
+    let mut p = vec![
+        ref_port("ref-liquid", "liquid", &l, at, axis),
+        ref_port("ref-gas", "gas", &g, [at[0] + step[0], at[1] + step[1], at[2] + step[2]], axis),
+    ];
+    if let Some(da) = drain_at {
+        p.push(pipe("drain", "cond", "out", sv(v, "drain"), da, axis));
+    }
+    p
+}
+
+/// `stub(p, back)`: a stub from a face out to its port, so the port is where the pipe starts.
+fn stub(p: &Port, back: f64) -> Solid {
+    cy([p.at[0] - p.axis[0] * back, p.at[1] - p.axis[1] * back, p.at[2] - p.axis[2] * back], p.at, p.size / 2.0)
+}
+
+fn line_entity(pts: &[[f64; 2]]) -> J {
+    serde_json::json!({"type":"poly","layer":"0","color":null,"pts":pts,"closed":false})
+}
+
+/// A refnet joint's geometry: its line (liquid or gas), its flow direction `f`, its side direction `o`, its offset `s`,
+/// the three tube radii and the tubes' names.
+struct Refnet {
+    l: f64,
+    level: bool,
+    f: [f64; 3],
+    o: [f64; 3],
+    s: f64,
+    r_in: f64,
+    r_a: f64,
+    r_b: f64,
+    which: &'static str,
+    s_in: String,
+    s_a: String,
+    s_b: String,
+}
+
+impl Refnet {
+    fn of(v: &BTreeMap<String, J>) -> Refnet {
+        let l = fv(v, "length");
+        let which = if sv(v, "line") == "liquid" { "liquid" } else { "gas" };
+        let a = fv(v, "loada");
+        let b = fv(v, "loadb");
+        let s_in = acr_tube(v, "insize", a + b, which);
+        let s_a = acr_tube(v, "asize", a, which);
+        let s_b = acr_tube(v, "bsize", b, which);
+        let level = sv(v, "flow") == "level";
+        let f = if level { [1.0, 0.0, 0.0] } else { [0.0, 0.0, if sv(v, "flow") == "rising" { 1.0 } else { -1.0 }] };
+        let o = if !level {
+            if sv(v, "branch") == "right" { [0.0, -1.0, 0.0] } else { [0.0, 1.0, 0.0] }
+        } else {
+            match sv(v, "branch") {
+                "left" => [0.0, 1.0, 0.0],
+                "right" => [0.0, -1.0, 0.0],
+                "over" => [0.0, 0.0, 1.0],
+                _ => [0.0, 0.0, -1.0],
+            }
+        };
+        let od = acr_od_mm(&s_in);
+        let s = fv(v, "offset").max(3.0 * od);
+        Refnet { l, level, f, o, s, r_in: od / 2.0, r_a: acr_od_mm(&s_a) / 2.0, r_b: acr_od_mm(&s_b) / 2.0, which, s_in, s_a, s_b }
+    }
+    /// `P(along, side)`: a point along the joint's flow direction and out along its side direction.
+    fn p(&self, along: f64, side: f64) -> [f64; 3] {
+        [self.f[0] * along + self.o[0] * side, self.f[1] * along + self.o[1] * side, self.f[2] * along + self.o[2] * side]
+    }
 }
 
 fn build(kind: &str, v: &BTreeMap<String, J>) -> Result<Built, EquipError> {
@@ -593,6 +811,192 @@ fn build(kind: &str, v: &BTreeMap<String, J>) -> Result<Built, EquipError> {
             }
             let st = 75.0;
             Built { w, d, h: h + st, ports: vec![pipe("outlet", "gas", "out", sv(v, "size"), [0.0, d / 2.0, h + st], [0.0, 0.0, 1.0])] }
+        }
+        "split-wall" => {
+            let (l, d, h) = (fv(v, "length"), fv(v, "depth"), fv(v, "height"));
+            if d < 180.0 || h < 150.0 || l < 400.0 {
+                return Err(EquipError::fit());
+            }
+            let ports = indoor_ports(
+                v,
+                [l / 2.0 + 75.0, -d / 2.0 + 40.0, 60.0],
+                [0.0, 50.0, 0.0],
+                [1.0, 0.0, 0.0],
+                Some([l / 2.0 + 75.0, -d / 2.0 + 140.0, 35.0]),
+            );
+            Built { w: l + 75.0, d, h, ports }
+        }
+        "split-cassette" => {
+            let (panel, body, h) = (fv(v, "panel"), fv(v, "body"), fv(v, "height"));
+            if body > panel || h < 150.0 || body < 500.0 {
+                return Err(EquipError::fit());
+            }
+            let ports = indoor_ports(
+                v,
+                [body / 2.0 + 75.0, -body / 4.0, h - 70.0],
+                [0.0, 60.0, 0.0],
+                [1.0, 0.0, 0.0],
+                Some([body / 2.0 + 75.0, body / 4.0, h - 50.0]),
+            );
+            Built { w: panel, d: panel, h, ports }
+        }
+        "split-ducted" => {
+            let (l, w, h) = (fv(v, "length"), fv(v, "width"), fv(v, "height"));
+            let (sw, sh, rw, rh) = (fv(v, "supplyW"), fv(v, "supplyH"), fv(v, "returnW"), fv(v, "returnH"));
+            if sw.max(rw) > w + 200.0 || sh.max(rh) + 40.0 > h || l < 500.0 {
+                return Err(EquipError::fit());
+            }
+            let zs = h / 2.0;
+            let mut ports = vec![
+                duct("supply", "supply", "out", "rect", sw, sh, [l / 2.0 + 50.0, 0.0, zs], [1.0, 0.0, 0.0]),
+                duct("return", "return", "in", "rect", rw, rh, [-l / 2.0 - 50.0, 0.0, zs], [-1.0, 0.0, 0.0]),
+            ];
+            ports.extend(indoor_ports(
+                v,
+                [l / 4.0, -w / 2.0 - 75.0, 80.0],
+                [70.0, 0.0, 0.0],
+                [0.0, -1.0, 0.0],
+                Some([-l / 4.0, -w / 2.0 - 75.0, 40.0]),
+            ));
+            Built { w: l + 100.0, d: w, h, ports }
+        }
+        "split-outdoor" => {
+            let (w, d, h) = (fv(v, "width"), fv(v, "depth"), fv(v, "height"));
+            if w < 400.0 || d < 200.0 || h < 300.0 {
+                return Err(EquipError::fit());
+            }
+            let kw = fv(v, "capacity");
+            let l = acr_tube(v, "liquidline", kw, "liquid");
+            let g = acr_tube(v, "gasline", kw, "gas");
+            let ports = vec![
+                ref_port("ref-liquid", "liquid", &l, [w / 2.0 + 75.0, d / 4.0, 100.0], [1.0, 0.0, 0.0]),
+                ref_port("ref-gas", "gas", &g, [w / 2.0 + 75.0, d / 4.0, 180.0], [1.0, 0.0, 0.0]),
+            ];
+            Built { w: w + 75.0, d: d + 20.0, h, ports }
+        }
+        "vrf-outdoor" => {
+            let (w, d, h) = (fv(v, "width"), fv(v, "depth"), fv(v, "height"));
+            if w < 600.0 || d < 400.0 || h < 800.0 {
+                return Err(EquipError::fit());
+            }
+            let kw = fv(v, "capacity");
+            let l = acr_tube(v, "liquidline", kw, "liquid");
+            let g = acr_tube(v, "gasline", kw, "gas");
+            let mut ports = vec![
+                ref_port("ref-liquid", "liquid", &l, [w / 4.0, -d / 2.0 - 75.0, 200.0], [0.0, -1.0, 0.0]),
+                ref_port("ref-gas", "gas", &g, [w / 4.0 + 120.0, -d / 2.0 - 75.0, 200.0], [0.0, -1.0, 0.0]),
+            ];
+            if sv(v, "mode") == "heatrecovery" {
+                ports.push(ref_port("ref-hpgas", "gas", &g, [w / 4.0 - 120.0, -d / 2.0 - 75.0, 200.0], [0.0, -1.0, 0.0]));
+            }
+            Built { w, d: d + 75.0, h: h + 80.0, ports }
+        }
+        "refnet" => {
+            let rn = Refnet::of(v);
+            if rn.l < 120.0 {
+                return Err(EquipError::fit());
+            }
+            let l = rn.l;
+            let ports = vec![
+                ref_port("inlet", rn.which, &rn.s_in, rn.p(-l / 2.0, 0.0), rn.p(-1.0, 0.0)),
+                ref_port("branch-a", rn.which, &rn.s_a, rn.p(l / 2.0, 0.0), rn.f),
+                ref_port("branch-b", rn.which, &rn.s_b, rn.p(l / 2.0, rn.s), rn.f),
+            ];
+            let pts = [rn.p(-l / 2.0, 0.0), rn.p(l / 2.0, 0.0), rn.p(l / 4.0, rn.s), rn.p(l / 2.0, rn.s)];
+            let span = |i: usize| -> f64 {
+                let mx = pts.iter().map(|p| p[i]).fold(f64::NEG_INFINITY, f64::max);
+                let mn = pts.iter().map(|p| p[i]).fold(f64::INFINITY, f64::min);
+                mx - mn + 2.0 * rn.r_in
+            };
+            Built { w: span(0), d: span(1), h: span(2), ports }
+        }
+        "fancoil" => {
+            let (l, w, h) = (fv(v, "length"), fv(v, "width"), fv(v, "height"));
+            let four = sv(v, "pipes") == "4-pipe";
+            let zs = h / 2.0;
+            let c = nps_od(sv(v, "coil")).unwrap_or(0.0);
+            let hz = nps_od(sv(v, "heat")).unwrap_or(0.0);
+            let s = (80.0_f64).max(3.0 * c.max(hz));
+            let (sw, sh, rw, rh) = (fv(v, "supplyW"), fv(v, "supplyH"), fv(v, "returnW"), fv(v, "returnH"));
+            if sw.max(rw) > w + 200.0 || sh.max(rh) + 40.0 > h || (if four { 3.0 } else { 1.0 }) * s > l / 2.0 - 20.0 || s > l / 4.0 {
+                return Err(EquipError::fit());
+            }
+            let mut ports = vec![
+                duct("supply", "supply", "out", "rect", sw, sh, [l / 2.0 + 50.0, 0.0, zs], [1.0, 0.0, 0.0]),
+                duct("return", "return", "in", "rect", rw, rh, [-l / 2.0 - 50.0, 0.0, zs], [-1.0, 0.0, 0.0]),
+                pipe("coil-in", sv(v, "coilSys"), "in", sv(v, "coil"), [0.0, -w / 2.0 - 75.0, 90.0], [0.0, -1.0, 0.0]),
+                pipe("coil-out", sv(v, "coilSys"), "out", sv(v, "coil"), [s, -w / 2.0 - 75.0, 90.0], [0.0, -1.0, 0.0]),
+            ];
+            if four {
+                ports.push(pipe("heat-in", "hhw", "in", sv(v, "heat"), [2.0 * s, -w / 2.0 - 75.0, 170.0], [0.0, -1.0, 0.0]));
+                ports.push(pipe("heat-out", "hhw", "out", sv(v, "heat"), [3.0 * s, -w / 2.0 - 75.0, 170.0], [0.0, -1.0, 0.0]));
+            }
+            ports.push(pipe("drain", "cond", "out", sv(v, "drain"), [-l / 4.0, -w / 2.0 - 75.0, 30.0], [0.0, -1.0, 0.0]));
+            Built { w: l + 100.0, d: w + 75.0, h, ports }
+        }
+        "chiller-air" => {
+            let (l, w, h) = (fv(v, "length"), fv(v, "width"), fv(v, "height"));
+            if l < 1500.0 || w < 1000.0 || h < 1200.0 {
+                return Err(EquipError::fit());
+            }
+            let nps = crate::mep_plant::water_size(sv(v, "size"), "chiller-air", fv(v, "capacity"), "chw");
+            let od = nps_od(&nps).unwrap_or(0.0);
+            if 2.6 * od > w || 2.6 * od > h - 300.0 {
+                return Err(EquipError::fit());
+            }
+            // water connections on the +x end: supply above return, low on the frame
+            let g = (2.4 * od).max(150.0);
+            let at = [l / 2.0 + 75.0, 0.0, 350.0];
+            let ports = vec![
+                pipe("chw-out", "chw", "out", &nps, [at[0], g / 2.0, at[2]], [1.0, 0.0, 0.0]),
+                pipe("chw-in", "chw", "in", &nps, [at[0], -g / 2.0, at[2]], [1.0, 0.0, 0.0]),
+            ];
+            Built { w: l + 75.0, d: w, h: h + 60.0, ports }
+        }
+        "chiller-water" => {
+            let (l, w, h) = (fv(v, "length"), fv(v, "width"), fv(v, "height"));
+            if l < 1500.0 || w < 700.0 || h < 1000.0 {
+                return Err(EquipError::fit());
+            }
+            let n_e = crate::mep_plant::water_size(sv(v, "size"), "chiller-water", fv(v, "capacity"), "chw");
+            let n_c = crate::mep_plant::water_size(sv(v, "size"), "chiller-water", fv(v, "capacity"), "cdw");
+            let o_e = nps_od(&n_e).unwrap_or(0.0);
+            let o_c = nps_od(&n_c).unwrap_or(0.0);
+            if 2.6 * o_e.max(o_c) > w || 2.6 * o_e.max(o_c) > h - 200.0 {
+                return Err(EquipError::fit());
+            }
+            // evaporator (chilled water) on the +x end, condenser water on the -x end; supply above return on each
+            let g_e = (2.4 * o_e).max(150.0);
+            let g_c = (2.4 * o_c).max(150.0);
+            let z_e = h * 0.35;
+            let z_c = h * 0.35;
+            let ports = vec![
+                pipe("chw-out", "chw", "out", &n_e, [l / 2.0 + 75.0, g_e / 2.0, z_e], [1.0, 0.0, 0.0]),
+                pipe("chw-in", "chw", "in", &n_e, [l / 2.0 + 75.0, -g_e / 2.0, z_e], [1.0, 0.0, 0.0]),
+                pipe("cdw-in", "cdw", "in", &n_c, [-l / 2.0 - 75.0, g_c / 2.0, z_c], [-1.0, 0.0, 0.0]),
+                pipe("cdw-out", "cdw", "out", &n_c, [-l / 2.0 - 75.0, -g_c / 2.0, z_c], [-1.0, 0.0, 0.0]),
+            ];
+            Built { w: l + 150.0, d: w, h, ports }
+        }
+        "heatpump-aw" => {
+            let (l, w, h) = (fv(v, "length"), fv(v, "width"), fv(v, "height"));
+            if l < 900.0 || w < 500.0 || h < 800.0 {
+                return Err(EquipError::fit());
+            }
+            let nps = crate::mep_plant::water_size(sv(v, "size"), "heatpump-aw", fv(v, "capacity"), "hw");
+            let od = nps_od(&nps).unwrap_or(0.0);
+            let dr = nps_od(sv(v, "drain")).unwrap_or(0.0);
+            if 2.6 * od > w || 2.6 * od > h - 200.0 {
+                return Err(EquipError::fit());
+            }
+            // monobloc: only water and condensate leave it
+            let g = (2.4 * od).max(120.0);
+            let ports = vec![
+                pipe("hw-out", sv(v, "system"), "out", &nps, [l / 2.0 + 75.0, g / 2.0, 300.0], [1.0, 0.0, 0.0]),
+                pipe("hw-in", sv(v, "system"), "in", &nps, [l / 2.0 + 75.0, -g / 2.0, 300.0], [1.0, 0.0, 0.0]),
+                pipe("drain", "cond", "out", sv(v, "drain"), [l / 2.0 + 75.0, 0.0, dr.max(80.0)], [1.0, 0.0, 0.0]),
+            ];
+            Built { w: l + 75.0, d: w, h: h + 50.0, ports }
         }
         _ => return Err(EquipError::kind()),
     })
@@ -846,6 +1250,113 @@ fn solids_of(kind: &str, v: &BTreeMap<String, J>) -> Vec<Solid> {
             let st = 75.0;
             vec![bx(-w / 2.0, 0.0, 0.0, w / 2.0, d, h), cy([0.0, d / 2.0, h], [0.0, d / 2.0, h + st], od / 2.0)]
         }
+        "split-wall" => {
+            let (l, d, h) = (f("length"), f("depth"), f("height"));
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![
+                bx(-l / 2.0, -d / 2.0, 0.0, l / 2.0, d / 2.0, h),
+                bx(-l / 2.0 + 20.0, d / 2.0 - 10.0, 20.0, l / 2.0 - 20.0, d / 2.0, 90.0),
+            ];
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
+        "split-cassette" => {
+            let (panel, body, h) = (f("panel"), f("body"), f("height"));
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![
+                bx(-panel / 2.0, -panel / 2.0, 0.0, panel / 2.0, panel / 2.0, 30.0),
+                bx(-body / 2.0, -body / 2.0, 30.0, body / 2.0, body / 2.0, h),
+            ];
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
+        "split-ducted" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let (sw, sh, rw, rh) = (f("supplyW"), f("supplyH"), f("returnW"), f("returnH"));
+            let zs = h / 2.0;
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![
+                bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h),
+                bx(l / 2.0, -sw / 2.0, zs - sh / 2.0, l / 2.0 + 50.0, sw / 2.0, zs + sh / 2.0),
+                bx(-l / 2.0 - 50.0, -rw / 2.0, zs - rh / 2.0, -l / 2.0, rw / 2.0, zs + rh / 2.0),
+            ];
+            out.extend(ports.iter().filter(|p| p.kind == "pipe").map(|p| stub(p, 75.0)));
+            out
+        }
+        "split-outdoor" => {
+            let (w, d, h) = (f("width"), f("depth"), f("height"));
+            let r = h.min(w) * 0.35;
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![
+                bx(-w / 2.0, -d / 2.0, 0.0, w / 2.0, d / 2.0, h),
+                cy([-w / 6.0, -d / 2.0, h / 2.0], [-w / 6.0, -d / 2.0 - 20.0, h / 2.0], r),
+            ];
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
+        "vrf-outdoor" => {
+            let (w, d, h) = (f("width"), f("depth"), f("height"));
+            let r = w.min(d) * 0.4;
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![bx(-w / 2.0, -d / 2.0, 0.0, w / 2.0, d / 2.0, h), cy([0.0, 0.0, h], [0.0, 0.0, h + 80.0], r)];
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
+        "refnet" => {
+            let rn = Refnet::of(v);
+            let l = rn.l;
+            let s = rn.s;
+            vec![
+                cy(rn.p(-l / 2.0, 0.0), [0.0, 0.0, 0.0], rn.r_in),
+                cy([0.0, 0.0, 0.0], rn.p(l / 2.0, 0.0), rn.r_a),
+                cy([0.0, 0.0, 0.0], rn.p(l / 4.0, s), rn.r_b),
+                cy(rn.p(l / 4.0, s), rn.p(l / 2.0, s), rn.r_b),
+            ]
+        }
+        "fancoil" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let (sw, sh, rw, rh) = (f("supplyW"), f("supplyH"), f("returnW"), f("returnH"));
+            let zs = h / 2.0;
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![
+                bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h),
+                bx(l / 2.0, -sw / 2.0, zs - sh / 2.0, l / 2.0 + 50.0, sw / 2.0, zs + sh / 2.0),
+                bx(-l / 2.0 - 50.0, -rw / 2.0, zs - rh / 2.0, -l / 2.0, rw / 2.0, zs + rh / 2.0),
+            ];
+            out.extend(ports.iter().filter(|p| p.kind == "pipe").map(|p| stub(p, 75.0)));
+            out
+        }
+        "chiller-air" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let n = (round(l / 1100.0) as usize).max(2);
+            let r = (w * 0.42).min(l / n as f64 * 0.4);
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h)];
+            for i in 0..n {
+                let x = -l / 2.0 + l / n as f64 * (i as f64 + 0.5);
+                out.push(cy([x, 0.0, h], [x, 0.0, h + 60.0], r));
+            }
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
+        "chiller-water" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![
+                bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h * 0.55),
+                bx(-l / 2.0 + 100.0, -w / 2.0 + 50.0, h * 0.55, l / 2.0 - 100.0, w / 2.0 - 50.0, h),
+            ];
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
+        "heatpump-aw" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let r = w.min(h) * 0.4;
+            let ports = build(kind, v).map(|b| b.ports).unwrap_or_default();
+            let mut out = vec![bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h), cy([-l / 4.0, 0.0, h], [-l / 4.0, 0.0, h + 50.0], r)];
+            out.extend(ports.iter().map(|p| stub(p, 75.0)));
+            out
+        }
         _ => Vec::new(),
     }
 }
@@ -956,6 +1467,76 @@ fn plan_of(kind: &str, v: &BTreeMap<String, J>) -> Vec<J> {
             let l = (n as f64 - 1.0) * f("pitch") + 160.0;
             vec![rect_entity(-l / 2.0 - 60.0, 0.0, l / 2.0, 180.0)]
         }
+        "split-wall" => {
+            let (l, d) = (f("length"), f("depth"));
+            vec![
+                rect_entity(-l / 2.0, -d / 2.0, l / 2.0, d / 2.0),
+                line_entity(&[[-l / 2.0 + 20.0, d / 2.0 - 30.0], [l / 2.0 - 20.0, d / 2.0 - 30.0]]),
+            ]
+        }
+        "split-cassette" => {
+            let p = f("panel");
+            vec![rect_entity(-p / 2.0, -p / 2.0, p / 2.0, p / 2.0), rect_entity(-p * 0.3, -p * 0.3, p * 0.3, p * 0.3)]
+        }
+        "split-ducted" => {
+            let (l, w) = (f("length"), f("width"));
+            vec![rect_entity(-l / 2.0, -w / 2.0, l / 2.0, w / 2.0)]
+        }
+        "split-outdoor" => {
+            let (w, d, h) = (f("width"), f("depth"), f("height"));
+            let r = h.min(w) * 0.35;
+            vec![
+                rect_entity(-w / 2.0, -d / 2.0, w / 2.0, d / 2.0),
+                line_entity(&[[-w / 6.0 - r, -d / 2.0 - 20.0], [-w / 6.0 + r, -d / 2.0 - 20.0]]),
+            ]
+        }
+        "vrf-outdoor" => {
+            let (w, d) = (f("width"), f("depth"));
+            let r = w.min(d) * 0.4;
+            vec![rect_entity(-w / 2.0, -d / 2.0, w / 2.0, d / 2.0), circle_entity(0.0, 0.0, r)]
+        }
+        "refnet" => {
+            let rn = Refnet::of(v);
+            let l = rn.l;
+            let s = rn.s;
+            let r_in = rn.r_in;
+            let flat = |p: [f64; 3]| [p[0], p[1]];
+            let p0 = rn.p(-l / 2.0, 0.0);
+            let p1 = rn.p(l / 2.0, 0.0);
+            let p2 = rn.p(l / 4.0, s);
+            let p3 = rn.p(l / 2.0, s);
+            if rn.level && rn.o[2] == 0.0 {
+                vec![line_entity(&[flat(p0), flat(p1)]), line_entity(&[[0.0, 0.0], flat(p2), flat(p3)])]
+            } else if rn.level {
+                vec![line_entity(&[[-l / 2.0, 0.0], [l / 2.0, 0.0]]), circle_entity(l / 4.0, 0.0, 2.0 * r_in)]
+            } else {
+                vec![circle_entity(0.0, 0.0, 2.0 * r_in), line_entity(&[[0.0, 0.0], flat(rn.p(0.0, s))])]
+            }
+        }
+        "fancoil" => {
+            let (l, w) = (f("length"), f("width"));
+            vec![rect_entity(-l / 2.0, -w / 2.0, l / 2.0, w / 2.0), line_entity(&[[-l / 2.0, -w / 2.0], [l / 2.0, w / 2.0]])]
+        }
+        "chiller-air" => {
+            let (l, w) = (f("length"), f("width"));
+            let n = (round(l / 1100.0) as usize).max(2);
+            let r = (w * 0.42).min(l / n as f64 * 0.4);
+            let mut out = vec![rect_entity(-l / 2.0, -w / 2.0, l / 2.0, w / 2.0)];
+            for i in 0..n {
+                let x = -l / 2.0 + l / n as f64 * (i as f64 + 0.5);
+                out.push(circle_entity(x, 0.0, r));
+            }
+            out
+        }
+        "chiller-water" => {
+            let (l, w) = (f("length"), f("width"));
+            vec![rect_entity(-l / 2.0, -w / 2.0, l / 2.0, w / 2.0), line_entity(&[[-l / 2.0, -w / 2.0], [l / 2.0, w / 2.0]])]
+        }
+        "heatpump-aw" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let r = w.min(h) * 0.4;
+            vec![rect_entity(-l / 2.0, -w / 2.0, l / 2.0, w / 2.0), circle_entity(-l / 4.0, 0.0, r)]
+        }
         _ => Vec::new(),
     }
 }
@@ -1013,6 +1594,26 @@ fn cls_of(kind: &str) -> Option<[&'static str; 6]> {
         "boiler_wall" => ["IFCBOILER", "IFCBOILERTYPE", "WATER", "IFCENERGYCONVERSIONDEVICE", "IFCBOILERTYPE", "WATER"],
         "manifold" => ["IFCPIPEFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION", "IFCFLOWFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION"],
         "gas_meter" => ["IFCFLOWMETER", "IFCFLOWMETERTYPE", "GASMETER", "IFCFLOWCONTROLLER", "IFCFLOWMETERTYPE", "GASMETER"],
+        "split-wall" | "split-cassette" | "split-ducted" | "split-outdoor" | "vrf-outdoor" => [
+            "IFCUNITARYEQUIPMENT",
+            "IFCUNITARYEQUIPMENTTYPE",
+            "SPLITSYSTEM",
+            "IFCENERGYCONVERSIONDEVICE",
+            "IFCUNITARYEQUIPMENTTYPE",
+            "SPLITSYSTEM",
+        ],
+        "refnet" => ["IFCPIPEFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION", "IFCFLOWFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION"],
+        "fancoil" => [
+            "IFCUNITARYEQUIPMENT",
+            "IFCUNITARYEQUIPMENTTYPE",
+            "AIRHANDLER",
+            "IFCENERGYCONVERSIONDEVICE",
+            "IFCUNITARYEQUIPMENTTYPE",
+            "AIRHANDLER",
+        ],
+        "chiller-air" => ["IFCCHILLER", "IFCCHILLERTYPE", "AIRCOOLED", "IFCENERGYCONVERSIONDEVICE", "IFCCHILLERTYPE", "AIRCOOLED"],
+        "chiller-water" => ["IFCCHILLER", "IFCCHILLERTYPE", "WATERCOOLED", "IFCENERGYCONVERSIONDEVICE", "IFCCHILLERTYPE", "WATERCOOLED"],
+        "heatpump-aw" => ["IFCCHILLER", "IFCCHILLERTYPE", "AIRCOOLED", "IFCENERGYCONVERSIONDEVICE", "IFCCHILLERTYPE", "AIRCOOLED"],
         _ => return None,
     })
 }
@@ -1033,6 +1634,16 @@ pub fn equipment_object_type(kind: &str) -> Option<&'static str> {
         "boiler_wall" => "Wall-hung boiler",
         "manifold" => "Manifold",
         "gas_meter" => "Gas meter",
+        "split-wall" => "Split indoor unit, wall-mounted",
+        "split-cassette" => "Split indoor unit, ceiling cassette",
+        "split-ducted" => "Split indoor unit, ducted",
+        "split-outdoor" => "Split outdoor unit",
+        "vrf-outdoor" => "VRF outdoor unit",
+        "refnet" => "Refnet joint",
+        "fancoil" => "Fan coil unit",
+        "chiller-air" => "Air-cooled chiller",
+        "chiller-water" => "Water-cooled chiller",
+        "heatpump-aw" => "Air-to-water heat pump",
         _ => return None,
     })
 }
@@ -1094,7 +1705,7 @@ pub fn equipment_item(kind: &str, values: &BTreeMap<String, J>, name: &str) -> R
 
 pub const EQ_PSET: &str = "CadCraft_MepEquipment";
 pub const PORT_PSET: &str = "CadCraft_Port";
-const EQ_CLASSES: [&str; 18] = [
+pub const EQ_CLASSES: [&str; 18] = [
     "IFCUNITARYEQUIPMENT",
     "IFCFAN",
     "IFCPUMP",
@@ -1174,7 +1785,7 @@ pub fn read_equipment_ifc(w: &mut W) -> R<Vec<ReadEquipment>> {
             let Some(ps) = w.read_pset(id, EQ_PSET)? else { continue };
             let Some(l) = w.line(id)? else { continue };
             let guid = if l.a("GlobalId").truthy() { l.a("GlobalId").val().string() } else { String::new() };
-            let storey = so.get(&(id as u64)).copied();
+            let storey = so.get(&cc_io_ifc::model::id_key(id)).copied();
             if let Some(e) = equipment_from_pset(id, &guid, storey, &ps) {
                 out.push(e);
             }
@@ -1459,6 +2070,40 @@ pub fn drop_unused_types(w: &mut W) -> R<Vec<Id>> {
     Ok(gone)
 }
 
+/// `EQUIPMENT[kind].psets?.(values, w)`: the pack's own property sets (plant units and the VRF unit's), in the
+/// shape `plant_sets` returns. `u_mm` = millimetres in one file unit, as `w.unit_mm`.
+pub fn equipment_pack_sets(kind: &str, values: &BTreeMap<String, J>, u_mm: f64) -> Vec<(&'static str, Vec<crate::mep_plant::PsetRow>)> {
+    match kind {
+        "chiller-air" | "chiller-water" | "heatpump-aw" => match crate::mep_plant::plant_info(kind, values) {
+            Some(info) => crate::mep_plant::plant_sets(&info.to_sets_info(), u_mm, true),
+            None => Vec::new(),
+        },
+        "vrf-outdoor" => {
+            let mode = match sv(values, "mode") {
+                "cooling" => "Cooling only",
+                "heatrecovery" => "Heat recovery",
+                _ => "Heat pump",
+            };
+            let info = crate::mep_plant::PlantSetsInfo {
+                mode: mode.to_string(),
+                kw: fv(values, "capacity"),
+                basis: "Cooling".to_string(),
+                supply: None,
+                input_kw: None,
+                flows: None,
+                clear: None,
+            };
+            crate::mep_plant::plant_sets(&info, u_mm, false)
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// `EQUIPMENT[kind].info?.(values)`: what a plant piece says about itself (None for any other kind).
+pub fn equipment_info(kind: &str, values: &BTreeMap<String, J>) -> Option<crate::mep_plant::PlantInfo> {
+    crate::mep_plant::plant_info(kind, values)
+}
+
 /// `writeSets`'s `CadCraft_MepEquipment` rows: Kind, Values JSON, X/Y/Z (mm), Rotation, Tag, Generic.
 pub fn write_equipment_pset(w: &mut W, id: Id, e: &ReadEquipment, generic: bool) -> R<Id> {
     let values = serde_json::to_string(&e.values).unwrap_or_default();
@@ -1473,7 +2118,25 @@ pub fn write_equipment_pset(w: &mut W, id: Id, e: &ReadEquipment, generic: bool)
         ("Tag".into(), "IFCLABEL".into(), P::s(&e.tag)),
         ("Generic".into(), "IFCBOOLEAN".into(), P::Bool(generic)),
     ];
-    w.upsert_pset(id, EQ_PSET, &rows)
+    let rid = w.upsert_pset(id, EQ_PSET, &rows)?;
+    // the pack's own sets (plant units: CadCraft_HvacPlant and Pset_ChillerTypeCommon; the VRF unit: CadCraft_HvacPlant)
+    for (set, prows) in equipment_pack_sets(&e.kind, &e.values, w.unit_mm) {
+        let rr: Vec<(String, String, P)> = prows
+            .into_iter()
+            .map(|r| {
+                (
+                    r.name.to_string(),
+                    r.ty.to_string(),
+                    match r.value {
+                        crate::mep_plant::PlantVal::S(s) => P::s(&s),
+                        crate::mep_plant::PlantVal::N(n) => P::Num(n),
+                    },
+                )
+            })
+            .collect();
+        w.upsert_pset(id, set, &rr)?;
+    }
+    Ok(rid)
 }
 
 /// `removeEquipment(guids)`: drops the matching equipment elements and their ports, then unused equipment types.
@@ -1516,7 +2179,7 @@ mod tests {
 
     #[test]
     fn catalogue_values_build_and_ports() {
-        assert_eq!(KINDS.len(), 15);
+        assert_eq!(KINDS.len(), 25);
         assert_eq!(nps_od("2"), Some(2.375 * IN));
         assert_eq!(nps_od("nope"), None);
         assert_eq!(equipment_defaults("nope"), None);
@@ -1843,5 +2506,312 @@ mod tests {
         let mut pl = Placer::new(&mut ed.api).unwrap();
         let badkind = pl.change_equipment_item("g-ahu-change", &serde_json::json!({"kind": "nope"})).unwrap_err();
         assert_eq!(badkind.0, "mep.eq.err.kind");
+    }
+    #[test]
+    fn hvac_pack_kinds_fields_build_plan_and_classes_as_the_js() {
+        // the seven kinds join the catalogue
+        for k in ["split-wall", "split-cassette", "split-ducted", "split-outdoor", "vrf-outdoor", "refnet", "fancoil"] {
+            assert!(KINDS.contains(&k), "{k}");
+            assert!(equipment_defaults(k).is_some(), "{k}");
+        }
+        // defaults: capacities and tube fields are choice values; the tube field takes `auto`
+        let d = equipment_defaults("split-wall").unwrap();
+        assert_eq!(d.get("capacity").and_then(J::as_str), Some("3.5")); // a choice field holds its text
+        assert_eq!(d.get("liquidline").and_then(J::as_str), Some("auto"));
+        assert_eq!(d.get("drain").and_then(J::as_str), Some("1/2"));
+        assert_eq!(d.get("depth").and_then(J::as_f64), Some(230.0));
+        let mut bad = with("split-wall", &[]);
+        bad.insert("capacity".into(), J::String("9.99".into()));
+        assert_eq!(equipment_values("split-wall", &bad).unwrap_err(), EquipError { key: "mep.eq.err.value", what: Some("capacity") });
+        let mut bad = with("vrf-outdoor", &[]);
+        bad.insert("mode".into(), J::String("foo".into()));
+        assert_eq!(equipment_values("vrf-outdoor", &bad).unwrap_err().what, Some("mode"));
+        let mut bad = with("split-wall", &[]);
+        bad.insert("liquidline".into(), J::String("1/4".into())); // an inch name is not a choice value here: the metric mark is
+        assert_eq!(equipment_values("split-wall", &bad).unwrap_err().what, Some("liquidline"));
+
+        // split-wall: the refrigerant ports off the right end (liquid, gas) and the drain beside them
+        let (_, b) = build_equipment("split-wall", &with("split-wall", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (975.0, 230.0, 300.0));
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["ref-liquid", "ref-gas", "drain"]);
+        let p0 = &b.ports[0];
+        assert_eq!(
+            (p0.system.as_str(), p0.direction, p0.at, p0.axis, p0.nominal.as_deref()),
+            ("refl", "both", [525.0, -75.0, 60.0], [1.0, 0.0, 0.0], Some("1/4"))
+        );
+        assert!((p0.size - 6.35).abs() < 1e-9, "the 1/4 in ACR tube is 6.35 mm");
+        let p1 = &b.ports[1];
+        assert_eq!((p1.system.as_str(), p1.at, p1.nominal.as_deref()), ("refg", [525.0, -25.0, 60.0], Some("1/2")));
+        assert!((p1.size - 12.7).abs() < 1e-9);
+        let dr = &b.ports[2];
+        assert_eq!((dr.system.as_str(), dr.direction, dr.at), ("cond", "out", [525.0, 25.0, 35.0]));
+        assert!((dr.size - nps_od("1/2").unwrap()).abs() < 1e-9);
+        // a typed tube size wins over the table; the table follows the capacity
+        let v = with("split-wall", &[("capacity", serde_json::json!(7.1)), ("gasline", J::String("22.22".into()))]);
+        let (_, b) = build_equipment("split-wall", &v).unwrap();
+        assert_eq!(b.ports[0].nominal.as_deref(), Some("3/8")); // 7.1 kW liquid from the table (up to 16 kW)
+        assert_eq!(b.ports[1].nominal.as_deref(), Some("7/8"));
+        assert!((b.ports[1].size - 22.225).abs() < 1e-9);
+        // fit refusals
+        let mut fit = with("split-wall", &[]);
+        fit.insert("depth".into(), serde_json::json!(100));
+        assert_eq!(build_equipment("split-wall", &fit).unwrap_err(), EquipError { key: "mep.eq.err.fit", what: None });
+        let mut fit = with("split-cassette", &[]);
+        fit.insert("body".into(), serde_json::json!(1000));
+        assert_eq!(build_equipment("split-cassette", &fit).unwrap_err().key, "mep.eq.err.fit");
+        let mut fit = with("fancoil", &[]);
+        fit.insert("pipes".into(), J::String("4-pipe".into()));
+        fit.insert("length".into(), serde_json::json!(300));
+        assert_eq!(build_equipment("fancoil", &fit).unwrap_err().key, "mep.eq.err.fit");
+
+        // split-cassette: the panel is the face, the body above it
+        let (_, b) = build_equipment("split-cassette", &with("split-cassette", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (950.0, 950.0, 250.0));
+        assert_eq!(b.ports[0].at, [495.0, -210.0, 180.0]); // body 840: 420+75, -840/4, 250-70
+        // split-ducted: ducts on ±x, refrigerant ports low on -y
+        let (_, b) = build_equipment("split-ducted", &with("split-ducted", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (1100.0, 700.0, 270.0));
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["supply", "return", "ref-liquid", "ref-gas", "drain"]);
+        assert_eq!(
+            (b.ports[0].kind, b.ports[0].shape, b.ports[0].system.as_str(), b.ports[0].at, b.ports[0].size, b.ports[0].h),
+            ("duct", "rect", "supply", [550.0, 0.0, 135.0], 800.0, Some(180.0))
+        );
+        // split-outdoor and vrf-outdoor: service valves; heat recovery adds the high-pressure gas port
+        let (_, b) = build_equipment("split-outdoor", &with("split-outdoor", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (875.0, 320.0, 550.0));
+        assert_eq!(b.ports.len(), 2);
+        let (_, b) = build_equipment("vrf-outdoor", &with("vrf-outdoor", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (930.0, 840.0, 1770.0));
+        assert_eq!(b.ports.len(), 2);
+        let mut hr = with("vrf-outdoor", &[]);
+        hr.insert("mode".into(), J::String("heatrecovery".into()));
+        let (_, b) = build_equipment("vrf-outdoor", &hr).unwrap();
+        assert_eq!(b.ports.len(), 3);
+        assert_eq!(b.ports[2].name, "ref-hpgas");
+        assert_eq!(b.ports[2].at, [112.5, -457.5, 200.0]); // W/4 - 120, -D/2 - 75
+        // refnet: the joint's three ports along its flow and side directions; the sizes follow the loads
+        let (_, b) = build_equipment("refnet", &with("refnet", &[])).unwrap();
+        assert!((b.w - 315.875).abs() < 1e-6 && (b.d - 95.875).abs() < 1e-6 && (b.h - 15.875).abs() < 1e-6, "{} {} {}", b.w, b.d, b.h);
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["inlet", "branch-a", "branch-b"]);
+        assert_eq!((b.ports[0].at, b.ports[0].axis, b.ports[0].nominal.as_deref()), ([-150.0, 0.0, 0.0], [-1.0, 0.0, 0.0], Some("5/8")));
+        assert_eq!((b.ports[1].at, b.ports[1].axis), ([150.0, 0.0, 0.0], [1.0, 0.0, 0.0]));
+        assert_eq!((b.ports[2].at, b.ports[2].nominal.as_deref()), ([150.0, 80.0, 0.0], Some("1/2")));
+        // a joint on a riser: flow rising, branch over, on the liquid line
+        let riser = with(
+            "refnet",
+            &[("flow", J::String("rising".into())), ("branch", J::String("over".into())), ("line", J::String("liquid".into()))],
+        );
+        let (_, b) = build_equipment("refnet", &riser).unwrap();
+        assert_eq!((b.ports[0].at, b.ports[0].axis), ([0.0, 0.0, -150.0], [0.0, 0.0, -1.0]));
+        assert_eq!(b.ports[2].at, [0.0, 80.0, 150.0]);
+        assert_eq!(b.ports[0].nominal.as_deref(), Some("3/8")); // 12.1 kW liquid: the table's row up to 16 kW
+        // fancoil: 2-pipe has the coil pair and drain; 4-pipe adds the heating pair on hhw
+        let (_, b) = build_equipment("fancoil", &with("fancoil", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (1100.0, 675.0, 270.0));
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["supply", "return", "coil-in", "coil-out", "drain"]);
+        assert_eq!((b.ports[2].system.as_str(), b.ports[2].direction, b.ports[2].nominal.as_deref()), ("chw", "in", Some("3/4")));
+        assert_eq!(b.ports[2].at, [0.0, -375.0, 90.0]);
+        assert!((b.ports[3].at[0] - 3.0 * nps_od("3/4").unwrap()).abs() < 1e-9);
+        let four = with("fancoil", &[("pipes", J::String("4-pipe".into()))]);
+        let (_, b) = build_equipment("fancoil", &four).unwrap();
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["supply", "return", "coil-in", "coil-out", "heat-in", "heat-out", "drain"]);
+        assert_eq!((b.ports[4].system.as_str(), b.ports[4].direction, b.ports[4].nominal.as_deref()), ("hhw", "in", Some("1/2")));
+        // the classes and the ObjectType
+        assert_eq!(
+            equipment_classes("split-wall").unwrap(),
+            [
+                "IFCUNITARYEQUIPMENT",
+                "IFCUNITARYEQUIPMENTTYPE",
+                "SPLITSYSTEM",
+                "IFCENERGYCONVERSIONDEVICE",
+                "IFCUNITARYEQUIPMENTTYPE",
+                "SPLITSYSTEM"
+            ]
+        );
+        assert_eq!(equipment_classes("vrf-outdoor").unwrap()[2], "SPLITSYSTEM");
+        assert_eq!(
+            equipment_classes("refnet").unwrap(),
+            ["IFCPIPEFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION", "IFCFLOWFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION"]
+        );
+        assert_eq!(equipment_classes("fancoil").unwrap()[2], "AIRHANDLER");
+        assert_eq!(equipment_object_type("split-wall"), Some("Split indoor unit, wall-mounted"));
+        assert_eq!(equipment_object_type("vrf-outdoor"), Some("VRF outdoor unit"));
+        assert_eq!(equipment_object_type("refnet"), Some("Refnet joint"));
+        assert_eq!(equipment_object_type("fancoil"), Some("Fan coil unit"));
+        // the item: mesh, plan entities and ports
+        let it = equipment_item("vrf-outdoor", &with("vrf-outdoor", &[]), "").unwrap();
+        assert_eq!(it.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcUnitaryEquipment"));
+        assert_eq!(it.get("ifc").and_then(|v| v.get("predefined")).and_then(J::as_str), Some("SPLITSYSTEM"));
+        let plan = it.get("plan").and_then(|p| p.get("entities")).and_then(|e| e.as_array()).map(|a| a.len()).unwrap_or(0);
+        assert_eq!(plan, 2, "the rectangle and the fan circle");
+        let ports = it.get("ports").and_then(|p| p.as_array()).map(|a| a.len()).unwrap_or(0);
+        assert_eq!(ports, 2);
+        let pos = it.get("body").and_then(|b| b.get("positions")).and_then(|e| e.as_array()).map(|a| a.len()).unwrap_or(0);
+        assert!(pos > 0);
+        let refnet_it = equipment_item("refnet", &with("refnet", &[]), "").unwrap();
+        assert_eq!(refnet_it.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcPipeFitting"));
+        assert_eq!(refnet_it.get("ifc").and_then(|v| v.get("predefined")).and_then(J::as_str), Some("JUNCTION"));
+        let fan_it = equipment_item("fancoil", &with("fancoil", &[]), "").unwrap();
+        assert_eq!(fan_it.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcUnitaryEquipment"));
+        assert_eq!(fan_it.get("ifc").and_then(|v| v.get("predefined")).and_then(J::as_str), Some("AIRHANDLER"));
+    }
+    #[test]
+    fn plant_pack_kinds_build_sets_and_psets_as_the_js() {
+        for k in ["chiller-air", "chiller-water", "heatpump-aw"] {
+            assert!(KINDS.contains(&k), "{k}");
+            assert!(equipment_defaults(k).is_some(), "{k}");
+        }
+        // defaults: capacities as choice text, size auto, the electrical supply
+        let d = equipment_defaults("chiller-air").unwrap();
+        assert_eq!(d.get("capacity").and_then(J::as_str), Some("300"));
+        assert_eq!(d.get("size").and_then(J::as_str), Some("auto"));
+        assert_eq!(d.get("supply").and_then(J::as_str), Some("v400"));
+        assert_eq!(d.get("length").and_then(J::as_f64), Some(4000.0));
+        assert_eq!(equipment_defaults("chiller-water").unwrap().get("length").and_then(J::as_f64), Some(3200.0));
+        let h = equipment_defaults("heatpump-aw").unwrap();
+        assert_eq!(
+            (h.get("capacity").and_then(J::as_str), h.get("system").and_then(J::as_str), h.get("drain").and_then(J::as_str)),
+            (Some("40"), Some("hhw"), Some("1"))
+        );
+        let mut bad = with("chiller-air", &[]);
+        bad.insert("capacity".into(), J::String("250".into()));
+        assert_eq!(equipment_values("chiller-air", &bad).unwrap_err(), EquipError { key: "mep.eq.err.value", what: Some("capacity") });
+        let mut bad = with("heatpump-aw", &[]);
+        bad.insert("supply".into(), J::String("v575".into()));
+        assert_eq!(equipment_values("heatpump-aw", &bad).unwrap_err().what, Some("supply"));
+
+        // chiller-air: water on the +x end, supply above return, the pipe the flow needs (300 kW → 4 in)
+        let (_, b) = build_equipment("chiller-air", &with("chiller-air", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (4075.0, 2200.0, 2460.0));
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["chw-out", "chw-in"]);
+        let p0 = &b.ports[0];
+        assert_eq!(
+            (p0.system.as_str(), p0.direction, p0.at, p0.axis, p0.nominal.as_deref()),
+            ("chw", "out", [2075.0, 2.4 * 114.3 / 2.0, 350.0], [1.0, 0.0, 0.0], Some("4"))
+        );
+        assert!((p0.size - 114.3).abs() < 1e-9);
+        let p1 = &b.ports[1];
+        assert_eq!((p1.direction, p1.at), ("in", [2075.0, -2.4 * 114.3 / 2.0, 350.0]));
+        // a picked size stands; a size too big for the box is a fit refusal
+        let sized = with("chiller-air", &[("size", J::String("6".into()))]);
+        let (_, b) = build_equipment("chiller-air", &sized).unwrap();
+        assert_eq!(b.ports[0].nominal.as_deref(), Some("6"));
+        let fit = with("chiller-air", &[("length", serde_json::json!(1000))]);
+        assert_eq!(build_equipment("chiller-air", &fit).unwrap_err(), EquipError { key: "mep.eq.err.fit", what: None });
+        // chiller-water: chilled on +x, condenser on -x
+        let (_, b) = build_equipment("chiller-water", &with("chiller-water", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (3350.0, 1200.0, 1900.0));
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["chw-out", "chw-in", "cdw-in", "cdw-out"]);
+        assert_eq!(
+            (b.ports[2].system.as_str(), b.ports[2].direction, b.ports[2].axis, b.ports[2].nominal.as_deref()),
+            ("cdw", "in", [-1.0, 0.0, 0.0], Some("4"))
+        );
+        assert_eq!(b.ports[2].at[0], -1675.0);
+        assert_eq!(b.ports[0].at[2], 1900.0 * 0.35);
+        // heatpump-aw: water and condensate only
+        let (_, b) = build_equipment("heatpump-aw", &with("heatpump-aw", &[])).unwrap();
+        assert_eq!((b.w, b.d, b.h), (2075.0, 950.0, 1550.0));
+        let names: Vec<&str> = b.ports.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["hw-out", "hw-in", "drain"]);
+        assert_eq!((b.ports[0].system.as_str(), b.ports[0].nominal.as_deref()), ("hhw", Some("2")));
+        assert_eq!(
+            (b.ports[2].system.as_str(), b.ports[2].direction, b.ports[2].nominal.as_deref(), b.ports[2].at[2]),
+            ("cond", "out", Some("1"), 80.0)
+        );
+        // the classes and the ObjectType
+        assert_eq!(
+            equipment_classes("chiller-air").unwrap(),
+            ["IFCCHILLER", "IFCCHILLERTYPE", "AIRCOOLED", "IFCENERGYCONVERSIONDEVICE", "IFCCHILLERTYPE", "AIRCOOLED"]
+        );
+        assert_eq!(equipment_classes("chiller-water").unwrap()[2], "WATERCOOLED");
+        assert_eq!(equipment_classes("heatpump-aw").unwrap()[2], "AIRCOOLED");
+        assert_eq!(equipment_object_type("chiller-air"), Some("Air-cooled chiller"));
+        assert_eq!(equipment_object_type("chiller-water"), Some("Water-cooled chiller"));
+        assert_eq!(equipment_object_type("heatpump-aw"), Some("Air-to-water heat pump"));
+        // the library item: the fans as circles, the item's IFC class and predefined type
+        let it = equipment_item("chiller-air", &with("chiller-air", &[]), "").unwrap();
+        let plan = it.get("plan").and_then(|p| p.get("entities")).and_then(|e| e.as_array()).map(|a| a.len()).unwrap_or(0);
+        assert_eq!(plan, 5, "the rectangle and four fan circles");
+        assert_eq!(it.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcChiller"));
+        assert_eq!(it.get("params").and_then(|v| v.get("height")).and_then(J::as_f64), Some(2460.0));
+
+        // the pack's sets: the chiller's two sets and the VRF unit's one
+        let sets = equipment_pack_sets("chiller-air", &with("chiller-air", &[]), 1.0);
+        assert_eq!(sets.len(), 2);
+        assert_eq!((sets[0].0, sets[1].0), ("CadCraft_HvacPlant", "Pset_ChillerTypeCommon"));
+        let rows = &sets[0].1;
+        let names: Vec<&str> = rows.iter().map(|r| r.name).collect();
+        assert_eq!(
+            names,
+            vec![
+                "Mode",
+                "NominalCapacity",
+                "CapacityBasis",
+                "ElectricalSupply",
+                "ElectricalInputTypical",
+                "ChilledWaterFlow",
+                "ClearanceSides",
+                "ClearanceEnds",
+                "ClearanceAbove",
+                "Basis"
+            ]
+        );
+        assert_eq!(rows[0].value, crate::mep_plant::PlantVal::S("Cooling only".into()));
+        assert_eq!(rows[1].value, crate::mep_plant::PlantVal::N(300000.0));
+        assert_eq!(sets[1].1[0].value, crate::mep_plant::PlantVal::N(300000.0));
+        // the VRF unit's own set: Mode from its mode field, Cooling, four rows
+        let vsets = equipment_pack_sets("vrf-outdoor", &with("vrf-outdoor", &[]), 1.0);
+        assert_eq!(vsets.len(), 1);
+        let vn: Vec<&str> = vsets[0].1.iter().map(|r| r.name).collect();
+        assert_eq!(vn, vec!["Mode", "NominalCapacity", "CapacityBasis", "Basis"]);
+        assert_eq!(vsets[0].1[0].value, crate::mep_plant::PlantVal::S("Heat pump".into()));
+        assert_eq!(vsets[0].1[1].value, crate::mep_plant::PlantVal::N(28000.0));
+        let cool = equipment_pack_sets("vrf-outdoor", &with("vrf-outdoor", &[("mode", J::String("cooling".into()))]), 1.0);
+        assert_eq!(cool[0].1[0].value, crate::mep_plant::PlantVal::S("Cooling only".into()));
+        let hr = equipment_pack_sets("vrf-outdoor", &with("vrf-outdoor", &[("mode", J::String("heatrecovery".into()))]), 1.0);
+        assert_eq!(hr[0].1[0].value, crate::mep_plant::PlantVal::S("Heat recovery".into()));
+        assert!(equipment_pack_sets("pump", &with("pump", &[]), 1.0).is_empty());
+        // the info hook
+        let info = equipment_info("chiller-air", &with("chiller-air", &[])).unwrap();
+        assert_eq!((info.mode, info.basis, info.input_kw), ("Cooling only", "Cooling", 100.0));
+        assert!(equipment_info("pump", &with("pump", &[])).is_none());
+        // the write path: write_equipment_pset writes the pack's sets on the piece
+        use crate::draw::editor::Editor;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let wall = w.api.ids("IFCWALL", false)[0];
+        let e = ReadEquipment {
+            id: wall,
+            guid: "g".into(),
+            storey: Some(2.0),
+            kind: "chiller-air".into(),
+            values: with("chiller-air", &[]),
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            rot: 0.0,
+            tag: "CH-1".into(),
+        };
+        write_equipment_pset(&mut w, wall, &e, true).unwrap();
+        let ps = w.read_pset(wall, "CadCraft_HvacPlant").unwrap().unwrap();
+        assert_eq!(ps.get("Mode").map(|p| p.string()).as_deref(), Some("Cooling only"));
+        assert_eq!(ps.get("NominalCapacity").map(|p| p.number()), Some(300000.0));
+        let ct = w.read_pset(wall, "Pset_ChillerTypeCommon").unwrap().unwrap();
+        assert_eq!(ct.get("NominalCapacity").map(|p| p.number()), Some(300000.0));
+        // the VRF unit's set through the same writer
+        let e = ReadEquipment { id: wall, kind: "vrf-outdoor".into(), values: with("vrf-outdoor", &[]), tag: "VRF-1".into(), ..e };
+        write_equipment_pset(&mut w, wall, &e, true).unwrap();
+        let ps = w.read_pset(wall, "CadCraft_HvacPlant").unwrap().unwrap();
+        assert_eq!(ps.get("Mode").map(|p| p.string()).as_deref(), Some("Heat pump"));
     }
 }

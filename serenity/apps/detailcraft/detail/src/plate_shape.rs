@@ -204,17 +204,7 @@ pub fn reverse_loop(pts: &[Pt]) -> Vec<Pt> {
 }
 /// `inPolygon(p, poly)`.
 pub fn in_polygon(p: V2, poly: &[V2]) -> bool {
-    let mut c = false;
-    let n = poly.len();
-    for i in 0..n {
-        let j = (i + n - 1) % n;
-        let Some(pi) = poly.get(i) else { continue };
-        let Some(pj) = poly.get(j) else { continue };
-        if (pi[1] > p[1]) != (pj[1] > p[1]) && p[0] < ((pj[0] - pi[0]) * (p[1] - pi[1])) / (pj[1] - pi[1]) + pi[0] {
-            c = !c;
-        }
-    }
-    c
+    cc_cad_geom::geom2d::point_in_ring(p[0], p[1], poly)
 }
 fn orient(a: Pt, b: Pt, c: Pt) -> f64 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])

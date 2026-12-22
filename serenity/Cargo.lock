@@ -511,6 +511,8 @@ version = "0.16.0"
 dependencies = [
  "cc-cad",
  "cc-civil",
+ "cc-clock",
+ "cc-interop",
  "cc-io-dwg",
  "cc-io-ifc",
  "cc-io-skp",
@@ -647,6 +649,10 @@ dependencies = [
 [[package]]
 name = "cc-geom"
 version = "0.16.0"
+
+[[package]]
+name = "cc-interop"
+version = "0.15.0"
 
 [[package]]
 name = "cc-io-cad"
@@ -820,6 +826,7 @@ version = "0.16.0"
 dependencies = [
  "cc-lang",
  "libm",
+ "regex",
  "serde_json",
  "unicode-general-category",
  "unicode-normalization",

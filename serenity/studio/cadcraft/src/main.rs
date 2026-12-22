@@ -1,4 +1,4 @@
-//! CadCraft desktop (Rust test version).
+//! CadCraft desktop.
 //!
 //!   cadcraft [file] [--control [PORT]] [--allow read,edit,save,export]
 //!
@@ -434,7 +434,7 @@ fn main() -> eframe::Result {
         None => None,
     };
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("CadCraft (Rust test version)").with_inner_size([1280.0, 800.0]),
+        viewport: egui::ViewportBuilder::default().with_title("CadCraft").with_inner_size([1280.0, 800.0]),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
@@ -442,7 +442,7 @@ fn main() -> eframe::Result {
     // Lock on, which egui reports as the number row's)
     let event_loop = winit::event_loop::EventLoop::<eframe::UserEvent>::with_user_event().build()?;
     let mut win = numpad::KeyCodes(eframe::create_native(
-        "CadCraft (Rust test version)",
+        "CadCraft",
         options,
         Box::new(move |cc| {
             let start_is_none = start.is_none();

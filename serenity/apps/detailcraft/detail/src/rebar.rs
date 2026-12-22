@@ -12,7 +12,7 @@ use std::f64::consts::PI;
 use std::sync::OnceLock;
 
 /// A bar size.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Bar {
     pub name: String,
     pub num: f64,

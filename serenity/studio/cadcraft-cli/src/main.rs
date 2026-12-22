@@ -1,4 +1,4 @@
-//! cadcraft-cli: the headless CadCraft (Rust test version).
+//! cadcraft-cli: the headless CadCraft.
 //!
 //!   cadcraft-cli info <file.dwg>                 version, objects, counts, notes (human text; --json for JSON)
 //!   cadcraft-cli convert --json <file.dwg> [-o out.json]   the drawing model as JSON (the JS readDwg shape)
