@@ -4007,13 +4007,14 @@ fn read_script(path: &str) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// The words the later releases added to 0.5's catalog (English; 0.12.1, 0.14.0, 0.14.2, 0.15.0), in the order they are laid
+/// The words the later releases added to 0.5's catalog (English; 0.12.1, 0.14.0, 0.14.2, 0.15.0, 0.16.0), in the order they are laid
 /// over it.
-const LATER_WORDS: [&str; 4] = [
+const LATER_WORDS: [&str; 5] = [
     include_str!("../../../../assets/lang/cadcraft/0.12.1/en.json"),
     include_str!("../../../../assets/lang/cadcraft/0.14.0/en.json"),
     include_str!("../../../../assets/lang/cadcraft/0.14.2/en.json"),
     include_str!("../../../../assets/lang/cadcraft/0.15.0/en.json"),
+    include_str!("../../../../assets/lang/cadcraft/0.16.0/en.json"),
 ];
 
 /// CadCraft's own string catalog, in the language now: without it the engine has the keys but not the words, and
