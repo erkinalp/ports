@@ -417,6 +417,7 @@ pub static COMMANDS: &[CmdDef] = &[
     CmdDef { no_repeat: true, ..def("-BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
     // CadCraft 0.16.0: LEADER (leader-cmd.js)
     def("LEADER", &["LEAD"], |c| Box::pin(leader::leader(c))),
+    quiet(def("MLEADERSTYLE", &["MLS"], |c| Box::pin(leader::mleaderstyle(c)))),
     // CadCraft 0.16.0: ATTOUT and ATTIN (attio.js)
     quiet(def("ATTOUT", &[], |c| Box::pin(attio::attout(c)))),
     CmdDef { no_repeat: true, ..def("ATTIN", &[], |c| Box::pin(attio::attin(c))) },

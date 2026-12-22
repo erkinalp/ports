@@ -504,3 +504,56 @@ fn attin_locked_layer_and_no_picker() {
     // a host with no picker ends the command without printing a bare key
     assert_eq!(n.log(), ["Command: ATTIN"]);
 }
+
+// ------------------------------------------------------------------------------------------------------ MLEADERSTYLE
+
+fn mls_h() -> H {
+    let h = H::new();
+    let ml = |id: u64, mls: Option<&str>| {
+        let mut v = json!({ "id": id, "type": "mleader", "layer": "0", "pts": [{ "x": 0, "y": 0 }, { "x": 5, "y": 5 }], "dir": 1, "s": "N", "h": 2.5,
+            "st": { "asz": 2.5, "dogleg": 2.5, "gap": 0.625 } });
+        if let Some(m) = mls {
+            v["mls"] = json!(m);
+        }
+        v
+    };
+    {
+        let mut d = h.eng.doc_mut();
+        let list: Vec<Value> = vec![ml(11, None), ml(12, Some("Beta")), ml(13, Some("Beta")), ml(14, Some("alpha 10"))];
+        d.change("setup", |d| {
+            for v in &list {
+                d.add(Entity::from_value(v))?;
+            }
+            Ok(())
+        })
+        .expect("added");
+        for (n, f) in
+            [("Beta", json!({ "asz": 4 })), ("alpha 10", json!({})), ("alpha 9", json!({})), ("10x", json!({})), ("9x", json!({}))]
+        {
+            cc_cad_geom::mleaderstyle::save_style(&mut d, n, &f, None).expect("saved");
+        }
+        cc_cad_geom::mleaderstyle::set_current(&mut d, "alpha 9").expect("current");
+    }
+    h
+}
+
+#[test]
+fn mleaderstyle_lists_the_styles_without_a_dialog() {
+    // reference: MLS under Node with the same table and the same four multileaders (no mleaderStyleManager on the host)
+    let mut h = mls_h();
+    let n0 = h.depth();
+    h.ty(&["MLS"]);
+    assert_eq!(
+        h.log(),
+        [
+            "Command: MLEADERSTYLE",
+            "Standard \u{2013} 1 in use",
+            "9x \u{2013} 0 in use",
+            "10x \u{2013} 0 in use",
+            "alpha 9 (Current) \u{2013} 0 in use",
+            "alpha 10 \u{2013} 1 in use",
+            "Beta \u{2013} 2 in use",
+        ]
+    );
+    assert_eq!(h.depth(), n0);
+}

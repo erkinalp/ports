@@ -136,3 +136,15 @@ pub async fn leader(c: Ctx) -> R {
     c.print(&c.t(if js::trim(&s).is_empty() { "cmd.leader.nonote" } else { "cmd.leader.done" }));
     Ok(())
 }
+
+/// MLEADERSTYLE (MLS): this port has no style manager window, so the command lists the styles on the command line, as
+/// the reference does when the host has none (`mleaderstyle-cmd.js`): the name, "(Current)" on the current one, and how
+/// many multileaders use it.
+pub async fn mleaderstyle(c: Ctx) -> R {
+    let rows = cc_cad_geom::mleaderstyle::list_styles(&c.doc());
+    for r in rows {
+        let cur = if r.current { format!(" ({})", c.t("mls.current")) } else { String::new() };
+        c.print(&format!("{}{} \u{2013} {}", r.name, cur, c.tv("mls.uses", &[("n", r.uses.to_string())])));
+    }
+    Ok(())
+}
