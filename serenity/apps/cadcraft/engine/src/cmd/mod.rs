@@ -1,6 +1,7 @@
 //! The drafting commands (commands.js `def(...)`): the registry, lookup by name or alias.
 
 pub mod arrange;
+pub mod attio;
 pub mod bestfit;
 pub mod block;
 pub mod blockcopy;
@@ -416,6 +417,9 @@ pub static COMMANDS: &[CmdDef] = &[
     CmdDef { no_repeat: true, ..def("-BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
     // CadCraft 0.16.0: LEADER (leader-cmd.js)
     def("LEADER", &["LEAD"], |c| Box::pin(leader::leader(c))),
+    // CadCraft 0.16.0: ATTOUT and ATTIN (attio.js)
+    quiet(def("ATTOUT", &[], |c| Box::pin(attio::attout(c)))),
+    CmdDef { no_repeat: true, ..def("ATTIN", &[], |c| Box::pin(attio::attin(c))) },
     // CadCraft 0.14.2's hole notes (holenote-cmd.js)
     def("HOLENOTE", &["HN"], |c| Box::pin(holenote::holenote(c))),
     def("THREADNOTE", &["TN"], |c| Box::pin(holenote::threadnote(c))),

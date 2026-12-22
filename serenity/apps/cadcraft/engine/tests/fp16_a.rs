@@ -339,3 +339,168 @@ fn arrowheads_match_the_reference() {
     }
     assert_eq!(loops(&leader_geometry(&e)[1]).len(), 6);
 }
+
+// ------------------------------------------------------------------------------------------------ ATTOUT and ATTIN
+
+const OUT: &str = "\u{feff}HANDLE\tBLOCKNAME\tMARK\tNOTE\r\n10000\tDOOR\tD-1\ta\\tb\\nc\\\\d\r\n10001\tWIN\tW-1\t<>\r\n";
+
+#[test]
+fn attout_writes_the_file_and_gives_handles_in_one_undo_step() {
+    let mut h = H::new();
+    h.save_to_file();
+    let n0 = h.depth();
+    h.ty(&["ATTOUT", ""]);
+    assert_eq!(
+        h.log(),
+        [
+            "Command: ATTOUT",
+            "? Select blocks to write their attribute values to a text file (Enter = every block in this space):",
+            "Saved Drawing1-attributes.txt: 2 blocks. 2 blocks were given a handle so the file can be read back (Undo takes them back).",
+        ]
+    );
+    let blobs = h.log.borrow().blobs.clone().expect("blobs");
+    assert_eq!(blobs.len(), 1);
+    assert_eq!((blobs[0].0.as_str(), blobs[0].2.as_str()), ("Drawing1-attributes.txt", "text/plain;charset=utf-8"));
+    assert_eq!(String::from_utf8(blobs[0].1.clone()).expect("utf-8"), OUT);
+    assert_eq!(h.depth(), n0 + 1);
+    // handles that exist are never changed: the second run numbers nothing
+    h.ty(&["ATTOUT", ""]);
+    assert_eq!(h.log().last().map(String::as_str), Some("Saved Drawing1-attributes.txt: 2 blocks."));
+    assert_eq!(h.depth(), n0 + 1);
+    // undo takes the handles back
+    h.eng.doc_mut().undo();
+    assert!(h.all().iter().all(|e| e.extra.get("handle").is_none()));
+}
+
+#[test]
+fn attout_with_a_selection_and_with_nothing_to_write() {
+    let mut h = H::new();
+    h.save_to_file();
+    h.log.borrow_mut().selection = vec![2];
+    h.ty(&["ATTOUT"]);
+    let blobs = h.log.borrow().blobs.clone().expect("blobs");
+    let text = String::from_utf8(blobs[0].1.clone()).expect("utf-8");
+    assert_eq!(text, "\u{feff}HANDLE\tBLOCKNAME\tMARK\r\n10000\tWIN\tW-1\r\n");
+    assert_eq!(h.log.borrow().selection, vec![2]);
+    // a drawing with no reference that has an attribute
+    let mut e = H::new();
+    e.save_to_file();
+    e.eng.doc_mut().change("clear", |d| d.remove(1).and_then(|()| d.remove(2))).expect("removed");
+    e.ty(&["ATTOUT", ""]);
+    assert_eq!(e.log().last().map(String::as_str), Some("No block with attributes to write."));
+    assert!(e.log.borrow().blobs.as_ref().is_some_and(Vec::is_empty));
+    // a host that cannot save a file ends the command without printing a bare key
+    let mut n = H::new();
+    n.ty(&["ATTOUT", ""]);
+    assert!(n.log().last().is_some_and(|l| !l.contains("tables.")));
+}
+
+#[test]
+fn attin_changes_values_by_handle_and_says_what_it_skipped() {
+    let mut h = H::new();
+    h.save_to_file();
+    h.ty(&["ATTOUT", ""]);
+    h.log();
+    // reference: the same lines under Node
+    h.file(
+        "HANDLE\tBLOCKNAME\tMARK\tNOTE\tCONST\tNOPE\r\n10000\tDOOR\tD-9\tx\\ty\tZ\t1\r\n10009\tDOOR\tq\t<>\t<>\t<>\r\n10001\tDOOR\tq\t<>\t<>\t<>\r\nFFFF\t\t1\t2\t3\t4\r\n10001\tWIN\tonly\r\n",
+    );
+    let n0 = h.depth();
+    h.ty(&["ATTIN"]);
+    assert_eq!(
+        h.log(),
+        [
+            "Command: ATTIN",
+            "2 values changed on 1 blocks.",
+            "6 things in the file were not applied:",
+            "  No block with handle 10009 in this drawing.",
+            "  No block with handle FFFF in this drawing.",
+            "  Block 10000 has no attribute NOPE.",
+            "  Block 10001 is WIN in the drawing but DOOR in the file: not changed.",
+            "  1 values of constant attributes were left as they are.",
+            "  Lines with the wrong number of cells or no handle: 6.",
+        ]
+    );
+    assert_eq!(h.depth(), n0 + 1);
+    assert_eq!(h.attrs(1), json!({ "MARK": "D-9", "NOTE": "x\ty" }));
+    assert_eq!(h.attrs(2), json!({ "MARK": "W-1" }));
+    // the same value again changes nothing; a header without BLOCKNAME works
+    h.file("HANDLE\tMARK\r\n10000\tD-9\r\n");
+    h.ty(&["ATTIN"]);
+    assert_eq!(h.log(), ["Command: ATTIN", "Nothing to change."]);
+    assert_eq!(h.depth(), n0 + 1);
+    // undo puts the values back in one step
+    h.eng.doc_mut().undo();
+    assert_eq!(h.attrs(1), json!({ "MARK": "D-1", "NOTE": "a\tb\nc\\d" }));
+}
+
+#[test]
+fn attin_hostile_files() {
+    let mut h = H::new();
+    h.save_to_file();
+    h.ty(&["ATTOUT", ""]);
+    h.log();
+    // not a table; an empty file; too large; no file picker
+    h.file("nonsense");
+    h.ty(&["ATTIN"]);
+    assert_eq!(
+        h.log(),
+        [
+            "Command: ATTIN",
+            "Nothing to change.",
+            "1 things in the file were not applied:",
+            "  Lines with the wrong number of cells or no handle: 1."
+        ]
+    );
+    h.file("");
+    h.ty(&["ATTIN"]);
+    assert_eq!(h.log()[1], "Nothing to change.");
+    h.log.borrow_mut().text_file = Some(vec![b'a'; 20 * 1024 * 1024 * 3 + 1]);
+    h.ty(&["ATTIN"]);
+    assert_eq!(h.log(), ["Command: ATTIN", "The file is too large (the limit is 20 MB)."]);
+    h.log.borrow_mut().text_file = Some(vec![0xFF, 0xFE, 0x00, b'\t', 0xC3]);
+    h.ty(&["ATTIN"]);
+    assert_eq!(h.log()[1], "Nothing to change.");
+    // a value with line breaks becomes one line; a comma file (quotes, doubled quotes) is read
+    h.file("HANDLE,MARK,NOTE\n10000,\"two\nlines\",\"say \"\"hi\"\"\"\n");
+    h.ty(&["ATTIN"]);
+    assert_eq!(h.log()[1], "2 values changed on 1 blocks.");
+    assert_eq!(h.attrs(1), json!({ "MARK": "two lines", "NOTE": "say \"hi\"" }));
+    // a handle written in lower case and with leading zeros finds the block; a line twice is refused
+    h.file("handle\tmark\r\n0010000\tX\r\n10000\tY\r\n");
+    h.ty(&["ATTIN"]);
+    let log = h.log();
+    assert_eq!(log[1], "1 values changed on 1 blocks.");
+    assert_eq!(log[3], "  Lines with the wrong number of cells or no handle: 3.");
+    assert_eq!(h.attrs(1)["MARK"], json!("X"));
+}
+
+#[test]
+fn attin_locked_layer_and_no_picker() {
+    let mut h = H::new();
+    h.save_to_file();
+    h.ty(&["ATTOUT", ""]);
+    h.log();
+    h.eng
+        .doc_mut()
+        .change("lock", |d| {
+            let patch = json!({ "locked": true });
+            d.set_layer("0", patch.as_object().expect("object"), false)
+        })
+        .expect("locked");
+    h.file("HANDLE\tMARK\r\n10000\tZZ\r\n");
+    h.ty(&["ATTIN"]);
+    assert_eq!(
+        h.log(),
+        [
+            "Command: ATTIN",
+            "Nothing to change.",
+            "1 things in the file were not applied:",
+            "  Block 10000 is on a locked layer or in a linked drawing: not changed."
+        ]
+    );
+    let mut n = H::new();
+    n.ty(&["ATTIN"]);
+    // a host with no picker ends the command without printing a bare key
+    assert_eq!(n.log(), ["Command: ATTIN"]);
+}
