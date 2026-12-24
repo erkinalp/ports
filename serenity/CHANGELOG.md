@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-003
+
+- `PAR-003`: **The Manufacture study model** (`cam.js` at the 0.16.0 PartCraft tag, with its leaf CAM modules; re-plan
+  gap `ws-manufacture`, slice 3/6): new `cc_part::cam` ports the study model of `cam.js` — `AXES`, `ORIGINS` (re-export),
+  `originLabel`, `POSTS`, `OP_TYPES`, `OP_GROUPS`, `canTilt`, `OP_PARAMS`, `HOLE_ORDERS`, `newSetup`, `newStudy`,
+  `defaultParams`, `newOp`, `cleanManualLines`, `manualNotRead`, `readPosts`, `readSketchGeo`, `readBlendLines`,
+  `readSides`, `readOrient`, `readTwoSides`, `readSetup`, `readParams`, `patternRefusal`, `effectiveSetup` and
+  `readStudy` — with the leaf modules it needs: `cam_fmt` (all of `cam-fmt.js`), `cam_origins`, `cam_machines` (all of
+  `cam-machines.js`), `cam_kin` (the tool direction and matrices), `cam_lead` (`LEAD_KINDS`, `newLead`), `cam_tabs`
+  (`cleanTabAt`), `cam_pattern` (`cleanPattern`, `placesOf`), `cam_materials` (`readMaterial`), `cam_machlib`
+  (`readMachineDef`) and `cam_fixtures` (`readFixture`, `readFixtures`). `cc_part::cam_postdef` ports the parser half of
+  `cam-postdef.js` (`parsePost` with `PostError`, `POST_EVENTS`, `POST_VARS`). `part.rs` now registers the
+  `manufacture` study reader, so a part file carrying `studies.manufacture` reads its study and writes it back; an
+  unread key is still refused in the JS words. Checked against the JS under Node by `tests/asm_cam_study_oracle.mjs`
+  (9 FNV-1a hashes; 4 tests in `tests/cam_study_oracle.rs`, including a part-file round trip). Spec gap: `newOp`'s
+  generated id is a counter (`o1`, `o2` …) where the JS appends `Math.random().toString(36)`, and a plain-object table
+  lookup in the JS accepts `Object.prototype` names that the Rust tables answer as unknown. Open (slices 4/6–6/6):
+  `cam.js`'s machine model and model queries (`machineModel`, `stockLoop`, the side/pin helpers `sideLimits`,
+  `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`, `pinsMissingTwin`), `cam-paths.js`, `cam-postdef.js`'s
+  runner (`renderPost`), the workspace panels and the Manufacture commands.
+
 ## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-002
 
 - `PAR-002`: **Holder body, clearance check and holder profile** (`cam-holder.js` at the 0.16.0 PartCraft tag; re-plan

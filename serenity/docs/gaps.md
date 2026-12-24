@@ -56,9 +56,9 @@ What landed, and what each item leaves open:
   `saveCrib`, `renameCrib`, `deleteCrib`, `importCrib`); `cc_part::cam_holder` adds the record reader `read_holder` that
   `validateTool`/`readTool` call. Checked against the JS under Node by `tests/asm_cam_tools_oracle.mjs` (16 FNV-1a
   hashes; 12 tests in `tests/cam_tools_oracle.rs`). Spec gap: generated tool ids use a counter, not `Math.random()`.
-  The rest of `cam-holder.js` landed in PAR-002 below. Open: `cam.js` (the study model and `readStudy`, so `part.rs`
-  still refuses files carrying `studies`), `cam-paths.js`, `cam-postdef.js`, the workspace panels and Manufacture
-  commands.
+  The rest of `cam-holder.js` landed in PAR-002 below and the study model of `cam.js` in PAR-003 below. Open: the
+  machine model and side/pin helpers of `cam.js`, `cam-paths.js`, the runner of `cam-postdef.js`, the workspace panels
+  and Manufacture commands.
 - **PartCraft Manufacture workspace, slice PAR-002** (0.16 re-plan gap `ws-manufacture`, 2/6): `cc_part::cam_holder`
   completes `cam-holder.js` — `newHolder`, `holderDiscs`, `toolOutline`, `triTopInDisc`, `partTop` (the XY-bin cache
   is a field of the mesh `Part`), `stockTop` (the block cache is a field of the `StockSim` height map), `placeOffsets`,
@@ -67,9 +67,28 @@ What landed, and what each item leaves open:
   `savedHolders`, `saveHolder` and `namedHolders` over the `Storage` callback. Checked against the JS under Node by
   `tests/asm_cam_holder_oracle.mjs` (14 FNV-1a hashes; 4 tests in `tests/cam_holder_oracle.rs`). Spec gap: the JS
   WeakMap caches keyed by object identity are fields of the Rust mesh/simulation values, and `createCheck` takes the
-  model, simulation and segment list as Rust values (the JS objects). Open (slices 3/6–6/6): `cam.js` (the study
-  model, `readStudy` and `part.rs` accepting `studies`), `cam-paths.js`, `cam-postdef.js`, the workspace panels and
-  Manufacture commands.
+  model, simulation and segment list as Rust values (the JS objects). The study model landed in PAR-003 below. Open
+  (slices 4/6–6/6): the rest of `cam.js` (the machine model and the side/pin helpers), `cam-paths.js`, `cam-postdef.js`'s
+  runner, the workspace panels and Manufacture commands.
+
+- **PartCraft Manufacture workspace, slice PAR-003** (0.16 re-plan gap `ws-manufacture`, 3/6): `cc_part::cam` ports the
+  study model of `cam.js` — `AXES`, `ORIGINS` (re-exported), `originLabel`, `POSTS`, `OP_TYPES`, `OP_GROUPS`,
+  `canTilt`, `OP_PARAMS`, `HOLE_ORDERS`, `newSetup`, `newStudy`, `defaultParams`, `newOp`, `cleanManualLines`,
+  `manualNotRead`, `readPosts`, `readSketchGeo`, `readBlendLines`, `readSides`, `readOrient`, `readTwoSides`,
+  `readSetup`, `readParams`, `patternRefusal`, `effectiveSetup` and `readStudy`; the leaf modules it needs are
+  `cc_part::cam_fmt` (all of `cam-fmt.js`), `cam_origins`, `cam_machines` (all of `cam-machines.js`), `cam_kin` (the
+  tool direction and its matrices), `cam_lead` (`LEAD_KINDS`, `newLead`), `cam_tabs` (`cleanTabAt`), `cam_pattern`
+  (`cleanPattern`, `placesOf`), `cam_materials` (`readMaterial`), `cam_machlib` (`readMachineDef`) and `cam_fixtures`
+  (`readFixture`, `readFixtures`); `cc_part::cam_postdef` ports the parser half of `cam-postdef.js` (`parsePost`,
+  `PostError`, `POST_EVENTS`, `POST_VARS`). `part.rs` registers the `manufacture` study reader, so a part file carrying
+  `studies.manufacture` reads its study and writes it back (a key no workspace reads is still refused in the JS
+  words). Checked against the JS under Node by `tests/asm_cam_study_oracle.mjs` (9 FNV-1a hashes; 4 tests in
+  `tests/cam_study_oracle.rs`, including a part-file round trip). Spec gap: `newOp`'s generated id is a counter (`o1`,
+  `o2` …) where the JS appends `Math.random().toString(36)`, and a plain-object table lookup in the JS accepts
+  `Object.prototype` names that the Rust tables answer as unknown. Open (slices 4/6–6/6): the rest of `cam.js` (the
+  machine model `machineModel` and its queries, `stockLoop`, and the side/pin helpers `sideLimits`, `turnLine`,
+  `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`, `pinsMissingTwin`), `cam-paths.js`, the runner of `cam-postdef.js`
+  (`renderPost`), the workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
 
 ## Against 0.15.0
 

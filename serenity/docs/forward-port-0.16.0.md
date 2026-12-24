@@ -75,16 +75,22 @@ from the CadCraft command list above.
 |---|---|---|
 | PAR-001 | the tool-library model: the tool record, reader and check, feeds and speeds, the tip profile, starter library, the library file and the saved library and tool cribs over a `Storage` callback; `cam-holder.js` `readHolder` | `cam-tools.js`, `cam-holder.js` |
 | PAR-002 | the rest of `cam-holder.js`: the first holder and the body discs, the drawing outlines, the part and stock height queries (`partTop`, `stockTop`), the clearance check (`createCheck`, `holderWarnings`), the holder profile read off a part (`profileFromMesh`, `flipSegments`) and the named holders over `Storage` | `cam-holder.js` |
+| PAR-003 | the study model of `cam.js`: the setup, operations and their parameters, the study's own posts, manual steps, two-sided setups and the study reader (`newSetup`, `newStudy`, `newOp`, `readSetup`, `readParams`, `readStudy`, …), with `cam-fmt.js`, `cam-origins.js`, `cam-machines.js`, `cam-kin.js` (tool direction and matrices), `cam-lead.js` (`LEAD_KINDS`), `cam-tabs.js` (`cleanTabAt`), `cam-pattern.js` (`cleanPattern`, `placesOf`), `cam-materials.js` (`readMaterial`), `cam-machlib.js` (`readMachineDef`), `cam-fixtures.js` (`readFixtures`) and the `parsePost` parser of `cam-postdef.js` | `cam.js`, `cam-postdef.js`, the leaf CAM modules |
 
 PAR-001 lands `cc_part::cam_tools` (all of `cam-tools.js`) and `cc_part::cam_holder` (`read_holder` only), checked
 against the JS under Node (`tests/asm_cam_tools_oracle.mjs`, 16 FNV-1a hashes; `tests/cam_tools_oracle.rs`, 12 tests);
 what is left open is in `docs/gaps.md` ("Against 0.16.0").
 
 PAR-002 finishes `cc_part::cam_holder` (all of `cam-holder.js`), checked against the JS under Node
-(`tests/asm_cam_holder_oracle.mjs`, 14 FNV-1a hashes; `tests/cam_holder_oracle.rs`, 4 tests). Slices 3/6–6/6: `cam.js`
-(the study model and `readStudy`, which lets `part.rs` accept `studies.manufacture`), `cam-paths.js`, `cam-postdef.js`,
-the workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post; their state is in
-`docs/gaps.md`.
+(`tests/asm_cam_holder_oracle.mjs`, 14 FNV-1a hashes; `tests/cam_holder_oracle.rs`, 4 tests).
+
+PAR-003 lands the study model of `cam.js` and the leaf modules it needs (`cc_part::cam`, `cam_fmt`, `cam_origins`,
+`cam_machines`, `cam_kin`, `cam_lead`, `cam_tabs`, `cam_pattern`, `cam_materials`, `cam_machlib`, `cam_fixtures`), the
+parser half of `cam-postdef.js` (`cc_part::cam_postdef`), and registers the `manufacture` study reader in `part.rs`, so
+a part file carrying `studies.manufacture` reads and writes its study; checked against the JS under Node
+(`tests/asm_cam_study_oracle.mjs`, 9 FNV-1a hashes; `tests/cam_study_oracle.rs`, 4 tests). Slices 4/6–6/6: the rest of
+`cam.js` (the machine model and the side/pin helpers), `cam-paths.js`, the runner of `cam-postdef.js`, the workspace
+panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post; their state is in `docs/gaps.md`.
 
 ## Left for later
 
