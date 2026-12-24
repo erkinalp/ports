@@ -389,6 +389,7 @@ fn cross_element(e: &Element, a: &P3, b: &P3) -> Vec<(f64, f64)> {
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     match e {
+        Element::Spiral(_) => out,
         Element::Line { p0, p1, sta, len, .. } => {
             let ex = p1.x - p0.x;
             let ey = p1.y - p0.y;

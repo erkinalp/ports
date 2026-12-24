@@ -143,7 +143,7 @@ pub fn rig(state: &Value, units: &str, ft: &Value) -> Rig {
         if z.is_finite() {
             let st = sta.get(i).copied().unwrap_or(0.0);
             if pvis.last().is_none_or(|last| st - last.sta > 1e-6) {
-                pvis.push(Pvi { sta: st, z, l: None, k: None });
+                pvis.push(Pvi { sta: st, z, l: None, k: None, r: 0.0 });
             }
         }
     }

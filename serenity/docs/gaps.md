@@ -39,6 +39,29 @@ What landed, and what each item leaves open:
   `out.features`); profile `CircCurve` (`R` on PVIs — the reader still answers `lx.vc.other` and the writer writes
   `PVI`). A file with a Spiral element is still named with `lx.al.spirals` and skipped (an unknown `spiType` gets
   `lx.al.spitype`).
+- **CivilCraft LandXML spirals, cant, PlanFeatures and CircCurve (CIV-002, the 0.16.0 re-plan's CivilCraft `landxml`
+  slice 2/2).** `cc_civil::alignment` now carries alignment.js's transition / spiral model: `clothoid`,
+  `transitionShape` / `transitionAt` / `transitionLength` / `cubicParamFor` and `spiralConstants` for clothoid,
+  cubic parabola, Bloss, Helmert (biquadratic), sine-half (cosine) and Klein sine transitions; `Element::Spiral`
+  (`in` / `out` and the `cs` linear-curvature spiral), `spiralAt`, `stationOffset`'s `spiralNearest`, `polyline`
+  and `keyStations` (TS / SC / CS / ST), the PI's `ls1` / `ls2` / `ls` / `tr`, the curve records (`al.curves`:
+  `ls1`, `ls2`, `lp1`, `lp2`, `theta1`, `theta2`, `T1`, `T2`, `Es`, `Lc`, `ts`, `sc`, `cs`, `st`, `lsc`,
+  `compoundWith`) and the compound / reverse `lsc` block (`compoundBlock`, `compoundBlock`'s root scan).
+  `cc_civil::profile` adds the true circular vertical curve (`R` on a PVI: `CircCurve`'s `R`, `T`, `circ`, `cx`,
+  `cz`, `sg`, circle elevation and grade). `cc_io_civil::landxml_geom` reads Spiral elements in `readCoordGeom` /
+  `coordGeomFits` / `coordGeomResidual` (PI `ls1` / `ls2` / `tr`, cubic lengths via `cubicParamFor`, `SPI_READ`,
+  `ls1` / `ls2` among the rounded-fit variables). The LandXML writer prints `Spiral` elements (`csSpirals`,
+  `SPI_TYPES`), `<Cant>` (`cantXml`: gauge, rotation point, speed, equilibrium cant / deficiency / excess, ramp
+  gradient and rate, transition type), `PlanFeatures` (Line / Curve with `arcGeom`, the `CivilCraft` feature
+  properties and use) and `CircCurve`; the reader returns `pis`' `ls1` / `ls2` / `tr` / `cant`, the alignment's
+  `cant` (gauge in mm, pivot, speed, unit), the profile's `R` for a `CircCurve` (no more `lx.vc.other`) and
+  `out.features` (Line / Curve / IrregularLine joined with `curveBulge`, closure and use, `lx.fl.bad` / `lx.fl.gaps`
+  / `lx.fl.noz` / `lx.fl.spiral` notes), and scales features / spiral lengths in `scaleImport`. A Spiral alignment
+  is no longer skipped with `lx.al.spirals` (only non-Line / Curve / Spiral elements are); an unknown `spiType` still
+  gets `lx.al.spitype`. Tests: `apps/civilcraft/civil/tests/alignment_spiral.rs` (3 tests) and
+  `apps/civilcraft/io-civil/tests/landxml_spiral.rs` (5 tests) with expected values from the 0.16.0 JS modules run
+  under Node; fixtures under `tests/fixtures/landxml_geom/`. Open: the writer's `a.profiles` list (the JS writer's
+  every-profile-of-the-alignment loop) is not wired into `WAlignment` (only its active `profile` is written).
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

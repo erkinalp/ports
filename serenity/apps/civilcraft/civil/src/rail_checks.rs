@@ -17,15 +17,27 @@ pub fn check_limits(units: &str) -> Value {
 /// `curvatureAt(al, sta)`: signed curvature (1 / project unit, + = turning left) at a station — 0 on a straight,
 /// ±1/R on an arc. The 0.5 Rust alignment builds no spirals (the JS transition law has nothing to follow).
 pub fn curvature_at(al: &Alignment, sta: f64) -> f64 {
-    match al.element_at(sta) {
-        Some(Element::Arc(a)) => {
+    let Some(e) = al.element_at(sta) else {
+        return 0.0;
+    };
+    match e {
+        Element::Line { .. } => 0.0,
+        Element::Arc(a) => {
             if a.ccw {
                 1.0 / a.r
             } else {
                 -1.0 / a.r
             }
         }
-        _ => 0.0,
+        Element::Spiral(sp) => {
+            let sg = if sp.ccw { 1.0 } else { -1.0 };
+            if sp.io == "cs" {
+                return sp.k1 + ((sp.k2 - sp.k1) * sp.len.min((sta - sp.sta).max(0.0))) / sp.len;
+            }
+            let s = sp.len.min((sta - sp.sta).max(0.0));
+            let u = if sp.len > 0.0 { if sp.io == "in" { s / sp.len } else { 1.0 - s / sp.len } } else { 1.0 };
+            sg * crate::rail::ramp_shape(sp.tr, u) / sp.r
+        }
     }
 }
 

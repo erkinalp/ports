@@ -17,6 +17,24 @@ behaviour is the CadCraft JavaScript application this port derives from.
   JS module under Node; two rounded fixtures). Open for `CIV-002` (slice 2/2): Spiral elements and their read /
   write, cant (`csSpirals`, `cantXml`, `SPI_TYPES`), and `PlanFeatures` write / read.
 
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft LandXML spirals, cant, PlanFeatures and CircCurve (CIV-002)
+
+- `CIV-002` (CivilCraft `landxml`, slice 2/2): **spirals, cant, PlanFeatures and `CircCurve`** in
+  `cc_civil::alignment` (alignment.js's transition model: `clothoid`, `transitionAt` / `transitionLength` /
+  `cubicParamFor` / `spiralConstants` / `transitionShape` for clothoid, cubic parabola, bloss, helmert, sinehalf
+  and sine; `Element::Spiral` in / out / cs, `spiralAt`, spiral `stationOffset`, `polyline` / `keyStations` TS-SC-
+  CS-ST, PI `ls1` / `ls2` / `ls` / `lsc` / `tr`, curve records, the compound block), `cc_civil::profile` (true
+  circular vertical curve: `R` on a PVI, circle elevation / grade), `cc_io_civil::landxml_geom` (Spiral elements in
+  `readCoordGeom` / `coordGeomFits` / `coordGeomResidual`, `SPI_READ`, `ls1` / `ls2` fit variables and cubic
+  lengths) and `cc_io_civil::landxml` (writer: Spiral elements via `csSpirals`, `<Cant>` via `cantXml`, PlanFeatures
+  via `arcGeom`, `CircCurve`; reader: Spiral alignments without `lx.al.spirals`, pis' `ls1` / `ls2` / `tr` / `cant`,
+  the alignment `cant`, `CircCurve`'s `R` without `lx.vc.other`, and `out.features` with its `lx.fl.*` notes;
+  `scaleImport` scales features and spiral lengths). Tests:
+  `apps/civilcraft/civil/tests/alignment_spiral.rs` (3 tests) and
+  `apps/civilcraft/io-civil/tests/landxml_spiral.rs` (5 tests), expected values from the 0.16.0 JS modules under
+  Node; fixtures `spiral_cant_features.xml` and `cant_spiral.xml`. Open: `WAlignment`'s `a.profiles` list (the JS
+  writer's every-profile loop).
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

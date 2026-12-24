@@ -11,7 +11,6 @@ const NOTE_ADJUSTED: &str = "Alignment \"A\" was adjusted within the file's coor
 const NOTE_GAP: &str = "Alignment \"A\" was not imported: its element 2 starts 0.050 m away from where the element before it ends (east, north 300.000, 100.000). The file's own geometry does not join; fix it in the source file.";
 const NOTE_JOINFIT: &str = "Alignment \"A\" was skipped because a straight-line join could not be reconciled within the file's coordinate and measurement precision. Check the source joins, lengths and stations, then export again.";
 const NOTE_PRECISION: &str = "Alignment \"A\" was skipped because its geometry or measured stations conflict beyond the file's coordinate precision. Check the source coordinates, lengths, stations, curve radii, sweep angles and angular units, then export again.";
-const NOTE_SPIRALS: &str = "Alignment \"A\" has spirals or other elements CivilCraft cannot draw yet; it was skipped.";
 
 fn read(xml: &str) -> Value {
     match cc_io_civil::landxml::read_land_xml(xml) {
@@ -166,14 +165,15 @@ fn arc_sweep_uses_the_files_angular_unit() {
 }
 
 #[test]
-fn spirals_are_still_named_and_skipped() {
+fn a_lone_spiral_is_unreadable_and_an_unknown_spiral_type_is_named_and_skipped() {
+    // A lone Spiral (no Curve, no Spiral on both sides) is not a recorded shape: `lx.al.unread`, as in the JS.
     let spiral = doc(
         "name=\"A\" length=\"200\" staStart=\"0\"",
         &[
-            "<Spiral rot=\"ccw\" spiType=\"clothoid\" length=\"50\" radiusStart=\"INF\" radiusEnd=\"300\" staStart=\"0\"><Start>0 0</Start><PI>50 0</PI><End>100 10</End></Spiral>",
+            "<Spiral rot=\"ccw\" spiType=\"clothoid\" length=\"50\" radiusStart=\"INF\" radiusEnd=\"300\" staStart=\"0\"><Start>0 0</Start><PI>50 0</PI><End>10 10</End></Spiral>",
         ],
     );
-    assert_eq!(notes(&read(&spiral)), vec![NOTE_SPIRALS.to_string()]);
+    assert_eq!(notes(&read(&spiral)), vec!["Alignment \"A\" could not be read.".to_string()]);
     let odd = doc(
         "name=\"A\" length=\"200\" staStart=\"0\"",
         &[
@@ -201,7 +201,8 @@ fn writer_prints_alignment_to_ten_decimals_and_reads_back_quietly() {
         "m",
         &[],
         &[],
-        &[cc_io_civil::landxml::WAlignment { name: "A".into(), alignment: Some(&model), eg: None, profile: None }],
+        &[cc_io_civil::landxml::WAlignment { name: "A".into(), alignment: Some(&model), eg: None, profile: None, cant: None }],
+        &[],
         &[],
         0.0,
         None,

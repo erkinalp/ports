@@ -167,6 +167,7 @@ pub fn alignment_path(al: &Alignment) -> Value {
         match e {
             Element::Line { p0, .. } => out.push(json!({ "x": p0.x, "y": p0.y })),
             Element::Arc(a) => out.push(json!({ "x": a.p0.x, "y": a.p0.y, "b": if a.ccw { 1.0 } else { -1.0 } * (a.delta / 4.0).tan() })),
+            Element::Spiral(sp) => out.push(json!({ "x": sp.p0.x, "y": sp.p0.y })),
         }
     }
     if let Some(last) = al.elements.last() {

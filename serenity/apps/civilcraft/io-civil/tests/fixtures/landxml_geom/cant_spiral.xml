@@ -1,0 +1,7 @@
+      <Cant name="A" gauge="1.435" rotationPoint="insideRail">
+        <SpeedStation station="100" speed="80"/>
+        <CantStation station="503.799659" appliedCant="0" transitionType="clothoid" curvature="ccw"/>
+        <CantStation station="563.799659" appliedCant="80" equilibriumCant="379.306" cantDeficiency="299.306" cantExcess="26.66" rateOfChangeOfAppliedCantOverLength="1.3333" rateOfChangeOfAppliedCantOverTime="29.63" transitionType="clothoid" curvature="ccw"/>
+        <CantStation station="642.499881" appliedCant="80" equilibriumCant="379.306" cantDeficiency="299.306" cantExcess="26.66" rateOfChangeOfAppliedCantOverLength="2" rateOfChangeOfAppliedCantOverTime="44.444" transitionType="clothoid" curvature="ccw"/>
+        <CantStation station="682.499881" appliedCant="0" transitionType="clothoid" curvature="ccw"/>
+      </Cant>

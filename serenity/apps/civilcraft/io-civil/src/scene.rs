@@ -316,6 +316,7 @@ pub fn plan_scene(state: &SceneState, mm_per_unit: f64, show: &Show) -> Vec<Valu
             for e in &al.elements {
                 match e {
                     Element::Line { p0, p1, .. } => items.push(json!({ "layer": "C-ROAD-CNTR", "kind": "poly", "pts": [p0.j(), p1.j()] })),
+                    Element::Spiral(sp) => items.push(json!({ "layer": "C-ROAD-CNTR", "kind": "poly", "pts": [sp.p0.j(), sp.p1.j()] })),
                     Element::Arc(e) => {
                         let a1 = e.a0 + if e.ccw { e.delta } else { -e.delta };
                         items.push(json!({ "layer": "C-ROAD-CNTR", "kind": "arc", "c": e.c.j(), "r": e.r.j(), "a0": if e.ccw { e.a0 } else { a1 }.j(), "a1": if e.ccw { a1 } else { e.a0 }.j() }));

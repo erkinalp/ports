@@ -249,10 +249,27 @@ impl OffsetAlignment {
         let d = g.o1 - g.o0;
         if g.tr == "curve" { (g.o0 + d * u * u * (3.0 - 2.0 * u), d * 6.0 * u * (1.0 - u) / l) } else { (g.o0 + d * u, d / l) }
     }
-    fn kappa_el(&self, e: &Element, _psta: f64) -> f64 {
+    fn kappa_el(&self, e: &Element, psta: f64) -> f64 {
         match e {
             Element::Line { .. } => 0.0,
             Element::Arc(a) => (if a.ccw { 1.0 } else { -1.0 }) / a.r,
+            Element::Spiral(sp) => {
+                let sg = if sp.ccw { 1.0 } else { -1.0 };
+                let s = sp.len.min((psta - sp.sta).max(0.0));
+                if sp.io == "cs" {
+                    return sp.k1 + ((sp.k2 - sp.k1) * s) / sp.len;
+                }
+                if sp.tr == "cubic" {
+                    let h = sp.len * 1e-4;
+                    let c = (sp.len - h).min(h.max(s));
+                    let d1 = self.al.point_at(sp.sta + c + h).map_or(0.0, |p| p.dir);
+                    let d0 = self.al.point_at(sp.sta + c - h).map_or(0.0, |p| p.dir);
+                    return (d1 - d0) / (2.0 * h);
+                }
+                let ls = sp.lp;
+                let u = if sp.io == "in" { s / ls } else { (sp.len - s) / ls };
+                (sg * crate::alignment::transition_shape(sp.tr, u.clamp(0.0, 1.0))) / sp.r
+            }
         }
     }
     fn as_offset(&self, x: f64, y: f64, psta: f64) -> f64 {
@@ -474,7 +491,7 @@ impl OffsetAlignment {
         let pts: Vec<Pvi> = self
             .profile_samples(0.0)
             .into_iter()
-            .filter_map(|q| Some(Pvi { sta: q.get("sta")?.as_f64()?, z: q.get("z")?.as_f64()?, l: Some(0.0), k: None }))
+            .filter_map(|q| Some(Pvi { sta: q.get("sta")?.as_f64()?, z: q.get("z")?.as_f64()?, l: Some(0.0), k: None, r: 0.0 }))
             .collect();
         (pts.len() >= 2).then(|| build_profile(&pts))
     }
@@ -563,6 +580,8 @@ impl OffsetAlignment {
                         t: r * (delta / 2.0).tan(),
                         e: r * (1.0 / (delta / 2.0).cos() - 1.0),
                         m: r * (1.0 - (delta / 2.0).cos()),
+                        sp_in: None,
+                        sp_out: None,
                         chord: 2.0 * r * (delta / 2.0).sin(),
                         dir_in: adir,
                         dir_out: bdir,
@@ -765,7 +784,7 @@ pub fn build_offset_alignment(rec: &Value, al: Option<&Alignment>, prof: Option<
         }
         if let Some(z) = q.get("z").and_then(Value::as_f64).filter(|z| z.is_finite()) {
             zs_raw.push(q.clone());
-            zs.push(Pvi { sta: q["sta"].as_f64().unwrap_or(0.0), z, l: q.get("L").and_then(Value::as_f64), k: None });
+            zs.push(Pvi { sta: q["sta"].as_f64().unwrap_or(0.0), z, l: q.get("L").and_then(Value::as_f64), k: None, r: 0.0 });
         }
     }
     if zs.len() == 1 {
@@ -805,6 +824,16 @@ fn kappa(_al: &Alignment, e: &Element) -> f64 {
     match e {
         Element::Line { .. } => 0.0,
         Element::Arc(a) => (if a.ccw { 1.0 } else { -1.0 }) / a.r,
+        Element::Spiral(sp) => {
+            let sg = if sp.ccw { 1.0 } else { -1.0 };
+            let s = sp.len / 2.0;
+            if sp.io == "cs" {
+                return sp.k1 + ((sp.k2 - sp.k1) * s) / sp.len;
+            }
+            let ls = sp.lp;
+            let u = if sp.io == "in" { s / ls } else { (sp.len - s) / ls };
+            (sg * crate::alignment::transition_shape(sp.tr, u.clamp(0.0, 1.0))) / sp.r
+        }
     }
 }
 fn off_of(g: &G, s: f64) -> (f64, f64) {

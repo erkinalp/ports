@@ -133,7 +133,7 @@ fn warn(id: &str, code: &str, severity: &str, part: &str, name: &str, vars: Vec<
 }
 
 fn fake_profile() -> Profile {
-    let pvi = |sta: f64| Pvi { sta, z: 0.0, l: None, k: None };
+    let pvi = |sta: f64| Pvi { sta, z: 0.0, l: None, k: None, r: 0.0 };
     Profile {
         pvis: vec![pvi(0.0), pvi(500.0)],
         grades: vec![],

@@ -13,7 +13,7 @@
 //! `PI.tr`, and the spiral branches of `readCoordGeom` / `coordGeomFits` / `coordGeomResidual`) are CIV-002.
 
 use crate::xml::{El, kid, text_of};
-use cc_civil::alignment::{Alignment, Element, Pi, build_alignment};
+use cc_civil::alignment::{Alignment, Element, Pi, build_alignment, cubic_param_for, spiral_constants};
 use cc_civil::geo::P2;
 use cc_civil::i18n::{F, t};
 use cc_civil::js::{JsMath, hypot, log10, max, max_of, min, pow, round, sign, str_to_number, to_fixed, trim, usize_of};
@@ -28,12 +28,21 @@ const ALIGNMENT_FIT_EPSILON: f64 = 1e-9;
 /// `ALIGNMENT_DECIMALS`: the decimals the writer prints alignment coordinates and lengths with.
 pub(crate) const ALIGNMENT_DECIMALS: usize = 10;
 
-/// A PI of a read alignment (`{x, y, r}`; a line's PI has r = 0). Spiral fields (`ls1`, `ls2`, `tr`) are CIV-002.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A PI of a read alignment (`{x, y, r, ls1?, ls2?, tr?}`; a line's PI has r = 0). `ls1` / `ls2` are the
+/// transition lengths at the curve's in / out ends and `tr` the transition kind (absent = clothoid).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct FitPi {
     pub x: f64,
     pub y: f64,
     pub r: f64,
+    pub ls1: f64,
+    pub ls2: f64,
+    pub tr: &'static str,
+}
+impl Default for FitPi {
+    fn default() -> FitPi {
+        FitPi { x: 0.0, y: 0.0, r: 0.0, ls1: 0.0, ls2: 0.0, tr: "clothoid" }
+    }
 }
 
 /// What reading one alignment's `CoordGeom` gives: its PIs and starting station (plus a note when the reader
@@ -629,41 +638,46 @@ fn built_kind(e: &Element) -> &'static str {
     match e {
         Element::Line { .. } => "line",
         Element::Arc(_) => "arc",
+        Element::Spiral(_) => "spiral",
     }
 }
 fn built_ccw(e: &Element) -> bool {
     match e {
         Element::Arc(a) => a.ccw,
+        Element::Spiral(s) => s.ccw,
         Element::Line { .. } => false,
     }
 }
 fn built_c(e: &Element) -> Option<P2> {
     match e {
         Element::Arc(a) => Some(a.c),
-        Element::Line { .. } => None,
+        Element::Line { .. } | Element::Spiral(_) => None,
     }
 }
 fn built_pi(e: &Element) -> Option<P2> {
     match e {
         Element::Arc(a) => Some(a.pi),
-        Element::Line { .. } => None,
+        Element::Line { .. } | Element::Spiral(_) => None,
     }
 }
 fn built_r(e: &Element) -> Option<f64> {
     match e {
         Element::Arc(a) => Some(a.r),
+        Element::Spiral(s) => Some(s.r),
         Element::Line { .. } => None,
     }
 }
 fn built_dir_in(e: &Element) -> f64 {
     match e {
         Element::Arc(a) => a.dir_in,
+        Element::Spiral(s) => s.dir_in,
         Element::Line { dir, .. } => *dir,
     }
 }
 fn built_dir_out(e: &Element) -> f64 {
     match e {
         Element::Arc(a) => a.dir_out,
+        Element::Spiral(s) => s.dir1,
         Element::Line { dir, .. } => *dir,
     }
 }
@@ -673,7 +687,32 @@ fn coord_geom_kind(name: &str) -> Option<&'static str> {
     match name {
         "Line" => Some("line"),
         "Curve" => Some("arc"),
+        "Spiral" => Some("spiral"),
         _ => None,
+    }
+}
+
+/// `SPI_READ`: a LandXML `spiType` (lower-cased) to the alignment.js transition kind; plain `clothoid` for anything else.
+fn spi_read_kind(spi_type: Option<&str>) -> &'static str {
+    match trim(spi_type.unwrap_or("clothoid")).to_lowercase().as_str() {
+        "cubicparabola" => "cubic",
+        "bloss" => "bloss",
+        "biquadratic" => "helmert",
+        "cosine" => "sinehalf",
+        "sinusoid" => "sine",
+        _ => "clothoid",
+    }
+}
+
+/// `SPI_TYPES`: an alignment.js transition kind to the LandXML `spiType` the writer prints.
+pub(crate) fn spi_type_of(kind: &str) -> &'static str {
+    match kind {
+        "cubic" => "cubicParabola",
+        "bloss" => "bloss",
+        "helmert" => "biquadratic",
+        "sinehalf" => "cosine",
+        "sine" => "sinusoid",
+        _ => "clothoid",
     }
 }
 
@@ -789,6 +828,10 @@ fn coord_geom_residual(ctx: &FitCtx, geo: &Alignment, measures: Measures, mut ob
                 ]);
             }
         }
+        if let Element::Spiral(sp) = built {
+            let radius = measures.get(e.attr(if sp.io == "in" { "radiusEnd" } else { "radiusStart" }));
+            residual = max(residual, measured(radius, sp.r, &mut observations));
+        }
         residual = max_of([
             residual,
             distance(start, Some(built.p0()), &mut observations),
@@ -824,7 +867,7 @@ struct Fit {
 }
 
 fn to_pi(p: &FitPi) -> Pi {
-    Pi { x: p.x, y: p.y, r: p.r, ..Default::default() }
+    Pi { x: p.x, y: p.y, r: p.r, ls1: p.ls1, ls2: p.ls2, tr: p.tr, ..Default::default() }
 }
 fn build_fit(pis: &[FitPi], start: f64) -> Alignment {
     let cs: Vec<Pi> = pis.iter().map(to_pi).collect();
@@ -1012,12 +1055,14 @@ struct SourceEl {
     radii: Vec<Wm>,
 }
 
-/// The variables a fit may move: a PI's x, y or r.
+/// The variables a fit may move: a PI's x, y, r or transition length (ls1 / ls2).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum VarKey {
     X,
     Y,
     R,
+    Ls1,
+    Ls2,
 }
 
 /// `fitRoundedCoordGeom`: find a single model that fits the independently printed positions and dimensions.
@@ -1174,7 +1219,7 @@ fn fit_rounded_coord_geom(
     let measure = |token: Option<&str>| written_measure(token, max_step);
     let shared_line_repair = input.line_join_pis.is_some();
     let anchor = *input.pis.first()?;
-    let local_pis: Vec<FitPi> = input.pis.iter().map(|p| FitPi { x: p.x - anchor.x, y: p.y - anchor.y, r: p.r }).collect();
+    let local_pis: Vec<FitPi> = input.pis.iter().map(|p| FitPi { x: p.x - anchor.x, y: p.y - anchor.y, ..*p }).collect();
     let point = |el: &El, tag: &str| -> Option<PtCells> {
         let position = point_cells(el, tag, max_step)?;
         let adjust = |c: Option<Wm>| {
@@ -1243,6 +1288,12 @@ fn fit_rounded_coord_geom(
             if input.pis.get(i).is_some_and(|p| p.r > 0.0) {
                 variables.push((i, VarKey::R));
             }
+            if input.pis.get(i).is_some_and(|p| p.ls1 > 0.0) {
+                variables.push((i, VarKey::Ls1));
+            }
+            if input.pis.get(i).is_some_and(|p| p.ls2 > 0.0) {
+                variables.push((i, VarKey::Ls2));
+            }
         }
     }
     // A repaired pair may need to move its common point for the proof. For longer or mixed alignments, check the
@@ -1263,6 +1314,8 @@ fn fit_rounded_coord_geom(
                     VarKey::X => p.x += off,
                     VarKey::Y => p.y += off,
                     VarKey::R => p.r += off,
+                    VarKey::Ls1 => p.ls1 += off,
+                    VarKey::Ls2 => p.ls2 += off,
                 }
             }
         }
@@ -1341,12 +1394,16 @@ fn fit_rounded_coord_geom(
                             VarKey::X => g.x,
                             VarKey::Y => g.y,
                             VarKey::R => g.r,
+                            VarKey::Ls1 => g.ls1,
+                            VarKey::Ls2 => g.ls2,
                         };
                         let pv = input.pis.get(i).copied().unwrap_or_default();
                         let pv = match key {
                             VarKey::X => pv.x,
                             VarKey::Y => pv.y,
                             VarKey::R => pv.r,
+                            VarKey::Ls1 => pv.ls1,
+                            VarKey::Ls2 => pv.ls2,
                         };
                         gv - pv
                     }
@@ -1363,7 +1420,7 @@ fn fit_rounded_coord_geom(
                 shifts.get(&i).map_or(0.0, |&(x, y)| match key {
                     VarKey::X => x,
                     VarKey::Y => y,
-                    VarKey::R => 0.0,
+                    VarKey::R | VarKey::Ls1 | VarKey::Ls2 => 0.0,
                 })
             })
             .collect();
@@ -1377,7 +1434,7 @@ fn fit_rounded_coord_geom(
             .map(|&(_, key)| match key {
                 VarKey::X => tr.0,
                 VarKey::Y => tr.1,
-                VarKey::R => 0.0,
+                VarKey::R | VarKey::Ls1 | VarKey::Ls2 => 0.0,
             })
             .collect();
         seeds.push(assess_seed(offsets));
@@ -1395,7 +1452,7 @@ fn fit_rounded_coord_geom(
     }
     // Restore the printed anchors while retaining the validated radii and spiral lengths.
     let (witness_pis, witness_geo) = build(&source_fit.offsets);
-    let fitted_pis: Vec<FitPi> = witness_pis.iter().map(|p| FitPi { x: p.x + anchor.x, y: p.y + anchor.y, r: p.r }).collect();
+    let fitted_pis: Vec<FitPi> = witness_pis.iter().map(|p| FitPi { x: p.x + anchor.x, y: p.y + anchor.y, ..*p }).collect();
     let mut anchored: Vec<FitPi> = Vec::new();
     if let Some(p) = input.pis.first() {
         anchored.push(*p);
@@ -1429,7 +1486,7 @@ fn fit_rounded_coord_geom(
         .iter()
         .map(|(&i, fits)| {
             let base = anchored.get(i).copied().unwrap_or_default();
-            (i, fits.iter().map(|p| p.map(|p| FitPi { x: p.x, y: p.y, r: base.r })).collect())
+            (i, fits.iter().map(|p| p.map(|p| FitPi { x: p.x, y: p.y, ..base })).collect())
         })
         .collect();
     let assess_anchors = |trial: &[FitPi]| -> Fit {
@@ -1510,8 +1567,9 @@ fn coord_geom_fits(
     }
     let sign = if rot.as_deref() == Some("cw") { -1.0 } else { 1.0 };
     let r = rec.r;
-    // Slice CIV-001 reads plain curves: alignment.js's spiralConstants returns its zero constants for ls = 0.
-    let (entry_th, entry_p, exit_th, exit_p) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let entry = spiral_constants(r, rec.ls1, rec.tr);
+    let exit = spiral_constants(r, rec.ls2, rec.tr);
+    let (entry_th, entry_p, exit_th, exit_p) = (entry.th, entry.p, exit.th, exit.p);
     let arc_start = pt(cv_idx, "Start");
     let arc_end = pt(cv_idx, "End");
     // The arc radii give the headings at its joins. Unwind the adjacent spiral turns for the outer tangents.
@@ -1544,7 +1602,10 @@ fn coord_geom_fits(
     fits
 }
 
-/// `readCoordGeom(els, pt, alternatives, standalone, lineJoinPIs)`: the PI record of every element group.
+/// `readCoordGeom(els, pt, alternatives, standalone, lineJoinPIs)`: the PI record of every element group
+/// (Line, Curve, Spiral). A curve with a spiral either side (or one side) becomes one PI with a radius and
+/// ls1 / ls2: tangent - spiral - curve - spiral - tangent, the PI being where the first and last tangents meet.
+/// None for what is not that shape (a spiral between two curves, a spiral that does not start or end in a straight).
 fn read_coord_geom(
     els: &[&El],
     pt: &dyn Fn(usize, &str) -> Option<P2>,
@@ -1555,10 +1616,22 @@ fn read_coord_geom(
     if els.is_empty() {
         return None;
     }
+    let inf = |v: Option<&str>| -> bool {
+        let t = trim(v.unwrap_or("")).to_uppercase();
+        let n = str_to_number(v.unwrap_or(""));
+        t == "INF" || !n.is_finite() || n == 0.0
+    };
+    let is_in = |e: &El| e.name == "Spiral" && inf(e.attr("radiusStart")) && !inf(e.attr("radiusEnd"));
+    let is_out = |e: &El| e.name == "Spiral" && !inf(e.attr("radiusStart")) && inf(e.attr("radiusEnd"));
+    let tangent = |p: P2, c: P2, rot: Option<&str>| -> P2 {
+        let vx = p.x - c.x;
+        let vy = p.y - c.y;
+        if rot == Some("cw") { P2 { x: vy, y: -vx } } else { P2 { x: -vy, y: vx } }
+    };
     let s0 = pt(0, "Start")?;
     let last_idx = els.len().saturating_sub(1);
     let last = pt(last_idx, "End")?;
-    let mut pis: Vec<FitPi> = vec![FitPi { x: s0.x, y: s0.y, r: 0.0 }];
+    let mut pis: Vec<FitPi> = vec![FitPi { x: s0.x, y: s0.y, ..Default::default() }];
     let mut i = 0usize;
     while i < els.len() {
         let e = els.get(i)?;
@@ -1568,68 +1641,161 @@ fn read_coord_geom(
                 if let Some(lj) = line_join_pis.as_deref_mut() {
                     lj.push((pis.len(), i));
                 }
-                pis.push(FitPi { x: en.x, y: en.y, r: 0.0 });
+                pis.push(FitPi { x: en.x, y: en.y, ..Default::default() });
             }
             i = i.saturating_add(1);
             continue;
         }
-        // A plain curve (no spirals: the caller skips Spiral elements and groups in slice CIV-001).
-        if e.name != "Curve" {
-            return None;
+        let mut j = i;
+        let mut s_in: Option<usize> = None;
+        let mut cv: Option<usize> = None;
+        let mut s_out: Option<usize> = None;
+        if e.name == "Spiral" {
+            if !is_in(e) {
+                return None;
+            }
+            s_in = Some(i);
+            j = j.saturating_add(1);
         }
-        let j = i.saturating_add(1);
-        let s = pt(i, "Start")?;
-        let en = pt(i, "End")?;
-        let c = pt(i, "Center");
-        let mut pi = pt(i, "PI");
-        let rv = str_to_number(e.attr("radius").unwrap_or(""));
-        let r = if rv != 0.0 && !rv.is_nan() {
-            rv
-        } else if let Some(c) = c {
-            hypot(s.x - c.x, s.y - c.y)
-        } else {
-            0.0
-        };
-        if pi.is_none()
-            && let Some(c) = c
-        {
-            pi = crate::landxml::tangents_meet(s, en, c);
+        if els.get(j).is_some_and(|x| x.name == "Curve") {
+            cv = Some(j);
+            j = j.saturating_add(1);
         }
-        let pi = pi?;
-        pis.push(FitPi { x: pi.x, y: pi.y, r });
-        if standalone == i32::try_from(i).unwrap_or(i32::MAX) && c.is_some() {
-            let radius_attr = str_to_number(e.attr("radius").unwrap_or(""));
-            if radius_attr > 0.0 && r.is_finite() {
-                // A rounded PI can make the tangent longer than its leg. Fit the minor arc through the fixed ends.
-                let rot = e.attr("rot").map(|s| trim(s).to_lowercase());
-                let dx = last.x - s0.x;
-                let dy = last.y - s0.y;
-                let chord = hypot(dx, dy);
-                if matches!(rot.as_deref(), Some("ccw" | "cw")) && chord > 0.0 && chord / 2.0 < r {
-                    // Intersect the tangents in the chord frame. A rounded projected centre can move the PI off the arc.
-                    let half = chord / 2.0;
-                    let height = ((r - half) * (r + half)).sqrt();
-                    let normal = (half / height) / 2.0;
-                    let sign = if rot.as_deref() == Some("ccw") { 1.0 } else { -1.0 };
-                    let fit_at = |offset: f64| P2 { x: s0.x + (dx / 2.0 + sign * offset * dy), y: s0.y + (dy / 2.0 - sign * offset * dx) };
-                    let fit = fit_at(normal);
-                    if fit.x.is_finite() && fit.y.is_finite() {
-                        // A rounded PI can overrun a tangent by a coordinate-scale rounding step. Try just inside the chord fit.
-                        let scale = max_of([s0.x.abs(), s0.y.abs(), last.x.abs(), last.y.abs()]);
-                        let inward = fit_at(max(0.0, normal - f64::EPSILON * scale / chord));
-                        if let Some(idx) = pis.len().checked_sub(1) {
-                            alternatives
-                                .insert(idx, vec![Some(FitPi { x: fit.x, y: fit.y, r }), Some(FitPi { x: inward.x, y: inward.y, r })]);
+        if els.get(j).is_some_and(|x| is_out(x)) {
+            s_out = Some(j);
+            j = j.saturating_add(1);
+        }
+        if cv.is_none() && !(s_in.is_some() && s_out.is_some()) {
+            return None; // a lone spiral, or a spiral that does not end in a curve or another spiral
+        }
+        if s_in.is_none() && s_out.is_none() {
+            // a plain curve: its own PI, or where the tangents at its ends meet
+            let cvi = cv?;
+            let s = pt(cvi, "Start")?;
+            let en = pt(cvi, "End")?;
+            let c = pt(cvi, "Center");
+            let mut pi = pt(cvi, "PI");
+            let rv = str_to_number(els.get(cvi)?.attr("radius").unwrap_or(""));
+            let r = if rv != 0.0 && !rv.is_nan() {
+                rv
+            } else if let Some(c) = c {
+                hypot(s.x - c.x, s.y - c.y)
+            } else {
+                0.0
+            };
+            if pi.is_none()
+                && let Some(c) = c
+            {
+                pi = crate::landxml::tangents_meet(s, en, c);
+            }
+            let pi = pi?;
+            pis.push(FitPi { x: pi.x, y: pi.y, r, ..Default::default() });
+            if standalone == i32::try_from(i).unwrap_or(i32::MAX) && c.is_some() {
+                let radius_attr = str_to_number(els.get(cvi)?.attr("radius").unwrap_or(""));
+                if radius_attr > 0.0 && r.is_finite() {
+                    // A rounded PI can make the tangent longer than its leg. Fit the minor arc through the fixed ends.
+                    let rot = els.get(cvi).and_then(|e| e.attr("rot")).map(|s| trim(s).to_lowercase());
+                    let dx = last.x - s0.x;
+                    let dy = last.y - s0.y;
+                    let chord = hypot(dx, dy);
+                    if matches!(rot.as_deref(), Some("ccw" | "cw")) && chord > 0.0 && chord / 2.0 < r {
+                        // Intersect the tangents in the chord frame. A rounded projected centre can move the PI off the arc.
+                        let half = chord / 2.0;
+                        let height = ((r - half) * (r + half)).sqrt();
+                        let normal = (half / height) / 2.0;
+                        let sign = if rot.as_deref() == Some("ccw") { 1.0 } else { -1.0 };
+                        let fit_at =
+                            |offset: f64| P2 { x: s0.x + (dx / 2.0 + sign * offset * dy), y: s0.y + (dy / 2.0 - sign * offset * dx) };
+                        let fit = fit_at(normal);
+                        if fit.x.is_finite() && fit.y.is_finite() {
+                            // A rounded PI can overrun a tangent by a coordinate-scale rounding step. Try just inside the chord fit.
+                            let scale = max_of([s0.x.abs(), s0.y.abs(), last.x.abs(), last.y.abs()]);
+                            let inward = fit_at(max(0.0, normal - f64::EPSILON * scale / chord));
+                            if let Some(idx) = pis.len().checked_sub(1) {
+                                alternatives.insert(
+                                    idx,
+                                    vec![
+                                        Some(FitPi { x: fit.x, y: fit.y, r, ..Default::default() }),
+                                        Some(FitPi { x: inward.x, y: inward.y, r, ..Default::default() }),
+                                    ],
+                                );
+                            }
                         }
                     }
                 }
             }
+        } else {
+            let cv_el = cv.and_then(|k| els.get(k).copied());
+            let c = cv.and_then(|k| pt(k, "Center"));
+            let rot = cv_el.and_then(|x| x.attr("rot")).map(|s| trim(s).to_lowercase());
+            let (p1, d1);
+            if let Some(si) = s_in {
+                let s = pt(si, "Start")?;
+                let pi = pt(si, "PI")?;
+                p1 = s;
+                d1 = P2 { x: pi.x - s.x, y: pi.y - s.y };
+            } else {
+                let cvi = cv?;
+                let s = pt(cvi, "Start")?;
+                let c = c?;
+                p1 = s;
+                d1 = tangent(s, c, rot.as_deref());
+            }
+            let (p2, d2);
+            if let Some(so) = s_out {
+                let en = pt(so, "End")?;
+                let pi = pt(so, "PI")?;
+                p2 = en;
+                d2 = P2 { x: en.x - pi.x, y: en.y - pi.y };
+            } else {
+                let cvi = cv?;
+                let en = pt(cvi, "End")?;
+                let c = c?;
+                p2 = en;
+                d2 = tangent(en, c, rot.as_deref());
+            }
+            let pi = meet(p1, d1, p2, d2)?;
+            let num_of = |e: Option<&El>, k: &str| -> f64 { str_to_number(e.and_then(|e| e.attr(k)).unwrap_or("")) };
+            let mut r = num_of(cv_el, "radius");
+            if r == 0.0 || r.is_nan() {
+                r = num_of(s_in.or(s_out).and_then(|k| els.get(k).copied()), "radiusEnd");
+            }
+            if r == 0.0 || r.is_nan() {
+                r = num_of(s_out.and_then(|k| els.get(k).copied()), "radiusStart");
+            }
+            if !(r > 0.0) {
+                return None;
+            }
+            // 0.7.1 71.26: the kind (the first spiral's when the two differ: one PI has one kind); a cubic
+            // parabola's length is its curve's
+            let tr = spi_read_kind(s_in.or(s_out).and_then(|k| els.get(k)).and_then(|e| e.attr("spiType")));
+            let ls_of = |k: Option<usize>| -> f64 {
+                let v = k.and_then(|k| els.get(k)).map_or(0.0, |e| {
+                    let x = str_to_number(e.attr("length").unwrap_or(""));
+                    if x.is_finite() { x } else { 0.0 }
+                });
+                if tr == "cubic" && v > 0.0 { cubic_param_for(r, v) } else { v }
+            };
+            let mut rec = FitPi { x: pi.x, y: pi.y, r, ..Default::default() };
+            if s_in.is_some() {
+                rec.ls1 = ls_of(s_in);
+            }
+            if s_out.is_some() {
+                rec.ls2 = ls_of(s_out);
+            }
+            if tr != "clothoid" {
+                rec.tr = tr;
+            }
+            pis.push(rec);
         }
         let rec = *pis.last()?;
-        let fits: Vec<Option<FitPi>> = coord_geom_fits(els, i, &rec, i.checked_sub(1), if j < els.len() { Some(j) } else { None }, pt)
-            .into_iter()
-            .map(|p| p.filter(|p| p.x.is_finite() && p.y.is_finite()).map(|p| FitPi { x: p.x, y: p.y, r: rec.r }))
-            .collect();
+        let fits: Vec<Option<FitPi>> = match cv {
+            Some(cvi) => coord_geom_fits(els, cvi, &rec, i.checked_sub(1), if j < els.len() { Some(j) } else { None }, pt)
+                .into_iter()
+                .map(|p| p.filter(|p| p.x.is_finite() && p.y.is_finite()).map(|p| FitPi { x: p.x, y: p.y, ..rec }))
+                .collect(),
+            None => Vec::new(),
+        };
         if fits.iter().any(Option::is_some)
             && let Some(idx) = pis.len().checked_sub(1)
         {
@@ -1637,7 +1803,7 @@ fn read_coord_geom(
         }
         i = j;
     }
-    pis.push(FitPi { x: last.x, y: last.y, r: 0.0 });
+    pis.push(FitPi { x: last.x, y: last.y, ..Default::default() });
     Some(pis)
 }
 

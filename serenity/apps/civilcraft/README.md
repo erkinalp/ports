@@ -18,5 +18,9 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
 
 - **LandXML alignment precision (CIV-001, `landxml` 1/2)**: [`io-civil/src/landxml_geom.rs`](io-civil/src/landxml_geom.rs)
   reads a printed `CoordGeom` (Line / Curve) with the JS `fitRoundedCoordGeom` / `coordGeom*` rounding fit; the
-  writer prints alignment values to 10 decimals (`ALIGNMENT_DECIMALS`). Open for CIV-002: Spiral elements, cant
-  (`csSpirals`, `cantXml`, `SPI_TYPES`) and `PlanFeatures` write / read.
+  writer prints alignment values to 10 decimals (`ALIGNMENT_DECIMALS`).
+- **LandXML spirals, cant, PlanFeatures and CircCurve (CIV-002, `landxml` 2/2)**: `cc_civil::alignment` has the
+  transition / spiral model (clothoid, cubic, bloss, helmert, sinehalf, sine; `Element::Spiral`, PI `ls1`/`ls2`/
+  `tr`, the compound `lsc` block, spiral point / station queries); `cc_civil::profile` has the `R` circular vertical
+  curve; `landxml` reads and writes `Spiral` elements (`csSpirals`, `SPI_TYPES`), `<Cant>` (`cantXml`) and
+  `PlanFeatures` (read returns `features`), and reads/writes the profile `CircCurve` (`R` on a PVI).
