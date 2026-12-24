@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="1970-01-01" time="02:00:00">
+  <Units>
+    <Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/>
+  </Units>
+  <Project name="P"/>
+  <Application name="CivilCraft" manufacturer="CadCraft" version="lab" manufacturerURL="https://getcadcraft.com"/>
+  <Alignments name="P">
+    <Alignment name="A" length="2015.6" staStart="998.0">
+      <CoordGeom>
+        <Line staStart="998.0" length="672.0"><Start>10070078.0 3115000.4</Start><End>10070204.2 3114340.3</End></Line>
+        <Line staStart="1670.0" length="572.8"><Start>10070204.2 3114340.3</Start><End>10070222.1 3113767.8</End></Line>
+        <Curve rot="cw" crvType="arc" radius="1201.3" length="198.0" staStart="2242.8" chord="197.8" delta="9.4" tangent="99.2" external="4.1" midOrd="4.1"><Start>10070222.1 3113767.8</Start><Center>10071422.8 3113805.3</Center><End>10070244.5 3113571.3</End><PI>10070225.1 3113668.6</PI></Curve>
+        <Line staStart="2440.8" length="572.8"><Start>10070244.5 3113571.3</Start><End>10070356.0 3113009.5</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>
+

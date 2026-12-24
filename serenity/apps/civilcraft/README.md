@@ -11,3 +11,12 @@ CivilCraft's interface (panels, tools, ribbon) is in [`studio/ui-egui`](../../st
 other apps; the code it shares with them is in [`lib/`](../../lib/). State on SerenityOS: [`../README.md`](../README.md).
 
 CivilCraft here is at the level it was ported at, from the 0.5 app: see [`docs/roadmap.md`](../../docs/roadmap.md).
+
+## Against 0.16.0
+
+The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
+
+- **LandXML alignment precision (CIV-001, `landxml` 1/2)**: [`io-civil/src/landxml_geom.rs`](io-civil/src/landxml_geom.rs)
+  reads a printed `CoordGeom` (Line / Curve) with the JS `fitRoundedCoordGeom` / `coordGeom*` rounding fit; the
+  writer prints alignment values to 10 decimals (`ALIGNMENT_DECIMALS`). Open for CIV-002: Spiral elements, cant
+  (`csSpirals`, `cantXml`, `SPI_TYPES`) and `PlanFeatures` write / read.

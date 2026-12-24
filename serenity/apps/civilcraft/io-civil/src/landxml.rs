@@ -1,8 +1,9 @@
 //! landxml.js — LandXML 1.2 in and out: units, coordinate system, CgPoints, surfaces (TIN definition, breaklines,
-//! outer boundary), alignments (lines and arcs; spirals named and skipped), profiles (PVIs, parabolic curves, surface
-//! profiles), pipe networks. LandXML writes northing first ("N E Z"); here x = easting, y = northing. The reader takes
-//! hostile input: nesting is capped by the XML reader, counts by the input's own size, and anything not handled is
-//! named in `notes`, never guessed.
+//! outer boundary), alignments (lines and arcs, read with the coordinate-geometry rounding fit of
+//! `landxml_geom`; spirals named and skipped), profiles (PVIs, parabolic curves, surface profiles), pipe networks.
+//! LandXML writes northing first ("N E Z"); here x = easting, y = northing. The reader takes hostile input: nesting
+//! is capped by the XML reader, counts by the input's own size, and anything not handled is named in `notes`, never
+//! guessed.
 
 use crate::xml::{El, esc, kid, kids, parse_xml, text_of};
 use cc_civil::alignment::{Alignment, Element};
@@ -187,32 +188,42 @@ pub fn write_land_xml(
         l.push(format!("  <Alignments name=\"{}\">", esc(name)));
         for a in alignments {
             let Some(al) = a.alignment.filter(|al| al.ok()) else { continue };
-            l.push(format!("    <Alignment name=\"{}\" length=\"{}\" staStart=\"{}\">", esc(&a.name), num(al.length, 6), num(al.start, 6)));
+            // `ALIGNMENT_DECIMALS`: read back within the printed rounding, so the writer prints 10 decimals.
+            let ad = crate::landxml_geom::ALIGNMENT_DECIMALS;
+            l.push(format!(
+                "    <Alignment name=\"{}\" length=\"{}\" staStart=\"{}\">",
+                esc(&a.name),
+                num(al.length, ad),
+                num(al.start, ad)
+            ));
             l.push("      <CoordGeom>".into());
-            for e in &al.elements {
+            for (i, e) in al.elements.iter().enumerate() {
+                // The model can omit an end tangent below its numerical floor. Write the design anchors.
+                let p0 = if i == 0 { al.pis.first().map_or_else(|| e.p0(), |p| P2 { x: p.x, y: p.y }) } else { e.p0() };
+                let p1 = if i + 1 == al.elements.len() { al.pis.last().map_or_else(|| e.p1(), |p| P2 { x: p.x, y: p.y }) } else { e.p1() };
                 match e {
-                    Element::Line { p0, p1, sta, len, .. } => l.push(format!(
+                    Element::Line { sta, len, .. } => l.push(format!(
                         "        <Line staStart=\"{}\" length=\"{}\"><Start>{}</Start><End>{}</End></Line>",
-                        num(*sta, 6),
-                        num(*len, 6),
-                        ne(*p0, 6),
-                        ne(*p1, 6)
+                        num(*sta, ad),
+                        num(*len, ad),
+                        ne(p0, ad),
+                        ne(p1, ad)
                     )),
                     Element::Arc(e) => l.push(format!(
                         "        <Curve rot=\"{}\" crvType=\"arc\" radius=\"{}\" length=\"{}\" staStart=\"{}\" chord=\"{}\" delta=\"{}\" tangent=\"{}\" external=\"{}\" midOrd=\"{}\"><Start>{}</Start><Center>{}</Center><End>{}</End><PI>{}</PI></Curve>",
                         if e.ccw { "ccw" } else { "cw" },
-                        num(e.r, 6),
-                        num(e.len, 6),
-                        num(e.sta, 6),
-                        num(e.chord, 6),
+                        num(e.r, ad),
+                        num(e.len, ad),
+                        num(e.sta, ad),
+                        num(e.chord, ad),
                         num(e.delta * 180.0 / PI, 8),
-                        num(e.t, 6),
-                        num(e.e, 6),
-                        num(e.m, 6),
-                        ne(e.p0, 6),
-                        ne(e.c, 6),
-                        ne(e.p1, 6),
-                        ne(e.pi, 6)
+                        num(e.t, ad),
+                        num(e.e, ad),
+                        num(e.m, ad),
+                        ne(p0, ad),
+                        ne(e.c, ad),
+                        ne(p1, ad),
+                        ne(e.pi, ad)
                     )),
                 }
             }
@@ -408,7 +419,7 @@ pub fn write_land_xml(
 // ---------------------------------------------------------------------------
 
 /// `nums(s)`: numbers split on white space and commas (`Number` of each piece).
-fn nums(s: &str) -> Vec<f64> {
+pub(crate) fn nums(s: &str) -> Vec<f64> {
     let t = cc_civil::js::trim(s);
     if t.is_empty() {
         return Vec::new();
@@ -472,6 +483,14 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
             cs_v = json!({ "name": nm, "epsgCode": code.map(|c| c.j()), "ogcWktCode": wkt_v, "desc": desc });
         }
     }
+    let linear_unit: Option<String> = linear.as_str().map(str::to_string);
+    let units_flag: String = units.as_str().map_or_else(|| "null".to_string(), str::to_string);
+    let mpsu = linear_unit.as_deref().and_then(metres_per).unwrap_or(f64::INFINITY);
+    let angular_unit = kid(r, "Units")
+        .and_then(|u| kid(Some(u), "Imperial").or_else(|| kid(Some(u), "Metric")))
+        .and_then(|e| e.attr("angularUnit"))
+        .unwrap_or("radians");
+    let angular_unit = cc_civil::js::trim(angular_unit).to_lowercase();
     // points (CgPoints nest)
     let mut points: Vec<Value> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -636,52 +655,34 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
             };
             let els: Vec<&El> =
                 cg.children.iter().filter(|c| ["Line", "Curve", "Spiral", "IrregularLine", "Chain"].contains(&c.name.as_str())).collect();
-            if els.iter().any(|e| e.name != "Line" && e.name != "Curve") {
+            if els.iter().any(|e| e.name != "Line" && e.name != "Curve" && e.name != "Spiral") {
                 note(&mut notes, tr!("lx.al.spirals", name = aname.as_str()));
                 continue;
             }
-            let pt = |el: &El, tag: &str| -> Option<P2> {
-                let v = nums(&text_of(kid(Some(el), tag)));
-                (v.len() >= 2).then(|| P2 { x: v.get(1).copied().unwrap_or(f64::NAN), y: v.first().copied().unwrap_or(f64::NAN) })
-            };
-            let mut pis: Vec<(f64, f64, f64)> = Vec::new();
-            let mut ok = true;
-            for (i, e) in els.iter().enumerate() {
-                let (Some(s), Some(en)) = (pt(e, "Start"), pt(e, "End")) else {
-                    ok = false;
-                    continue;
-                };
-                if i == 0 {
-                    pis.push((s.x, s.y, 0.0));
-                }
-                if e.name == "Curve" {
-                    let c = pt(e, "Center");
-                    let mut pi = pt(e, "PI");
-                    let rr = cc_civil::js::str_to_number(e.attr("radius").unwrap_or(""));
-                    let rr = if e.attr("radius").is_none() { f64::NAN } else { rr };
-                    let r = if rr != 0.0 && !rr.is_nan() { rr } else { c.map_or(0.0, |c| hypot(s.x - c.x, s.y - c.y)) };
-                    if pi.is_none()
-                        && let Some(c) = c
-                    {
-                        pi = tangents_meet(s, en, c);
-                    }
-                    let Some(pi) = pi else {
-                        ok = false;
-                        continue;
-                    };
-                    pis.push((pi.x, pi.y, r));
-                } else if els.get(i + 1).is_some_and(|n| n.name == "Line") {
-                    pis.push((en.x, en.y, 0.0));
-                }
-                if i + 1 == els.len() {
-                    pis.push((en.x, en.y, 0.0));
-                }
-            }
-            if !ok || pis.len() < 2 {
-                note(&mut notes, tr!("lx.al.unread", name = aname.as_str()));
+            if let Some(odd) = els.iter().find(|e| e.name == "Spiral" && !crate::landxml_geom::spi_type_known(e.attr("spiType"))) {
+                note(&mut notes, tr!("lx.al.spitype", name = aname.as_str(), r#type = odd.attr("spiType").unwrap_or("")));
                 continue;
             }
-            let start = cc_civil::js::number_or0(a.attr("staStart").map(|s| Value::String(s.to_string())).as_ref());
+            if crate::landxml_geom::bad_coord_geom_measure(a) || els.iter().any(|e| crate::landxml_geom::bad_coord_geom_measure(e)) {
+                note(&mut notes, tr!("lx.al.precision", name = aname.as_str()));
+                continue;
+            }
+            // Spiral elements and their grouping are slice CIV-002; a file with a spiral is skipped as before.
+            if els.iter().any(|e| e.name == "Spiral") {
+                note(&mut notes, tr!("lx.al.spirals", name = aname.as_str()));
+                continue;
+            }
+            let (pis, start, geom_note) =
+                match crate::landxml_geom::read_alignment_geom(a, &els, &aname, &angular_unit, mpsu, &units_flag, linear_unit.as_deref()) {
+                    crate::landxml_geom::AlignOutcome::Ok { pis, start, note } => (pis, start, note),
+                    crate::landxml_geom::AlignOutcome::Note(msg) => {
+                        note(&mut notes, msg);
+                        continue;
+                    }
+                };
+            if let Some(n) = geom_note {
+                note(&mut notes, n);
+            }
             let mut profiles: Vec<Value> = Vec::new();
             let mut surf_profiles: Vec<Value> = Vec::new();
             for pr in kids(Some(a), "Profile") {
@@ -723,7 +724,7 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
                     }
                 }
             }
-            let pis_v: Vec<Value> = pis.iter().map(|(x, y, r)| json!({ "x": x.j(), "y": y.j(), "r": r.j() })).collect();
+            let pis_v: Vec<Value> = pis.iter().map(|p| json!({ "x": p.x.j(), "y": p.y.j(), "r": p.r.j() })).collect();
             aligns.push(json!({ "name": aname, "start": start.j(), "pis": pis_v, "profiles": profiles, "surfProfiles": surf_profiles }));
         }
     }
@@ -887,7 +888,7 @@ fn epsg_code(s: &str) -> Option<f64> {
 }
 
 /// The point where the tangents at a curve's start and end meet (from its centre).
-fn tangents_meet(s: P2, e: P2, c: P2) -> Option<P2> {
+pub(crate) fn tangents_meet(s: P2, e: P2, c: P2) -> Option<P2> {
     let a = P2 { x: -(s.y - c.y), y: s.x - c.x };
     let b = P2 { x: -(e.y - c.y), y: e.x - c.x };
     let den = a.x * b.y - a.y * b.x;

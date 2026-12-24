@@ -21,6 +21,24 @@
 The plan is [forward-port-0.16.0.md](forward-port-0.16.0.md); its "Left for later" lists what was not brought over.
 What landed, and what each item leaves open:
 
+- **CivilCraft LandXML alignment precision (CIV-001, the 0.16.0 re-plan's CivilCraft `landxml` slice 1/2).**
+  `cc_io_civil::landxml_geom` ports landxml.js's coordinate-geometry reading for Line / Curve `CoordGeom`: the
+  printed-number measures (`coordGeomMeasure`, `coordGeomStep`, `writtenCoordGeomMeasure`), join reconciliation
+  (`coordGeomJoins`), the station / length / geometry declaration check (`coordGeomDeclarationsAgree`), the rounding
+  bound (`coordGeomBound`), the residual (`coordGeomResidual`), alternative PIs for an arc flanked by straight lines
+  (`coordGeomFits`), the standalone-arc fit (`standaloneCurveIndex`), the linearized refinements (`refineCoordGeom`,
+  `refineSourceCells`, `solveCoordGeomFit`) and `fitRoundedCoordGeom` for rounded projected coordinates, with the
+  reader's `lx.al.precision` / `lx.al.gap` / `lx.al.joinFit` / `lx.al.rounded` / `lx.al.adjusted` notes (the grid
+  and angular units are the file's own). The writer prints alignment coordinates, lengths, stations, radius, chord,
+  tangent, external and midOrd to 10 decimals (`ALIGNMENT_DECIMALS`) and writes the design anchors (`al.pis`) at the
+  two ends, as the JS writer does. Tests: `apps/civilcraft/io-civil/tests/landxml_geom.rs` (expected values from the
+  0.16.0 JS module run under Node; two rounded fixtures under `tests/fixtures/landxml_geom/`). Open for **CIV-002**
+  (landxml 2/2): Spiral elements in `readCoordGeom` / `coordGeomFits` / `coordGeomResidual` and their writing
+  (`csSpirals`, `cantXml`, `SPI_TYPES`), which needs alignment.js's transition / spiral model in
+  `cc_civil::alignment`; `PI.ls1` / `PI.ls2` / `PI.tr`; `PlanFeatures` write and read (and the reader's
+  `out.features`); profile `CircCurve` (`R` on PVIs — the reader still answers `lx.vc.other` and the writer writes
+  `PVI`). A file with a Spiral element is still named with `lx.al.spirals` and skipped (an unknown `spiType` gets
+  `lx.al.spitype`).
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

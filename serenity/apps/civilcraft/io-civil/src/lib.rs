@@ -36,6 +36,7 @@ pub mod gjs;
 pub mod gpkg;
 pub mod kml;
 pub mod landxml;
+mod landxml_geom;
 pub mod las;
 pub mod plot;
 pub mod pointcloud;

@@ -4,6 +4,19 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft LandXML alignment precision (CIV-001)
+
+- `CIV-001` (CivilCraft `landxml`, slice 1/2): **alignment coordinate-geometry rounding fit** (landxml.js
+  `coordGeomMeasure` / `coordGeomStep` / `writtenCoordGeomMeasure`, `coordGeomJoins`, `coordGeomBound`,
+  `coordGeomDeclarationsAgree`, `coordGeomTotalReachesEndpoints`, `standaloneCurveIndex`, `coordGeomResidual`,
+  `refineCoordGeom`, `refineSourceCells`, `solveCoordGeomFit`, `coordGeomFits`, `readCoordGeom` and
+  `fitRoundedCoordGeom` for Line / Curve elements) in `cc_io_civil::landxml_geom`, with the reader's
+  `lx.al.precision` / `lx.al.gap` / `lx.al.joinFit` / `lx.al.rounded` / `lx.al.adjusted` / `lx.al.spitype` notes and
+  the file's `angularUnit` and linear unit; the writer prints alignment values to 10 decimals and writes the design
+  anchors. JS-oracle test `apps/civilcraft/io-civil/tests/landxml_geom.rs` (8 tests, expected values from the 0.16.0
+  JS module under Node; two rounded fixtures). Open for `CIV-002` (slice 2/2): Spiral elements and their read /
+  write, cant (`csSpirals`, `cantXml`, `SPI_TYPES`), and `PlanFeatures` write / read.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu
