@@ -77,6 +77,7 @@ landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.
 | MOC-003 | print-split slice 3/3: teeth and jigsaw connectors, the assembly sheet, the split files and the stored zip | `app/print-split.js` | landed 2026-12-24 |
 | MOC-004 | model slice 1/1: the divide cluster, multi-face Follow me, `invertHidden`, whole-object colour scope, scene photo, placement IFC data, group mods (`isStacked`/`groupModsOf`), `mapsOf` helpers, and the mesh ↔ push/pull bridge (`geometryFromMesh`/`meshFromGeometry`/`meshGeometry`) | `app/model.js` | landed 2026-12-24 |
 | MOC-005 | block-build slice 1/1: the Build from blocks fill (`fillGrid`, `blocksTris`), brick building (`layBricks`, `openTops`, `brickTris`, `studPrisms`, `courseTris`), the counts text and CSV | `app/block-build.js` | landed 2026-12-24 |
+| MOC-006 | channel-route slice 1/1: `routeChannel` (fill grid, depths, A*, lead-ins, relax/unbend, figures and refusals), `thinPath`, `cutChannel` (the tube subtracted through manifold) | `app/channel-route.js` | landed 2026-12-24 |
 
 ## Left for later
 

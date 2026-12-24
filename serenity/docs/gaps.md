@@ -103,11 +103,30 @@ What landed, and what each item leaves open:
   solids (`brickTris`/`brick_tris` with `annulus` tops and studs or flat closed tops, `studPrisms`/`stud_prisms` with
   the 0.6% sink into the slab, `courseTris`/`course_tris`). JS-oracle test `block_build` (Node v26,
   `modelcraft-v0.16.0` `block-build.js`): fill grid, options, union and errors; rectangles, pieces and edge/corner
-  touching; wall, Y wall, slab and custom-sheet brick layouts; bricks and studs; courses and stud prisms. Open:
-  `channel-route.js` (which imports `fillGrid`) and the Build from blocks dialog/panel (`block-build-dialog.js`,
-  `info-ui.js`) are not ported; brick widths and lengths are whole cell counts in the port (the JS accepts numbers and
-  uses them as lattice indices); with a custom `lengths` that holds no length small enough for a run the JS makes a
-  brick with an `undefined` length, while the port skips that run.
+  touching; wall, Y wall, slab and custom-sheet brick layouts; bricks and studs; courses and stud prisms. Open: the
+  Build from blocks dialog/panel (`block-build-dialog.js`, `info-ui.js`) is not ported; brick widths and lengths are
+  whole cell counts in the port (the JS accepts numbers and uses them as lattice indices); with a custom `lengths` that
+  holds no length small enough for a run the JS makes a brick with an `undefined` length, while the port skips that run.
+- **ModelCraft channel-route (MOC-006; the ModelCraft 0.16.0 re-plan).** `cc_io_m3d::channel_route` ports
+  `app/channel-route.js` (0.14 MW.151), the cable channel through a solid: `routeChannel`/`route_channel` (the solid
+  filled into a cell grid through `cc_m3d::block_build::fill_grid` at `CHANNEL_MAX_CELLS` 3M with the `diameter/4`
+  floor and the 1.05 cell growth; the per-cell depth to the nearest triangle with the triangle-box scan and the two
+  neighbour passes; A* over the cells at least `diameter/2 + wall` deep, 26 neighbours, the price `length × (1 +
+  need/depth)`; the lead-ins walked along the surface normal; `relax` and `unbend` smoothing with the Catmull-Rom
+  samples and the 6-pass aim `max(1.05 × bend, 2 × diameter)`; the finished line's length, lead-in-free thinnest wall
+  and tightest bend; the refusals `bad`, `off-surface` (`first`/`last`), `no-entry`, `no-exit`, `no-way` with the
+  largest fitting wall by six halvings and `too-tight` with the radius reached), `thinPath`/`thin_path`, and the cut
+  `cutChannel`/`cut_channel` on `cc_manifold` (the body welded to 0.1 µm, a 16-segment sphere at every path point, the
+  convex hull of each neighbouring pair, the union subtracted, the split test, triangles on the 1 µm grid and the
+  removed volume). JS-oracle test `channel_route` (Node v26, `modelcraft-v0.16.0` `channel-route.js`, manifold-3d for
+  the cut): 18 route calls (across, coarse, thick wall, corner bend, plate, same-face, diagonal, no-way, too-tight,
+  off-surface both ends, no-entry, bad diameter/wall/bend/empty) with full paths and figures, `thinPath`, and the cut
+  (box, corner tube, internal tube, split plate, not-solid, nothing). Open: no ModelCraft UI calls the new operations;
+  the split test counts connected solids by nesting parity (`solid_pieces`), because `cc_manifold::Manifold::decompose`
+  splits vertex-connected shells while manifold-3d keeps an internal cavity with its enclosing solid; the cut's
+  triangulation is the kernel's own (its test compares removed volume, closure and bounds); `thin_path` of an empty
+  path gives no points, where the JS builds two `undefined` points; the JS `Manifold.hull([a, b])` is the convex hull
+  of the two balls' mesh points (`Manifold::hull_points`).
 
 ## Against 0.15.0
 

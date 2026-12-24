@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-006
+
+- `MOC-006`: **ModelCraft channel-route, slice 1/1** (`app/channel-route.js` at `modelcraft-v0.16.0`, 0.14 MW.151):
+  `cc_io_m3d::channel_route` adds the cable channel through a solid: `route_channel` = `routeChannel` (the fill into a
+  cell grid through `cc_m3d::block_build::fill_grid`, `CHANNEL_MAX_CELLS` 3M, the `diameter/4` cell floor; the
+  per-cell depths to the nearest triangle with the triangle-box scan and two neighbour passes; A* over the free cells
+  at 26 neighbours with the depth-weighted price; the lead-ins along the surface normal; `relax` and `unbend`
+  smoothing with the Catmull-Rom samples; the finished line's length, lead-in-free thinnest wall and tightest bend;
+  the refusals `bad`, `off-surface`, `no-entry`/`no-exit`/`no-way` with the largest fitting wall and `too-tight` with
+  the radius reached), `thin_path` = `thinPath`, and the cut (`cut_channel` = `cutChannel` on `cc_manifold`: the body
+  welded to 0.1 µm, balls along the path, the convex hull of each pair, the tube subtracted, the split test and the
+  1 µm grid output with the removed volume). JS-oracle test `channel_route` (Node v26, `modelcraft-v0.16.0`
+  `channel-route.js`, manifold-3d for the cut): 18 route calls with their full paths and figures (across, coarse,
+  thick wall, corner, plate, same-face, diagonal, no-way, too-tight, off-surface first and last, no-entry and the bad
+  options), `thinPath`, and the cut (box, corner tube, internal tube, split plate, not-solid, nothing). Passing. Open:
+  no ModelCraft UI calls the new operations; the split test counts connected solids by nesting parity, because
+  `cc_manifold`'s `decompose` splits vertex-connected shells while manifold-3d keeps an internal cavity with its
+  enclosing solid; the cut's triangulation is the kernel's own, so its test compares the removed volume, closure and
+  bounds; `thin_path` of an empty path gives no points; the JS `Manifold.hull([a, b])` is the convex hull of the two
+  balls' mesh points here.
+
 ## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-005
 
 - `MOC-005`: **ModelCraft block-build, slice 1/1** (`app/block-build.js` at `modelcraft-v0.16.0`, 0.13 MW.112):
