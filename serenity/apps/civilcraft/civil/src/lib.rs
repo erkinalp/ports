@@ -35,6 +35,7 @@ pub mod desckeys;
 pub mod design_points;
 pub mod drive;
 pub mod e57;
+pub mod erosion;
 pub mod extra_surfaces;
 pub mod feature_groups;
 pub mod feature_templates;

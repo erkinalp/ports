@@ -108,6 +108,27 @@ What landed, and what each item leaves open:
   refusals, member lines and labels; cleanParcel of members, styles and element styles). Open: `parcels-ui.js`
   (the Parcels panel, edit and join dialogs) is a UI module and stays replaced by egui; `parcels` has no
   `cadcraft-cli civil` script ops yet beyond the existing `pc.*` set (the Rust API is the entry point).
+- **CivilCraft erosion and sediment control (CIV-007, the 0.16.0 re-plan's CivilCraft `erosion` slice 1/1).** New
+  `cc_civil::erosion` ports erosion.js (0.14 MW.139): the 13 built-in kinds and own kinds (`clean_erosion_kind`,
+  `kinds_of`, `kind_by_id`, `kind_name`, `kind_tag`, `layer_of`, `aci_of`), the untrusted records
+  (`clean_erosion`: kind and geom shape, 2,000-point cap, ±1e9 coordinates, controls, 80 / 400 text limits, phase,
+  on, normalized angle; `clean_erosion_place`); `plan_length`, `plan_area`, `resolve_geom` (drawn points, a point,
+  feature lines with arcs — own 3D length and curved area —, parcels, pads, alignments), `draped_length`;
+  `measure_erosion` (own 3D length `line`, ground drape `ground` or `plan`, plan / own area, the `gone` / `open`
+  problems, the closed limit of disturbance area); `erosion_schedule` (rows by phase and kind, mixed basis,
+  problems, disturbed area `none` / `closed` / `open`, items by id) with `schedule_rows`, `disturbed_text` and
+  `schedule_csv`; the plan and schedule drawings (`line_pattern` solid / dash / ticks / circles / thick / longdash
+  with lettering and thinning, `point_symbol` circle / box / long entrance, `area_fill` dots / dashes / lines /
+  cross with thinning, `draw_measure`, `erosion_items` with the phase filter, `legend_items`, `schedule_items`); and
+  the 0.14.0 `ec.*` language keys through `Words` (no new catalog keys). The project file keeps `erosion`,
+  `erosionKinds` and `erosionPlace` (only when used; cleaned and de-duped with `ec<n>` / `ek<n>` ids from `seq`),
+  bumping `seq` past them; `Project` gains `erosion_schedule` / `erosion_measure` / `erosion_items` over
+  `groundOf(project)` (graded surface else EG). Tests: `apps/civilcraft/civil/tests/erosion.rs` (7 tests) against
+  `tests/fixtures/erosion/oracle.json` generated from the 0.16.0 JS module run under Node (constants, kinds and
+  cleaners; geometry, resolveGeom and drape; measures; 12 schedule and CSV states; the plan items for every pattern
+  with the thinning bounds, legends and schedule tables; the project file round trip and the ground methods). Open:
+  `erosion-ui.js` (the Erosion control panel and the drawing / placing tools) is a UI module and stays replaced by
+  egui; `erosion` has no `cadcraft-cli civil` script ops (the Rust API is the entry point).
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

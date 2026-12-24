@@ -34,3 +34,12 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   points, its refusals), lot numbers and `renumber_plan`, corner / side editing (`add_corner`, `remove_corner`,
   `remove_side`, `nearest_side`, `nearest_corner`), joined parcels (`join_parcels`, `take_apart`,
   `member_lines`) and the joined-parcel labels; `i18n` layers the 0.16.0 English and es-MX catalog additions.
+- **Erosion and sediment control (CIV-007, `erosion` 1/1)**: [`civil/src/erosion.rs`](civil/src/erosion.rs) is the
+  Rust form of erosion.js (0.14 MW.139): the 13 built-in kinds and the person's own kinds (`clean_erosion_kind`,
+  `kinds_of`, `kind_by_id`, `kind_name`, `kind_tag`, `layer_of`, `aci_of`), the records in a project
+  (`clean_erosion`, `clean_erosion_place`), their geometry (`resolve_geom` along a feature line, alignment, parcel
+  or pad, or drawn points), their quantities (`draped_length`, `measure_erosion`: own 3D length, ground drape or
+  plan length; plan area; the limit of disturbance), the schedule (`erosion_schedule`, `schedule_rows`,
+  `disturbed_text`, `schedule_csv`) and the plan drawing (`line_pattern`, `point_symbol`, `area_fill`,
+  `draw_measure`, `erosion_items`, `legend_items`, `schedule_items`). The project file keeps `erosion`,
+  `erosionKinds` and `erosionPlace` (ids, duplicates, `seq`).

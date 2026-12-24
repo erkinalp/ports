@@ -720,6 +720,11 @@ pub fn flatten_feature(f: &Feature) -> Vec<FlatPt> {
     flatten_pts_b(&f.pts, &f.bulges, f.closed)
 }
 
+/// `flatten(f)` with the bulges passed separately (a state line resolved without a Feature: erosion.js).
+pub fn flatten_bulged(pts: &[P3], bulges: &[f64], closed: bool) -> Vec<FlatPt> {
+    flatten_pts_b(pts, bulges, closed)
+}
+
 /// `strokeDefault(units)`: 10 ft, or 3 m.
 pub fn stroke_default(units: &str) -> f64 {
     if units == "m" { 3.0 } else { 10.0 }

@@ -4,6 +4,40 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft erosion and sediment control (CIV-007)
+
+- `CIV-007` (CivilCraft `erosion`, slice 1/1): **erosion.js 0.14 MW.139 completed** in new `cc_civil::erosion`:
+  `PHASES`, `TYPES`, `patterns` (`PATTERNS` for line / point / area), `MAX_MEASURES` (5000), `MAX_KINDS` (100),
+  `MAX_PTS` (2000), `NUM` (2) and the 13 built-in `kinds` (`KINDS`: silt fence, fibre roll, diversion berm, limit
+  of disturbance, inlet protection, stabilised entrance, check dam, sediment trap, concrete washout, erosion
+  matting, seeding, mulch, stockpile — colours, ACI numbers, patterns, the letters and long-box flags);
+  `clean_erosion` (untrusted records: kind / geom shape, point cap, ±1e9 coordinates, controls, 80 / 400 text
+  limits, phase, on, angle), `clean_erosion_kind`, `clean_erosion_place`; `kinds_of`, `kind_by_id`, `kind_name`,
+  `kind_tag`, `layer_of` (EC-<KIND> with the own-name collisions and non-printable fallback), `aci_of`; the geometry
+  `plan_length`, `plan_area`, `resolve_geom` (drawn points / point, feature line with arcs and its own 3D length and
+  curved area, parcel, pad, alignment polyline by `cc_civil::alignment`), `draped_length` (ground drape every 0.25 m
+  or 1 ft, any sample off the surface → None); `measure_erosion` (own 3D length `line`, draped `ground` or `plan`,
+  plan / own area, the `gone` / `open` problems, closed limit of disturbance area); `erosion_schedule` (rows by
+  phase and kind, mixed basis, problems, disturbed total, per-measure items); `schedule_rows`, `disturbed_text`,
+  `schedule_csv` (formula guarded); the plan and schedule drawings (`line_pattern` solid / dash / ticks / circles /
+  thick / longdash with lettering and thinning, `point_symbol` circle / box and the long entrance, `area_fill` dots
+  / dashes / lines / cross with thinning, `draw_measure`, `erosion_items` with the phase filter, `legend_items`,
+  `schedule_items`); a `Words` helper over the 0.14.0 `ec.*` language keys (no new keys are needed). The project
+  file keeps `erosion`, `erosionKinds` and `erosionPlace` (`to_json` only when used; `from_json` cleans, de-dupes
+  ids as `ec<n>` / `ek<n>` from `seq`, and bumps `seq` past them), and `Project` gains `erosion_schedule`,
+  `erosion_measure` and `erosion_items` over `groundOf(project)` (the proposed surface else the existing ground);
+  `featureline::flatten_bulged` exposes the arc-aware flatten for a state line. Tests:
+  `apps/civilcraft/civil/tests/erosion.rs` (7 tests) against `tests/fixtures/erosion/oracle.json` generated from
+  the 0.16.0 JS module run under Node: the constants / kinds and every cleaner, `kindsOf` / `kindById` / kind name,
+  tag, layer and ACI; plan length / area, draped length, `resolveGeom` for drawn, feature (straight, closed, arcs),
+  parcel, pad and alignment lines; the measures (own 3D, ground, plan, no surface, metric, area, open / gone, limit
+  of disturbance, the circle from two arcs); 12 schedule states (site, off, limit of disturbance on a parcel, open
+  and closed, gone / open problems, curves, own kinds, alignment, metric, pad, no surface) with rows, disturbed
+  text and CSV; the plan items for every pattern, the huge-area and very-long-line thinning bounds, legends and
+  schedule tables; and the project file round trip (measures, kinds, places, a repeated id, an older file without
+  the keys). Open: `erosion-ui.js` (the Erosion control panel and drawing / placing tools) stays replaced by egui;
+  no new `cadcraft-cli civil` script ops.
+
 ## 2026-12-24 — 0.16.0 re-plan: CivilCraft parcels (CIV-004)
 
 - `CIV-004` (CivilCraft `parcels`, slice 1/1): **parcels.js 0.16.0 completed** in `cc_civil::parcels`: the right of
