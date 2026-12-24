@@ -170,6 +170,28 @@ What landed, and what each item leaves open:
   `Tools`), picking, simulation, playback and post (the UI track).
 
 
+- **PartCraft sheet metal, slice PAR-007** (0.16 re-plan gap `sheet-mesh`, 1/5): the foundation of `sheet-mesh.js` in
+  `cc_part::sheet_mesh` — the flat maps (`panelLocal`, `panelPoint`, `panelFlat`, `flatOf`, `linOf`, `secOf`,
+  `secDirs`, `bendFlat`, `faceARadius`), the small geometry (`signedArea`, `ccw`, `clipLoops`, `clipKeep`,
+  `areaOfLoop`, `areaOf`, `nearLoops`, `rect`), the section polygons (`cutSection`, `sectionPoly`, `segCount`), the
+  sheet state (`newState`, `stateFor`, `edit` with `Edit::add`/`Edit::note`, `store`, `allowance`) with the
+  `sheetmetal.js` helpers they call (`sheetOf`, `ownBendOf`, `bendAllowance`, `outsideSetback`, `bendOf`), the edge
+  finders (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`) and the constants (`RMIN`, `DEG`, `minGap`,
+  `LIMITS_LENGTH_MIN`, `SHEET_STARTS`). The sheet state stays a part value (`{ baseId, kind, t, r, k, table, pieces,
+  flanges, notes }`), as in the JS; `B` (the body's named faces and edges) is read from a value with `faces`/`edges`
+  (meshfaces.js's records as JSON) until the kernel stores them there. Checked against the JS under Node by
+  `tests/asm_sheet_mesh_oracle.mjs` (12 FNV-1a hashes; 1 test in `tests/sheet_mesh_oracle.rs`; the inner helpers are
+  reached through a temporary copy of the module with one capture hook, removed at once). Spec gaps: `stateFor` keys
+  `ctx.sheetmetal` by string feature ids (the schema's ids are strings); a JS `null` figure in a bend's own `k`/`ba`
+  is 0 in arithmetic (`num_js`); a JS TypeError from a malformed piece/face value is not reproduced (the value's
+  missing numbers read as NaN). Open for slices 2/5..5/5: the solid builders (`prism`, `sweep`, `miterSolid`, `attach`,
+  `outlineLeg`, `attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and
+  `describeName`), the thirteen installers of `installSheetMesh` (`sheetbase`, `sheetflange`, `sheetcontour`,
+  `sheetmiter`, `sheethem`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`,
+  `sheetform`, `sheetconvert`), the rest of `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`,
+  `upToLength`, `segmentPlan`, `segmentReliefs`, the remaining `readSheet` types), and wiring the features into
+  `kernel.rs` (`build_feature`), `part.rs` `TYPES` and `readers.rs` (`is_sheet_type`, `read_sheet`).
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

@@ -148,6 +148,7 @@ pub mod script5;
 pub mod script6;
 pub mod shapes_parts;
 pub mod sheet_limits;
+pub mod sheet_mesh;
 pub mod sketch;
 pub mod sketch_intersect;
 pub mod sketch_text;

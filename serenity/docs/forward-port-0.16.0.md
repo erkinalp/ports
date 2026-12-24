@@ -118,6 +118,27 @@ six slices leave open, and record as engine work for later: `machineModel` and i
 check of `cam-fixtures.js`; `cam-paths.js`; and the workspace panels, picking, simulation, playback and post, which
 belong to the ws-manufacture UI track. Their state is in `docs/gaps.md`.
 
+
+## PartCraft Sheet metal (0.16 re-plan)
+
+The 0.16.0 re-plan (`recovery-20261220/worklists/partcraft.md`) found `sheet-mesh` (1,728 JS lines, 5 slices) absent:
+`part.rs` `TYPES` has only `sheetbase` and `sheetflange`, `readers.rs` reads those two only, and `kernel.rs` has no
+sheet builder; `installSheetMesh` installs the thirteen sheet features on the mesh kernel.
+
+| Task | What | 0.16.0 source |
+|---|---|---|
+| PAR-007 | the foundation of `sheet-mesh.js`: the flat maps (`panelLocal`, `panelPoint`, `panelFlat`, `flatOf`, `linOf`, `secOf`, `secDirs`, `bendFlat`, `faceARadius`), the small geometry (`signedArea`, `ccw`, `clipLoops`, `clipKeep`, `areaOfLoop`, `areaOf`, `nearLoops`, `rect`), the section polygons (`cutSection`, `sectionPoly`, `segCount`), the sheet state (`newState`, `stateFor`, `edit`, `store`, `allowance`) with the `sheetmetal.js` helpers (`sheetOf`, `ownBendOf`, `bendAllowance`, `outsideSetback`, `bendOf`), the edge finders (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`), `RMIN`/`DEG`/`minGap` | `sheet-mesh.js`, `sheetmetal.js` |
+
+PAR-007 lands `cc_part::sheet_mesh` with the maps, clipping, section polygons, the sheet state and the edge finders,
+checked against the JS under Node (`tests/asm_sheet_mesh_oracle.mjs`, 12 FNV-1a hashes; `tests/sheet_mesh_oracle.rs`,
+1 test). Slices 2/5..5/5 remain: the solid builders (`prism`, `sweep`, `miterSolid`, `attach`, `outlineLeg`,
+`attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and the feature wording), the
+thirteen installers of `installSheetMesh` (`sheetbase`, `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`,
+`sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`), the rest
+of `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`, `segmentPlan`, `segmentReliefs`, the
+remaining `readSheet` types), and wiring the features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and
+`readers.rs` (`is_sheet_type`, `read_sheet`); their state is in `docs/gaps.md`.
+
 ## Left for later
 
 - PASTESPEC and pasting from the system clipboard (the SerenityOS windows do not read other programs' clipboard forms);

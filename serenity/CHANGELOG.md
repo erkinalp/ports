@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft sheet metal re-plan: slice PAR-007
+
+- `PAR-007`: **The foundation of the sheet metal mesh kernel** (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan
+  gap `sheet-mesh`, slice 1/5): new `cc_part::sheet_mesh` ports the flat maps (`panelLocal`, `panelPoint`,
+  `panelFlat`, `flatOf`, `linOf`, `secOf`, `secDirs`, `bendFlat`, `faceARadius`), the small geometry (`signedArea`,
+  `ccw`, `clipLoops`, `clipKeep`, `areaOfLoop`, `areaOf`, `nearLoops`, `rect`), the section polygons (`cutSection`,
+  `sectionPoly`, `segCount`), the sheet state (`newState`, `stateFor`, `edit`/`Edit::add`/`Edit::note`, `store`,
+  `allowance`) with the `sheetmetal.js` helpers they call (`sheetOf`, `ownBendOf`, `bendAllowance`,
+  `outsideSetback`, `bendOf`), the edge finders (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`) and the constants
+  (`RMIN`, `DEG`, `minGap`, `LIMITS_LENGTH_MIN`, `SHEET_STARTS`). Checked against the JS under Node by
+  `tests/asm_sheet_mesh_oracle.mjs` (12 FNV-1a hashes; 1 test in `tests/sheet_mesh_oracle.rs`, which reaches the
+  inner helpers of `installSheetMesh` through a temporary copy of the module and removes it at once; 1 smoke test in
+  the module). Spec gap: `stateFor` keys `ctx.sheetmetal` by string feature ids (as the part schema has them), and
+  `edit` is an `Edit` value whose `add`/`note` are methods where the JS attaches them to the copied state. Open after
+  the five slices (documented in `docs/gaps.md`): the solid builders (`prism`, `sweep`, `miterSolid`, `attach`,
+  `outlineLeg`, `attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and the wording),
+  the thirteen installers (`sheetbase`, `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`, `sheetjog`,
+  `sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`), the rest of
+  `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`, `segmentPlan`, `segmentReliefs`, the
+  remaining `readSheet` types), and wiring the features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and
+  `readers.rs` (`is_sheet_type`, `read_sheet`).
+
 ## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-006
 
 - `PAR-006`: **The cutting-material table, the machine library and the fixture records and solids** (`cam-materials.js`,
