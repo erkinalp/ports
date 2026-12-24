@@ -66,6 +66,22 @@ What landed, and what each item leaves open:
   the house sample pass (21 `family*` tests). Open: the sealed-worker script run (`family-script-run.js`), the family
   UI (family-ui / family-editor), `family-edit` and `family-ops`, and the 0.14 opening kinds in the draw table
   (`opening-kinds.js`; the family starters carry the 0.16.0 types themselves).
+- **BimCraft family editor (BIM-003, `family-edit` 1/2)**: `cc_bim::family_edit` — what the family editor does to a
+  recipe (0.6 DC.114): `names` and `usesOf` (every field that names a parameter, through formulas, solids, planes,
+  the symbol, hotspots, nested parts and connectors), the parameter editor (`addParam` / `freeParamKey` / `removeParam`
+  / `renameParam` / `setParam`, the word/number kind switch, the self-formula cycle refusal), the reference-plane
+  editor (`planeUses` / `freePlaneName` / `addPlane` / `setPlane` / `removePlane`), the solid editor (`addSolid` /
+  `removeSolid` / `duplicateSolid` / `setSolid` / `setSolidArray`, the array-count refusal), the Boolean editor
+  (`operands` / `addBoolean` / `removeBoolean` / `setBoolean`) and the connector editor (`addConnector` /
+  `setFixture` / `removeConnector` / `setConnector`); `cc_cad::expr::rename_in` (`renameIn`) so a rename follows
+  through every expression (and never a unit after a number). Every edit returns `EditResult` (`{ ok, fam, error, id,
+  name }`) and is read back by `readFamily` (`checked`). JS-oracle tests (`family_edit_oracle.json`, 310 cases,
+  generated with Node from the 0.16.0 `app/family-edit.js`). Open for slice 2/2: the hotspots (`addHotspot` /
+  `removeHotspot` / `setHotspot` / `dragHotspot`), nested parts (`addPart` / `removePart` / `setPart`), the 2D symbol
+  editor (`addSymbolPart` / `addHexagon` / `removeSymbolPart` / `duplicateSymbolPart` / `setSymbolPart` /
+  `setSymbolArray` / `setSymbolMode` / `moveSymbolPoint`), the sketch points (`movePoint` / `insertPoint` /
+  `removePoint` / `setBulge` / `cycleArc` / `snap`) and the handles / drag solver (`boundsOf` / `sizeHandles` /
+  `solidHandles` / `inputsOf` / `solve1` / `hotspotHandles` / `dragHandle` / `fieldValue`).
 
 ## Against 0.15.0
 

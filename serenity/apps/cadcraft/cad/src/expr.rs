@@ -685,6 +685,76 @@ pub fn format_number(v: f64) -> String {
     if r == 0.0 && r.is_sign_negative() { "0".into() } else { js::num_to_string(r) }
 }
 
+/// The positions of every variable named `name` in an ast (the `walk` of `renameIn`).
+fn collect_var_pos(n: &Ast, name: &str, at: &mut Vec<usize>) {
+    match n {
+        Ast::Var { name: v, pos } if v == name => at.push(*pos),
+        Ast::Neg(a) => collect_var_pos(a, name, at),
+        Ast::Cmp { a, b, .. } | Ast::Bin { a, b, .. } => {
+            collect_var_pos(a, name, at);
+            collect_var_pos(b, name, at);
+        }
+        Ast::Call { args, .. } => {
+            for a in args {
+                collect_var_pos(a, name, at);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `renameIn(src, from, to)`: whole names only, never a unit right after a number.
+pub fn rename_in(src: &str, from: &str, to: &str) -> String {
+    // a parameter called and / or / not: only the places that read it as a name change, never the words of the language
+    if matches!(from, "and" | "or" | "not")
+        && let Ok(p) = parse(src, None)
+    {
+        let mut at: Vec<usize> = Vec::new();
+        collect_var_pos(&p.ast, from, &mut at);
+        let mut units: Vec<u16> = src.encode_utf16().collect();
+        let from_len = from.encode_utf16().count();
+        let to_units: Vec<u16> = to.encode_utf16().collect();
+        at.sort_unstable();
+        at.dedup();
+        for i in at.into_iter().rev() {
+            let end = i.saturating_add(from_len);
+            if end <= units.len() {
+                let mut next: Vec<u16> = Vec::with_capacity(units.len().saturating_add(to_units.len()));
+                next.extend_from_slice(units.get(..i).unwrap_or(&[]));
+                next.extend_from_slice(&to_units);
+                next.extend_from_slice(units.get(end..).unwrap_or(&[]));
+                units = next;
+            }
+        }
+        return String::from_utf16_lossy(&units);
+    }
+    let chars: Vec<char> = src.chars().collect();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0usize;
+    let is_start = |c: char| c.is_ascii_alphabetic() || c == '_';
+    let is_part = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    while let Some(&c) = chars.get(i) {
+        if is_start(c) {
+            let mut j = i;
+            while chars.get(j).is_some_and(|&d| is_part(d)) {
+                j = j.saturating_add(1);
+            }
+            let m: String = chars.get(i..j).unwrap_or(&[]).iter().collect();
+            let prev = if i > 0 { chars.get(i.saturating_sub(1)).copied() } else { None };
+            if prev.is_some_and(|p| p.is_ascii_digit() || p == '.') || m != from {
+                out.push_str(&m);
+            } else {
+                out.push_str(to);
+            }
+            i = j;
+        } else {
+            out.push(c);
+            i = i.saturating_add(1);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -759,5 +829,15 @@ mod tests {
         assert_eq!(format_number(123.456), "123.456");
         assert_eq!(format_number(1.0 / 3.0), "0.333333333333");
         assert_eq!(format_number(-0.0), "0");
+    }
+
+    #[test]
+    fn rename_in_whole_names_only() {
+        assert_eq!(rename_in("w*2 + 25mm + width", "w", "x"), "x*2 + 25mm + width");
+        assert_eq!(rename_in("Width / 2 + Width2", "Width", "W"), "W / 2 + Width2");
+        assert_eq!(rename_in("1.5w + 2w + w", "w", "v"), "1.5w + 2w + v");
+        assert_eq!(rename_in("and * 2 + 25mm + and", "and", "AND"), "AND * 2 + 25mm + AND");
+        assert_eq!(rename_in("a + 1", "and", "AND"), "a + 1");
+        assert_eq!(rename_in("", "a", "b"), "");
     }
 }

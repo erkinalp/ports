@@ -289,3 +289,15 @@ Node-oracle/writer tests against `apps/bimcraft/bim/src/family_write_oracle.json
 tests. Still absent: the sealed-worker run (`family-script-run.js`), `family-edit`, `family-ops`, the family UI
 (`family-ui`, `family-editor`), and the 0.14 opening kinds in the draw table (`opening-kinds.js` — the family
 starters carry the 0.16.0 table themselves).
+
+Slice **BIM-003** (`family-edit` 1/2) adds `cc_bim::family_edit`: the parameter / plane / solid / Boolean / connector
+editing model of the 0.16.0 `app/family-edit.js` — `names`, `usesOf`, `addParam`, `freeParamKey`, `removeParam`,
+`renameParam`, `setParam`, `planeUses`, `freePlaneName`, `addPlane`, `setPlane`, `removePlane`, `addSolid`,
+`removeSolid`, `duplicateSolid`, `setSolid`, `setSolidArray`, `operands`, `addBoolean`, `removeBoolean`,
+`setBoolean`, `addConnector`, `setFixture`, `removeConnector` and `setConnector`, each returning `EditResult`
+(`{ ok, fam, error, id, name }`) and reading the changed recipe back (`checked`) so the editor never keeps one the
+model would refuse. `cc_cad::expr::rename_in` ports `renameIn` (whole names only, never a unit after a number,
+`and` / `or` / `not` by AST position). Tests: 2 Node-oracle tests against `apps/bimcraft/bim/src/family_edit_oracle.json`
+(310 cases over 12 families). Open for slice 2/2 (BIM-004): hotspots, nested parts, the 2D symbol editor, sketch
+points, and the handles / drag solver (`boundsOf`, `sizeHandles`, `solidHandles`, `inputsOf`, `solve1`,
+`hotspotHandles`, `dragHandle`, `fieldValue`); then `family-ops` and the family UI.

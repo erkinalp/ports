@@ -4,6 +4,19 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-003
+
+- `BIM-003`: **family-edit 1/2 — the family recipe editing model** (0.6 DC.114): new `cc_bim::family_edit` with
+  `names` / `usesOf`, the parameter editor (`addParam` / `freeParamKey` / `removeParam` / `renameParam` / `setParam`),
+  the reference-plane editor (`planeUses` / `freePlaneName` / `addPlane` / `setPlane` / `removePlane`), the solid
+  editor (`addSolid` / `removeSolid` / `duplicateSolid` / `setSolid` / `setSolidArray`), the Boolean editor
+  (`operands` / `addBoolean` / `removeBoolean` / `setBoolean`) and the connector editor (`addConnector` /
+  `setFixture` / `removeConnector` / `setConnector`), each returning `EditResult` (`{ ok, fam, error, id, name }`)
+  and read back by `readFamily` (`checked`); `cc_cad::expr::rename_in` ports `renameIn` so a rename follows through
+  every expression (and never a unit after a number). JS-oracle tests (`family_edit_oracle.json`, 310 cases, 2 new
+  tests; 280 `cc-bim` lib tests pass). Open: `family-edit` 2/2 (hotspots, nested parts, 2D symbol editing, sketch
+  points, handles and drag solving), `family-ops` and the family UI.
+
 ## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-002
 
 - `BIM-002`: **family-model 2/2 — the IFC writing half** (0.6 DC.114/DC.123): `cc_bim::family_model` gains
