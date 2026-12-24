@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-001
+
+- `BIM-001`: **family-model 1/2 — family recipe, readFamily and evaluateFamily** (0.6 DC.114): new `cc_bim::family_model`
+  with `readFamily`, `evaluateFamily`, `cleanValue`, `newFamilyKey`, `sizeValues` / `instanceValues` / `fullValues` /
+  `hasInstance` / `sizeKey` / `defaultSizeName`, `fieldAxis` / `planeNames`, `arcMid` / `arcPoints`, `polyArea` /
+  `oneSide`, and the recipe / evaluation types; new `cc_bim::family_categories` (DC.123 27-row list read side:
+  `isCategory` / `categoryOf` / `categoryKeyOf` / `categoryFor` / `hostingOf` / `categoryClasses` / `isPaperCategory`);
+  `cc_bim::family_symbol` (`readSymbol` / `symbolExprs` / `evalSymbol` / `symbolGeometry` / `ruleOf` / `symbolCurves`,
+  `FILL_KEYS`, `DETAIL_LEVELS` / `detailRank`); `cc_bim::family_script` (`parseDeclared` / `clampInput` / `stampOf`).
+  JS-oracle test `family_*` (14 passing, oracle `apps/bimcraft/bim/src/family_model_oracle.json`: 35 read cases,
+  38 evaluate cases, size helpers, cleanValue, keys, arcs, exprs). Open for slice 2/2: the IFC writing half
+  (`typePset` / `familyIndex` / `storeFamily` / `sizeTypeFor` / `writeSizeMaps` / `bodyItems` / `familyShape` /
+  `footprint` / `familyDetail` / `projectMaterial` / `readInstance` / `writeInstance`), the script preludes and
+  `family-starters`; then `family-edit`, `family-ops` and the family UI.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

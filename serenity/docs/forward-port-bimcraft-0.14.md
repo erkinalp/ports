@@ -258,3 +258,26 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
   `app/number-rules.js` and the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, `app/snap-core.js`,
   `app/snap-feats.js`, `app/quantities/curtains.js`, `app/daylight-bim.js`, `app/daylight-bim-sky.js`, `app/live-presence.js`,
   `app/live-follow.js`, `app/live-classroom.js` and `app/energy-bim.js`.
+
+## After 0.14.0: the 0.16 family engine (BIM-001)
+
+The 0.16.0 re-plan adds BimCraft's family subsystem (`app/family-model.js`, 0.6 DC.114). Slice **BIM-001** (
+`family-model` 1/2) ports the recipe model and its evaluator to `cc_bim::family_model`:
+`readFamily` and `evaluateFamily` (params with driven formulas, reference planes, box / extrude / revolve / sweep solids
+with arrays and profile arcs, booleans, nested parts with quarter turns, connectors, hotspots, the 2D symbol, script
+declarations and stored builds, sizes, notes, license), the size / instance helpers (`sizeValues`, `instanceValues`,
+`fullValues`, `hasInstance`, `sizeKey`, `defaultSizeName`), `cleanValue`, `newFamilyKey`, `fieldAxis`, `planeNames`,
+`arcMid` / `arcPoints`. Its dependency halves landed with it: `cc_bim::family_categories`
+(the 27-row built-in list, read side: `isCategory`, `categoryOf`, `categoryKeyOf`, `categoryFor`, `hostingOf`,
+`categoryClasses`, `isPaperCategory`), `cc_bim::family_symbol` (`readSymbol`, `symbolExprs`, `evalSymbol`,
+`symbolGeometry`, `ruleOf`, `symbolCurves`, `FILL_KEYS`, `DETAIL_LEVELS` / `detailRank`) and `cc_bim::family_script`
+(`parseDeclared`, `clampInput`, `stampOf`, limits). Tests: `family_*` (14) against
+`apps/bimcraft/bim/src/family_model_oracle.json`, generated with Node from the 0.16.0 `app/family-model.js`.
+
+Open for slice 2/2 (`family-model` 2/2): the IFC writing half — `typePset` / `setTypePset`, `familyIndex` / `familyFor` /
+`storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` / `writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` /
+`profileCurve` / `planeFrame` / `angleK`, `familyShape` / `footprint` / `planBounds` / `planeTo3`, `familyDetail` /
+`detailForScale`, `projectMaterial`, `readInstance` / `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex`,
+`evalCtx`, the script preludes / `sourceFor` / starter scripts, and `family-starters` (`starterRecipe`). Still absent:
+`family-edit`, `family-ops`, the family UI (`family-ui`, `family-editor`), and the roof-window starter (`win-roof`) in
+the Rust opening table, which `readFamily`'s hosted-base check accepts locally.
