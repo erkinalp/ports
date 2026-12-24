@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-005
+
+- `PAR-005`: **The 2D curve core, lead-in/out, holding tabs and the side/pin helpers** (`cam-offset.js`,
+  `cam-lead.js`, `cam-tabs.js` and `cam.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 5/6): new
+  `cc_part::cam_offset` is the prim core of `cam-offset.js` (the prim record `{k:'L', s, e}` /
+  `{k:'A', c, r, a0, sw, s, e}` and the loop conventions; `line`, `arc`, `circle`, `lengthOf`, `pointAt`, `tangentAt`,
+  `reversePrim`, `reverseLoop`, `loopLength`, `subPrim`, `arcParam`, `distToPrim`, `closestOnPrim`,
+  `splitAtLengths`); `cc_part::cam_lead` completes `cam-lead.js` with `leadPrim` (the first of size, size/2, size/4,
+  size/8 on a permitted side that clears, and the `arc`/`square`/`tangent`/`none` prim builder), `leadClear` (the wall
+  distance on the permitted side by halving the pieces of the prim, and the part under the tool at the middle, half way
+  out and the rim) and `heightUnder`; `cc_part::cam_tabs` completes `cam-tabs.js` with `pointAtShare`,
+  `shareOfPoint`, `arcOf`, `cornerSpans`, `checkShare`, `checkTab`, `zonesOf` and `tabPieces`; `cc_part::cam` adds the
+  side/pin helpers of `cam.js` — `sideLimits`, `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem` (with the
+  model's height query as a callback) and `pinsMissingTwin`. Checked against the JS under Node by
+  `tests/asm_cam_lead_oracle.mjs` (4 FNV-1a hashes over the prim, lead, tab and side/pin cases; 1 test in
+  `tests/cam_lead_oracle.rs`). Spec gap: `model.heightAt` is a Rust callback where the JS reads it off the model
+  object, and `sideLimits`/`turnLine` take the machine model's `box`/`stock0` as JSON until `machineModel` lands. Open
+  (slice 6/6): `machineModel` and its queries (`stockLoop`, `circum`, `arcThrough`, `snapLoop`, `chainLine`/`chainOpen`,
+  `edgePrims`, `faceLoops`, `cylinderInfo`, `holes`, `edgeLoop`) with the rest of `cam-offset.js`, `cam-blend.js`
+  `edgePath`, `cam-2d.js` `sheetOf` and `brep.js` `findFace`/`findEdge`; the library halves of `cam-materials.js`,
+  `cam-machlib.js` and `cam-fixtures.js`; `cam-paths.js`; the workspace panels and Manufacture commands.
+
 ## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-004
 
 - `PAR-004`: **The post runner and the rotary-axis solver** (`cam-kin.js`, `cam-cycle.js` and `cam-postdef.js` at the

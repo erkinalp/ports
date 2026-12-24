@@ -24,9 +24,14 @@
 //! study reader (`readStudy`). Spec gap: `newOp`'s generated id is a counter (`o1`, `o2` …) where the JS appends
 //! `Math.random().toString(36)`; a table lookup on a plain object in the JS also accepts `Object.prototype` names
 //! (`toString`, `constructor`), which the Rust tables answer as unknown (as the other CAM modules do).
-//! Remaining for slices 4/6–6/6: `machineModel` and the model queries (`stockLoop`, `circum`, `edgePrims`, …),
-//! `sideLimits`, `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`, `pinsMissingTwin`, `cam-paths.js`,
-//! `cam-postdef.js`'s runner (`renderPost`), and the workspace panels and Manufacture commands.
+//! Slice PAR-005 (5/6) adds the side/pin helpers of `cam.js`: `sideLimits`, `turnLine`, `pinDiaOf`, `proposePins`,
+//! `pinTwin`, `pinProblem` and `pinsMissingTwin` over a model value (`model.box`, `model.stock0`; `pinProblem` takes
+//! the model's `heightAt` as a callback). Remaining for slice 6/6: `machineModel` and its model queries (`stockLoop`,
+//! `circum`, `arcThrough`, `snapLoop`, `chainLine`/`chainOpen`, `edgePrims`, `faceLoops`, `cylinderInfo`, `holes`,
+//! `edgeLoop`; they need the rest of `cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js`
+//! `findFace`/`findEdge`), the rest of the leaf modules (`cam-lead.js` is complete since PAR-005, `cam-tabs.js` too;
+//! `cam-materials.js`, `cam-machlib.js` and `cam-fixtures.js` have their file/storage/solid halves open), `cam-paths.js`,
+//! and the workspace panels and Manufacture commands.
 
 use crate::cam_fixtures::read_fixtures;
 use crate::cam_kin::{IDENTITY, KINEMATICS, is_tilted};
@@ -1521,4 +1526,144 @@ pub fn read_study(j: Option<&Value>) -> Result<Value, String> {
         ("ops", Value::Array(ops)),
         ("posts", posts),
     ]))
+}
+
+// ---------------------------------------------------------------- sides and pins (cam.js)
+
+fn model3(v: Option<&Value>) -> [f64; 3] {
+    let a = jv::arr(v);
+    let g = |i: usize| a.get(i).and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN);
+    [g(0), g(1), g(2)]
+}
+fn box_side(model: &Value, at: &str) -> [f64; 3] {
+    model3(model.get("box").and_then(|b| b.get(at)))
+}
+fn stock0_side(model: &Value, at: &str) -> [f64; 3] {
+    model3(model.get("stock0").and_then(|b| b.get(at)))
+}
+
+/// `sideLimits(model, sides)`: the work-frame z (side A's frame) of the split plane and the floor of what each side
+/// may cut → `{split, floorA, floorB}` for a model of side A.
+pub fn side_limits(model: &Value, sides: &Value) -> Value {
+    let top = box_side(model, "max")[2];
+    let bot = box_side(model, "min")[2];
+    let split = if jv::nullish(sides.get("split")) { (top + bot) / 2.0 } else { top - jv::n(sides, "split") };
+    let zm = (stock0_side(model, "min")[2] + stock0_side(model, "max")[2]) / 2.0;
+    let overlap = jv::n(sides, "overlap");
+    jv::obj(vec![("split", jv::num(split)), ("floorA", jv::num(split - overlap)), ("floorB", jv::num(2.0 * zm - split - overlap))])
+}
+
+/// `turnLine(model, sides)`: the turning line's coordinate in the work frame (y for a turn about X, x for a turn
+/// about Y) and the stock's mid z, for a side A model → `{axis, at}`.
+pub fn turn_line(model: &Value, sides: &Value) -> Value {
+    let a = stock0_side(model, "min");
+    let b = stock0_side(model, "max");
+    if jv::s(sides, "about") == "x" {
+        jv::obj(vec![("axis", jv::num(1.0)), ("at", jv::num((a[1] + b[1]) / 2.0))])
+    } else {
+        jv::obj(vec![("axis", jv::num(0.0)), ("at", jv::num((a[0] + b[0]) / 2.0))])
+    }
+}
+
+/// `pinDiaOf(sides, tool)`: a pin's diameter — the sides' own, else the tool's, else 6 mm.
+pub fn pin_dia_of(sides: &Value, tool: Option<&Value>) -> f64 {
+    if let Some(d) = sides.get("pinDia").and_then(|v| jv::as_num(Some(v))).filter(|x| x.is_finite()) {
+        d
+    } else if let Some(tv) = tool.filter(|v| jv::truthy(Some(v))) {
+        jv::n(tv, "d")
+    } else {
+        6.0
+    }
+}
+
+/// `proposePins(model, sides, toolR, pinD)`: 0.14 MW.476 pins — two proposed on the turning line, 10 mm in from the
+/// stock's ends → `[[x, y], [x, y]]`. In a narrower margin they go in the middle of the room left for a pin of `pinD`
+/// between the stock's edge and a cutter of radius `toolR` round the part.
+pub fn propose_pins(model: &Value, sides: &Value, tool_r: f64, pin_d: f64) -> Value {
+    let a = stock0_side(model, "min");
+    let b = stock0_side(model, "max");
+    let ln = turn_line(model, sides);
+    let axis = jv::n(&ln, "axis");
+    let at = jv::n(&ln, "at");
+    let bxmin = box_side(model, "min");
+    let bxmax = box_side(model, "max");
+    let margin = if axis == 1.0 { js::min(bxmin[0] - a[0], b[0] - bxmax[0]) } else { js::min(bxmin[1] - a[1], b[1] - bxmax[1]) };
+    let lo = pin_d / 2.0;
+    let hi = margin - pin_d / 2.0 - tool_r;
+    let e = js::max(0.5, js::min(10.0, if hi >= lo { (lo + hi) / 2.0 } else { margin / 2.0 }));
+    if axis == 1.0 {
+        Value::Array(vec![jv::pt2([a[0] + e, at]), jv::pt2([b[0] - e, at])])
+    } else {
+        Value::Array(vec![jv::pt2([at, a[1] + e]), jv::pt2([at, b[1] - e])])
+    }
+}
+
+/// `pinTwin(model, sides, p)`: the twin of a pin across the turning line, or None for a pin on the line.
+pub fn pin_twin(model: &Value, sides: &Value, p: &[f64; 2]) -> Option<Value> {
+    let ln = turn_line(model, sides);
+    let axis = jv::n(&ln, "axis") as usize;
+    let at = jv::n(&ln, "at");
+    if (p[axis] - at).abs() < 0.01 {
+        return None;
+    }
+    let mut q = *p;
+    q[axis] = 2.0 * at - p[axis];
+    Some(jv::pt2(q))
+}
+
+/// `pinProblem(model, sides, p, toolR, pinD)`: why a pin cannot go there (a lang message), or None: outside the
+/// stock, or inside the part's outline grown by the pin and the largest tool radius. `height_at` is the model's
+/// `heightAt(x, y)` (top of the part there, −∞ where there is none).
+pub fn pin_problem(
+    model: &Value,
+    _sides: &Value,
+    p: &[f64; 2],
+    tool_r: f64,
+    pin_d: f64,
+    height_at: &dyn Fn(f64, f64) -> f64,
+) -> Option<String> {
+    let a = stock0_side(model, "min");
+    let b = stock0_side(model, "max");
+    let r = pin_d / 2.0;
+    if !(p[0] - r >= a[0] - 1e-9 && p[0] + r <= b[0] + 1e-9 && p[1] - r >= a[1] - 1e-9 && p[1] + r <= b[1] + 1e-9) {
+        return Some(t("mfg.sides.pin_outside", &[]));
+    }
+    let g = r + tool_r;
+    for i in 0..16 {
+        let an = (i as f64 * std::f64::consts::PI) / 8.0;
+        for k in [g, g / 2.0] {
+            if height_at(p[0] + k * js::cos(an), p[1] + k * js::sin(an)) > f64::NEG_INFINITY {
+                return Some(t("mfg.sides.pin_on_part", &[]));
+            }
+        }
+    }
+    if height_at(p[0], p[1]) > f64::NEG_INFINITY { Some(t("mfg.sides.pin_on_part", &[])) } else { None }
+}
+
+/// `pinsMissingTwin(model, sides)`: pins in the side A frame with the mirror test — every pin off the line has its
+/// twin listed (the app keeps pairs together).
+pub fn pins_missing_twin(model: &Value, sides: &Value) -> Value {
+    let pins = jv::arr(sides.get("pins"));
+    let mut out = Vec::new();
+    for p in pins {
+        let pa = jv::arr(Some(p));
+        let p2 = [
+            pa.first().and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN),
+            pa.get(1).and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN),
+        ];
+        let Some(q) = pin_twin(model, sides, &p2) else { continue };
+        let qa = jv::arr(Some(&q));
+        let qx = qa.first().and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN);
+        let qy = qa.get(1).and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN);
+        let has = pins.iter().any(|o| {
+            let oa = jv::arr(Some(o));
+            let ox = oa.first().and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN);
+            let oy = oa.get(1).and_then(|x| jv::as_num(Some(x))).unwrap_or(f64::NAN);
+            (ox - qx).abs() < 0.01 && (oy - qy).abs() < 0.01
+        });
+        if !has {
+            out.push(p.clone());
+        }
+    }
+    Value::Array(out)
 }
