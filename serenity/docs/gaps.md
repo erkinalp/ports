@@ -56,9 +56,20 @@ What landed, and what each item leaves open:
   `saveCrib`, `renameCrib`, `deleteCrib`, `importCrib`); `cc_part::cam_holder` adds the record reader `read_holder` that
   `validateTool`/`readTool` call. Checked against the JS under Node by `tests/asm_cam_tools_oracle.mjs` (16 FNV-1a
   hashes; 12 tests in `tests/cam_tools_oracle.rs`). Spec gap: generated tool ids use a counter, not `Math.random()`.
-  Open: the rest of `cam-holder.js` (`newHolder`, `holderDiscs`, `toolOutline`, `partTop`/`stockTop`, `createCheck`,
-  `holderWarnings`, `profileFromMesh`, `savedHolders`), `cam.js` (the study model and `readStudy`, so `part.rs` still
-  refuses files carrying `studies`), `cam-paths.js`, `cam-postdef.js`, the workspace panels and Manufacture commands.
+  The rest of `cam-holder.js` landed in PAR-002 below. Open: `cam.js` (the study model and `readStudy`, so `part.rs`
+  still refuses files carrying `studies`), `cam-paths.js`, `cam-postdef.js`, the workspace panels and Manufacture
+  commands.
+- **PartCraft Manufacture workspace, slice PAR-002** (0.16 re-plan gap `ws-manufacture`, 2/6): `cc_part::cam_holder`
+  completes `cam-holder.js` — `newHolder`, `holderDiscs`, `toolOutline`, `triTopInDisc`, `partTop` (the XY-bin cache
+  is a field of the mesh `Part`), `stockTop` (the block cache is a field of the `StockSim` height map), `placeOffsets`,
+  `createCheck` (segment sampling, the part triangles and the stock height map, holder and shank need, the undercut
+  test, the sample cap, the red marks and the hit moves), `holderWarnings`, `profileFromMesh`, `flipSegments`,
+  `savedHolders`, `saveHolder` and `namedHolders` over the `Storage` callback. Checked against the JS under Node by
+  `tests/asm_cam_holder_oracle.mjs` (14 FNV-1a hashes; 4 tests in `tests/cam_holder_oracle.rs`). Spec gap: the JS
+  WeakMap caches keyed by object identity are fields of the Rust mesh/simulation values, and `createCheck` takes the
+  model, simulation and segment list as Rust values (the JS objects). Open (slices 3/6–6/6): `cam.js` (the study
+  model, `readStudy` and `part.rs` accepting `studies`), `cam-paths.js`, `cam-postdef.js`, the workspace panels and
+  Manufacture commands.
 
 ## Against 0.15.0
 

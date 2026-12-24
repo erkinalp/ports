@@ -74,12 +74,17 @@ from the CadCraft command list above.
 | Task | What | 0.16.0 source |
 |---|---|---|
 | PAR-001 | the tool-library model: the tool record, reader and check, feeds and speeds, the tip profile, starter library, the library file and the saved library and tool cribs over a `Storage` callback; `cam-holder.js` `readHolder` | `cam-tools.js`, `cam-holder.js` |
+| PAR-002 | the rest of `cam-holder.js`: the first holder and the body discs, the drawing outlines, the part and stock height queries (`partTop`, `stockTop`), the clearance check (`createCheck`, `holderWarnings`), the holder profile read off a part (`profileFromMesh`, `flipSegments`) and the named holders over `Storage` | `cam-holder.js` |
 
 PAR-001 lands `cc_part::cam_tools` (all of `cam-tools.js`) and `cc_part::cam_holder` (`read_holder` only), checked
 against the JS under Node (`tests/asm_cam_tools_oracle.mjs`, 16 FNV-1a hashes; `tests/cam_tools_oracle.rs`, 12 tests);
-what is left open is in `docs/gaps.md` ("Against 0.16.0"). Slices 2/6–6/6: the rest of `cam-holder.js`, `cam.js` (the
-study model and `readStudy`, which lets `part.rs` accept `studies.manufacture`), `cam-paths.js`, `cam-postdef.js`, the
-workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
+what is left open is in `docs/gaps.md` ("Against 0.16.0").
+
+PAR-002 finishes `cc_part::cam_holder` (all of `cam-holder.js`), checked against the JS under Node
+(`tests/asm_cam_holder_oracle.mjs`, 14 FNV-1a hashes; `tests/cam_holder_oracle.rs`, 4 tests). Slices 3/6–6/6: `cam.js`
+(the study model and `readStudy`, which lets `part.rs` accept `studies.manufacture`), `cam-paths.js`, `cam-postdef.js`,
+the workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post; their state is in
+`docs/gaps.md`.
 
 ## Left for later
 

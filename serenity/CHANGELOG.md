@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-002
+
+- `PAR-002`: **Holder body, clearance check and holder profile** (`cam-holder.js` at the 0.16.0 PartCraft tag; re-plan
+  gap `ws-manufacture`, slice 2/6): `cc_part::cam_holder` now ports the rest of the module — `new_holder`
+  (`newHolder`), `holder_discs`, `tool_outline`, `tri_top_in_disc`, `part_top` (the mesh's XY triangle bins, each bin
+  highest first, and the exact triangle-in-disc top) over a `Part` value, `stock_top` over a `StockSim` height map
+  with the block cache, `place_offsets`, `create_check` (per-segment sampling at the cap, the holder and shank discs
+  against the part's triangles and the stock left, the undercut face test, the red marks and hit moves, and the
+  `done` result: status, need, depth, stickout, clears, against, shank, undercut, capped, red, hits, samples),
+  `holder_warnings`, `profile_from_mesh` (the largest radius about the axis, joined while straight and down to at
+  most 8 segments, with the JS refusals for no part, height, complexity and width), `flip_segments`, and the named
+  holders (`saved_holders`, `save_holder`, `named_holders`) over the `Storage` callback. Checked against the JS under
+  Node by `tests/asm_cam_holder_oracle.mjs` and `tests/cam_holder_oracle.rs` (4 tests, 14 FNV-1a hashes). Spec gap:
+  the JS WeakMap caches keyed by object identity are fields of the Rust `Part`/`StockSim`. Open (slices 3/6–6/6):
+  `cam.js` (the study model and `readStudy`, so `part.rs` still refuses files carrying `studies`), `cam-paths.js`,
+  `cam-postdef.js`, the workspace panels and the Manufacture commands.
+
 ## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-001
 
 - `PAR-001`: **Tool library model** (`cam-tools.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 1/6):
