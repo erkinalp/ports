@@ -86,6 +86,18 @@ What landed, and what each item leaves open:
   JS-oracle tests (`family_edit_oracle.json`, 669 cases over 25 families, generated with Node from the 0.16.0
   `app/family-edit.js`; 4 family-edit tests, 282 `cc-bim` lib tests pass). Still open: `family-ops` and the family UI
   (`family-ui`, `family-editor`).
+- **BimCraft drafting, 1/2 (BIM-005, `drafting` lines and hatches)**: `cc_bim::drafting` — the 0.6 DC.117 core of
+  the 0.16.0 `app/drafting.js`: the six `PATTERNS` / `PATTERN_KEYS`, `isViewKey`, `cleanStyle`, `scaleOf` and
+  `kindOf`; `readDrafting`, `addDraftingIn`, `fillStyle`, `writeShape`, `check` (IfcAnnotation ObjectType Drafting,
+  FootPrint curve set for lines, IfcAnnotationFillArea with an IfcFillAreaStyle of hatchings or colour for hatches,
+  CadCraft_Drafting rows); `changeDrafting` (pattern, scale, style), `orderDrafting`, `moveDrafting`, `removeDrafting`,
+  `removeDraftingInViews`; `clipSegment`, `hatchSegments` (MAX_STROKES coarsening, concrete dots, insulation zigzags),
+  `patternFamilies` and `draftingItem`. JS-oracle tests (`drafting_oracle.json`: patterns, 8 clip cases, 19 hatch
+  cases, 6 operation sequences with the written IFC summary; 2 new tests, 284 `cc-bim` lib tests pass). Still open
+  (slice 2/2): masks and `outsideMasks` (MW.236), arcs / circles / bulges (MW.562), insul / repeat paths (MW.657),
+  splines (MW.660), pattern placement (MW.706), detail pieces, cut / transform (MW.717 / MW.612), `putDrafting`,
+  project `.pat` patterns (MW.658), upright views (MW.689) and the drafting UI (`drafting-ui`, `drafting-views-ui`,
+  `drafting-break-ui`).
 
 ## Against 0.15.0
 

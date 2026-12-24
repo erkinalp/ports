@@ -75,6 +75,7 @@ pub mod doc_templates;
 pub mod doc_view_folders;
 pub mod doc_view_looks;
 pub mod doc_view_schemes;
+pub mod drafting;
 pub mod draw;
 pub mod elec_loads;
 pub mod elec_wire;

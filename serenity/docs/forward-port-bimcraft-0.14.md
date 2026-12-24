@@ -308,3 +308,17 @@ Slice **BIM-004** (`family-edit` 2/2) completes `cc_bim::family_edit`: hotspots 
 `hotspotHandles`, `dragHandle`, `fieldValue`), each matching the 0.16.0 `app/family-edit.js` through a Node oracle
 (`apps/bimcraft/bim/src/family_edit_oracle.json`, 669 cases over 25 families, 4 family-edit tests). Still absent:
 `family-ops` and the family UI (`family-ui`, `family-editor`).
+
+Slice **BIM-005** (`drafting` 1/2) adds `cc_bim::drafting`, the 0.6 DC.117 drafting lines and hatch regions of the
+0.16.0 `app/drafting.js`: `PATTERNS` / `PATTERN_KEYS`, `isViewKey`, `cleanStyle`, `scaleOf`, `kindOf`, `readDrafting`,
+`addDraftingIn`, `fillStyle`, `writeShape`, `check`, `changeDrafting`, `orderDrafting`, `moveDrafting`,
+`removeDrafting`, `removeDraftingInViews`, `clipSegment`, `hatchSegments`, `ringArea`, `patternFamilies` and
+`draftingItem` (lines and hatches). Written as IfcAnnotation ObjectType `Drafting` with a `FootPrint` `Annotation` /
+`GeometricCurveSet` IfcPolyline or an `Annotation2D` IfcAnnotationFillArea styled by a shared IfcFillAreaStyle (one
+IfcFillAreaStyleHatching per line family, an IfcColourRgb for Solid), as other programs read it. Tests: 2 Node-oracle
+tests against `apps/bimcraft/bim/src/drafting_oracle.json` (the pattern table, 8 clipSegment cases, 19 hatchSegments
+cases, 6 operation sequences verified for the read items, the written IFC structure and the shared style count).
+Still absent (slice 2/2): masking regions and what later masks cover (MW.236), arcs / circles / bulge edges (MW.562),
+insul / repeat paths (MW.657), splines (MW.660), pattern origin / angle (MW.706), detail pieces, cut / transform
+(MW.717, MW.612), `putDrafting`, the project's own `.pat` patterns (MW.658), upright elevation / section views
+(MW.689) and the drafting UI.

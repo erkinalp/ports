@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-005
+
+- `BIM-005`: **drafting 1/2 — drafting lines and hatch regions** (0.6 DC.117): new `cc_bim::drafting` ports the
+  0.6 core of `app/drafting.js`: the six `PATTERNS` / `PATTERN_KEYS`, `isViewKey`, `cleanStyle`, `scaleOf` and
+  `kindOf`; `readDrafting` (IfcAnnotation ObjectType `Drafting`, `Annotation` / `GeometricCurveSet` lines and
+  `Annotation2D` IfcAnnotationFillArea hatches with holes, the `CadCraft_Drafting` pset rows, order and line style);
+  `addDraftingIn`, `fillStyle`, `writeShape` and `check` (a shared IfcFillAreaStyle named
+  "CadCraft drafting: <pattern> x<scale>", an IfcFillAreaStyleHatching per line family at the file's angle unit, an
+  IfcColourRgb for Solid, a white fill for the insulation fallback); `changeDrafting` (pattern, scale, style),
+  `orderDrafting`, `moveDrafting`, `removeDrafting` and `removeDraftingInViews`; the hatching geometry (`clipSegment`,
+  `hatchSegments` with the `MAX_STROKES` coarsening, concrete dots and insulation zigzags); `patternFamilies` and
+  `draftingItem` (with the `plain` line families). Node-oracle tests (`apps/bimcraft/bim/src/drafting_oracle.json`:
+  the pattern table, 8 clip cases, 19 hatch cases, 6 operation sequences with the written IFC summary; 2 new tests,
+  284 `cc-bim` lib tests pass). Open (slice 2/2): masking regions and `outsideMasks` / `outsideSegment` (MW.236),
+  arcs / circles / bulge edges (MW.562), the insul / repeat paths (MW.657), splines (MW.660), pattern placement
+  (MW.706), detail pieces, cut / transform / `setLinePointsIn` (MW.717, MW.612), `putDrafting`, project `.pat`
+  patterns (MW.658), upright elevation / section views (MW.689), and the drafting UI.
+
 ## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-004
 
 - `BIM-004`: **family-edit 2/2 — hotspots, nested parts, the 2D symbol, sketch points and handle dragging** (0.6
