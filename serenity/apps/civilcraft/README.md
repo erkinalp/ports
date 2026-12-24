@@ -43,3 +43,13 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   `disturbed_text`, `schedule_csv`) and the plan drawing (`line_pattern`, `point_symbol`, `area_fill`,
   `draw_measure`, `erosion_items`, `legend_items`, `schedule_items`). The project file keeps `erosion`,
   `erosionKinds` and `erosionPlace` (ids, duplicates, `seq`).
+- **IFC export model gatherer (CIV-006, `ifc-civil-model` 1/1)**: [`civil/src/ifc_civil_model.rs`](civil/src/ifc_civil_model.rs)
+  is the Rust form of ifc-civil-model.js (0.7.1 71.24): the mesh / surface forms, the IFC horizontal and vertical
+  alignment segments (`horizontal_segments`, `vertical_segments`), the section part codes, the rail outline and track
+  solids, the corridor gatherer (`corridor_of`: parts meshes, cut / fill, volumes, assembly text, pavement course
+  solids, railway track solids), the pad gatherer (triangulated top, slopes, retaining wall solids), and
+  `civil_ifc_model` / `model_empty` over alignments (segments, polyline, superelevation stations, design, cant),
+  corridors, EG / FG / extra surfaces, pads, the storm / sanitary network with structure types, parcels, masses, and
+  the water mains and utility networks when the project state holds them. The writer (`ifc-civil` /
+  `ifc-civil-corridors` / `ifc-native`) is a later slice; the Landscape workspace, fences, the no-ground stand-in
+  corridor, and the corridor's own `info.rail` stay open (see `docs/gaps.md`).

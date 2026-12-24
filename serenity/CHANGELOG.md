@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft IFC export model gatherer (CIV-006)
+
+- `CIV-006` (CivilCraft `ifc-civil-model`, slice 1/1): **ifc-civil-model.js 0.7.1 71.24 ported** in new
+  `cc_civil::ifc_civil_model`: `mesh_of` / `mesh_area` / `mesh_surface` (welded vertices, quad split, outward
+  orientation, the typed-array surface form), `TRANSITION_KINDS` / `transition_types`, `horizontal_segments` (line,
+  circular arc, clothoid / cubic / bloss / helmert / sinehalf / sine, the compound `cs` spiral, signed radii),
+  `vertical_segments` (grades and parabolic arcs split at PVI grade breaks, clipped to the alignment), `part_of`,
+  `rail_outline`, `track_solids` (rails, sleepers, ballast, sub-ballast, quantities, base), `corridor_of` (parts
+  meshes, cut / fill daylight, volumes, lanes / lane run, assembly text, design, `course_solids` closed meshes with
+  outward faces, facility / track), `pad_of` with `wall_meshes` (triangulated top, cut / fill slopes, retaining
+  walls as closed solids), and `civil_ifc_model` / `model_empty`: alignments with PIs / PVIs, polyline, superelevation
+  transition stations, design and cant plan; corridors graded into the existing ground with their volumes and
+  superEvents; EG / FG / extra-TIN surfaces; pads; the network with `typeOf` / `structGeom` (structure types,
+  predefined MANHOLE / SUMP / INSPECTIONCHAMBER / USERDEFINED, pipe slope / cover / diaText); parcels (curves as
+  short chords, exact area); masses (`z0` from the ground); water mains (`water-objects::layout`) and utilities
+  (`utilnet::ifc_model`) when the state holds them. Tests: `apps/civilcraft/civil/tests/ifc_civil_model.rs` (4 tests)
+  against `tests/fixtures/ifc_civil_model/oracle.json` and `rail_oracle.json` from the 0.16.0 JS module under Node.
+  Open: Landscape (plants / hardscape / freeform) and fences are not in the Rust project model; the no-EG stand-in
+  corridor is not ported; the Rust corridor builder does not yet emit `info.rail`; the shared `superelev` predates the
+  0.16 spiral stations (the gatherer's plain-arc `superEvents` match the oracle); the IFC writer is the later
+  `ifc-civil` / `ifc-civil-corridors` / `ifc-native` slices.
+
 ## 2026-12-24 — 0.16.0 re-plan: CivilCraft erosion and sediment control (CIV-007)
 
 - `CIV-007` (CivilCraft `erosion`, slice 1/1): **erosion.js 0.14 MW.139 completed** in new `cc_civil::erosion`:

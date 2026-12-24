@@ -129,6 +129,34 @@ What landed, and what each item leaves open:
   with the thinning bounds, legends and schedule tables; the project file round trip and the ground methods). Open:
   `erosion-ui.js` (the Erosion control panel and the drawing / placing tools) is a UI module and stays replaced by
   egui; `erosion` has no `cadcraft-cli civil` script ops (the Rust API is the entry point).
+- **CivilCraft IFC export model gatherer (CIV-006, the 0.16.0 re-plan's CivilCraft `ifc-civil-model` slice 1/1).** New
+  `cc_civil::ifc_civil_model` ports ifc-civil-model.js (0.7.1 71.24): the mesh builder `mesh_of` / `mesh_area` /
+  `mesh_surface` (welded vertices, quad split, outward orientation, typed-array surface form), the alignment
+  `horizontal_segments` (LINE / CIRCULARARC / CLOTHOID / CUBIC / BLOSSCURVE / HELMERTCURVE / COSINECURVE / SINECURVE, the
+  compound `cs` spiral, signed radii) and `vertical_segments` (CONSTANTGRADIENT / PARABOLICARC split at PVI grade
+  breaks, clipped to the alignment), `part_of` (the section codes), `rail_outline` and `track_solids` (rails, sleepers,
+  ballast, sub-ballast, quantities, base), `corridor_of` (parts meshes, cut / fill daylight, volumes, lanes, lane run,
+  assembly text, the design, course solids with closed meshes and outward faces, facility / track), `pad_of` and
+  `wall_meshes` (triangulated top, cut / fill slopes, retaining walls as closed solids, quantities, volumes), and
+  `civil_ifc_model` / `model_empty`: alignments with their PIs / PVIs, polyline, superelevation transition stations
+  (`superEvents`, the 0.16 spiral-aware `superPlan` stations), design speed / class and the cant plan (rail.js), the
+  corridors graded into the existing ground with their volumes, the EG / FG / extra-TIN surface meshes, the pads, the
+  storm / sanitary network (structure types via a port of `structs.js` `typeOf` / `structGeom`, predefined
+  MANHOLE / SUMP / INSPECTIONCHAMBER / USERDEFINED, pipe slopes / cover / diaText), the parcel outlines with curves as
+  short chords and the exact area, the masses with `z0` from the ground under them, and the water mains
+  (`water-objects::layout`) and utility networks (`utilnet::ifc_model`) when the state holds them. Tests:
+  `apps/civilcraft/civil/tests/ifc_civil_model.rs` (4 tests) against `tests/fixtures/ifc_civil_model/oracle.json` and
+  `rail_oracle.json` generated from the 0.16.0 JS module run under Node (the pure helpers; the full model of a project
+  with two corridors, an urban assembly with courses, a curved road with superelevation, a spiral alignment, a pad with a
+  wall, a typed network, a bulged parcel, a mass, water mains and utilities; the railway track solids from the JS
+  corridor's own info). Open: the Landscape workspace (plants, beds, hedges, hardscape, freeform objects) and fences are
+  not in the Rust project model yet (`landscape` stays `[]`, no `fences`, the `species` option unused); the flat
+  stand-in ground for corridors with no EG (`standInCorridors`) is not ported, so no `standin` note; the Rust corridor
+  builder does not emit `info.rail` (the track geometry `corridor.js` 0.7.1 71.26 is a later dependency), so
+  `track_solids` is wired and tested from JS-shaped info; the shared `cc_civil::superelev` predates the 0.16 spiral
+  stations (its update crashed this box's rustc, so only the gatherer's own `superEvents` — plain circular arcs match
+  the oracle — is verified on that point). The IFC writer itself is the `ifc-civil` / `ifc-civil-corridors` /
+  `ifc-native` slices.
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).
