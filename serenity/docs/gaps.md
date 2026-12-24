@@ -129,11 +129,45 @@ What landed, and what each item leaves open:
   and `pinProblem` takes `heightAt` as a callback, until `machineModel` returns a Rust model. Checked against the JS
   under Node by `tests/asm_cam_lead_oracle.mjs` (4 FNV-1a hashes; 1 test in `tests/cam_lead_oracle.rs`). Spec gap: a
   JS plain-object lookup that accepts `Object.prototype` names has no counterpart here, as in the other CAM modules.
-  Open (slice 6/6): `machineModel` and the model queries (`stockLoop`, `circum`, `arcThrough`, `snapLoop`,
-  `chainLine`/`chainOpen`, `edgePrims`, `faceLoops`, `cylinderInfo`, `holes`, `edgeLoop`; they need the offsetting
-  half of `cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js` `findFace`/`findEdge`), the
-  library/storage halves of `cam-materials.js` and `cam-machlib.js` and the solid/check halves of `cam-fixtures.js`,
-  `cam-paths.js`, the workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
+  The library, storage and solid halves of `cam-materials.js`, `cam-machlib.js` and `cam-fixtures.js` landed in
+  PAR-006 below. Open after the six slices: `machineModel` and the model queries (`stockLoop`, `circum`, `arcThrough`,
+  `snapLoop`, `chainLine`/`chainOpen`, `edgePrims`, `faceLoops`, `cylinderInfo`, `holes`, `edgeLoop`; they need the
+  offsetting half of `cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js`
+  `findFace`/`findEdge`), the toolpath check of `cam-fixtures.js`, `cam-paths.js`, and the workspace panels
+  (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
+
+- **PartCraft Manufacture workspace, slice PAR-006** (0.16 re-plan gap `ws-manufacture`, 6/6): the library, storage
+  and solid halves of the three leaf CAM modules. `cc_part::cam_materials` completes `cam-materials.js` — every
+  ready material's record as data (`MATERIALS` shape for [`material_of`]), `newMaterial` (a copy of a ready material
+  with a free name when `taken` lists those in use, the default name and the ` 2`, ` 3` … numbering),
+  `materialOf` (the part's own record when it reads, else the ready material, aluminum for an unknown key), `isOwn`,
+  `materialLabel`, `sameMaterial`, `exportMaterials` (the JSON text at one-space indent and its trailing newline),
+  `readMaterials` (text or object; the byte cap, JSON, format, newer/older version, list refusals; `skipped` entries
+  and the `cut` flag past 200), `mergeMaterials`, and the saved table over the `Storage` callback
+  (`savedMaterials`, `saveMaterial` with the rename's `oldName`, `saveMaterials`, `removeMaterial`; a broken or
+  missing store is empty). `cc_part::cam_machlib` completes `cam-machlib.js` — `newMachineDef` with its `over` spread
+  (`new_machine_def_over`), `EXAMPLES` (the router, the 3-axis mill and the 4-axis mill), `exportMachines`,
+  `readMachines` (the same refusals and the 200-machine cap), `mergeMachines`, the saved machines over `Storage`
+  (`savedMachines`, `saveMachine`, `saveMachines`, `removeMachine`), `applyMachineDef` (No machine removes `def` and
+  `at`; otherwise `preset` cleared, `def` kept by value, `at` removed, `post`/`maxRpm`/`rapid`/`toolChange`/`kin`/
+  `rotaryIn` filled and `tcp` false for `kin: 'none'`), `changedFromMachine` and `workOriginAt` (an axis not typed is
+  null). `cc_part::cam_fixtures` adds the record and solid halves — `newFixture`, `fixtureName`, `viseAroundStock`,
+  `solids`, `smallestWidth`, `fixtureMesh` (the 32-segment cylinder outline outside the circle, the four-sided box
+  prism, walls and both ends outward, the turn about Z, `origin` taken off), `fixturesMesh`, `obstacles` (the work
+  frame bounds), and the named fixtures over `Storage` (`starterFixtures`, `savedFixtures`, `saveFixture`,
+  `deleteFixture`, `libraryFixtures`); a fixture's place is not kept (`x`, `y`, `z` set to 0 on save) and only
+  entries with a name are kept. Checked against the JS under Node by `tests/asm_cam_lib_oracle.mjs` (19 FNV-1a
+  hashes; 1 test in `tests/cam_lib_oracle.rs`). Spec gaps: `fixtureMesh`/`fixturesMesh` return plain number arrays
+  where the JS returns `Float64Array`/`Uint32Array`; `readMaterials`/`readMachines` take any JSON string as file text
+  (a Rust `Value::String` is always parsed as a file); `newFixture` with an unknown kind has no sizes where the JS
+  throws a TypeError; `applyMachineDef` mutates the machine value in place; a JS plain-object lookup that accepts
+  `Object.prototype` names has no counterpart here, as in the other CAM modules. Open after the six slices:
+  `machineModel` and the model queries (`stockLoop`, `circum`, `arcThrough`, `snapLoop`, `chainLine`/`chainOpen`,
+  `edgePrims`, `faceLoops`, `cylinderInfo`, `holes`, `edgeLoop`; they need the offsetting half of `cam-offset.js`,
+  `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js` `findFace`/`findEdge`), the toolpath check of
+  `cam-fixtures.js` (`fixtureRefusal`, `checkFixtureMoves`, `fixtureWarnings`, `checkProgramFixtures` — it samples
+  the moves of `cam-paths.js`'s `segments`), `cam-paths.js`, and the workspace panels (`Operations`, `Setup`,
+  `Tools`), picking, simulation, playback and post (the UI track).
 
 
 ## Against 0.15.0

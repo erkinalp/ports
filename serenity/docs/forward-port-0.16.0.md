@@ -76,6 +76,7 @@ from the CadCraft command list above.
 | PAR-001 | the tool-library model: the tool record, reader and check, feeds and speeds, the tip profile, starter library, the library file and the saved library and tool cribs over a `Storage` callback; `cam-holder.js` `readHolder` | `cam-tools.js`, `cam-holder.js` |
 | PAR-002 | the rest of `cam-holder.js`: the first holder and the body discs, the drawing outlines, the part and stock height queries (`partTop`, `stockTop`), the clearance check (`createCheck`, `holderWarnings`), the holder profile read off a part (`profileFromMesh`, `flipSegments`) and the named holders over `Storage` | `cam-holder.js` |
 | PAR-003 | the study model of `cam.js`: the setup, operations and their parameters, the study's own posts, manual steps, two-sided setups and the study reader (`newSetup`, `newStudy`, `newOp`, `readSetup`, `readParams`, `readStudy`, …), with `cam-fmt.js`, `cam-origins.js`, `cam-machines.js`, `cam-kin.js` (tool direction and matrices), `cam-lead.js` (`LEAD_KINDS`), `cam-tabs.js` (`cleanTabAt`), `cam-pattern.js` (`cleanPattern`, `placesOf`), `cam-materials.js` (`readMaterial`), `cam-machlib.js` (`readMachineDef`), `cam-fixtures.js` (`readFixtures`) and the `parsePost` parser of `cam-postdef.js` | `cam.js`, `cam-postdef.js`, the leaf CAM modules |
+| PAR-006 | the library, storage and solid halves of `cam-materials.js` (`newMaterial`, `materialOf`, `isOwn`, `materialLabel`, `sameMaterial`, `exportMaterials`, `readMaterials`, `mergeMaterials`, the saved table), `cam-machlib.js` (`newMachineDef` with its over spread, `EXAMPLES`, `exportMachines`, `readMachines`, `mergeMachines`, the saved machines, `applyMachineDef`, `changedFromMachine`, `workOriginAt`) and `cam-fixtures.js` (`newFixture`, `fixtureName`, `viseAroundStock`, `solids`, `smallestWidth`, `fixtureMesh`, `fixturesMesh`, `obstacles`, the named fixtures over `Storage`) | `cam-materials.js`, `cam-machlib.js`, `cam-fixtures.js` |
 | PAR-005 | the prim core of `cam-offset.js` (lines, arcs, circles, lengths, points, tangents, reversal, sub-prims, arc parameters, distances and splitting at lengths), all of `cam-lead.js` (`leadPrim`, `leadClear`, `heightUnder`) and `cam-tabs.js` (`pointAtShare`, `shareOfPoint`, `arcOf`, `cornerSpans`, `checkShare`, `checkTab`, `zonesOf`, `tabPieces`), and the side/pin helpers of `cam.js` (`sideLimits`, `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`, `pinsMissingTwin`) | `cam-offset.js`, `cam-lead.js`, `cam-tabs.js`, `cam.js` |
 | PAR-004 | the rest of `cam-kin.js` (`solveAngles`, `headMatrix`, `vectorOf`, `outputTransform`, `keepsZ`, `kinMessage`), `cam-cycle.js` (`PECK_BACKOFF`, `peckSteps`, `expandCycle`) and the runner of `cam-postdef.js` (`renderPost`: the post interpreter and the program writer for milling, lathes, rotary axes, probing and canned cycles) | `cam-kin.js`, `cam-cycle.js`, `cam-postdef.js` |
 
@@ -107,6 +108,15 @@ PAR-005 lands the prim core of `cam-offset.js` (`cc_part::cam_offset`), complete
 `cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js` `findFace`/`findEdge`; the library
 halves of `cam-materials.js`, `cam-machlib.js` and `cam-fixtures.js`; `cam-paths.js`; and the workspace panels,
 picking, simulation, playback and post; their state is in `docs/gaps.md`.
+
+PAR-006 lands the library, storage and solid halves of `cam-materials.js` (all of the table beyond the record
+reader), `cam-machlib.js` (the library file, the saved machines and the setup's machine controls) and `cam-fixtures.js`
+(the record maker, the solids and their triangles, the obstacles and the named fixtures), checked against the JS under
+Node (`tests/asm_cam_lib_oracle.mjs`, 19 FNV-1a hashes; `tests/cam_lib_oracle.rs`, 1 test). The ws-manufacture queue's
+six slices leave open, and record as engine work for later: `machineModel` and its queries with the offsetting half of
+`cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js` `findFace`/`findEdge`; the toolpath
+check of `cam-fixtures.js`; `cam-paths.js`; and the workspace panels, picking, simulation, playback and post, which
+belong to the ws-manufacture UI track. Their state is in `docs/gaps.md`.
 
 ## Left for later
 

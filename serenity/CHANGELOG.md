@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-006
+
+- `PAR-006`: **The cutting-material table, the machine library and the fixture records and solids** (`cam-materials.js`,
+  `cam-machlib.js` and `cam-fixtures.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 6/6):
+  `cc_part::cam_materials` completes `cam-materials.js` with `newMaterial`, `materialOf`, `isOwn`, `materialLabel`,
+  `sameMaterial`, `exportMaterials`, `readMaterials` (the byte cap, JSON, format, version and list refusals, the
+  skipped entries and the `cut` flag), `mergeMaterials`, and the saved table over `Storage` (`savedMaterials`,
+  `saveMaterial`, `saveMaterials`, `removeMaterial`); `cc_part::cam_machlib` completes `cam-machlib.js` with
+  `newMachineDef`'s `over` spread (`new_machine_def_over`), `EXAMPLES`, `exportMachines`, `readMachines`,
+  `mergeMachines`, the saved machines over `Storage` (`savedMachines`, `saveMachine`, `saveMachines`,
+  `removeMachine`) and the setup's machine controls (`applyMachineDef`, `changedFromMachine`, `workOriginAt`);
+  `cc_part::cam_fixtures` adds `newFixture`, `fixtureName`, `viseAroundStock`, the solids (`solids`,
+  `smallestWidth`), the triangles (`fixtureMesh`, `fixturesMesh`) and the obstacles of a setup (`obstacles`), with
+  the named fixtures over `Storage` (`starterFixtures`, `savedFixtures`, `saveFixture`, `deleteFixture`,
+  `libraryFixtures`). Checked against the JS under Node by `tests/asm_cam_lib_oracle.mjs` (19 FNV-1a hashes; 1 test
+  in `tests/cam_lib_oracle.rs`). Spec gap: the JS typed arrays are plain number arrays in the Rust values, a
+  `Value::String` handed to `readMaterials`/`readMachines` is always file text, and `applyMachineDef` mutates the
+  machine value in place. Open after the six slices (documented in `docs/gaps.md`): `machineModel` and its queries
+  with the offsetting half of `cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js`
+  `findFace`/`findEdge`; the toolpath check of `cam-fixtures.js`; `cam-paths.js`; and the ws-manufacture workspace
+  panels, picking, simulation, playback and post (the UI track).
+
 ## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-005
 
 - `PAR-005`: **The 2D curve core, lead-in/out, holding tabs and the side/pin helpers** (`cam-offset.js`,
