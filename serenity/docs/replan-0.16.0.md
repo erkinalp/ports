@@ -197,3 +197,28 @@ Each slice agent: implements its slice from the 0.16.0 JS reference with `node`-
 `docs/gaps.md` and the plan row, runs fmt/clippy/tests for the touched crates, commits once (`<SLICE-ID>: ...`), and
 reports what remains for the next slice. Branches are merged into an integration branch and gated with
 `cargo xtask ci` (plus the SerenityOS suite where affected).
+
+## Wave 1 landed (2026-12-24)
+
+| Slice | Module | Commit | Notes |
+|---|---|---|---|
+| CAD-006 | diagram 1/2 | `ec8c2ce4` | graph model + mermaid/sequence/D2/PlantUML/CSV parsers, 52 oracle cases; slice 2/2 open (drawio, layout, entities, DIAGRAM) |
+| MOC-001 | print-split 1/3 | `0f596f56` | connector specs, section sampling, bed orientation; slices 2/3-3/3 open |
+| BIM-001 | family-model 1/2 | `7dfe6be1` | recipe model, readFamily, evaluateFamily, symbol/script/categories read sides; slice 2/2 open (IFC writing half) |
+| CIV-001 | landxml 1/2 | `5c5e81bd` | coordinate-geometry rounding-fit cluster; slice 2/2 open (spirals/cant, PlanFeatures, CircCurve) |
+| DET-003 | agents 1/1 | `ac877aea` | all 32 0.16 tools (20 missing added; 3 unwired with honest errors) |
+| PAR-001 | ws-manufacture 1/6 | `cec286fe` | cam-tools.js tool-library model + partial cam-holder reader; slices 2/6-6/6 open |
+| MRK-001 | base-content 1/2 | `b6dcaa36` | reader half: readPage, editBlocker, base-lex read, base-fonts; slice 2/2 open (writer half) |
+| TAK-001 | agents 1/1 | `036ca317` | 18 missing tools, estimate/quantities 0.16 answers, CAD helpers; 7 tools remain unwired (countall legend UI, usd_export, price memory) |
+
+All eight committed on their own branches off `main`; none merged yet (merge/tidy pass is at the end).
+
+**Environment note for the gate:** this host has a faulty logical CPU (5) — every cargo/node run used `taskset --cpu-list
+0-4,6-31`; the pinned 1.99.0 rustc ICEs here and 1.99.1 occasionally SIGSEGVs, so slice builds used `RUSTUP_TOOLCHAIN=1.99.1`
+with `RUSTFLAGS="-C opt-level=0 -C debuginfo=0"`, `CARGO_INCREMENTAL=0`, `-j 1/2`. The workspace-wide `cargo check`/`cargo
+xtask ci` was not completed by any slice; that is the merge/tidy pass's job (run on a healthy core mask / sequentially).
+
+## Wave 2 launched (2026-12-24)
+
+CAD-007 diagram 2/2 · MOC-002 print-split 2/3 · BIM-002 family-model 2/2 · CIV-002 landxml 2/2 · DET-007 weld-list ·
+PAR-002 ws-manufacture 2/6 · MRK-002 base-content 2/2 · TAK-002 model — all chained on the Wave-1 branches.
