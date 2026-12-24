@@ -298,6 +298,13 @@ editing model of the 0.16.0 `app/family-edit.js` — `names`, `usesOf`, `addPara
 (`{ ok, fam, error, id, name }`) and reading the changed recipe back (`checked`) so the editor never keeps one the
 model would refuse. `cc_cad::expr::rename_in` ports `renameIn` (whole names only, never a unit after a number,
 `and` / `or` / `not` by AST position). Tests: 2 Node-oracle tests against `apps/bimcraft/bim/src/family_edit_oracle.json`
-(310 cases over 12 families). Open for slice 2/2 (BIM-004): hotspots, nested parts, the 2D symbol editor, sketch
-points, and the handles / drag solver (`boundsOf`, `sizeHandles`, `solidHandles`, `inputsOf`, `solve1`,
-`hotspotHandles`, `dragHandle`, `fieldValue`); then `family-ops` and the family UI.
+(310 cases over 12 families).
+
+Slice **BIM-004** (`family-edit` 2/2) completes `cc_bim::family_edit`: hotspots (`addHotspot`, `removeHotspot`,
+`setHotspot`, `dragHotspot`), nested parts (`addPart`, `removePart`, `setPart`), the 2D symbol editor (`addSymbolPart`,
+`addHexagon`, `removeSymbolPart`, `duplicateSymbolPart`, `setSymbolPart`, `setSymbolArray`, `setSymbolMode`,
+`moveSymbolPoint`), the sketch points (`pointsOf`, `snap`, `cycleArc`, `movePoint`, `insertPoint`, `removePoint`,
+`setBulge`) and the handles / drag solver (`boundsOf`, `sizeHandles`, `solidHandles`, `inputsOf`, `solve1`,
+`hotspotHandles`, `dragHandle`, `fieldValue`), each matching the 0.16.0 `app/family-edit.js` through a Node oracle
+(`apps/bimcraft/bim/src/family_edit_oracle.json`, 669 cases over 25 families, 4 family-edit tests). Still absent:
+`family-ops` and the family UI (`family-ui`, `family-editor`).

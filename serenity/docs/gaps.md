@@ -76,12 +76,16 @@ What landed, and what each item leaves open:
   `setFixture` / `removeConnector` / `setConnector`); `cc_cad::expr::rename_in` (`renameIn`) so a rename follows
   through every expression (and never a unit after a number). Every edit returns `EditResult` (`{ ok, fam, error, id,
   name }`) and is read back by `readFamily` (`checked`). JS-oracle tests (`family_edit_oracle.json`, 310 cases,
-  generated with Node from the 0.16.0 `app/family-edit.js`). Open for slice 2/2: the hotspots (`addHotspot` /
-  `removeHotspot` / `setHotspot` / `dragHotspot`), nested parts (`addPart` / `removePart` / `setPart`), the 2D symbol
-  editor (`addSymbolPart` / `addHexagon` / `removeSymbolPart` / `duplicateSymbolPart` / `setSymbolPart` /
-  `setSymbolArray` / `setSymbolMode` / `moveSymbolPoint`), the sketch points (`movePoint` / `insertPoint` /
-  `removePoint` / `setBulge` / `cycleArc` / `snap`) and the handles / drag solver (`boundsOf` / `sizeHandles` /
-  `solidHandles` / `inputsOf` / `solve1` / `hotspotHandles` / `dragHandle` / `fieldValue`).
+  generated with Node from the 0.16.0 `app/family-edit.js`).
+- **BimCraft family editor, 2/2 (BIM-004, `family-edit` complete)**: the rest of `cc_bim::family_edit` — hotspots
+  (`addHotspot` / `removeHotspot` / `setHotspot` / `dragHotspot`), nested parts (`addPart` / `removePart` / `setPart`),
+  the 2D symbol editor (`addSymbolPart` / `addHexagon` / `removeSymbolPart` / `duplicateSymbolPart` / `setSymbolPart` /
+  `setSymbolArray` / `setSymbolMode` / `moveSymbolPoint`), sketch points (`pointsOf` / `snap` / `cycleArc` /
+  `movePoint` / `insertPoint` / `removePoint` / `setBulge`) and the handles / drag solver (`boundsOf` /
+  `sizeHandles` / `solidHandles` / `inputsOf` / `solve1` / `hotspotHandles` / `dragHandle` / `fieldValue`).
+  JS-oracle tests (`family_edit_oracle.json`, 669 cases over 25 families, generated with Node from the 0.16.0
+  `app/family-edit.js`; 4 family-edit tests, 282 `cc-bim` lib tests pass). Still open: `family-ops` and the family UI
+  (`family-ui`, `family-editor`).
 
 ## Against 0.15.0
 

@@ -5,36 +5,42 @@
 //! error: { key, fill } }; the recipe passed in is never changed. Nothing here writes IFC: the editor saves through
 //! family-ops.js saveFamily (one undo step).
 //!
-//! Ported in this slice (BIM-003, 1/2): `names`, `usesOf`, the parameter editor (`addParam`, `freeParamKey`,
-//! `removeParam`, `renameParam`, `setParam`), the reference-plane editor (`planeUses`, `freePlaneName`, `addPlane`,
-//! `setPlane`, `removePlane`), the solid editor (`addSolid`, `removeSolid`, `duplicateSolid`, `setSolid`,
-//! `setSolidArray`), the Boolean editor (`operands`, `addBoolean`, `removeBoolean`, `setBoolean`) and the connector
-//! editor (`addConnector`, `setFixture`, `removeConnector`, `setConnector`).
+//! Ported in slice 1/2 (BIM-003): `names`, `usesOf`, the parameter editor (`addParam`, `freeParamKey`, `removeParam`,
+//! `renameParam`, `setParam`), the reference-plane editor (`planeUses`, `freePlaneName`, `addPlane`, `setPlane`,
+//! `removePlane`), the solid editor (`addSolid`, `removeSolid`, `duplicateSolid`, `setSolid`, `setSolidArray`), the
+//! Boolean editor (`operands`, `addBoolean`, `removeBoolean`, `setBoolean`) and the connector editor (`addConnector`,
+//! `setFixture`, `removeConnector`, `setConnector`).
 //!
-//! Remaining for slice 2/2 (BIM-004): the hotspots (`addHotspot`, `removeHotspot`, `setHotspot`, `dragHotspot`), the
+//! Ported in slice 2/2 (BIM-004): the hotspots (`addHotspot`, `removeHotspot`, `setHotspot`, `dragHotspot`), the
 //! nested parts (`addPart`, `removePart`, `setPart`), the 2D symbol editor (`addSymbolPart`, `addHexagon`,
 //! `removeSymbolPart`, `duplicateSymbolPart`, `setSymbolPart`, `setSymbolArray`, `setSymbolMode`, `moveSymbolPoint`),
 //! the sketch points (`pointsOf`, `snap`, `cycleArc`, `movePoint`, `insertPoint`, `removePoint`, `setBulge`) and the
-//! handles / drag solver (`boundsOf`, `sizeHandles`, `solidHandles`, `inputsOf`, `solve1`, `hotspotHandles`, `dragHandle`,
-//! `fieldValue`).
+//! handles / drag solver (`boundsOf`, `sizeHandles`, `solidHandles`, `inputsOf`, `solve1`, `hotspotHandles`,
+//! `dragHandle`, `fieldValue`).
 //!
 //! Deviations from the JavaScript: on a `checked` refusal the JavaScript result carries `fam` (the mutated recipe that
 //! no longer reads); here `fam` is `None` on any failure, because an unreadable recipe is not a `Family`. On
 //! `setParam`'s cycle refusal and `setSolidArray`'s array-count refusal the recipe still reads, so `fam` is kept.
 //! `setSolid` applies its patch to the recipe's JSON and reads it back, so a key the reader does not know is dropped
 //! rather than kept as the JavaScript copy keeps it. `freeParamKey` / `freePlaneName` stop after 1,000,000 tries where
-//! the JavaScript loop would not end for a base that can never make a name.
+//! the JavaScript loop would not end for a base that can never make a name. `setSymbolPart` keeps `pts` as expression
+//! text, so a numeric point the JavaScript keeps as a number comes back as its text; a non-string/number element is
+//! kept as a marker the reader refuses (as the JavaScript's reader refuses it). A plain recipe's parameter `min` is
+//! dropped by `readFamily` (as in the JavaScript: only a script's declared inputs carry a range), so `dragHotspot`'s
+//! `clampInput` only clamps a script family's input; `dragHandle` results keep the size values as `sizeValues`.
 
 use serde_json::{Map, Value as J};
 
 use cc_cad::expr;
 
+use crate::family_categories::is_paper_category;
 use crate::family_model as fm;
 use crate::family_model::{
-    Connector, EvalCtx, FamErr, Family, Param, ParamValue, Plane, ProfilePt, Solid, SolidArray, clean_value, connector_dir,
-    evaluate_family, field_axis, is_word_kind, plane_names, read_family, style_of,
+    Connector, EvalCtx, FamErr, Family, Hotspot, Param, ParamValue, Part, Plane, ProfilePt, Solid, SolidArray, clean_value, connector_dir,
+    evaluate_family, field_axis, full_values, input_params, is_word_kind, plan_bounds, plane_names, read_family, size_values, style_of,
 };
-use crate::family_symbol::SymPart;
+use crate::family_script::{ScriptVal, clamp_input};
+use crate::family_symbol::{FILL_KEYS, SYMBOL_KINDS, SYMBOL_PARTS, SYMBOL_TEXT, SYMBOL_VALUE, SymArray, SymPart, Symbol, symbol_fields};
 use crate::js;
 
 /// The `{ ok, fam, error, id, name }` an editor function returns. On a failure the error is the first `{ key, fill }`.
@@ -1473,6 +1479,1450 @@ pub fn set_connector(fam: &Family, id: &str, patch: &J) -> EditResult {
     checked(f)
 }
 
+// ======================================================================================================== shared helpers
+fn round12(x: f64) -> f64 {
+    js::round(x * 1e12) / 1e12
+}
+fn round3(x: f64) -> f64 {
+    js::round(x * 1e3) / 1e3
+}
+/// `typeof v === 'number' ? formatNumber(v) : String(v ?? '').trim()`.
+fn expr_src_of(v: Option<&J>) -> String {
+    match v {
+        Some(J::Number(n)) => expr::format_number(n.as_f64().unwrap_or(f64::NAN)),
+        None | Some(J::Null) => String::new(),
+        Some(x) => js::trim(&js_string(Some(x))).to_string(),
+    }
+}
+fn err_json(key: &str, kv: &[(&str, J)]) -> J {
+    let mut m = Map::new();
+    m.insert("ok".into(), J::Bool(false));
+    m.insert("error".into(), mk_err(key, kv).to_json());
+    J::Object(m)
+}
+/// `sizeValues(fam, values)` as a JSON object (the values a size is made of).
+fn size_values_j(fam: &Family, values: Option<&Map<String, J>>) -> Map<String, J> {
+    let mut m = Map::new();
+    for (k, v) in size_values(fam, values) {
+        m.insert(k, v.to_json());
+    }
+    m
+}
+/// `fullValues(fam, values)` as a JSON object (size values and instance values).
+fn full_values_j(fam: &Family, values: Option<&Map<String, J>>) -> Map<String, J> {
+    let mut m = Map::new();
+    for (k, v) in full_values(fam, values) {
+        m.insert(k, v.to_json());
+    }
+    m
+}
+fn script_val(v: &ParamValue) -> ScriptVal {
+    match v {
+        ParamValue::Num(n) => ScriptVal::Num(*n),
+        ParamValue::Word(s) => ScriptVal::Str(s.clone()),
+    }
+}
+
+// ======================================================================================================== hotspots
+fn free_hot_id(fam: &Family) -> String {
+    let mut have: Vec<String> = Vec::new();
+    have.extend(fam.solids.iter().map(|s| s.id.clone()));
+    have.extend(fam.booleans.iter().map(|b| b.id.clone()));
+    have.extend(fam.parts.iter().map(|p| p.id.clone()));
+    have.extend(fam.hotspots.iter().map(|h| h.id.clone()));
+    let mut i = 1usize;
+    loop {
+        let id = format!("h{i}");
+        if !have.iter().any(|x| *x == id) {
+            return id;
+        }
+        i += 1;
+    }
+}
+fn dragable(p: &Param) -> bool {
+    p.formula.is_none() && !is_word_kind(&p.kind) && p.kind != "yesno" && !p.instance
+}
+/// `addHotspot(fam, { kind, axis, drives, at, to, name })`: a point (or an edge) that drags the number parameter
+/// `drives` along `axis`.
+pub fn add_hotspot(fam: &Family, opts: &J) -> EditResult {
+    if fam.hotspots.len() >= fm::LIMIT_HOTSPOTS {
+        return err_fill("fam.err.toomany", &[("what", jstr("hotspots")), ("n", J::from(fm::LIMIT_HOTSPOTS as i64))]);
+    }
+    let drives = match opts.get("drives") {
+        Some(J::String(s)) => Some(s.as_str()),
+        _ => None,
+    };
+    let cand =
+        drives.and_then(|d| fam.params.iter().find(|p| p.key == d && dragable(p))).or_else(|| fam.params.iter().find(|p| dragable(p)));
+    let Some(cand) = cand else {
+        return err_fill("fam.err.hotspot", &[("id", jstr(""))]);
+    };
+    let has = |k: &str| fam.params.iter().any(|p| p.key == k && !is_word_kind(&p.kind));
+    let w = if has("Width") { "Width".to_string() } else { "300".to_string() };
+    let d = if has("Depth") { "Depth".to_string() } else { "300".to_string() };
+    let h = if has("Height") { "Height".to_string() } else { "300".to_string() };
+    let centred = fam.host != "wall";
+    let axis_is_x = match opts.get("axis") {
+        None => true,
+        Some(J::String(s)) => s == "x",
+        _ => false,
+    };
+    let axis_is_y = matches!(opts.get("axis"), Some(J::String(s)) if s == "y");
+    let axis_is_z = matches!(opts.get("axis"), Some(J::String(s)) if s == "z");
+    let axis = if axis_is_x {
+        "x"
+    } else if axis_is_y {
+        "y"
+    } else if axis_is_z {
+        "z"
+    } else {
+        "x"
+    };
+    let dflt: Vec<String> = if axis_is_x {
+        vec![if centred { format!("({w} / 2)") } else { w.clone() }, format!("({d} / 2)"), format!("({h} / 2)")]
+    } else if axis_is_y {
+        vec!["0".into(), d.clone(), format!("({h} / 2)")]
+    } else {
+        vec!["0".into(), format!("({d} / 2)"), h.clone()]
+    };
+    let map3 = |v: &J| -> Vec<String> {
+        match v {
+            J::Array(a) => a.iter().map(cc_cad::js::to_js_string).collect(),
+            other => vec![cc_cad::js::to_js_string(other)],
+        }
+    };
+    let at_vec: Vec<String> = match opts.get("at") {
+        Some(v) if truthy(v) => map3(v),
+        _ => dflt,
+    };
+    let mut at = [String::new(), String::new(), String::new()];
+    for (i, x) in at_vec.iter().take(3).enumerate() {
+        at[i] = x.clone();
+    }
+    let kind = if matches!(opts.get("kind"), Some(J::String(s)) if s == "edge") { "edge" } else { "point" };
+    let mut f = fam.clone();
+    let id = free_hot_id(&f);
+    let mut hh =
+        Hotspot { id: id.clone(), kind: kind.to_string(), axis: axis.to_string(), drives: cand.key.clone(), name: None, at, to: None };
+    if opts.get("name").is_some_and(|v| truthy(v)) {
+        hh.name = Some(js::slice16(&cc_cad::js::to_js_string(opts.get("name").unwrap_or(&J::Null)), 60));
+    }
+    if kind == "edge" {
+        let to_vec: Vec<String> = match opts.get("to") {
+            Some(v) if truthy(v) => map3(v),
+            _ => vec![
+                hh.at[0].clone(),
+                if axis_is_y { "0".into() } else { hh.at[1].clone() },
+                if axis_is_z { "0".into() } else { hh.at[2].clone() },
+            ],
+        };
+        let mut to = [String::new(), String::new(), String::new()];
+        for (i, x) in to_vec.iter().take(3).enumerate() {
+            to[i] = x.clone();
+        }
+        hh.to = Some(to);
+    }
+    f.hotspots.push(hh);
+    let mut r = checked(f);
+    r.id = Some(id);
+    r
+}
+/// `removeHotspot(fam, id)`.
+pub fn remove_hotspot(fam: &Family, id: &str) -> EditResult {
+    if !fam.hotspots.iter().any(|h| h.id == id) {
+        return err_fill("fam.err.hotspot", &[("id", jstr(id))]);
+    }
+    let mut f = fam.clone();
+    f.hotspots.retain(|h| h.id != id);
+    checked(f)
+}
+/// `setHotspot(fam, id, patch)`: name, kind (edge drops/adds `to`), axis, drives, at, to (expressions).
+pub fn set_hotspot(fam: &Family, id: &str, patch: &J) -> EditResult {
+    let mut f = fam.clone();
+    let Some(idx) = f.hotspots.iter().position(|x| x.id == id) else {
+        return err_fill("fam.err.hotspot", &[("id", jstr(id))]);
+    };
+    if let Some(v) = patch.get("name") {
+        let n = js::slice16(&collapse_ws(&js_string(Some(v))), 60);
+        if !n.is_empty() {
+            f.hotspots[idx].name = Some(n);
+        } else {
+            f.hotspots[idx].name = None;
+        }
+    }
+    if let Some(v) = patch.get("kind") {
+        let k = if matches!(v, J::String(s) if s == "edge") { "edge" } else { "point" };
+        f.hotspots[idx].kind = k.to_string();
+        if k == "point" {
+            f.hotspots[idx].to = None;
+        } else if f.hotspots[idx].to.is_none() {
+            f.hotspots[idx].to = Some(f.hotspots[idx].at.clone());
+        }
+    }
+    if let Some(J::String(s)) = patch.get("axis")
+        && matches!(s.as_str(), "x" | "y" | "z")
+    {
+        f.hotspots[idx].axis = s.clone();
+    }
+    if let Some(v) = patch.get("drives") {
+        f.hotspots[idx].drives = cc_cad::js::to_js_string(v);
+    }
+    let ns = names(&f);
+    for k in ["at", "to"] {
+        let Some(v) = patch.get(k) else {
+            continue;
+        };
+        if k == "to" && f.hotspots[idx].kind != "edge" {
+            continue;
+        }
+        let mut out = [String::new(), String::new(), String::new()];
+        for i in 0..3 {
+            let elem = match v {
+                J::Array(a) => a.get(i),
+                _ => None,
+            };
+            let src = expr_src_of(elem);
+            if src.is_empty() {
+                return err_fill("fam.err.field", &[("id", jstr(id)), ("field", jstr(k))]);
+            }
+            match expr::parse(&src, Some(&ns)) {
+                Ok(_) => out[i] = src,
+                Err(er) => {
+                    return err_fill("fam.err.unknown", &[("where", jstr(&format!("hotspot {id} {k}"))), ("why", jstr(&er.message))]);
+                }
+            }
+        }
+        if k == "at" {
+            f.hotspots[idx].at = out;
+        } else {
+            f.hotspots[idx].to = Some(out);
+        }
+    }
+    checked(f)
+}
+/// `dragHotspot(fam, values, id, to, ctx)`: solve the number parameter a hotspot drives so its position along its axis
+/// is where it was dragged; → `{ ok, values, key }` or the error.
+pub fn drag_hotspot(fam: &Family, values: Option<&Map<String, J>>, id: &str, to: &[f64; 3], ctx: &EvalCtx) -> J {
+    let Some(h) = fam.hotspots.iter().find(|x| x.id == id) else {
+        return err_json("fam.err.hotspot", &[("id", jstr(id))]);
+    };
+    let v = size_values_j(fam, values);
+    let key = h.drives.clone();
+    let Some(p) = fam.params.iter().find(|x| x.key == key) else {
+        return err_json("fam.err.hotspot", &[("id", jstr(id))]);
+    };
+    let axis = match h.axis.as_str() {
+        "x" => 0usize,
+        "y" => 1,
+        "z" => 2,
+        _ => return err_json("fam.err.handle", &[]),
+    };
+    let src = h.at[axis].clone();
+    let want = to[axis];
+    if !want.is_finite() {
+        return err_json("fam.err.handle", &[]);
+    }
+    let vkey = v.get(&key).and_then(J::as_f64).unwrap_or(f64::NAN);
+    let g = |x: f64| -> f64 {
+        let mut v2 = v.clone();
+        v2.insert(key.clone(), js::jn(x));
+        field_value(fam, Some(&v2), ctx, &src)
+    };
+    let Some(mut x) = solve1(g, vkey, want) else {
+        return err_json("fam.err.handle", &[]);
+    };
+    if p.kind == "integer" {
+        x = js::round(x);
+    }
+    if p.kind == "pen" {
+        x = js::min(16.0, js::max(1.0, js::round(x)));
+    }
+    if p.min.is_some() {
+        let r = clamp_input(&p.kind, p.choices.as_deref(), &script_val(&p.value), p.min, p.max, &ScriptVal::Num(x));
+        x = match r {
+            ScriptVal::Num(n) => n,
+            ScriptVal::Str(s) => js::str_num(&s),
+        };
+    }
+    if p.kind == "length" && !(x > 0.0) {
+        return err_json("fam.err.handle", &[]);
+    }
+    let mut out = v.clone();
+    out.insert(key.clone(), js::jn(round3(x)));
+    let mut m = Map::new();
+    m.insert("ok".into(), J::Bool(true));
+    m.insert("values".into(), J::Object(out));
+    m.insert("key".into(), J::String(key));
+    J::Object(m)
+}
+
+// ======================================================================================================== families inside
+fn free_part_id(fam: &Family) -> String {
+    let mut have: Vec<String> = Vec::new();
+    have.extend(fam.solids.iter().map(|s| s.id.clone()));
+    have.extend(fam.booleans.iter().map(|b| b.id.clone()));
+    have.extend(fam.parts.iter().map(|p| p.id.clone()));
+    let mut i = 1usize;
+    loop {
+        let id = format!("p{i}");
+        if !have.iter().any(|x| *x == id) {
+            return id;
+        }
+        i += 1;
+    }
+}
+/// `addPart(fam, familyKey, { at, rot, values })`: a family put inside this one.
+pub fn add_part(fam: &Family, family_key: Option<&J>, opts: &J) -> EditResult {
+    if fam.parts.len() >= fm::LIMIT_PARTS {
+        return err_fill("fam.err.toomany", &[("what", jstr("parts")), ("n", J::from(fm::LIMIT_PARTS as i64))]);
+    }
+    let fk = match family_key {
+        Some(J::String(s)) => Some(s.clone()),
+        _ => None,
+    };
+    if fk.is_none() || fk.as_deref() == Some(fam.key.as_str()) {
+        let name = js_string(family_key);
+        return err_fill("fam.err.nestcycle", &[("name", jstr(&name))]);
+    }
+    let fk = fk.unwrap_or_default();
+    let mut f = fam.clone();
+    let id = free_part_id(&f);
+    let at: [String; 3] = match opts.get("at") {
+        None => ["0".into(), "0".into(), "0".into()],
+        Some(J::Array(a)) => {
+            let mut out = [String::new(), String::new(), String::new()];
+            for (i, x) in a.iter().take(3).enumerate() {
+                out[i] = cc_cad::js::to_js_string(x);
+            }
+            out
+        }
+        Some(other) => [cc_cad::js::to_js_string(other), String::new(), String::new()],
+    };
+    let mut p = Part { id: id.clone(), family: fk, at, rot: None, visible: None, values: None };
+    if let Some(v) = opts.get("rot")
+        && !matches!(v, J::String(s) if s.is_empty())
+    {
+        p.rot = Some(cc_cad::js::to_js_string(v));
+    }
+    if let Some(J::Object(vm)) = opts.get("values")
+        && !vm.is_empty()
+    {
+        let mut vals: Vec<(String, String)> = Vec::new();
+        for (k, v) in vm {
+            vals.push((k.clone(), cc_cad::js::to_js_string(v)));
+        }
+        p.values = Some(vals);
+    }
+    f.parts.push(p);
+    let mut r = checked(f);
+    r.id = Some(id);
+    r
+}
+/// `removePart(fam, id)`; the last solid and the last part may not both go.
+pub fn remove_part(fam: &Family, id: &str) -> EditResult {
+    if !fam.parts.iter().any(|p| p.id == id) {
+        return err_fill("fam.err.part", &[("id", jstr(id))]);
+    }
+    let mut f = fam.clone();
+    f.parts.retain(|p| p.id != id);
+    if f.solids.is_empty() && f.parts.is_empty() {
+        return err("fam.err.nosolids");
+    }
+    checked(f)
+}
+/// `setPart(fam, id, patch)`: family, at, rot, visible, values.
+pub fn set_part(fam: &Family, id: &str, patch: &J) -> EditResult {
+    let mut f = fam.clone();
+    let Some(idx) = f.parts.iter().position(|x| x.id == id) else {
+        return err_fill("fam.err.part", &[("id", jstr(id))]);
+    };
+    if let Some(v) = patch.get("family") {
+        if !matches!(v, J::String(_)) || matches!(v, J::String(s) if *s == f.key) {
+            return err_fill("fam.err.nestcycle", &[("name", jstr(id))]);
+        }
+        if let J::String(s) = v {
+            f.parts[idx].family = s.clone();
+        }
+    }
+    let ns = names(&f);
+    if let Some(jat) = patch.get("at") {
+        let mut at = [String::new(), String::new(), String::new()];
+        for i in 0..3 {
+            let elem = match jat {
+                J::Array(a) => a.get(i),
+                _ => None,
+            };
+            let src = expr_src_of(elem);
+            if src.is_empty() {
+                return err_fill("fam.err.field", &[("id", jstr(id)), ("field", jstr("at"))]);
+            }
+            match expr::parse(&src, Some(&ns)) {
+                Ok(_) => at[i] = src,
+                Err(er) => {
+                    return err_fill(
+                        "fam.err.unknown",
+                        &[("where", jstr(&format!("part {id} at {}", ["x", "y", "z"][i]))), ("why", jstr(&er.message))],
+                    );
+                }
+            }
+        }
+        f.parts[idx].at = at;
+    }
+    for k in ["rot", "visible"] {
+        let Some(v) = patch.get(k) else {
+            continue;
+        };
+        let src = expr_src_of(Some(v));
+        if src.is_empty() {
+            if k == "rot" {
+                f.parts[idx].rot = None;
+            } else {
+                f.parts[idx].visible = None;
+            }
+            continue;
+        }
+        if let Err(er) = expr::parse(&src, Some(&ns)) {
+            return err_fill("fam.err.unknown", &[("where", jstr(&format!("part {id} {k}"))), ("why", jstr(&er.message))]);
+        }
+        if k == "rot" {
+            f.parts[idx].rot = Some(src);
+        } else {
+            f.parts[idx].visible = Some(src);
+        }
+    }
+    if let Some(J::Object(pv)) = patch.get("values") {
+        for (name, v) in pv {
+            let src = expr_src_of(Some(v));
+            if src.is_empty() {
+                if let Some(vals) = &mut f.parts[idx].values {
+                    vals.retain(|(k, _)| k != name);
+                }
+                continue;
+            }
+            if !expr::name_ok(name) {
+                return err_fill("fam.err.param", &[("name", jstr(name))]);
+            }
+            if f.parts[idx].values.is_none() {
+                f.parts[idx].values = Some(Vec::new());
+            }
+            if let Some(vals) = &mut f.parts[idx].values {
+                if let Some(slot) = vals.iter_mut().find(|(k, _)| k == name) {
+                    slot.1 = src;
+                } else {
+                    vals.push((name.clone(), src));
+                }
+            }
+        }
+        if f.parts[idx].values.as_ref().is_some_and(Vec::is_empty) {
+            f.parts[idx].values = None;
+        }
+    }
+    checked(f)
+}
+
+// ======================================================================================================== the 2D symbol
+fn free_sym_id(fam: &Family) -> String {
+    let have: Vec<String> = fam.symbol.as_ref().map(|s| s.parts.iter().map(|p| p.id.clone()).collect()).unwrap_or_default();
+    let mut i = 1usize;
+    loop {
+        let id = format!("y{i}");
+        if !have.iter().any(|x| *x == id) {
+            return id;
+        }
+        i += 1;
+    }
+}
+/// Where a new symbol part starts: inside the family's footprint (Width × Depth when it has them, else 300 mm; 8 mm on
+/// a paper category).
+fn sym_frame(fam: &Family) -> (String, String) {
+    let has = |k: &str| fam.params.iter().any(|p| p.key == k && !is_word_kind(&p.kind));
+    let own = if is_paper_category(fam.category.as_deref()) { "8" } else { "300" };
+    (if has("Width") { "Width".into() } else { own.into() }, if has("Depth") { "Depth".into() } else { own.into() })
+}
+/// `addSymbolPart(fam, kind)`: add a part with the defaults of its kind.
+pub fn add_symbol_part(fam: &Family, kind: &str) -> EditResult {
+    if !SYMBOL_KINDS.contains(&kind) {
+        return err_fill("fam.err.sympart", &[("id", jstr(kind))]);
+    }
+    let existing = fam.symbol.as_ref().map(|s| s.parts.len()).unwrap_or(0);
+    if existing >= SYMBOL_PARTS {
+        return err_fill("fam.err.toomany", &[("what", jstr("symbols")), ("n", J::from(SYMBOL_PARTS as i64))]);
+    }
+    let mut f = fam.clone();
+    let id = free_sym_id(&f);
+    let (w, d) = sym_frame(&f);
+    let half = format!("(-{w} / 2)");
+    let halfp = format!("({w} / 2)");
+    let paper = is_paper_category(fam.category.as_deref());
+    let mut p = SymPart { id: id.clone(), kind: kind.to_string(), ..SymPart::default() };
+    let x0 = (half.clone(), "0".to_string(), halfp.clone(), d.clone());
+    match kind {
+        "rect" => {
+            p.nums = vec![("x0".into(), x0.0), ("y0".into(), x0.1), ("x1".into(), x0.2), ("y1".into(), x0.3)];
+            p.fill = Some("none".into());
+        }
+        "line" => {
+            p.nums = vec![("x0".into(), x0.0), ("y0".into(), x0.1), ("x1".into(), x0.2), ("y1".into(), x0.3)];
+        }
+        "circle" => {
+            p.nums = vec![("cx".into(), "0".into()), ("cy".into(), format!("({d} / 2)")), ("r".into(), format!("({d} / 4)"))];
+            p.fill = Some("none".into());
+        }
+        "arc" => {
+            p.nums = vec![
+                ("cx".into(), "0".into()),
+                ("cy".into(), "0".into()),
+                ("r".into(), format!("({d} / 2)")),
+                ("a0".into(), "0".into()),
+                ("a1".into(), "90".into()),
+            ];
+        }
+        "poly" => {
+            p.pts = Some(vec![[half.clone(), "0".into()], [halfp.clone(), "0".into()], ["0".into(), d.clone()]]);
+            p.closed = true;
+            p.fill = Some("none".into());
+        }
+        _ => {
+            let hh = if paper { "3" } else { "100" };
+            p.nums = vec![("x".into(), "0".into()), ("y".into(), format!("({d} / 2)")), ("h".into(), hh.into())];
+            p.text = Some("Text".into());
+        }
+    }
+    let mode = fam.symbol.as_ref().map(|s| s.mode.clone()).filter(|m| !m.is_empty()).unwrap_or_else(|| "symbol".into());
+    let mut parts = fam.symbol.as_ref().map(|s| s.parts.clone()).unwrap_or_default();
+    parts.push(p);
+    f.symbol = Some(Symbol { mode, parts });
+    let mut r = checked(f);
+    r.id = Some(id);
+    r
+}
+/// `addHexagon(fam)`: a regular hexagon round the origin, `r` to its corners (paper mm on a head, family mm elsewhere).
+pub fn add_hexagon(fam: &Family) -> EditResult {
+    let r = add_symbol_part(fam, "poly");
+    if !r.ok {
+        return r;
+    }
+    let rid = r.id.clone().unwrap_or_default();
+    let k = if is_paper_category(fam.category.as_deref()) { 4.0 } else { 300.0 };
+    let h = js::round(k * 3.0f64.sqrt() / 2.0 * 1000.0) / 1000.0;
+    let pts_f = [[k, 0.0], [k / 2.0, h], [-k / 2.0, h], [-k, 0.0], [-k / 2.0, -h], [k / 2.0, -h]];
+    let pts: Vec<J> = pts_f.iter().map(|p| J::Array(vec![J::String(js::num_str(p[0])), J::String(js::num_str(p[1]))])).collect();
+    let mut pm = Map::new();
+    pm.insert("pts".into(), J::Array(pts));
+    let f = r.fam.clone().unwrap_or_else(|| fam.clone());
+    let mut set = set_symbol_part(&f, &rid, &J::Object(pm));
+    set.id = Some(rid);
+    set
+}
+/// `removeSymbolPart(fam, id)`.
+pub fn remove_symbol_part(fam: &Family, id: &str) -> EditResult {
+    if !fam.symbol.as_ref().is_some_and(|s| s.parts.iter().any(|p| p.id == id)) {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    }
+    let mut f = fam.clone();
+    let mut empty = false;
+    if let Some(s) = &mut f.symbol {
+        s.parts.retain(|p| p.id != id);
+        empty = s.parts.is_empty();
+    }
+    if empty {
+        f.symbol = None;
+    }
+    checked(f)
+}
+/// `duplicateSymbolPart(fam, id)`: put a copy right after the part.
+pub fn duplicate_symbol_part(fam: &Family, id: &str) -> EditResult {
+    let Some(pos) = fam.symbol.as_ref().and_then(|s| s.parts.iter().position(|x| x.id == id)) else {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    };
+    let len = fam.symbol.as_ref().map(|s| s.parts.len()).unwrap_or(0);
+    if len >= SYMBOL_PARTS {
+        return err_fill("fam.err.toomany", &[("what", jstr("symbols")), ("n", J::from(SYMBOL_PARTS as i64))]);
+    }
+    let mut f = fam.clone();
+    let nid = free_sym_id(&f);
+    if let Some(s) = &mut f.symbol {
+        let mut copy = s.parts[pos].clone();
+        copy.id = nid.clone();
+        s.parts.insert(pos + 1, copy);
+    }
+    let mut r = checked(f);
+    r.id = Some(nid);
+    r
+}
+/// Raw `pts` of a patch, as `setSymbolPart` copies them: numbers become their text (out of bounds or non-expression
+/// elements become a marker the reader refuses).
+fn sym_raw_expr(v: Option<&J>) -> String {
+    match v {
+        Some(J::Number(n)) => {
+            let x = n.as_f64().unwrap_or(f64::NAN);
+            if x.is_finite() && x.abs() <= SYMBOL_VALUE { js::num_str(x) } else { "(".into() }
+        }
+        Some(J::String(s)) => s.clone(),
+        _ => "(".into(),
+    }
+}
+fn sym_pts_raw(v: &J) -> Vec<[String; 2]> {
+    match v {
+        J::Array(a) => a
+            .iter()
+            .map(|pt| match pt {
+                J::Array(pair) if pair.len() >= 2 => [sym_raw_expr(pair.first()), sym_raw_expr(pair.get(1))],
+                _ => ["(".into(), "(".into()],
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+/// `setSymbolPart(fam, id, patch)`: fill, text, closed, detail, pts, and the part's expression fields.
+pub fn set_symbol_part(fam: &Family, id: &str, patch: &J) -> EditResult {
+    let mut f = fam.clone();
+    let Some(pidx) = f.symbol.as_ref().and_then(|s| s.parts.iter().position(|x| x.id == id)) else {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    };
+    let entries: Vec<(String, J)> = match patch {
+        J::Object(m) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        _ => Vec::new(),
+    };
+    let ns = names(&f);
+    for (k, v) in entries {
+        let p = &mut f.symbol.as_mut().unwrap().parts[pidx];
+        match k.as_str() {
+            "fill" => {
+                let s = js::trim(&js_string(Some(&v))).to_string();
+                if s.is_empty() || s == "none" {
+                    p.fill = Some("none".into());
+                    continue;
+                }
+                if !FILL_KEYS.contains(&s.as_str()) && !expr::name_ok(&s) {
+                    return err_fill("fam.err.symfield", &[("id", jstr(id)), ("field", jstr(&k))]);
+                }
+                p.fill = Some(s);
+                continue;
+            }
+            "text" => {
+                let raw = js_string(Some(&v));
+                let cleaned: String = raw.chars().map(|c| if (c as u32) <= 0x1f || c as u32 == 0x7f { ' ' } else { c }).collect();
+                let s = js::slice16(&cleaned, SYMBOL_TEXT);
+                if js::trim(&s).is_empty() {
+                    return err_fill("fam.err.symfield", &[("id", jstr(id)), ("field", jstr(&k))]);
+                }
+                p.text = Some(s);
+                continue;
+            }
+            "closed" => {
+                p.closed = truthy(&v);
+                continue;
+            }
+            "detail" => {
+                p.detail = match &v {
+                    J::String(s) if s == "medium" || s == "fine" => Some(s.clone()),
+                    _ => None,
+                };
+                continue;
+            }
+            "pts" => {
+                p.pts = Some(sym_pts_raw(&v));
+                continue;
+            }
+            _ => {}
+        }
+        let optional = matches!(k.as_str(), "visible" | "pen" | "zmin" | "zmax" | "rot");
+        let src = expr_src_of(Some(&v));
+        if src.is_empty() {
+            if optional {
+                match k.as_str() {
+                    "visible" => p.visible = None,
+                    "pen" => p.pen = None,
+                    "zmin" => p.zmin = None,
+                    "zmax" => p.zmax = None,
+                    _ => p.rot = None,
+                }
+                continue;
+            }
+            return err_fill("fam.err.symfield", &[("id", jstr(id)), ("field", jstr(&k))]);
+        }
+        if !optional && !symbol_fields(&p.kind).contains(&k.as_str()) {
+            return err_fill("fam.err.symfield", &[("id", jstr(id)), ("field", jstr(&k))]);
+        }
+        if let Err(er) = expr::parse(&src, Some(&ns)) {
+            return err_fill("fam.err.unknown", &[("where", jstr(&format!("symbol {id} {k}"))), ("why", jstr(&er.message))]);
+        }
+        match k.as_str() {
+            "visible" => p.visible = Some(src),
+            "pen" => p.pen = Some(src),
+            "zmin" => p.zmin = Some(src),
+            "zmax" => p.zmax = Some(src),
+            "rot" => p.rot = Some(src),
+            _ => {
+                if let Some(slot) = p.nums.iter_mut().find(|(n, _)| *n == k) {
+                    slot.1 = src;
+                } else {
+                    p.nums.push((k.clone(), src));
+                }
+            }
+        }
+    }
+    checked(f)
+}
+/// `setSymbolArray(fam, id, spec)`: repeat a symbol part ({ count, dx, dy } or null).
+pub fn set_symbol_array(fam: &Family, id: &str, spec: Option<&J>) -> EditResult {
+    let mut f = fam.clone();
+    let Some(pidx) = f.symbol.as_ref().and_then(|s| s.parts.iter().position(|x| x.id == id)) else {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    };
+    if matches!(spec, None | Some(J::Null)) {
+        f.symbol.as_mut().unwrap().parts[pidx].array = None;
+        return checked(f);
+    }
+    let spec_v = spec.unwrap();
+    let ns = names(&f);
+    let mut arr = SymArray { count: String::new(), dx: "0".into(), dy: "0".into() };
+    for k in ["count", "dx", "dy"] {
+        let v = spec_v.get(k);
+        let src = match v {
+            Some(J::Number(n)) => expr::format_number(n.as_f64().unwrap_or(f64::NAN)),
+            _ => {
+                let raw = match v {
+                    None | Some(J::Null) => {
+                        if k == "count" {
+                            String::new()
+                        } else {
+                            "0".to_string()
+                        }
+                    }
+                    Some(x) => cc_cad::js::to_js_string(x),
+                };
+                let t = js::trim(&raw).to_string();
+                if t.is_empty() { if k == "count" { String::new() } else { "0".into() } } else { t }
+            }
+        };
+        if src.is_empty() {
+            return err_fill("fam.err.symfield", &[("id", jstr(id)), ("field", jstr(&format!("array {k}")))]);
+        }
+        if let Err(er) = expr::parse(&src, Some(&ns)) {
+            return err_fill("fam.err.unknown", &[("where", jstr(&format!("symbol {id} array {k}"))), ("why", jstr(&er.message))]);
+        }
+        match k {
+            "count" => arr.count = src,
+            "dx" => arr.dx = src,
+            _ => arr.dy = src,
+        }
+    }
+    f.symbol.as_mut().unwrap().parts[pidx].array = Some(arr);
+    checked(f)
+}
+/// `setSymbolMode(fam, mode)`: the symbol drawn in the plan (`symbol`) or the cut of the solids (`cut`).
+pub fn set_symbol_mode(fam: &Family, mode: Option<&str>) -> EditResult {
+    if fam.symbol.is_none() {
+        return err_fill("fam.err.sympart", &[("id", jstr(""))]);
+    }
+    let mut f = fam.clone();
+    let m = if mode == Some("cut") { "cut" } else { "symbol" };
+    if let Some(s) = &mut f.symbol {
+        s.mode = m.to_string();
+    }
+    checked(f)
+}
+/// `moveSymbolPoint(fam, id, i, [x, y])`: move a point of a poly part.
+pub fn move_symbol_point(fam: &Family, id: &str, i: i64, x: f64, y: f64) -> EditResult {
+    let mut f = fam.clone();
+    let Some(pidx) = f.symbol.as_ref().and_then(|s| s.parts.iter().position(|q| q.id == id)) else {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    };
+    let p = &mut f.symbol.as_mut().unwrap().parts[pidx];
+    if p.kind != "poly" {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    }
+    let Some(pts) = &mut p.pts else {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    };
+    if i < 0 || (i as usize) >= pts.len() {
+        return err_fill("fam.err.sympart", &[("id", jstr(id))]);
+    }
+    let idx = i as usize;
+    pts[idx] = [expr::format_number(x), expr::format_number(y)];
+    checked(f)
+}
+
+// ======================================================================================================== profiles and paths
+fn profile_pt_json(p: &ProfilePt) -> J {
+    let mut a = vec![J::String(p.u.clone()), J::String(p.v.clone())];
+    if p.bulge != 0.0 {
+        a.push(js::jn(p.bulge));
+    }
+    J::Array(a)
+}
+/// `pointsOf(s)`: a profile's `[u, v, bulge?]` or a path's `[x, y, z]`.
+pub fn points_of(s: &Solid) -> J {
+    if s.op == "sweep" {
+        match &s.path {
+            Some(p) => J::Array(
+                p.iter().map(|x| J::Array(vec![J::String(x[0].clone()), J::String(x[1].clone()), J::String(x[2].clone())])).collect(),
+            ),
+            None => J::Array(Vec::new()),
+        }
+    } else {
+        match &s.profile {
+            Some(pr) => J::Array(pr.iter().map(profile_pt_json).collect()),
+            None => J::Array(Vec::new()),
+        }
+    }
+}
+/// `snap(v, step)`: round to a step (unchanged when the step is not positive).
+pub fn snap(v: f64, step: f64) -> f64 {
+    if step > 0.0 { js::round(v / step) * step } else { v }
+}
+/// `QUARTER` = tan(90° / 4): the bulge of a quarter arc.
+pub fn quarter() -> f64 {
+    (std::f64::consts::PI / 8.0).tan()
+}
+/// `cycleArc(b)`: straight → quarter arc left → quarter arc right → straight.
+pub fn cycle_arc(b: f64) -> f64 {
+    let x = if b == 0.0 || b.is_nan() { 0.0 } else { b };
+    if x == 0.0 {
+        round12(quarter())
+    } else if x > 0.0 {
+        round12(-quarter())
+    } else {
+        0.0
+    }
+}
+/// `movePoint(fam, id, i, [u, v])`: a point moved to (u, v) (a path point keeps its z); bound points are refused.
+pub fn move_point(fam: &Family, id: &str, i: i64, u: f64, v: f64) -> EditResult {
+    let mut f = fam.clone();
+    let Some(sidx) = f.solids.iter().position(|x| x.id == id) else {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    };
+    if f.solids[sidx].op == "box" {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    }
+    if f.solids[sidx].op == "sweep" {
+        let Some(pts) = f.solids[sidx].path.as_mut() else {
+            return err_fill("fam.err.points", &[("id", jstr(id))]);
+        };
+        if i < 0 || (i as usize) >= pts.len() {
+            return err_fill("fam.err.points", &[("id", jstr(id))]);
+        }
+        let idx = i as usize;
+        if expr::literal(&pts[idx][0]).is_none() || expr::literal(&pts[idx][1]).is_none() {
+            return err("fam.err.bound");
+        }
+        pts[idx][0] = expr::format_number(u);
+        pts[idx][1] = expr::format_number(v);
+    } else {
+        let Some(pts) = f.solids[sidx].profile.as_mut() else {
+            return err_fill("fam.err.points", &[("id", jstr(id))]);
+        };
+        if i < 0 || (i as usize) >= pts.len() {
+            return err_fill("fam.err.points", &[("id", jstr(id))]);
+        }
+        let idx = i as usize;
+        if expr::literal(&pts[idx].u).is_none() || expr::literal(&pts[idx].v).is_none() {
+            return err("fam.err.bound");
+        }
+        pts[idx].u = expr::format_number(u);
+        pts[idx].v = expr::format_number(v);
+    }
+    checked(f)
+}
+fn js_splice_start(start_in: i64, len: usize) -> usize {
+    let mut start = start_in;
+    if start < 0 {
+        start += len as i64;
+        if start < 0 {
+            start = 0;
+        }
+    }
+    if start as usize > len { len } else { start as usize }
+}
+/// `insertPoint(fam, id, i, [u, v])`: a point put after point i (−1 = first).
+pub fn insert_point(fam: &Family, id: &str, i: i64, u: f64, v: f64) -> EditResult {
+    let mut f = fam.clone();
+    let Some(sidx) = f.solids.iter().position(|x| x.id == id) else {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    };
+    if f.solids[sidx].op == "box" {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    }
+    let sweep = f.solids[sidx].op == "sweep";
+    let len = if sweep {
+        f.solids[sidx].path.as_ref().map(Vec::len).unwrap_or(0)
+    } else {
+        f.solids[sidx].profile.as_ref().map(Vec::len).unwrap_or(0)
+    };
+    if len >= fm::LIMIT_POINTS {
+        return err_fill("fam.err.toomany", &[("what", jstr("points")), ("n", J::from(fm::LIMIT_POINTS as i64))]);
+    }
+    let start = js_splice_start(i + 1, len);
+    if sweep {
+        let z = {
+            let base = i.max(0) as usize;
+            f.solids[sidx].path.as_ref().and_then(|p| p.get(base)).map(|p| p[2].clone()).unwrap_or_else(|| "0".into())
+        };
+        if let Some(pts) = f.solids[sidx].path.as_mut() {
+            pts.insert(start, [expr::format_number(u), expr::format_number(v), z]);
+        }
+    } else if let Some(pts) = f.solids[sidx].profile.as_mut() {
+        pts.insert(start, ProfilePt { u: expr::format_number(u), v: expr::format_number(v), bulge: 0.0 });
+    }
+    checked(f)
+}
+/// `removePoint(fam, id, i)`.
+pub fn remove_point(fam: &Family, id: &str, i: i64) -> EditResult {
+    let mut f = fam.clone();
+    let Some(sidx) = f.solids.iter().position(|x| x.id == id) else {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    };
+    if f.solids[sidx].op == "box" {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    }
+    let sweep = f.solids[sidx].op == "sweep";
+    let len = if sweep {
+        f.solids[sidx].path.as_ref().map(Vec::len).unwrap_or(0)
+    } else {
+        f.solids[sidx].profile.as_ref().map(Vec::len).unwrap_or(0)
+    };
+    if i < 0 || (i as usize) >= len || len <= if sweep { 2 } else { 3 } {
+        return err_fill("fam.err.points", &[("id", jstr(id))]);
+    }
+    let idx = i as usize;
+    if sweep {
+        if let Some(pts) = f.solids[sidx].path.as_mut() {
+            pts.remove(idx);
+        }
+    } else if let Some(pts) = f.solids[sidx].profile.as_mut() {
+        pts.remove(idx);
+    }
+    checked(f)
+}
+/// `setBulge(fam, id, i, b)`: the segment from point i to the next: straight (0) or an arc (bulge).
+pub fn set_bulge(fam: &Family, id: &str, i: i64, b: f64) -> EditResult {
+    let mut f = fam.clone();
+    let Some(sidx) = f.solids.iter().position(|x| x.id == id) else {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    };
+    if f.solids[sidx].op == "box" {
+        return err_fill("fam.err.solid", &[("id", jstr(id))]);
+    }
+    if f.solids[sidx].op == "sweep" {
+        return err_fill("fam.err.points", &[("id", jstr(id))]);
+    }
+    let Some(pts) = f.solids[sidx].profile.as_ref() else {
+        return err_fill("fam.err.points", &[("id", jstr(id))]);
+    };
+    if i < 0 || (i as usize) >= pts.len() {
+        return err_fill("fam.err.points", &[("id", jstr(id))]);
+    }
+    let x = round12(if b == 0.0 || b.is_nan() { 0.0 } else { b });
+    if x.abs() > 10.0 {
+        return err_fill("fam.err.points", &[("id", jstr(id))]);
+    }
+    let idx = i as usize;
+    if let Some(pts) = f.solids[sidx].profile.as_mut() {
+        pts[idx].bulge = if x != 0.0 { x } else { 0.0 };
+    }
+    checked(f)
+}
+
+// ======================================================================================================== handles
+const AX: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+/// `boundsOf(ev)`: the family's visible solids' bounds `[x0, y0, z0, x1, y1, z1]`, or None.
+pub fn bounds_of(ev: &fm::Eval) -> Option<[f64; 6]> {
+    let mut b = [f64::INFINITY, f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for (_, s) in &ev.solids {
+        if !s.visible {
+            continue;
+        }
+        let z = solid_z(s);
+        let Some(p) = plan_bounds(s) else {
+            continue;
+        };
+        b[0] = js::min(b[0], p[0]);
+        b[1] = js::min(b[1], p[1]);
+        b[3] = js::max(b[3], p[2]);
+        b[4] = js::max(b[4], p[3]);
+        b[2] = js::min(b[2], z[0]);
+        b[5] = js::max(b[5], z[1]);
+    }
+    if b[0].is_finite() { Some(b) } else { None }
+}
+/// A solid's height range `(z0, z1)`.
+fn solid_z(s: &fm::ESolid) -> [f64; 2] {
+    if s.op == "box" {
+        let b = s.box_.unwrap_or([0.0; 6]);
+        return [b[2], b[5]];
+    }
+    if s.op == "sweep" {
+        let path = s.path.clone().unwrap_or_default();
+        let r = s.radius.unwrap_or(0.0);
+        let zs: Vec<f64> = path.iter().map(|p| p[2]).collect();
+        return [cc_cad::js::min_of(zs.clone()) - r, cc_cad::js::max_of(zs) + r];
+    }
+    let plane = s.plane.as_deref().unwrap_or("xy");
+    let at = s.at.unwrap_or(0.0);
+    let prof = s.profile.clone().unwrap_or_default();
+    let vs: Vec<f64> = prof.iter().map(|p| if plane == "xy" { at } else { p[1] }).collect();
+    if s.op == "extrude" && plane == "xy" {
+        return [at, at + s.depth.unwrap_or(0.0)];
+    }
+    if s.op == "revolve" && plane == "xy" {
+        let r = cc_cad::js::max_of(prof.iter().map(|p| cc_cad::js::hypot(p[0], p[1])));
+        return [at - r, at + r];
+    }
+    [cc_cad::js::min_of(vs.clone()), cc_cad::js::max_of(vs)]
+}
+fn handle_json(p: [f64; 3], axis: [f64; 3], label: &str, target: J) -> J {
+    let mut m = Map::new();
+    m.insert("p".into(), J::Array(p.iter().map(|x| js::jn(*x)).collect()));
+    m.insert("axis".into(), J::Array(axis.iter().map(|x| js::jn(*x)).collect()));
+    m.insert("label".into(), J::String(label.to_string()));
+    m.insert("target".into(), target);
+    J::Object(m)
+}
+fn rank(k: &str) -> i64 {
+    match k {
+        "Width" => 0,
+        "Depth" => 1,
+        "Height" => 2,
+        _ => 3,
+    }
+}
+fn solid_field_expr(raw: &Solid, field: &str) -> Option<String> {
+    match field {
+        "x0" | "y0" | "z0" | "x1" | "y1" | "z1" => {
+            let idx = ["x0", "y0", "z0", "x1", "y1", "z1"].iter().position(|k| *k == field)?;
+            raw.box_.as_ref().map(|b| b[idx].clone())
+        }
+        "visible" => raw.visible.clone(),
+        "at" => raw.at.clone(),
+        "depth" => raw.depth.clone(),
+        "angle" => raw.angle.clone(),
+        "radius" => raw.radius.clone(),
+        _ => None,
+    }
+}
+/// `sizeHandles(fam, values, ctx)`: one handle per input length parameter that pushes a face of the family out.
+pub fn size_handles(fam: &Family, values: Option<&Map<String, J>>, ctx: &EvalCtx) -> J {
+    let Ok(ev) = evaluate_family(fam, values, ctx) else {
+        return J::Array(Vec::new());
+    };
+    let Some(b) = bounds_of(&ev) else {
+        return J::Array(Vec::new());
+    };
+    let mut out: Vec<J> = Vec::new();
+    let mut taken: Vec<usize> = Vec::new();
+    let mut order: Vec<&Param> = input_params(fam).into_iter().filter(|p| p.kind == "length").collect();
+    order.sort_by_key(|p| rank(&p.key));
+    for p in order {
+        let v = size_values_j(fam, values);
+        let cur = v.get(&p.key).and_then(J::as_f64).unwrap_or(f64::NAN);
+        let mut v2 = v.clone();
+        v2.insert(p.key.clone(), js::jn(cur + 10.0));
+        let Ok(e2) = evaluate_family(fam, Some(&v2), ctx) else {
+            continue;
+        };
+        let Some(b2) = bounds_of(&e2) else {
+            continue;
+        };
+        let mut best: Option<usize> = None;
+        let mut bd = 0.5;
+        for a in 0..3 {
+            let d = b2[a + 3] - b[a + 3];
+            if d > bd && !taken.contains(&a) {
+                bd = d;
+                best = Some(a);
+            }
+        }
+        let Some(best) = best else {
+            continue;
+        };
+        taken.push(best);
+        let mut c = [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0];
+        c[best] = b[best + 3];
+        let label = match &p.label {
+            Some(l) if !l.is_empty() => l.clone(),
+            _ => p.key.clone(),
+        };
+        let mut tm = Map::new();
+        tm.insert("kind".into(), J::String("size".into()));
+        tm.insert("key".into(), J::String(p.key.clone()));
+        tm.insert("axis".into(), js::jn(best as f64));
+        out.push(handle_json(c, AX[best], &label, J::Object(tm)));
+        if taken.len() == 3 {
+            break;
+        }
+    }
+    J::Array(out)
+}
+/// `solidHandles(fam, values, id, ctx)`: a box's six faces; an extrusion's far end (depth) and start (at).
+pub fn solid_handles(fam: &Family, values: Option<&Map<String, J>>, id: &str, ctx: &EvalCtx) -> J {
+    let Ok(ev) = evaluate_family(fam, values, ctx) else {
+        return J::Array(Vec::new());
+    };
+    let Some(s) = ev.solids.iter().find(|(k, _)| k == id).map(|(_, s)| s) else {
+        return J::Array(Vec::new());
+    };
+    let Some(raw) = fam.solids.iter().find(|x| x.id == id) else {
+        return J::Array(Vec::new());
+    };
+    if !s.visible {
+        return J::Array(Vec::new());
+    }
+    let mut out: Vec<J> = Vec::new();
+    let who = solid_who(raw);
+    if s.op == "box" {
+        let b = s.box_.unwrap_or([0.0; 6]);
+        let c = [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0];
+        for a in 0..3 {
+            for hi in 0..2 {
+                let mut p = c;
+                p[a] = b[a + hi * 3];
+                let k0 = format!("{}0", ["x", "y", "z"][a]);
+                let k1 = format!("{}1", ["x", "y", "z"][a]);
+                let v0 = field_value(fam, values, ctx, &solid_field_expr(raw, &k0).unwrap_or_default());
+                let field = if (v0 - b[a + hi * 3]).abs() < 1e-6 { k0 } else { k1 };
+                let axis = if hi == 0 { [-AX[a][0], -AX[a][1], -AX[a][2]] } else { AX[a] };
+                let mut tm = Map::new();
+                tm.insert("kind".into(), J::String("field".into()));
+                tm.insert("id".into(), J::String(id.to_string()));
+                tm.insert("field".into(), J::String(field.clone()));
+                tm.insert("axis".into(), js::jn(a as f64));
+                out.push(handle_json(p, axis, &format!("{who} {field}"), J::Object(tm)));
+            }
+        }
+    } else if s.op == "extrude" {
+        let n = match s.plane.as_deref().unwrap_or("xy") {
+            "xy" => 2usize,
+            "xz" => 1,
+            _ => 0,
+        };
+        let pb = plan_bounds(s).unwrap_or([0.0; 4]);
+        let z = solid_z(s);
+        let c = [(pb[0] + pb[2]) / 2.0, (pb[1] + pb[3]) / 2.0, (z[0] + z[1]) / 2.0];
+        let at = s.at.unwrap_or(0.0);
+        let depth = s.depth.unwrap_or(0.0);
+        let mut end = c;
+        end[n] = at + depth;
+        let mut start = c;
+        start[n] = at;
+        let mut t1 = Map::new();
+        t1.insert("kind".into(), J::String("field".into()));
+        t1.insert("id".into(), J::String(id.to_string()));
+        t1.insert("field".into(), J::String("depth".into()));
+        t1.insert("axis".into(), js::jn(n as f64));
+        t1.insert("base".into(), js::jn(at));
+        out.push(handle_json(end, AX[n], &format!("{who} depth"), J::Object(t1)));
+        let mut t2 = Map::new();
+        t2.insert("kind".into(), J::String("field".into()));
+        t2.insert("id".into(), J::String(id.to_string()));
+        t2.insert("field".into(), J::String("at".into()));
+        t2.insert("axis".into(), js::jn(n as f64));
+        out.push(handle_json(start, [-AX[n][0], -AX[n][1], -AX[n][2]], &format!("{who} at"), J::Object(t2)));
+    }
+    J::Array(out)
+}
+/// A field's value for these values (NaN when it does not evaluate).
+pub fn field_value(fam: &Family, values: Option<&Map<String, J>>, ctx: &EvalCtx, src: &str) -> f64 {
+    if fam.script.is_some() {
+        let Ok(p) = expr::parse(src, None) else {
+            return f64::NAN;
+        };
+        let mut env: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+        for (k, v) in size_values(fam, None) {
+            if let ParamValue::Num(n) = v {
+                env.insert(k, n);
+            }
+        }
+        if let Some(vals) = values {
+            for (k, v) in vals {
+                let n = match v {
+                    J::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+                    J::Null => 0.0,
+                    J::Bool(b) => f64::from(u8::from(*b)),
+                    _ => f64::NAN,
+                };
+                env.insert(k.clone(), n);
+            }
+        }
+        return expr::evaluate(&p.ast, &env).unwrap_or(f64::NAN);
+    }
+    let Ok(ev) = evaluate_family(fam, values, ctx) else {
+        return f64::NAN;
+    };
+    let Ok(p) = expr::parse(src, None) else {
+        return f64::NAN;
+    };
+    let mut env: std::collections::HashMap<String, f64> = ev.values.clone();
+    for q in &ev.planes {
+        env.insert(q.name.clone(), q.at);
+    }
+    expr::evaluate(&p.ast, &env).unwrap_or(f64::NAN)
+}
+/// The input parameters a field depends on, through the formulas of driven ones.
+pub fn inputs_of(fam: &Family, src: &str) -> Vec<String> {
+    let Ok(p) = expr::parse(src, None) else {
+        return Vec::new();
+    };
+    let inputs: Vec<String> = input_params(fam).iter().map(|q| q.key.clone()).collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    fn walk(nm: &str, fam: &Family, inputs: &[String], out: &mut Vec<String>, seen: &mut Vec<String>) {
+        if seen.iter().any(|s| s == nm) {
+            return;
+        }
+        seen.push(nm.to_string());
+        if inputs.iter().any(|s| s == nm) {
+            if !out.iter().any(|s| s == nm) {
+                out.push(nm.to_string());
+            }
+            return;
+        }
+        let q = fam.params.iter().find(|x| x.key == nm);
+        let from: Option<String> = match q {
+            Some(q) => q.formula.clone(),
+            None => fam.planes.iter().find(|x| x.name == nm).map(|x| x.offset.clone()),
+        };
+        if let Some(from) = from
+            && let Ok(r) = expr::parse(&from, None)
+        {
+            for u in r.uses {
+                walk(&u, fam, inputs, out, seen);
+            }
+        }
+    }
+    for u in &p.uses {
+        walk(u, fam, &inputs, &mut out, &mut seen);
+    }
+    out
+}
+/// `solve1(g, x0, target)`: solve g(x) = target for x near x0 (secant, then a bracket and bisection).
+pub fn solve1(mut g: impl FnMut(f64) -> f64, x0: f64, target: f64) -> Option<f64> {
+    let mut f = |x: f64| -> f64 {
+        let y = g(x);
+        if y.is_finite() { y - target } else { f64::NAN }
+    };
+    let mut a = x0;
+    let mut fa = f(a);
+    if fa.is_finite() && fa.abs() < 1e-7 {
+        return Some(a);
+    }
+    let mut b = x0 + js::max(1.0, x0.abs() * 0.01);
+    let mut fb = f(b);
+    let mut k = 0;
+    while k < 40 && fa.is_finite() && fb.is_finite() && fb != fa {
+        let c = b - fb * (b - a) / (fb - fa);
+        let fc = f(c);
+        if fc.is_finite() && fc.abs() < 1e-7 {
+            return Some(c);
+        }
+        a = b;
+        fa = fb;
+        b = c;
+        fb = fc;
+        k += 1;
+    }
+    let g0 = f(x0);
+    let mut step = 1.0f64;
+    while step < 1e7 {
+        for s in [x0 + step, x0 - step] {
+            let gs = f(s);
+            if g0.is_finite() && gs.is_finite() && cc_cad::js::sign(gs) != cc_cad::js::sign(g0) {
+                let mut lo = x0;
+                let mut hi = s;
+                let mut glo = g0;
+                for _ in 0..200 {
+                    let mid = (lo + hi) / 2.0;
+                    let gm = f(mid);
+                    if !gm.is_finite() {
+                        break;
+                    }
+                    if gm.abs() < 1e-7 || (hi - lo).abs() < 1e-9 {
+                        return Some(mid);
+                    }
+                    if cc_cad::js::sign(gm) == cc_cad::js::sign(glo) {
+                        lo = mid;
+                        glo = gm;
+                    } else {
+                        hi = mid;
+                    }
+                }
+            }
+        }
+        step *= 2.0;
+    }
+    None
+}
+/// `hotspotHandles(fam, values, ctx)`: the hotspots as handles for the preview (an edge's handle at its middle).
+pub fn hotspot_handles(fam: &Family, values: Option<&Map<String, J>>, ctx: &EvalCtx) -> J {
+    let Ok(ev) = evaluate_family(fam, values, ctx) else {
+        return J::Array(Vec::new());
+    };
+    let out: Vec<J> = ev
+        .hotspots
+        .iter()
+        .map(|h| {
+            let mut p = h.p;
+            if h.kind == "edge"
+                && let Some(q) = h.q
+            {
+                for i in 0..3 {
+                    p[i] = (p[i] + q[i]) / 2.0;
+                }
+            }
+            let ax = match h.axis.as_str() {
+                "x" => 0usize,
+                "y" => 1,
+                "z" => 2,
+                _ => 0,
+            };
+            let label = if h.name.is_empty() { h.id.clone() } else { h.name.clone() };
+            let mut tm = Map::new();
+            tm.insert("kind".into(), J::String("hotspot".into()));
+            tm.insert("id".into(), J::String(h.id.clone()));
+            handle_json(p, AX[ax], &label, J::Object(tm))
+        })
+        .collect();
+    J::Array(out)
+}
+fn pick_for_axis(cands: &[String], axis: f64) -> Option<String> {
+    if let Some(k) = cands.iter().find(|k| rank(k) as f64 == axis) {
+        return Some(k.clone());
+    }
+    let mut sorted = cands.to_vec();
+    sorted.sort_by_key(|k| rank(k));
+    sorted.first().cloned()
+}
+/// `dragHandle(fam, values, h, to, ctx)`: drag a handle (size, field or hotspot) to `to`.
+pub fn drag_handle(fam: &Family, values: Option<&Map<String, J>>, h: &J, to: f64, ctx: &EvalCtx) -> J {
+    let v = size_values_j(fam, values);
+    let empty = J::Object(Map::new());
+    let target = h.get("target").unwrap_or(&empty);
+    let kind = target.get("kind").and_then(J::as_str).unwrap_or("");
+    if kind == "hotspot" {
+        let tid = target.get("id").and_then(J::as_str).unwrap_or("");
+        let Some(hs) = fam.hotspots.iter().find(|x| x.id == tid) else {
+            return err_json("fam.err.hotspot", &[("id", jstr(tid))]);
+        };
+        let ax = match hs.axis.as_str() {
+            "x" => 0usize,
+            "y" => 1,
+            "z" => 2,
+            _ => return err_json("fam.err.handle", &[]),
+        };
+        let mut vec = [0.0f64; 3];
+        vec[ax] = to;
+        let r = drag_hotspot(fam, values, tid, &vec, ctx);
+        if r.get("ok").and_then(J::as_bool) == Some(true) {
+            let mut vals = full_values_j(fam, values);
+            if let Some(J::Object(rv)) = r.get("values") {
+                for (k, x) in rv {
+                    vals.insert(k.clone(), x.clone());
+                }
+            }
+            let mut m = Map::new();
+            m.insert("ok".into(), J::Bool(true));
+            m.insert("fam".into(), fam.to_json());
+            m.insert("values".into(), J::Object(vals));
+            return J::Object(m);
+        }
+        return r;
+    }
+    let axis = target.get("axis").and_then(J::as_f64).unwrap_or(f64::NAN);
+    if kind == "size" {
+        let key = target.get("key").and_then(J::as_str).unwrap_or("").to_string();
+        let vkey = v.get(&key).and_then(J::as_f64).unwrap_or(f64::NAN);
+        let g = |x: f64| -> f64 {
+            let mut v2 = v.clone();
+            v2.insert(key.clone(), js::jn(x));
+            match evaluate_family(fam, Some(&v2), ctx) {
+                Ok(ev) => bounds_of(&ev).and_then(|b| b.get(axis as usize + 3).copied()).unwrap_or(f64::NAN),
+                Err(_) => f64::NAN,
+            }
+        };
+        let Some(x) = solve1(g, vkey, to) else {
+            return err_json("fam.err.handle", &[]);
+        };
+        if !(x > 0.0) {
+            return err_json("fam.err.handle", &[]);
+        }
+        let mut out = v.clone();
+        out.insert(key.clone(), js::jn(round3(x)));
+        let mut m = Map::new();
+        m.insert("ok".into(), J::Bool(true));
+        m.insert("fam".into(), fam.to_json());
+        m.insert("values".into(), J::Object(out));
+        return J::Object(m);
+    }
+    let id = target.get("id").and_then(J::as_str).unwrap_or("").to_string();
+    let Some(raw) = fam.solids.iter().find(|s| s.id == id) else {
+        return err_json("fam.err.solid", &[("id", jstr(&id))]);
+    };
+    let field = target.get("field").and_then(J::as_str).unwrap_or("").to_string();
+    let base = target.get("base").and_then(J::as_f64);
+    let want = if field == "depth" { to - base.unwrap_or(0.0) } else { to };
+    let src = solid_field_expr(raw, &field).unwrap_or_default();
+    if expr::literal(&src).is_some() {
+        let mut pm = Map::new();
+        pm.insert(field.clone(), js::jn(round3(want)));
+        let r = set_solid(fam, &id, &J::Object(pm));
+        if r.ok {
+            let f = r.fam.clone().unwrap();
+            let mut m = Map::new();
+            m.insert("ok".into(), J::Bool(true));
+            m.insert("fam".into(), f.to_json());
+            m.insert("values".into(), J::Object(v));
+            return J::Object(m);
+        }
+        return r.to_json();
+    }
+    let src_trim = js::trim(&src).to_string();
+    let plane = fam.planes.iter().find(|q| q.name == src_trim && expr::literal(&q.offset).is_some()).cloned();
+    if let Some(plane) = plane {
+        let mut pm = Map::new();
+        pm.insert("offset".into(), J::String(expr::format_number(round3(want))));
+        let r = set_plane(fam, &plane.name, &J::Object(pm));
+        if r.ok {
+            let f = r.fam.clone().unwrap();
+            let mut m = Map::new();
+            m.insert("ok".into(), J::Bool(true));
+            m.insert("fam".into(), f.to_json());
+            m.insert("values".into(), J::Object(v));
+            return J::Object(m);
+        }
+        return r.to_json();
+    }
+    let ins = inputs_of(fam, &src);
+    if ins.is_empty() {
+        return err_json("fam.err.handle", &[]);
+    }
+    let Some(key) = pick_for_axis(&ins, axis) else {
+        return err_json("fam.err.handle", &[]);
+    };
+    let vkey = v.get(&key).and_then(J::as_f64).unwrap_or(f64::NAN);
+    let g = |x: f64| -> f64 {
+        let mut v2 = v.clone();
+        v2.insert(key.clone(), js::jn(x));
+        field_value(fam, Some(&v2), ctx, &src)
+    };
+    let Some(x) = solve1(g, vkey, want) else {
+        return err_json("fam.err.handle", &[]);
+    };
+    if let Some(p) = fam.params.iter().find(|q| q.key == key)
+        && p.kind == "length"
+        && !(x > 0.0)
+    {
+        return err_json("fam.err.handle", &[]);
+    }
+    let mut out = v.clone();
+    out.insert(key.clone(), js::jn(round3(x)));
+    let mut m = Map::new();
+    m.insert("ok".into(), J::Bool(true));
+    m.insert("fam".into(), fam.to_json());
+    m.insert("values".into(), J::Object(out));
+    J::Object(m)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1711,6 +3161,274 @@ mod tests {
             let patch = if a.len() > 1 { arg_j(&a, 1) } else { J::Object(Map::new()) };
             let out = set_connector(&fam, &arg_s(&a, 0), &patch);
             check_edit(&format!("setConnector {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+    }
+
+    fn arg_any_s(a: &[J], i: usize) -> String {
+        match a.get(i) {
+            Some(J::String(s)) => s.clone(),
+            Some(x) => cc_cad::js::to_js_string(x),
+            None => String::new(),
+        }
+    }
+    fn arg_n(a: &[J], i: usize) -> f64 {
+        cc_cad::js::to_number_opt(a.get(i))
+    }
+    fn arg_idx(a: &[J], i: usize) -> i64 {
+        let x = arg_n(a, i);
+        if x.is_finite() { x.trunc() as i64 } else { 0 }
+    }
+    fn arg_map(a: &[J], i: usize) -> Option<Map<String, J>> {
+        a.get(i).and_then(|v| v.as_object()).cloned()
+    }
+    fn arr_num(x: Option<&J>) -> f64 {
+        match x {
+            Some(J::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+            _ => f64::NAN,
+        }
+    }
+    fn arg_point(a: &[J], i: usize) -> (f64, f64) {
+        let p = a.get(i);
+        (arr_num(p.and_then(|x| x.get(0))), arr_num(p.and_then(|x| x.get(1))))
+    }
+    fn arg_vec3(a: &[J], i: usize) -> [f64; 3] {
+        let p = a.get(i);
+        [arr_num(p.and_then(|x| x.get(0))), arr_num(p.and_then(|x| x.get(1))), arr_num(p.and_then(|x| x.get(2)))]
+    }
+    fn ctx_of(a: &[J], i: usize) -> EvalCtx<'static> {
+        let mut ctx = EvalCtx::default();
+        if let Some(o) = a.get(i).and_then(|v| v.as_object()) {
+            if let Some(d) = o.get("detail") {
+                match d {
+                    J::String(s) => ctx.detail = Some(crate::family_model::Detail::Named(s.clone())),
+                    J::Number(n) => ctx.detail = Some(crate::family_model::Detail::Int(n.as_f64().unwrap_or(0.0) as i64)),
+                    _ => {}
+                }
+            }
+            if let Some(w) = o.get("wallThickness").and_then(J::as_f64) {
+                ctx.wall_thickness = Some(w);
+            }
+            if let Some(f) = o.get("face").and_then(J::as_f64) {
+                ctx.face = Some(f);
+            }
+        }
+        ctx
+    }
+    fn resolver(o: &J) -> impl Fn(&str) -> Option<Family> + '_ {
+        move |key: &str| o.get("families").and_then(|f| f.get(key)).map(read_family).and_then(|r| r.family)
+    }
+
+    #[test]
+    fn family_edit_hotspots_parts_symbol_and_points_match_the_js_oracle() {
+        let o = oracle();
+        for c in o["addHotspot"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let opts = arg_j(&a, 0);
+            let out = add_hotspot(&fam, &opts);
+            check_edit(&format!("addHotspot {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["removeHotspot"].as_array().unwrap() {
+            let a = args(c);
+            let out = remove_hotspot(&fam_of(&o, c), &arg_s(&a, 0));
+            check_edit(&format!("removeHotspot {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["setHotspot"].as_array().unwrap() {
+            let a = args(c);
+            let patch = if a.len() > 1 { arg_j(&a, 1) } else { J::Object(Map::new()) };
+            let out = set_hotspot(&fam_of(&o, c), &arg_s(&a, 0), &patch);
+            check_edit(&format!("setHotspot {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["addPart"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let opts = arg_j(&a, 1);
+            let out = add_part(&fam, a.first(), &opts);
+            check_edit(&format!("addPart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["removePart"].as_array().unwrap() {
+            let a = args(c);
+            let out = remove_part(&fam_of(&o, c), &arg_s(&a, 0));
+            check_edit(&format!("removePart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["setPart"].as_array().unwrap() {
+            let a = args(c);
+            let patch = if a.len() > 1 { arg_j(&a, 1) } else { J::Object(Map::new()) };
+            let out = set_part(&fam_of(&o, c), &arg_s(&a, 0), &patch);
+            check_edit(&format!("setPart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["addSymbolPart"].as_array().unwrap() {
+            let a = args(c);
+            let kind = if a.is_empty() { "rect".to_string() } else { arg_any_s(&a, 0) };
+            let out = add_symbol_part(&fam_of(&o, c), &kind);
+            check_edit(&format!("addSymbolPart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["addHexagon"].as_array().unwrap() {
+            let out = add_hexagon(&fam_of(&o, c));
+            check_edit(&format!("addHexagon {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["removeSymbolPart"].as_array().unwrap() {
+            let a = args(c);
+            let out = remove_symbol_part(&fam_of(&o, c), &arg_s(&a, 0));
+            check_edit(&format!("removeSymbolPart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["duplicateSymbolPart"].as_array().unwrap() {
+            let a = args(c);
+            let out = duplicate_symbol_part(&fam_of(&o, c), &arg_s(&a, 0));
+            check_edit(&format!("duplicateSymbolPart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["setSymbolPart"].as_array().unwrap() {
+            let a = args(c);
+            let patch = if a.len() > 1 { arg_j(&a, 1) } else { J::Object(Map::new()) };
+            let out = set_symbol_part(&fam_of(&o, c), &arg_s(&a, 0), &patch);
+            check_edit(&format!("setSymbolPart {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["setSymbolArray"].as_array().unwrap() {
+            let a = args(c);
+            let out = set_symbol_array(&fam_of(&o, c), &arg_s(&a, 0), a.get(1));
+            check_edit(&format!("setSymbolArray {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["setSymbolMode"].as_array().unwrap() {
+            let a = args(c);
+            let mode = match a.first() {
+                Some(J::String(s)) => Some(s.clone()),
+                _ => None,
+            };
+            let out = set_symbol_mode(&fam_of(&o, c), mode.as_deref());
+            check_edit(&format!("setSymbolMode {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["moveSymbolPoint"].as_array().unwrap() {
+            let a = args(c);
+            let (x, y) = arg_point(&a, 2);
+            let out = move_symbol_point(&fam_of(&o, c), &arg_s(&a, 0), arg_idx(&a, 1), x, y);
+            check_edit(&format!("moveSymbolPoint {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["pointsOf"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let id = arg_s(&a, 0);
+            let out = fam.solids.iter().find(|s| s.id == id).map(points_of).unwrap_or(J::Array(Vec::new()));
+            check(&format!("pointsOf {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["snap"].as_array().unwrap() {
+            let a = args(c);
+            check(&format!("snap {}", c["name"]), &js::jn(snap(arg_n(&a, 0), arg_n(&a, 1))), &c["out"]);
+        }
+        for c in o["cycleArc"].as_array().unwrap() {
+            let a = args(c);
+            check(&format!("cycleArc {}", c["name"]), &js::jn(cycle_arc(arg_n(&a, 0))), &c["out"]);
+        }
+        for c in o["movePoint"].as_array().unwrap() {
+            let a = args(c);
+            let (u, v) = arg_point(&a, 2);
+            let out = move_point(&fam_of(&o, c), &arg_s(&a, 0), arg_idx(&a, 1), u, v);
+            check_edit(&format!("movePoint {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["insertPoint"].as_array().unwrap() {
+            let a = args(c);
+            let (u, v) = arg_point(&a, 2);
+            let out = insert_point(&fam_of(&o, c), &arg_s(&a, 0), arg_idx(&a, 1), u, v);
+            check_edit(&format!("insertPoint {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["removePoint"].as_array().unwrap() {
+            let a = args(c);
+            let out = remove_point(&fam_of(&o, c), &arg_s(&a, 0), arg_idx(&a, 1));
+            check_edit(&format!("removePoint {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+        for c in o["setBulge"].as_array().unwrap() {
+            let a = args(c);
+            let out = set_bulge(&fam_of(&o, c), &arg_s(&a, 0), arg_idx(&a, 1), arg_n(&a, 2));
+            check_edit(&format!("setBulge {}", c["name"]), &out.to_json(), &c["out"]);
+        }
+    }
+
+    #[test]
+    fn family_edit_handles_and_drag_match_the_js_oracle() {
+        let o = oracle();
+        let resolve = resolver(&o);
+        for c in o["boundsOf"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let vals = arg_map(&a, 0);
+            let mut ctx = ctx_of(&a, 1);
+            ctx.resolve = Some(&resolve);
+            let out = match evaluate_family(&fam, vals.as_ref(), &ctx) {
+                Ok(ev) => match bounds_of(&ev) {
+                    Some(b) => J::Array(b.iter().map(|x| js::jn(*x)).collect()),
+                    None => J::Null,
+                },
+                Err(_) => J::Null,
+            };
+            check(&format!("boundsOf {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["sizeHandles"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let vals = arg_map(&a, 0);
+            let mut ctx = ctx_of(&a, 1);
+            ctx.resolve = Some(&resolve);
+            let out = size_handles(&fam, vals.as_ref(), &ctx);
+            check(&format!("sizeHandles {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["solidHandles"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let vals = arg_map(&a, 0);
+            let mut ctx = ctx_of(&a, 2);
+            ctx.resolve = Some(&resolve);
+            let out = solid_handles(&fam, vals.as_ref(), &arg_s(&a, 1), &ctx);
+            check(&format!("solidHandles {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["hotspotHandles"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let vals = arg_map(&a, 0);
+            let mut ctx = ctx_of(&a, 1);
+            ctx.resolve = Some(&resolve);
+            let out = hotspot_handles(&fam, vals.as_ref(), &ctx);
+            check(&format!("hotspotHandles {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["inputsOf"].as_array().unwrap() {
+            let a = args(c);
+            let out = str_list(inputs_of(&fam_of(&o, c), &arg_s(&a, 0)));
+            check(&format!("inputsOf {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["solve1"].as_array().unwrap() {
+            let a = args(c);
+            let gexpr = arg_s(&a, 0);
+            let p = expr::parse(&gexpr, None).ok();
+            let g = |x: f64| -> f64 {
+                let Some(p) = &p else {
+                    return f64::NAN;
+                };
+                let env: Vec<(String, f64)> = vec![("x".to_string(), x)];
+                expr::evaluate(&p.ast, &env).unwrap_or(f64::NAN)
+            };
+            let out = match solve1(g, arg_n(&a, 1), arg_n(&a, 2)) {
+                Some(v) => js::jn(v),
+                None => J::Null,
+            };
+            check(&format!("solve1 {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["dragHotspot"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let vals = arg_map(&a, 0);
+            let to = arg_vec3(&a, 2);
+            let mut ctx = ctx_of(&a, 3);
+            ctx.resolve = Some(&resolve);
+            let out = drag_hotspot(&fam, vals.as_ref(), &arg_s(&a, 1), &to, &ctx);
+            check(&format!("dragHotspot {}", c["name"]), &out, &c["out"]);
+        }
+        for c in o["dragHandle"].as_array().unwrap() {
+            let a = args(c);
+            let fam = fam_of(&o, c);
+            let vals = arg_map(&a, 0);
+            let handle = arg_j(&a, 1);
+            let mut ctx = ctx_of(&a, 3);
+            ctx.resolve = Some(&resolve);
+            let out = drag_handle(&fam, vals.as_ref(), &handle, arg_n(&a, 2), &ctx);
+            check(&format!("dragHandle {}", c["name"]), &out, &c["out"]);
         }
     }
 }

@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-004
+
+- `BIM-004`: **family-edit 2/2 — hotspots, nested parts, the 2D symbol, sketch points and handle dragging** (0.6
+  DC.114): `cc_bim::family_edit` gains the hotspots (`addHotspot` / `removeHotspot` / `setHotspot` / `dragHotspot`),
+  the nested parts (`addPart` / `removePart` / `setPart`), the 2D symbol editor (`addSymbolPart` / `addHexagon` /
+  `removeSymbolPart` / `duplicateSymbolPart` / `setSymbolPart` / `setSymbolArray` / `setSymbolMode` /
+  `moveSymbolPoint`), the sketch points (`pointsOf` / `snap` / `cycleArc` / `movePoint` / `insertPoint` /
+  `removePoint` / `setBulge`) and the handles / drag solver (`boundsOf` / `sizeHandles` / `solidHandles` /
+  `inputsOf` / `solve1` / `hotspotHandles` / `dragHandle` / `fieldValue`), completing `app/family-edit.js` at 0.16.0.
+  JS-oracle tests (`family_edit_oracle.json`, 669 cases over 25 families, 359 new; 4 family-edit tests, 282 `cc-bim`
+  lib tests pass). Open: `family-ops` and the family UI.
+
 ## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-003
 
 - `BIM-003`: **family-edit 1/2 — the family recipe editing model** (0.6 DC.114): new `cc_bim::family_edit` with
