@@ -29,3 +29,8 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   `investigationPlanSvg`), SPT corrections, the soil profile between borings (`sectionProfile`, `stackAt`,
   `profileSvg`), slope stability (`bishop` simplified + ordinary slices, `searchSlip` critical-circle search,
   `slopeSvg`) and settlement (stress influence, elastic, consolidation / immediate, time rate, checks).
+- **Parcels (CIV-004, `parcels` 1/1)**: [`civil/src/parcels.rs`](civil/src/parcels.rs) completes parcels.js 0.16.0:
+  the right of way strip along an alignment (`right_of_way`: straight, circular and spiral courses, mitred angle
+  points, its refusals), lot numbers and `renumber_plan`, corner / side editing (`add_corner`, `remove_corner`,
+  `remove_side`, `nearest_side`, `nearest_corner`), joined parcels (`join_parcels`, `take_apart`,
+  `member_lines`) and the joined-parcel labels; `i18n` layers the 0.16.0 English and es-MX catalog additions.

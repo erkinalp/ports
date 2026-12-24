@@ -88,6 +88,26 @@ What landed, and what each item leaves open:
   (`runProfile`, `slopeGeometry`, `settlementFor`, the section view) and `geo-ui.js` (the Soils window) are other
   modules of the 0.16.0 re-plan and are not ported here; `geotech` is not yet registered as `cadcraft-cli civil`
   script ops (the Rust API is the entry point).
+- **CivilCraft parcels (CIV-004, the 0.16.0 re-plan's CivilCraft `parcels` slice 1/1).** `cc_civil::parcels` now
+  carries the rest of parcels.js 0.16.0: the right of way along a built alignment (`rightOfWay` /
+  `right_of_way`: straight courses, circular curves of R − width inside and R + width outside, spiral chords
+  within `tol` by recursive splitting, mitred angle points, square ends, the `alignment` / `width` / `tol` /
+  `range` / `empty` / `radius` / `kink` / `tight` / `corners` / `cross` refusals with their fields);
+  `signedParcelArea`; `flattenOutline`; the lot-number model (`splitNumber`, `lotLabel`, `prefixInUse`,
+  `namesAfter`, `nextNames`, `renumberPlan` with `list` / `lr` / `line` order, ids and step); corner and side
+  editing (`addCorner`, `removeCorner`, `removeSide`, `nearestSide`, `nearestCorner`, `cutEdge`, `splitAt`,
+  `tidyRing`, the crossing / direction soundness check); joined parcels (`joinParcels` / `join_rings`,
+  `takeApart`, `memberLines`, `cleanMembers`, `reverseRing`) with the member / style / element-style clean-up in
+  `cleanParcel`, and `parcelLabels` widened for a joined parcel (the count label, dashed inner lines, member
+  names). `i18n` layers `assets/lang/civilcraft/0.16.0/` (the 1,163 keys 0.16.0's catalogs add to or change from
+  0.14.0's, `pc.joined.count` among them). Tests: `apps/civilcraft/civil/tests/parcels.rs` (4 tests) against
+  `tests/fixtures/parcels/oracle.json`, generated from the 0.16.0 JS modules run under Node (rightOfWay over a
+  straight / curve / straight, reverse curves, spirals with three tolerances, angle point, loop; lot numbers and
+  renumbering; corner / side edits, nearest queries, flattenOutline and signed area; joining two, three and
+  L-shaped lots, a partial shared run, joined-of-joined, a curved shared side, the hole / overlap / apart
+  refusals, member lines and labels; cleanParcel of members, styles and element styles). Open: `parcels-ui.js`
+  (the Parcels panel, edit and join dialogs) is a UI module and stays replaced by egui; `parcels` has no
+  `cadcraft-cli civil` script ops yet beyond the existing `pc.*` set (the Rust API is the entry point).
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

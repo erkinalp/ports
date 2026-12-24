@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft parcels (CIV-004)
+
+- `CIV-004` (CivilCraft `parcels`, slice 1/1): **parcels.js 0.16.0 completed** in `cc_civil::parcels`: the right of
+  way along a built alignment (`rightOfWay`: straight courses, circular curves of R − width inside and R + width
+  outside, spiral chords within `tol` by recursive splitting, mitred angle points, square ends, the `alignment` /
+  `width` / `tol` / `range` / `empty` / `radius` / `kink` / `tight` / `corners` / `cross` refusals with their
+  fields); `signedParcelArea` and `flattenOutline`; the lot-number model (`splitNumber`, `lotLabel`, `prefixInUse`,
+  `namesAfter`, `nextNames`, `renumberPlan` with `list` / `lr` / `line` order, ids and step); corner and side
+  editing (`addCorner`, `removeCorner`, `removeSide`, `nearestSide`, `nearestCorner`, the edge cut / split / tidy
+  helpers and the crossing / direction soundness check); joined parcels (`joinParcels` / `joinRings`, `takeApart`,
+  `memberLines`, `cleanMembers`, `reverseRing`) with the member, style and element-style fields in `cleanParcel`; and
+  `parcelLabels` widened for a joined parcel (the count label, the dashed inner lines and the member names). The
+  parcel clean-up keeps the `style` (lot / row / ease / open / psN), `es` and `existing` keys the JS reads, and
+  joined parcels survive a save and a read. `i18n` layers `assets/lang/civilcraft/0.16.0/` (the 1,163 keys the
+  0.16.0 English and es-MX catalogs add to or change from 0.14.0's, `pc.joined.count` among them) over 0.14.0 and
+  0.5. Tests: `apps/civilcraft/civil/tests/parcels.rs` (4 tests) against `tests/fixtures/parcels/oracle.json`
+  generated from the 0.16.0 JS modules run under Node (18 rightOfWay cases over straight, reverse-curve and spiral
+  alignments, an angle point and a crossing loop; lot numbers and renumbering; corner / side edits, nearest
+  queries, flattenOutline and signed area; joined parcels, member lines, labels and clean-up). Open: `parcels-ui.js`
+  (the Parcels panel and edit / join dialogs) stays replaced by egui; no new `cadcraft-cli civil` script ops.
+
 ## 2026-12-24 — 0.16.0 re-plan: CivilCraft geotechnical suite (CIV-003)
 
 - `CIV-003` (CivilCraft `geotech`, slice 1/1): **geotechnical suite (0.8 EG.9)** in new `cc_civil::geotech`, the
