@@ -4,6 +4,26 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-003
+
+- `MOC-003`: **ModelCraft print-split, slice 3/3** (`app/print-split.js` at `modelcraft-v0.16.0`): `cc_io_m3d::print_split`
+  adds the teeth and jigsaw connectors — `teeth_profile` (`teethProfile`), `teeth_make` (`teethMake`, with the flat
+  number labels), `shared_slide` (`sharedSlide`), `slide_axis` (`slideAxis`), `tab_outline`/`in_tab` (`tabOutline`/`inTab`),
+  `jigsaw_try`, `jigsaw_picks`, `jigsaw_solids`, and `split_for_print` runs both kinds (with the `jigsaw-directions`
+  and `teeth-directions` notes). It adds the assembly sheet (`assembly_sheet` = `assemblySheet`, `sheet_rows` =
+  `sheetRows`), the split files (`split_files` = `splitFiles`: STL or 3MF in a stored zip, the safe file name, each
+  piece/pin bed-oriented, `assembly.svg` and `assembly.txt`) and `split_zip` (`splitZip`). `cc-manifold` gains
+  `CrossSection::offset` (Clipper2's closed-path `ClipperOffset` with Square, Bevel, Round and Miter joins, the
+  finishing union and the precision grid) and `JoinType`; open paths stay unported. The 0.16.0 `sx.split.sheet`
+  jigsaw/teeth strings are added to the `cc_io_m3d::i18n` English table (with `t_plural` for the plural forms) and to
+  `assets/lang/modelcraft/en.json` and `es-MX.json`. JS-oracle test `print_split` (Node v26, manifold-3d 3.5.4 wasm,
+  the 0.16.0 `en.json` through `i18n.init`): the teeth profiles, `shared_slide`, `tab_outline`/`in_tab`; `split_for_print`
+  for jigsaw (numbers, perFace 1, placed spots, typed jigsawH) and teeth (square, saw, two cut directions, teethDir 2,
+  a small part); sheet rows, the assembly sheet, the STL/3MF files, `assembly.txt` and the stored zips. The port's
+  boolean triangulation of one jigsaw tab piece can carry a few extra sliver triangles; volumes and bounds agree with
+  the reference. Passing. Open: `cc-manifold` still has no `Manifold::Simplify` (the piece cleanup after the connector
+  booleans stays skipped, as in MOC-002), and the split dialog UI is not ported.
+
 ## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-002
 
 - `MOC-002`: **ModelCraft print-split, slice 2/3** (`app/print-split.js`, `app/print-geom.js` at `modelcraft-v0.16.0`):

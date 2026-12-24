@@ -74,7 +74,7 @@ landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.
 |---|---|---|---|
 | MOC-001 | print-split slice 1/3: options, connector specifications and sizes, the cut-section sampling grid, bed orientation | `app/print-split.js` | landed 2026-12-24 |
 | MOC-002 | print-split slice 2/3: `splitForPrint` (manifold cuts, cells, pieces, joint regions, piece build and check), `print-geom.js`, and the simple connectors (spec spot picking, `connSolids`, engraved numbers) | `app/print-split.js`, `app/print-geom.js` | landed 2026-12-24 |
-| MOC-003 | print-split slice 3/3: teeth and jigsaw connectors, the assembly sheet, the split files and the stored zip | `app/print-split.js` | open |
+| MOC-003 | print-split slice 3/3: teeth and jigsaw connectors, the assembly sheet, the split files and the stored zip | `app/print-split.js` | landed 2026-12-24 |
 
 ## Left for later
 

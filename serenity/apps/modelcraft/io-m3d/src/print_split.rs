@@ -12,11 +12,14 @@
 //! `dovetailRun`), `connSolids`, engraved numbers (`textSolid`), the piece build, snap and print check, with
 //! `print-geom.js` (`triMesh`, `rayNearest`, `nearestDist`, `triPointDist2`) in [`crate::print_geom`].
 //!
-//! Open for slice 3/3: the jigsaw and teeth connectors (`teethProfile`, `teethMake`, `sharedSlide`, `slideAxis`,
-//! `tabOutline`, `jigsawTry`/`jigsawPicks`/`jigsawSolids`; `splitForPrint` reports an error for those two), and the
-//! assembly sheet and files (`assemblySheet`, `sheetRows`, `splitFiles`, `splitZip`). cc-manifold has no
-//! `Manifold::Simplify` yet, so the final `simplify(SIMPLIFY)` cleanup of a piece after its connector booleans is
-//! left out (recorded in docs/gaps.md): the pieces keep the number-stroke slivers the reference removes.
+//! Slice 3/3 (MOC-003): the jigsaw and teeth connectors (`teethProfile`/`teeth_profile`, `teethMake`/`teeth_make`,
+//! `sharedSlide`/`shared_slide`, `slideAxis`/`slide_axis`, `tabOutline`/`tab_outline`, `jigsawTry`/`jigsaw_try`,
+//! `jigsawPicks`/`jigsaw_picks`, `jigsawSolids`/`jigsaw_solids`), the assembly sheet (`assemblySheet`/
+//! `assembly_sheet`, `sheetRows`/`sheet_rows`) and the files (`splitFiles`/`split_files`, `splitZip`/`split_zip`).
+//!
+//! Open: cc-manifold has no `Manifold::Simplify` yet, so the final `simplify(SIMPLIFY)` cleanup of a piece after its
+//! connector booleans is left out (recorded in docs/gaps.md): the pieces keep the number-stroke slivers the reference
+//! removes. No ModelCraft UI for the split dialog.
 
 #![allow(clippy::arithmetic_side_effects)]
 use std::cmp::Ordering;
@@ -25,10 +28,10 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use cc_manifold::{CrossSection, FillRule, Manifold, Status};
+use cc_manifold::{CrossSection, FillRule, JoinType, Manifold, Status};
 
 use crate::print_geom::{RayHit, TriMesh, nearest_dist, ray_nearest, tri_mesh};
-use crate::print3d::{CheckOpts, Mesh, Report, Tri, mesh_from_triangles, print_check, weld};
+use crate::print3d::{CheckOpts, Mesh, Report, Tri, mesh_from_triangles, print_check, stl_binary, three_mf, weld, zip_stored};
 
 use cc_m3d::error::{Error, Res};
 
@@ -1476,9 +1479,6 @@ pub fn split_for_print(tris: &[Tri3], o: &SplitOpts) -> Res<SplitResult> {
     if matches!(spec.map(|s| s.kind), Some(Connector::Teeth)) && planes.iter().any(slant) {
         return Err(Error::Msg("teeth-slant".into()));
     }
-    if matches!(o.connector, Connector::Jigsaw | Connector::Teeth) {
-        return Err(Error::Msg("print-split: the jigsaw and teeth connectors are not ported yet (slice 3/3)".into()));
-    }
     // planes in local coordinates
     let lp: Vec<LocalPlane> = planes.iter().map(|p| LocalPlane { n: p.n, d: p.d - dot(p.n, org) }).collect();
     let l_tris: Vec<Tri3> = tris.iter().map(|t| t.map(|p| [p[0] - org[0], p[1] - org[1], p[2] - org[2]])).collect();
@@ -1699,6 +1699,10 @@ pub fn split_for_print(tris: &[Tri3], o: &SplitOpts) -> Res<SplitResult> {
     }
 
     // 4. connectors and numbers per joint
+    let lp_normals: Vec<[f64; 3]> = lp.iter().map(|p| p.n).collect();
+    let slide = if spec.is_some_and(|s| matches!(s.kind, Connector::Jigsaw | Connector::Teeth)) { shared_slide(&lp_normals) } else { None };
+    let mut teeth_skipped = false;
+    let mut tabs: Vec<JigsawTab> = Vec::new();
     for joint in &mut joints {
         let label = joint.label.clone();
         let joint_id = joint.id;
@@ -1714,123 +1718,210 @@ pub fn split_for_print(tris: &[Tri3], o: &SplitOpts) -> Res<SplitResult> {
         let mut notes: Vec<String> = Vec::new();
         for r in &regions {
             let mut occupied: Vec<Occupied> = Vec::new();
+            let mut teeth_done = false;
             if let Some(spec) = spec {
-                let lat = spec.lateral;
-                let q_good: Vec<usize> = r.reg.iter().copied().filter(|&id| s_at(&r.s, id) >= lat && r.d_pl(id) >= lat + d_max).collect();
-                let mut picks: Vec<(usize, [f64; 3], Option<DovetailRun>)> = Vec::new();
-                if let Some(pl) = placed.as_ref() {
-                    for p in pl {
-                        let x = add(*p, r.n, -(dot(r.n, *p) - r.d));
-                        let u = dot(x, r.basis.u);
-                        let v = dot(x, r.basis.v);
-                        let i = ((u - r.s.u0) / r.s.step).floor();
-                        let jj = ((v - r.s.v0) / r.s.step).floor();
-                        if i < 0.0 || jj < 0.0 || i >= r.s.nu as f64 || jj >= r.s.nv as f64 {
-                            continue;
+                if spec.kind == Connector::Jigsaw {
+                    let w = slide_axis(r, slide);
+                    let u = norm(cross(r.n, w));
+                    let made = {
+                        let mut ctx = JigsawPickCtx { w, u, spec: &spec, o, tabs: &mut tabs, placed: placed.as_deref(), notes: &mut notes };
+                        jigsaw_picks(r, &mut ctx, &t0)
+                    };
+                    if made.is_empty() && connectors.is_empty() {
+                        notes.push("small".into());
+                    }
+                    for tab in made {
+                        let sol = jigsaw_solids(o, &spec, &tab);
+                        let f = frame_mat(tab.x, u, r.n, w);
+                        let male = sol.male.transform_mat4(&f).intersect(&om);
+                        if let Some(p) = pieces.get_mut(r.pa) {
+                            p.adds.push(male);
                         }
-                        let id = jj as usize * r.s.nu + i as usize;
-                        if !r.reg.contains(&id) {
-                            continue;
+                        if let Some(p) = pieces.get_mut(r.pb) {
+                            p.cuts.push(sol.hole_b.transform_mat4(&f));
                         }
-                        if fits_3d(&t0, x, r.n, &r.others, &r.sign, lat, spec.depth_a, spec.depth_b, d_max) {
-                            picks.push((id, x, None));
-                        } else {
-                            notes.push("placed-misfit".into());
+                        connectors.push(ConnectorOut {
+                            kind: Connector::Jigsaw,
+                            at: add(tab.x, org, 1.0),
+                            n: r.n,
+                            dir: Some(w),
+                            open: Some(tab.open),
+                            shape: None,
+                            count: None,
+                            w: None,
+                            depth: None,
+                            lines: Vec::new(),
+                        });
+                        occupied.push(Occupied { x: tab.x, dir: Some(w), r: spec.neck / 2.0 + o.clearance });
+                    }
+                } else if spec.kind == Connector::Teeth {
+                    if slide.is_none() && dot(lp[joint.plane].n, lp[0].n).abs() < 0.999 {
+                        teeth_skipped = true; // cuts in another direction stay flat
+                    } else {
+                        match teeth_make(o, &spec, r, slide, &pieces, &l_tris) {
+                            None => {
+                                if connectors.is_empty() {
+                                    notes.push("small".into());
+                                }
+                            }
+                            Some(made) => {
+                                teeth_done = true;
+                                if let Some(p) = pieces.get_mut(r.pa) {
+                                    p.adds.push(made.add_a.clone());
+                                    p.cuts.push(made.cut_a.clone());
+                                }
+                                if let Some(p) = pieces.get_mut(r.pb) {
+                                    p.adds.push(made.add_b.clone());
+                                    p.cuts.push(made.cut_b.clone());
+                                }
+                                connectors.push(ConnectorOut {
+                                    kind: Connector::Teeth,
+                                    at: add(made.mid, org, 1.0),
+                                    n: r.n,
+                                    dir: Some(made.s),
+                                    open: None,
+                                    shape: Some(o.teeth_shape),
+                                    count: Some(made.sizes.n),
+                                    w: Some(made.sizes.w),
+                                    depth: Some(made.sizes.depth),
+                                    lines: made.lines.iter().map(|ln| ln.iter().map(|q| add(*q, org, 1.0)).collect()).collect(),
+                                });
+                                if o.numbers && labels.is_empty() {
+                                    match made.label(&label, o, &t0) {
+                                        Some(lab) => {
+                                            if let Some(p) = pieces.get_mut(r.pa) {
+                                                p.cuts.push(lab.a);
+                                            }
+                                            if let Some(p) = pieces.get_mut(r.pb) {
+                                                p.cuts.push(lab.b);
+                                            }
+                                            labels.push(LabelOut { at: add(lab.at, org, 1.0), h: lab.h });
+                                        }
+                                        None => notes.push("no-label".into()),
+                                    }
+                                }
+                            }
                         }
                     }
-                } else if !q_good.is_empty() {
-                    if spec.kind == Connector::Dovetail {
-                        let room = |id: usize| -> f64 { s_at(&r.s, id).min(r.d_pl(id) - d_max) };
-                        let mut order = q_good.clone();
-                        order.sort_by(|&p, &qq| {
-                            let d = room(qq) - room(p);
-                            if d != 0.0 && !d.is_nan() { d.partial_cmp(&0.0).unwrap_or(Ordering::Equal) } else { Ordering::Equal }
-                        });
-                        for &id in order.iter().take(200) {
-                            let Some(strip) = dovetail_run(&r.s, &r.reg, &r.dpl, id, &spec, o.wall, d_max) else { continue };
-                            let x = r.at_id(id);
-                            if !fits_3d(&t0, x, r.n, &r.others, &r.sign, lat, 0.0, spec.depth_b, d_max) {
+                } else {
+                    let lat = spec.lateral;
+                    let q_good: Vec<usize> =
+                        r.reg.iter().copied().filter(|&id| s_at(&r.s, id) >= lat && r.d_pl(id) >= lat + d_max).collect();
+                    let mut picks: Vec<(usize, [f64; 3], Option<DovetailRun>)> = Vec::new();
+                    if let Some(pl) = placed.as_ref() {
+                        for p in pl {
+                            let x = add(*p, r.n, -(dot(r.n, *p) - r.d));
+                            let u = dot(x, r.basis.u);
+                            let v = dot(x, r.basis.v);
+                            let i = ((u - r.s.u0) / r.s.step).floor();
+                            let jj = ((v - r.s.v0) / r.s.step).floor();
+                            if i < 0.0 || jj < 0.0 || i >= r.s.nu as f64 || jj >= r.s.nv as f64 {
                                 continue;
                             }
-                            picks.push((id, x, Some(strip)));
-                            break;
+                            let id = jj as usize * r.s.nu + i as usize;
+                            if !r.reg.contains(&id) {
+                                continue;
+                            }
+                            if fits_3d(&t0, x, r.n, &r.others, &r.sign, lat, spec.depth_a, spec.depth_b, d_max) {
+                                picks.push((id, x, None));
+                            } else {
+                                notes.push("placed-misfit".into());
+                            }
                         }
-                    } else {
-                        let kk = 1usize.max((o.per_face as i32).max(1) as usize);
-                        let ids = spread_picks(
-                            &q_good,
-                            &r.s,
-                            |id| s_at(&r.s, id).min(r.d_pl(id) - d_max),
-                            kk,
-                            lat,
-                            |id| fits_3d(&t0, r.at_id(id), r.n, &r.others, &r.sign, lat, spec.depth_a, spec.depth_b, d_max),
-                        );
-                        for id in ids {
-                            picks.push((id, r.at_id(id), None));
-                        }
-                    }
-                }
-                if picks.is_empty() && connectors.is_empty() {
-                    notes.push("small".into());
-                }
-                for (id, x, strip) in picks {
-                    let _ = id;
-                    let dir_u = strip.map(|s| s.along_u);
-                    let len = strip.map(|s| s.len).unwrap_or([0.0, 0.0]);
-                    let ax = match dir_u {
-                        Some(true) => r.basis.u,
-                        Some(false) => r.basis.v,
-                        None => r.basis.u,
-                    };
-                    let ay = match dir_u {
-                        Some(true) => r.basis.v,
-                        Some(false) => [-r.basis.u[0], -r.basis.u[1], -r.basis.u[2]],
-                        None => r.basis.v,
-                    };
-                    let f = frame_mat(x, ax, ay, r.n);
-                    let sol = conn_solids(o, &spec, len);
-                    let tf = |m: Option<Manifold>| -> Option<Manifold> { m.map(|m| m.transform_mat4(&f)) };
-                    let male = tf(sol.male);
-                    let hole_b = tf(sol.hole_b);
-                    let hole_a = tf(sol.hole_a);
-                    // a dovetail's tongue is clipped to the model's own shape, so it never sticks out of it
-                    if let Some(male) = male {
-                        let m = if spec.kind == Connector::Dovetail { male.intersect(&om) } else { male };
-                        if let Some(p) = pieces.get_mut(r.pa) {
-                            p.adds.push(m);
+                    } else if !q_good.is_empty() {
+                        if spec.kind == Connector::Dovetail {
+                            let room = |id: usize| -> f64 { s_at(&r.s, id).min(r.d_pl(id) - d_max) };
+                            let mut order = q_good.clone();
+                            order.sort_by(|&p, &qq| {
+                                let d = room(qq) - room(p);
+                                if d != 0.0 && !d.is_nan() { d.partial_cmp(&0.0).unwrap_or(Ordering::Equal) } else { Ordering::Equal }
+                            });
+                            for &id in order.iter().take(200) {
+                                let Some(strip) = dovetail_run(&r.s, &r.reg, &r.dpl, id, &spec, o.wall, d_max) else { continue };
+                                let x = r.at_id(id);
+                                if !fits_3d(&t0, x, r.n, &r.others, &r.sign, lat, 0.0, spec.depth_b, d_max) {
+                                    continue;
+                                }
+                                picks.push((id, x, Some(strip)));
+                                break;
+                            }
+                        } else {
+                            let kk = 1usize.max((o.per_face as i32).max(1) as usize);
+                            let ids = spread_picks(
+                                &q_good,
+                                &r.s,
+                                |id| s_at(&r.s, id).min(r.d_pl(id) - d_max),
+                                kk,
+                                lat,
+                                |id| fits_3d(&t0, r.at_id(id), r.n, &r.others, &r.sign, lat, spec.depth_a, spec.depth_b, d_max),
+                            );
+                            for id in ids {
+                                picks.push((id, r.at_id(id), None));
+                            }
                         }
                     }
-                    if let (Some(hb), Some(p)) = (hole_b, pieces.get_mut(r.pb)) {
-                        p.cuts.push(hb);
+                    if picks.is_empty() && connectors.is_empty() {
+                        notes.push("small".into());
                     }
-                    if let (Some(ha), Some(p)) = (hole_a, pieces.get_mut(r.pa)) {
-                        p.cuts.push(ha);
+                    for (id, x, strip) in picks {
+                        let _ = id;
+                        let dir_u = strip.map(|s| s.along_u);
+                        let len = strip.map(|s| s.len).unwrap_or([0.0, 0.0]);
+                        let ax = match dir_u {
+                            Some(true) => r.basis.u,
+                            Some(false) => r.basis.v,
+                            None => r.basis.u,
+                        };
+                        let ay = match dir_u {
+                            Some(true) => r.basis.v,
+                            Some(false) => [-r.basis.u[0], -r.basis.u[1], -r.basis.u[2]],
+                            None => r.basis.v,
+                        };
+                        let f = frame_mat(x, ax, ay, r.n);
+                        let sol = conn_solids(o, &spec, len);
+                        let tf = |m: Option<Manifold>| -> Option<Manifold> { m.map(|m| m.transform_mat4(&f)) };
+                        let male = tf(sol.male);
+                        let hole_b = tf(sol.hole_b);
+                        let hole_a = tf(sol.hole_a);
+                        // a dovetail's tongue is clipped to the model's own shape, so it never sticks out of it
+                        if let Some(male) = male {
+                            let m = if spec.kind == Connector::Dovetail { male.intersect(&om) } else { male };
+                            if let Some(p) = pieces.get_mut(r.pa) {
+                                p.adds.push(m);
+                            }
+                        }
+                        if let (Some(hb), Some(p)) = (hole_b, pieces.get_mut(r.pb)) {
+                            p.cuts.push(hb);
+                        }
+                        if let (Some(ha), Some(p)) = (hole_a, pieces.get_mut(r.pa)) {
+                            p.cuts.push(ha);
+                        }
+                        if let Some(pin) = sol.pin {
+                            pins.push((pin, joint_id));
+                        }
+                        let dir = dir_u.map(|u| if u { r.basis.u } else { r.basis.v });
+                        connectors.push(ConnectorOut {
+                            kind: spec.kind,
+                            at: add(x, org, 1.0),
+                            n: r.n,
+                            dir,
+                            open: strip.map(|s| s.open),
+                            shape: None,
+                            count: None,
+                            w: None,
+                            depth: None,
+                            lines: Vec::new(),
+                        });
+                        let (x, dir, radius) = match strip {
+                            Some(_) => (x, Some(if dir_u == Some(true) { r.basis.u } else { r.basis.v }), spec.lateral),
+                            None => (x, None, spec.lateral),
+                        };
+                        occupied.push(Occupied { x, dir, r: radius });
                     }
-                    if let Some(pin) = sol.pin {
-                        pins.push((pin, joint_id));
-                    }
-                    let dir = dir_u.map(|u| if u { r.basis.u } else { r.basis.v });
-                    connectors.push(ConnectorOut {
-                        kind: spec.kind,
-                        at: add(x, org, 1.0),
-                        n: r.n,
-                        dir,
-                        open: strip.map(|s| s.open),
-                        shape: None,
-                        count: None,
-                        w: None,
-                        depth: None,
-                        lines: Vec::new(),
-                    });
-                    let (x, dir, radius) = match strip {
-                        Some(_) => (x, Some(if dir_u == Some(true) { r.basis.u } else { r.basis.v }), spec.lateral),
-                        None => (x, None, spec.lateral),
-                    };
-                    occupied.push(Occupied { x, dir, r: radius });
                 }
             }
             // the number, on both faces, where it fits clear of the connectors
-            if o.numbers && labels.is_empty() {
+            if o.numbers && labels.is_empty() && !teeth_done {
                 let mut done = false;
                 let mut h = o.text_h;
                 while h >= o.text_min - 1e-9 && !done {
@@ -1987,6 +2078,14 @@ pub fn split_for_print(tris: &[Tri3], o: &SplitOpts) -> Res<SplitResult> {
     if spec.map(|s| s.kind) == Some(Connector::Dovetail) && lp.iter().any(|p| lp.iter().any(|q| dot(p.n, q.n).abs() < 0.999)) {
         notes.push("dovetail-directions".into());
     }
+    let slides: Vec<[f64; 3]> =
+        joints.iter().flat_map(|j| j.connectors.iter()).filter(|c| c.kind == Connector::Jigsaw).filter_map(|c| c.dir).collect();
+    if slides.first().is_some_and(|d0| slides.iter().any(|d| dot(*d, *d0).abs() < 0.999)) {
+        notes.push("jigsaw-directions".into());
+    }
+    if teeth_skipped {
+        notes.push("teeth-directions".into());
+    }
     let out_joints: Vec<JointOut> = joints
         .into_iter()
         .map(|j| JointOut {
@@ -2002,6 +2101,913 @@ pub fn split_for_print(tris: &[Tri3], o: &SplitOpts) -> Res<SplitResult> {
         })
         .collect();
     Ok(SplitResult { ok, pieces: out_pieces, pins: out_pins, joints: out_joints, planes, counts, volume, size, notes, opts: o.clone() })
+}
+
+// ---------------------------------------------------------------- the teeth and jigsaw connectors
+
+/// `TIP`: a sawtooth tip is cut flat this wide (mm): a pointed tip thinner than a nozzle does not print.
+pub const TIP: f64 = 0.4;
+
+/// A flat of a teeth outline (`{c, w, hi}`): its centre along the run, its width and whether it is a high flat.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Flat {
+    pub c: f64,
+    pub w: f64,
+    pub hi: bool,
+}
+
+/// `teethProfile`'s result: the outline points (counter-clockwise) and its flats.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TeethProfile {
+    pub pts: Vec<[f64; 2]>,
+    pub flats: Vec<Flat>,
+}
+
+/// `teethProfile(shape, u0, u1, n, D, ext, H)`: the wave's outline in (run u, across h), closed far below: flat zero
+/// outside [u0, u1], n cells inside; the flats are where a number can sit.
+pub fn teeth_profile(shape: TeethShape, u0: f64, u1: f64, n: i64, d: f64, ext: f64, h: f64) -> TeethProfile {
+    let w = (u1 - u0) / n as f64;
+    let hi = d / 2.0;
+    let lev = |i: i64| if i % 2 == 0 { hi } else { -hi };
+    let mut pts: Vec<[f64; 2]> = vec![[u0 - ext, 0.0], [u0, 0.0]];
+    let mut flats: Vec<Flat> = Vec::new();
+    if shape == TeethShape::Saw {
+        let tt = (TIP / 2.0).min(w / 4.0);
+        for i in 0..n {
+            let c = u0 + (i as f64 + 0.5) * w;
+            let l = lev(i);
+            if i == 0 {
+                pts.push([u0, l]);
+                pts.push([c + tt, l]);
+                flats.push(Flat { c: (u0 + c + tt) / 2.0, w: c + tt - u0, hi: l > 0.0 });
+            } else if i == n - 1 {
+                pts.push([c - tt, l]);
+                pts.push([u1, l]);
+                flats.push(Flat { c: (c - tt + u1) / 2.0, w: u1 - c + tt, hi: l > 0.0 });
+            } else {
+                pts.push([c - tt, l]);
+                pts.push([c + tt, l]);
+                flats.push(Flat { c, w: 2.0 * tt, hi: l > 0.0 });
+            }
+        }
+        if n == 1 {
+            pts.push([u1, lev(0)]);
+        }
+    } else {
+        for i in 0..n {
+            let l = lev(i);
+            pts.push([u0 + i as f64 * w, l]);
+            pts.push([u0 + (i as f64 + 1.0) * w, l]);
+            flats.push(Flat { c: u0 + (i as f64 + 0.5) * w, w, hi: l > 0.0 });
+        }
+    }
+    pts.push([u1, 0.0]);
+    pts.push([u1 + ext, 0.0]);
+    pts.push([u1 + ext, -h]);
+    pts.push([u0 - ext, -h]);
+    pts.reverse(); // counter-clockwise
+    TeethProfile { pts, flats }
+}
+
+/// `upward(v)`: the first non-zero axis (z, y, then x) made positive.
+pub fn upward(v: [f64; 3]) -> [f64; 3] {
+    match [2usize, 1, 0].into_iter().find(|&i| v[i].abs() > 1e-6) {
+        Some(k) if v[k] < 0.0 => [-v[0], -v[1], -v[2]],
+        _ => v,
+    }
+}
+
+/// `sharedSlide(planes)`: with cuts in exactly two directions, the direction both share (then every tab slides that
+/// way); `None` when the planes share one direction or have three or more.
+pub fn shared_slide(normals: &[[f64; 3]]) -> Option<[f64; 3]> {
+    let mut dirs: Vec<[f64; 3]> = Vec::new();
+    for n in normals {
+        if !dirs.iter().any(|d| dot(*d, *n).abs() > 0.999) {
+            dirs.push(*n);
+        }
+    }
+    if dirs.len() == 2 { Some(upward(norm(cross(dirs[0], dirs[1])))) } else { None }
+}
+
+/// `slideAxis(R, shared)`: the direction a joint's tabs slide: the shared one, else the short axis of the touching
+/// area (square-ish: the plane's up), else its long axis.
+fn slide_axis(r: &Region, shared: Option<[f64; 3]>) -> [f64; 3] {
+    if let Some(s) = shared {
+        return s;
+    }
+    let uv = |id: usize| -> (f64, f64) {
+        let i = id % r.s.nu;
+        (i as f64, ((id - i) / r.s.nu) as f64)
+    };
+    let n = r.reg.len() as f64;
+    let (mut mu, mut mv) = (0.0, 0.0);
+    for &id in &r.reg {
+        let (u, v) = uv(id);
+        mu += u;
+        mv += v;
+    }
+    mu /= n;
+    mv /= n;
+    let (mut suu, mut svv, mut suv) = (0.0, 0.0, 0.0);
+    for &id in &r.reg {
+        let (u, v) = uv(id);
+        suu += (u - mu).powi(2);
+        svv += (v - mv).powi(2);
+        suv += (u - mu) * (v - mv);
+    }
+    let mid = (suu + svv) / 2.0;
+    let dev = ((suu - svv) / 2.0).hypot(suv);
+    if mid + dev < 2.25 * (mid - dev) {
+        return r.basis.v;
+    }
+    let th = 0.5 * (2.0 * suv).atan2(suu - svv); // the long axis
+    upward(add(add([0.0, 0.0, 0.0], r.basis.u, -th.sin()), r.basis.v, th.cos()))
+}
+
+/// A jigsaw tab at a joint: its point on the cut (`x`), its extent along the slide direction from there (`a`..`b`),
+/// how many ends leave through a face (`open`), and the frame it was found in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct JigsawTab {
+    pub x: [f64; 3],
+    pub a: f64,
+    pub b: f64,
+    pub open: i32,
+    pub w: [f64; 3],
+    pub u: [f64; 3],
+    pub n: [f64; 3],
+}
+
+/// `tabOutline(spec, g, step)`: points of the tab's outline grown by g: s across the tab, h across the cut (h < 0
+/// dropped).
+pub fn tab_outline(spec: &ConnSpec, g: f64, step: f64) -> Vec<[f64; 2]> {
+    let r = spec.head / 2.0;
+    let hc = spec.len - r;
+    let mut out: Vec<[f64; 2]> = Vec::new();
+    let rr = r + g;
+    let half = spec.neck / 2.0 + g;
+    let k = (2.0 * std::f64::consts::PI * rr / step).ceil().max(32.0) as i64;
+    for i in 0..k {
+        let a = 2.0 * std::f64::consts::PI * i as f64 / k as f64;
+        let s = rr * a.cos();
+        let h = hc + rr * a.sin();
+        if h >= 0.0 && !(s.abs() < half && h < hc) {
+            out.push([s, h]);
+        }
+    }
+    let y_top = hc - (rr * rr - half * half).max(0.0).sqrt();
+    let mut h = 0.05;
+    while h < y_top {
+        out.push([half, h]);
+        out.push([-half, h]);
+        h += step;
+    }
+    out.push([half, y_top.max(0.05)]);
+    out.push([-half, y_top.max(0.05)]);
+    out
+}
+
+/// `inTab(spec, s, h)`: is the point inside the tab's outline?
+pub fn in_tab(spec: &ConnSpec, s: f64, h: f64) -> bool {
+    (s.abs() <= spec.neck / 2.0 && h >= 0.0 && h <= spec.len - spec.head / 2.0)
+        || s.hypot(h - (spec.len - spec.head / 2.0)) <= spec.head / 2.0
+}
+
+/// `jigsawTry(R, x0, ...)`: a tab at x (a point of the cut, local mm): moved to the middle of the thickness, then
+/// checked: the grown outline plus the least wall must lie inside the model, on this side of the other cuts and
+/// clear of the tabs already made.
+#[allow(clippy::too_many_arguments)]
+fn jigsaw_try(
+    r: &Region,
+    x0: [f64; 3],
+    w: [f64; 3],
+    u: [f64; 3],
+    spec: &ConnSpec,
+    o: &SplitOpts,
+    t0: &TriMesh,
+    tabs: &[JigsawTab],
+) -> Option<JigsawTab> {
+    let n = r.n;
+    let c = o.clearance;
+    let exit = |q: [f64; 3], dir: f64| -> Option<f64> {
+        let d = ray_nearest(t0, q, [w[0] * dir, w[1] * dir, w[2] * dir], 0.0, f64::INFINITY, None, None);
+        if d >= 0.0 { Some(d) } else { None }
+    };
+    if !inside_t(t0, x0) {
+        return None;
+    }
+    let up = exit(x0, 1.0);
+    let down = exit(x0, -1.0);
+    let (Some(up), Some(down)) = (up, down) else { return None };
+    if up + down < 0.8 {
+        return None;
+    }
+    // the level the outline is checked at: mid-thickness, or the middle of a typed depth
+    let x = add(x0, w, (up - down) / 2.0);
+    let thick = up + down;
+    let level = if o.jigsaw_h > 0.0 && o.jigsaw_h < thick { (thick - o.jigsaw_h) / 2.0 } else { 0.0 };
+    let at = |s: f64, h: f64| -> [f64; 3] { add(add(add(x, u, s), n, h), w, level) };
+    let plane_side = |q: [f64; 3]| -> bool {
+        r.others.iter().all(|p| {
+            let sv = f64::from(r.sign.get(p.j).copied().unwrap_or(0));
+            sv * (dot(p.n, q) - p.d) >= 0.0
+        })
+    };
+    let clear_tabs = |q: [f64; 3]| -> bool {
+        tabs.iter().all(|t| {
+            let d = [q[0] - t.x[0], q[1] - t.x[1], q[2] - t.x[2]];
+            let ww = dot(d, t.w);
+            ww < t.a - o.wall || ww > t.b + o.wall || !in_tab(spec, dot(d, t.u), dot(d, t.n))
+        })
+    };
+    let free = |s: f64, h: f64| -> bool {
+        let q = at(s, h);
+        plane_side(q) && clear_tabs(q) && inside_t(t0, q)
+    };
+    if !tab_outline(spec, c + o.wall, 1.0).iter().all(|&[s, h]| free(s, h)) {
+        return None;
+    }
+    // inside the outline too (a hole through the plate), and the root on this side of the cut
+    let hole = tab_outline(spec, c, 1.0);
+    let mut fill: Vec<[f64; 2]> = Vec::new();
+    let mut hh = 0.5;
+    while hh <= spec.len {
+        let mut ss = -spec.head / 2.0;
+        while ss <= spec.head / 2.0 {
+            if in_tab(spec, ss, hh) {
+                fill.push([ss, hh]);
+            }
+            ss += 1.5;
+        }
+        hh += 1.5;
+    }
+    if !fill.iter().all(|&[s, h]| free(s, h)) {
+        return None;
+    }
+    let root = -1.0f64.min(o.wall);
+    if ![-spec.neck / 2.0, 0.0, spec.neck / 2.0].iter().all(|&s| inside_t(t0, at(s, root))) {
+        return None;
+    }
+    // the extent along the slide direction: out to the faces under the whole outline, or short of another cut
+    let end = |dir: f64| -> (f64, bool) {
+        let mut far = 0.0f64;
+        let mut stop = f64::INFINITY;
+        for &[s, h] in hole.iter().chain(fill.iter()) {
+            let q = at(s, h);
+            let Some(e) = exit(q, dir) else { continue };
+            far = far.max(e + dir * level);
+            for p in &r.others {
+                let sv = f64::from(r.sign.get(p.j).copied().unwrap_or(0));
+                let v = sv * dot(p.n, w) * dir;
+                if v >= -1e-9 {
+                    continue;
+                }
+                let d = sv * (dot(p.n, q) - p.d) / -v;
+                if d < e {
+                    stop = stop.min(d + dir * level);
+                }
+            }
+        }
+        if stop < f64::INFINITY { (stop - o.wall, false) } else { (far + 1.0, true) }
+    };
+    let (top_len, top_open) = end(1.0);
+    let (bot_len, bot_open) = end(-1.0);
+    let typed = o.jigsaw_h > 0.0 && o.jigsaw_h < thick;
+    if (!top_open && !bot_open) || (typed && !top_open) {
+        return None; // nothing to slide in through
+    }
+    let a = if typed { (-bot_len).max(top_len - 1.0 - o.jigsaw_h) } else { -bot_len };
+    let b = top_len;
+    if b - a < 0.8 {
+        return None;
+    }
+    let open = i32::from(top_open) + i32::from(bot_open && !typed);
+    Some(JigsawTab { x, a, b, open, w, u, n })
+}
+
+struct JigsawPickCtx<'a> {
+    w: [f64; 3],
+    u: [f64; 3],
+    spec: &'a ConnSpec,
+    o: &'a SplitOpts,
+    tabs: &'a mut Vec<JigsawTab>,
+    placed: Option<&'a [[f64; 3]]>,
+    notes: &'a mut Vec<String>,
+}
+
+/// `jigsawPicks(R, ctx)`: up to perFace tabs spread along the joint (or at the places given by hand). Each made tab
+/// joins `tabs`.
+fn jigsaw_picks(r: &Region, ctx: &mut JigsawPickCtx<'_>, t0: &TriMesh) -> Vec<JigsawTab> {
+    let (w, u, spec, o) = (ctx.w, ctx.u, ctx.spec, ctx.o);
+    let point = |id: usize| -> [f64; 3] {
+        let i = id % r.s.nu;
+        r.at(i, (id - i) / r.s.nu)
+    };
+    let mut made: Vec<JigsawTab> = Vec::new();
+    if let Some(placed) = ctx.placed {
+        for &p in placed {
+            let x = add(p, r.n, -(dot(r.n, p) - r.d));
+            let i = ((dot(x, r.basis.u) - r.s.u0) / r.s.step).floor();
+            let j = ((dot(x, r.basis.v) - r.s.v0) / r.s.step).floor();
+            if i < 0.0 || j < 0.0 || i >= r.s.nu as f64 || j >= r.s.nv as f64 {
+                continue;
+            }
+            let id = j as usize * r.s.nu + i as usize;
+            if !r.reg.contains(&id) {
+                continue;
+            }
+            match jigsaw_try(r, x, w, u, spec, o, t0, ctx.tabs) {
+                Some(tab) => {
+                    made.push(tab);
+                    ctx.tabs.push(tab);
+                }
+                None => ctx.notes.push("placed-misfit".into()),
+            }
+        }
+        return made;
+    }
+    let pts: Vec<([f64; 3], f64, f64)> = r
+        .reg
+        .iter()
+        .map(|&id| {
+            let p = point(id);
+            (p, dot(p, u), dot(p, w))
+        })
+        .collect();
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for q in &pts {
+        lo = lo.min(q.1);
+        hi = hi.max(q.1);
+    }
+    lo -= r.s.step / 2.0;
+    hi += r.s.step / 2.0;
+    let k = 1i64.max(o.per_face);
+    let share = (hi - lo) / k as f64;
+    for i in 0..k {
+        let mid = lo + share * (i as f64 + 0.5);
+        let mut off = 0.0f64;
+        loop {
+            if off > share / 2.0 {
+                break;
+            }
+            let uu = mid + off;
+            if !made.iter().any(|t| (dot(t.x, u) - uu).abs() < 2.0 * spec.lateral) {
+                let mut col: Vec<([f64; 3], f64, f64)> = pts.iter().copied().filter(|q| (q.1 - uu).abs() <= r.s.step * 0.75).collect();
+                col.sort_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(Ordering::Equal));
+                if let Some(q) = col.get(col.len() / 2).copied()
+                    && let Some(tab) = jigsaw_try(r, add(q.0, u, uu - q.1), w, u, spec, o, t0, ctx.tabs)
+                {
+                    made.push(tab);
+                    ctx.tabs.push(tab);
+                    break;
+                }
+            }
+            off = if off > 0.0 { -off } else { 1.0 - off };
+        }
+    }
+    made
+}
+
+/// `jigsawSolids`' result: the tab and its pocket in frame coordinates (x across the tab, y across the cut, z the
+/// slide direction).
+pub struct JigsawSolids {
+    pub male: Manifold,
+    pub hole_b: Manifold,
+}
+
+/// `jigsawSolids(M, o, spec, tab)`: the tab extruded over `a..b` and the grown pocket over `a-c..b+c`.
+pub fn jigsaw_solids(o: &SplitOpts, spec: &ConnSpec, tab: &JigsawTab) -> JigsawSolids {
+    let r = spec.head / 2.0;
+    let hc = spec.len - r;
+    let h = spec.neck / 2.0;
+    let root = 0.5;
+    let seg = 64i64.max(o.segments);
+    let c = o.clearance;
+    let mut circle: Vec<[f64; 2]> = Vec::new();
+    for i in 0..seg {
+        let a = 2.0 * std::f64::consts::PI * i as f64 / seg as f64;
+        circle.push([r * a.cos(), hc + r * a.sin()]);
+    }
+    let neck = vec![[-h, -root], [h, -root], [h, hc], [-h, hc]];
+    let male_cs = CrossSection::new(&[neck, circle], FillRule::NonZero);
+    let grown = male_cs.offset(c, JoinType::Miter, 2.0, 0);
+    let prism = |cs: &CrossSection, z0: f64, z1: f64| -> Manifold {
+        Manifold::extrude(&cs.to_polygons(), z1 - z0, 0, 0.0, [1.0, 1.0]).translate([0.0, 0.0, z0])
+    };
+    JigsawSolids { male: prism(&male_cs, tab.a, tab.b), hole_b: prism(&grown, tab.a - c, tab.b + c) }
+}
+
+/// `teethMake`'s number: the two engraved-number cuts and where the number sits.
+pub struct TeethLabel {
+    pub a: Manifold,
+    pub b: Manifold,
+    pub at: [f64; 3],
+    pub h: f64,
+}
+
+/// `teethMake`: the solids to add to and cut from each piece, the drawn wave lines and the number's helper.
+pub struct TeethMake {
+    pub add_a: Manifold,
+    pub cut_a: Manifold,
+    pub add_b: Manifold,
+    pub cut_b: Manifold,
+    pub mid: [f64; 3],
+    pub s: [f64; 3],
+    pub u: [f64; 3],
+    pub sizes: TeethSizes,
+    pub lines: Vec<Vec<[f64; 3]>>,
+    flats: Vec<Flat>,
+    org: [f64; 3],
+    n: [f64; 3],
+    s_lo: f64,
+    s_hi: f64,
+    half: f64,
+}
+
+impl TeethMake {
+    /// `label(text, o)`: the number on a high flat of piece A and a low flat of piece B, at the largest text height
+    /// that fits; `None` when no flat pair has room.
+    pub fn label(&self, text: &str, o: &SplitOpts, t0: &TriMesh) -> Option<TeethLabel> {
+        let sc = (self.s_lo + self.s_hi) / 2.0;
+        let mut h = o.text_h;
+        while h >= o.text_min - 1e-9 {
+            let (bw, bh) = text_box(text, h);
+            let find = |want_hi: bool| -> Option<(Flat, f64)> {
+                let mut cand: Vec<Flat> = self.flats.iter().copied().filter(|f| f.hi == want_hi && f.w >= bw + 1.0).collect();
+                cand.sort_by(|p, q| {
+                    let d = q.w - p.w;
+                    if d != 0.0 && !d.is_nan() { d.partial_cmp(&0.0).unwrap_or(Ordering::Equal) } else { Ordering::Equal }
+                });
+                for f in cand {
+                    let lvl = if want_hi { self.half } else { -self.half };
+                    let dir_n = if want_hi { 1.0 } else { -1.0 };
+                    let ok = [[-1.0, -1.0], [-1.0, 1.0], [1.0, -1.0], [1.0, 1.0], [0.0, 0.0]].iter().all(|&[a, b]| {
+                        let p = add(add(add(self.org, self.u, f.c + a * bw / 2.0), self.s, sc + b * bh / 2.0), self.n, lvl - dir_n * 0.1);
+                        inside_t(t0, p)
+                    });
+                    if ok && self.s_hi - self.s_lo >= bh + 1.0 {
+                        return Some((f, dir_n));
+                    }
+                }
+                None
+            };
+            if let (Some(fa), Some(fb)) = (find(true), find(false)) {
+                let mk = |q: (Flat, f64)| -> Option<Manifold> {
+                    let (f, dir_n) = q;
+                    let tx = text_solid(text, h, -o.text_depth, 0.5)?;
+                    let mut x = add(add(self.org, self.u, f.c), self.s, sc);
+                    x = add(x, self.n, if dir_n > 0.0 { self.half } else { -self.half });
+                    let ax = if dir_n > 0.0 { self.u } else { [-self.u[0], -self.u[1], -self.u[2]] };
+                    let ay = [-self.s[0], -self.s[1], -self.s[2]];
+                    let nn = [self.n[0] * dir_n, self.n[1] * dir_n, self.n[2] * dir_n];
+                    Some(tx.transform_mat4(&frame_mat(x, ax, ay, nn)))
+                };
+                if let (Some(a), Some(b)) = (mk(fa), mk(fb)) {
+                    return Some(TeethLabel { a, b, at: add(add(self.org, self.u, fa.0.c), self.s, sc), h });
+                }
+            }
+            h -= 0.5;
+        }
+        None
+    }
+}
+
+/// `teethMake(M, o, spec, R, {slide, O, T0, L, keep})`: the teeth for one touching area: the solids to add to and
+/// cut from each piece, the drawn wave lines and the number's helper; `None` when the area is too short for two teeth
+/// of at least `wall` width.
+#[allow(clippy::too_many_arguments)]
+fn teeth_make(
+    o: &SplitOpts,
+    spec: &ConnSpec,
+    r: &Region,
+    slide: Option<[f64; 3]>,
+    pieces: &[PieceBuild],
+    l_tris: &[Tri3],
+) -> Option<TeethMake> {
+    let (s_section, n, d) = (&r.s, r.n, r.d);
+    let mut u: Option<[f64; 3]> = None;
+    if slide.is_none()
+        && let TeethDir::Axis(k) = o.teeth_dir
+    {
+        let mut ax = [0.0; 3];
+        ax[k] = 1.0;
+        if dot(ax, n).abs() < 1e-6 {
+            u = Some(ax);
+        }
+    }
+    let u = u.unwrap_or_else(|| norm(cross(n, slide_axis(r, slide))));
+    // runs toward the positive side: the first tooth is piece a's
+    let u = match [0usize, 1, 2].into_iter().find(|&i| u[i].abs() > 1e-6) {
+        Some(k) if u[k] < 0.0 => [-u[0], -u[1], -u[2]],
+        _ => u,
+    };
+    let ss = cross(u, n);
+    let org = [n[0] * d, n[1] * d, n[2] * d];
+    let guard = spec.half + o.clearance + 0.25;
+    let (mut f_lo, mut f_hi, mut g_lo, mut g_hi, mut s_lo, mut s_hi) =
+        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for &id in &r.reg {
+        let i = id % s_section.nu;
+        let x = r.at(i, (id - i) / s_section.nu);
+        let uu = dot(x, u);
+        let sv = dot(x, ss);
+        f_lo = f_lo.min(uu);
+        f_hi = f_hi.max(uu);
+        s_lo = s_lo.min(sv);
+        s_hi = s_hi.max(sv);
+        if r.d_pl(id) >= guard {
+            g_lo = g_lo.min(uu);
+            g_hi = g_hi.max(uu);
+        }
+    }
+    if !(g_hi > g_lo) {
+        return None;
+    }
+    let h2 = s_section.step / 2.0;
+    // each end: a snap to a corner of the piece's face on the plane when the end was not cut short by another plane
+    let mut verts: Vec<f64> = Vec::new();
+    let mut vs: Vec<f64> = Vec::new();
+    for &pi in &[r.pa, r.pb] {
+        let p = pieces.get(pi).map_or(&[][..], |p| p.t.p.as_slice());
+        let mut i = 0;
+        while i < p.len() {
+            let px = p.get(i).copied().unwrap_or(f64::NAN);
+            let py = p.get(i + 1).copied().unwrap_or(f64::NAN);
+            let pz = p.get(i + 2).copied().unwrap_or(f64::NAN);
+            if (px * n[0] + py * n[1] + pz * n[2] - d).abs() < 1e-4 {
+                verts.push(px * u[0] + py * u[1] + pz * u[2]);
+                vs.push(px * ss[0] + py * ss[1] + pz * ss[2]);
+            }
+            i += 3;
+        }
+    }
+    let snap = |v: f64, free: bool, edge: f64| -> f64 {
+        if !free {
+            return edge;
+        }
+        let mut b = v;
+        let mut bd = 1.5 * s_section.step;
+        for &x in &verts {
+            if (x - v).abs() < bd {
+                bd = (x - v).abs();
+                b = x;
+            }
+        }
+        b
+    };
+    let u0 = snap(g_lo - h2, g_lo - f_lo < s_section.step, g_lo);
+    let u1 = snap(g_hi + h2, f_hi - g_hi < s_section.step, g_hi);
+    // the through size at the teeth, from the face's own corners (the samples are coarser)
+    let (mut v_lo, mut v_hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for (i, &x) in verts.iter().enumerate() {
+        if x >= u0 - 1.0 && x <= u1 + 1.0 {
+            let v = vs.get(i).copied().unwrap_or(f64::NAN);
+            v_lo = v_lo.min(v);
+            v_hi = v_hi.max(v);
+        }
+    }
+    if v_hi > v_lo {
+        s_lo = v_lo;
+        s_hi = v_hi;
+    }
+    let sizes = teeth_sizes(o, u1 - u0);
+    if sizes.n < 2 || sizes.w < o.wall {
+        return None;
+    }
+    let c = o.clearance;
+    let depth = sizes.depth;
+    let (mut s_min, mut s_max, mut n_min, mut n_max) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for tri in l_tris {
+        for p in tri {
+            let a = dot(*p, ss);
+            let e = dot(*p, n);
+            s_min = s_min.min(a);
+            s_max = s_max.max(a);
+            n_min = n_min.min(e);
+            n_max = n_max.max(e);
+        }
+    }
+    let hgt = (n_max - n_min) + depth + 2.0;
+    let ext = 1.0;
+    let prof = teeth_profile(o.teeth_shape, u0, u1, sizes.n, depth, ext, hgt);
+    let f_mat = frame_mat(org, u, n, ss);
+    let z0 = s_min - 1.0;
+    let zh = s_max - s_min + 2.0;
+    let cs = CrossSection::new(std::slice::from_ref(&prof.pts), FillRule::NonZero);
+    let cg = cs.offset(c, JoinType::Miter, 4.0, 0);
+    let place = |m: Manifold| -> Manifold { m.translate([0.0, 0.0, z0]).transform_mat4(&f_mat) };
+    let t_solid = place(Manifold::extrude(&cs.to_polygons(), zh, 0, 0.0, [1.0, 1.0]));
+    let t_grown = place(Manifold::extrude(&cg.to_polygons(), zh, 0, 0.0, [1.0, 1.0]));
+    let slab =
+        |lo: f64, hi: f64| -> Manifold { place(Manifold::cube([u1 - u0 + 2.0 * ext, hi - lo, zh], false).translate([u0 - ext, lo, 0.0])) };
+    let half = depth / 2.0;
+    let add_a = pieces.get(r.pb)?.m.intersect(&t_solid);
+    let cut_a = slab(-half - 1.0, half + 1.0).subtract(&t_solid);
+    let add_b = pieces.get(r.pa)?.m.intersect(&slab(-half - 1.0, 0.5));
+    let cut_b = t_grown;
+    let mid = add(org, u, (u0 + u1) / 2.0);
+    let wave: Vec<[f64; 2]> =
+        prof.pts.iter().rev().copied().filter(|q| q[0] >= u0 - 1e-9 && q[0] <= u1 + 1e-9 && q[1] > -hgt + 1.0).collect();
+    let lines: Vec<Vec<[f64; 3]>> =
+        [s_lo, s_hi].iter().map(|&sv| wave.iter().map(|&[uu, hh]| add(add(add(org, u, uu), n, hh), ss, sv)).collect()).collect();
+    Some(TeethMake { add_a, cut_a, add_b, cut_b, mid, s: ss, u, sizes, lines, flats: prof.flats, org, n, s_lo, s_hi, half })
+}
+
+// ---------------------------------------------------------------- the assembly sheet and the files
+
+const HUES: [i64; 10] = [210, 25, 130, 280, 50, 175, 330, 95, 245, 0];
+
+/// `f1(x)`: a length to 0.1 mm as the sheet prints it.
+fn f1(x: f64) -> String {
+    crate::num::s(cc_m3d::js::round(x * 10.0) / 10.0)
+}
+
+fn xml_esc(v: &str) -> String {
+    v.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// `sheetRows(res)`: one line per piece, then per joint, then the pins — the list on the sheet and in assembly.txt.
+pub fn sheet_rows(res: &SplitResult) -> Vec<String> {
+    let mut rows: Vec<String> = Vec::new();
+    for p in &res.pieces {
+        rows.push(crate::i18n::t(
+            "sx.split.sheet.piece",
+            &[
+                ("n", &p.number.to_string()),
+                ("x", &f1(p.size[0])),
+                ("y", &f1(p.size[1])),
+                ("z", &f1(p.size[2])),
+                ("cm3", &f1(p.volume / 1000.0)),
+            ],
+        ));
+    }
+    let mut joints: Vec<&JointOut> = res.joints.iter().collect();
+    joints.sort_by(|a, b| a.a.cmp(&b.a).then(a.b.cmp(&b.b)));
+    for j in joints {
+        let kinds = if let Some(c0) = j.connectors.first() {
+            let n = if c0.kind == Connector::Teeth {
+                j.connectors.iter().map(|c| c.count.unwrap_or(0) as f64).sum::<f64>()
+            } else {
+                j.connectors.len() as f64
+            };
+            crate::i18n::t_plural(&format!("sx.split.sheet.conn.{}", c0.kind.as_str()), n, &[("n", &crate::num::s(n))])
+        } else {
+            crate::i18n::t("sx.split.sheet.conn.none", &[])
+        };
+        rows.push(crate::i18n::t(
+            "sx.split.sheet.joint",
+            &[("a", &j.a.to_string()), ("b", &j.b.to_string()), ("label", &j.label), ("what", &kinds)],
+        ));
+    }
+    if !res.pins.is_empty() {
+        let n = res.pins.len() as f64;
+        rows.push(crate::i18n::t_plural(
+            "sx.split.sheet.pins",
+            n,
+            &[("n", &crate::num::s(n)), ("d", &f1(res.opts.dowel_d)), ("l", &f1(res.opts.dowel_l - res.opts.clearance))],
+        ));
+    }
+    rows
+}
+
+struct SheetPoly {
+    depth: f64,
+    pts: [[f64; 2]; 3],
+    fill: String,
+}
+
+struct SheetGroup {
+    depth: f64,
+    polys: Vec<SheetPoly>,
+    n: usize,
+    x: f64,
+    y: f64,
+}
+
+/// `assemblySheet(res, {width, explode})`: the SVG page: the pieces exploded from the model's middle, shaded back to
+/// front, each with its number, then the title and the sheet rows.
+pub fn assembly_sheet(res: &SplitResult, width: f64, explode: f64) -> String {
+    let w = norm([1.0, -1.25, 0.9]);
+    let r = norm(cross([0.0, 0.0, 1.0], w));
+    let up = cross(w, r); // toward the viewer, right, up
+    let all = &res.pieces;
+    // explode: every piece moves away from the middle of the model by `explode` × its own offset
+    let mid: [f64; 3] = [0, 1, 2].map(|k| {
+        (all.iter().map(|p| p.lo[k]).fold(f64::INFINITY, f64::min) + all.iter().map(|p| p.hi[k]).fold(f64::NEG_INFINITY, f64::max)) / 2.0
+    });
+    let ldir = norm([0.35, -0.55, 0.75]);
+    let mut groups: Vec<SheetGroup> = Vec::new();
+    let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for p in all {
+        let mut polys: Vec<SheetPoly> = Vec::new();
+        let c: [f64; 3] = [0, 1, 2].map(|k| (p.lo[k] + p.hi[k]) / 2.0);
+        let off: [f64; 3] = [0, 1, 2].map(|k| (c[k] - mid[k]) * explode);
+        let hue = HUES[(p.number.saturating_sub(1)) % HUES.len()];
+        for tri in &p.tris {
+            let q = tri.map(|v| add(v, off, 1.0));
+            let nn = norm(cross(
+                [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]],
+                [q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]],
+            ));
+            if dot(nn, w) <= 0.0 {
+                continue;
+            }
+            let pts: [[f64; 2]; 3] = [0, 1, 2].map(|k| [dot(q[k], r), -dot(q[k], up)]);
+            for [a, b] in pts {
+                x0 = x0.min(a);
+                x1 = x1.max(a);
+                y0 = y0.min(b);
+                y1 = y1.max(b);
+            }
+            let light = 38.0 + 40.0 * dot(nn, ldir).max(0.0);
+            polys.push(SheetPoly {
+                depth: (dot(q[0], w) + dot(q[1], w) + dot(q[2], w)) / 3.0,
+                pts,
+                fill: format!("hsl({hue} 55% {}%)", crate::num::fixed(light, 0)),
+            });
+        }
+        let cc = add(c, off, 1.0);
+        polys.sort_by(|a, b| a.depth.partial_cmp(&b.depth).unwrap_or(Ordering::Equal));
+        groups.push(SheetGroup { depth: dot(cc, w), polys, n: p.number, x: dot(cc, r), y: -dot(cc, up) });
+    }
+    // pieces back to front (they are pulled apart, so whole pieces rarely cross), each piece's triangles back to front
+    groups.sort_by(|a, b| a.depth.partial_cmp(&b.depth).unwrap_or(Ordering::Equal));
+    let pad = 24.0f64;
+    let pw = width - 2.0 * pad;
+    let s = pw / (x1 - x0).max(1e-9);
+    let ph = (y1 - y0) * s;
+    let xf = |x: f64| pad + (x - x0) * s;
+    let yf = |y: f64| pad + (y - y0) * s;
+    let rows = sheet_rows(res);
+    let line_h = 18.0;
+    let list_top = pad + ph + 36.0;
+    let height = (list_top + (rows.len() as f64 + 1.0) * line_h + pad).ceil();
+    let w_s = crate::num::s(width);
+    let h_s = crate::num::s(height);
+    let mut out: Vec<String> = vec![
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w_s}\" height=\"{h_s}\" viewBox=\"0 0 {w_s} {h_s}\" font-family=\"Arial, Helvetica, sans-serif\">"
+        ),
+        "<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>".into(),
+        "<g stroke-width=\"0.4\" stroke-linejoin=\"round\">".into(),
+    ];
+    let area = |q: &[[f64; 2]; 3]| -> f64 {
+        ((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])).abs() * s * s / 2.0
+    };
+    for g in &groups {
+        let keep_p: Vec<&SheetPoly> = g.polys.iter().filter(|q| area(&q.pts) >= 0.05).collect();
+        let mut i = 0usize;
+        while i < keep_p.len() {
+            let fill = &keep_p[i].fill;
+            let mut d = String::new();
+            while i < keep_p.len() && &keep_p[i].fill == fill {
+                d.push('M');
+                d.push_str(
+                    &keep_p[i]
+                        .pts
+                        .iter()
+                        .map(|[a, b]| format!("{} {}", crate::num::fixed(xf(*a), 1), crate::num::fixed(yf(*b), 1)))
+                        .collect::<Vec<_>>()
+                        .join("L"),
+                );
+                d.push('Z');
+                i += 1;
+            }
+            out.push(format!("<path d=\"{d}\" fill=\"{fill}\" stroke=\"{fill}\"/>"));
+        }
+        let cx = crate::num::fixed(xf(g.x), 1);
+        let cy = crate::num::fixed(yf(g.y), 1);
+        out.push(format!(
+            "<g font-size=\"16\" font-weight=\"700\" text-anchor=\"middle\" dominant-baseline=\"central\"><circle cx=\"{cx}\" cy=\"{cy}\" r=\"13\" fill=\"#ffffff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"{cx}\" y=\"{cy}\" fill=\"#111\" stroke=\"none\">{}</text></g>",
+            g.n
+        ));
+    }
+    let title = crate::i18n::t_plural("sx.split.sheet.title", all.len() as f64, &[("n", &all.len().to_string())]);
+    let pad_s = crate::num::s(pad);
+    out.push(format!(
+        "</g><g font-size=\"13\" fill=\"#111\"><text x=\"{pad_s}\" y=\"{}\" font-weight=\"700\">{}</text>",
+        crate::num::s(list_top - 10.0),
+        xml_esc(&title)
+    ));
+    for (i, row) in rows.iter().enumerate() {
+        out.push(format!("<text x=\"{pad_s}\" y=\"{}\">{}</text>", crate::num::s(list_top + (i as f64 + 1.0) * line_h), xml_esc(row)));
+    }
+    out.push("</g></svg>".into());
+    out.join("\n")
+}
+
+/// The file format of [`split_files`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SplitFormat {
+    #[default]
+    Stl,
+    ThreeMf,
+}
+
+/// `splitFiles(res, {format, name, bed, sheet, extra})`'s options.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SplitFilesOpts {
+    pub format: SplitFormat,
+    pub name: String,
+    pub bed: Option<[f64; 3]>,
+    pub sheet: bool,
+    /// Extra files added as they are (the reference's `extra`).
+    pub extra: Vec<(String, Vec<u8>)>,
+}
+
+impl Default for SplitFilesOpts {
+    fn default() -> Self {
+        SplitFilesOpts { format: SplitFormat::Stl, name: "model".into(), bed: None, sheet: true, extra: Vec::new() }
+    }
+}
+
+/// One file of [`split_files`]: its name and bytes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SplitFile {
+    pub name: String,
+    pub data: Vec<u8>,
+}
+
+/// `safe` in `splitFiles`: the file name's stem, letters, numbers, `._ -` kept, whatever else runs replaced by `_`.
+fn safe_name(name: &str) -> String {
+    use unicode_general_category::{GeneralCategory as G, get_general_category};
+    let src = if name.is_empty() { "model" } else { name };
+    let mut out = String::new();
+    let mut run = false;
+    for c in src.chars() {
+        let keep = matches!(
+            get_general_category(c),
+            G::UppercaseLetter
+                | G::LowercaseLetter
+                | G::TitlecaseLetter
+                | G::ModifierLetter
+                | G::OtherLetter
+                | G::DecimalNumber
+                | G::LetterNumber
+                | G::OtherNumber
+        ) || matches!(c, '.' | '_' | ' ' | '-');
+        if keep {
+            out.push(c);
+            run = false;
+        } else if !run {
+            out.push('_');
+            run = true;
+        }
+    }
+    let t = out.trim();
+    if t.is_empty() { "model".into() } else { t.to_string() }
+}
+
+/// `pad2(n, all)`: at least two digits, padded to the width of `all`.
+fn pad2(n: usize, all: usize) -> String {
+    let width = 2usize.max(all.to_string().len());
+    format!("{n:0width$}")
+}
+
+/// `splitFiles(res, {format, name, bed, sheet, extra})`: each piece and pin as STL (or 3MF in a stored zip), turned
+/// to fit the bed, then `assembly.svg` and `assembly.txt`, then any extra files.
+pub fn split_files(res: &SplitResult, opts: &SplitFilesOpts) -> Vec<SplitFile> {
+    let safe = safe_name(&opts.name);
+    let bed = opts.bed.or(res.opts.bed);
+    let mut files: Vec<SplitFile> = Vec::new();
+    let mut put = |base: String, mesh: &Mesh| {
+        let m = orient_for_bed(mesh, bed).mesh;
+        files.push(match opts.format {
+            SplitFormat::ThreeMf => SplitFile { name: format!("{base}.3mf"), data: three_mf(&m, &base, "CadCraft") },
+            SplitFormat::Stl => SplitFile { name: format!("{base}.stl"), data: stl_binary(&m, &base) },
+        });
+    };
+    for p in &res.pieces {
+        put(format!("{safe}-{}", pad2(p.number, res.pieces.len())), &p.mesh);
+    }
+    for p in &res.pins {
+        put(format!("{safe}-pin-{}", pad2(p.number, res.pins.len())), &p.mesh);
+    }
+    if opts.sheet {
+        files.push(SplitFile { name: "assembly.svg".into(), data: assembly_sheet(res, 960.0, 0.45).into_bytes() });
+        let how = match res.opts.connector {
+            Connector::Jigsaw => crate::i18n::t("sx.split.sheet.note.jigsaw", &[]),
+            Connector::Teeth => crate::i18n::t("sx.split.sheet.note.teeth", &[]),
+            _ => crate::i18n::t("sx.split.sheet.note", &[]),
+        };
+        let n = res.pieces.len() as f64;
+        let mut txt: Vec<String> =
+            vec![crate::i18n::t_plural("sx.split.sheet.title", n, &[("n", &res.pieces.len().to_string())]), String::new()];
+        txt.extend(sheet_rows(res));
+        txt.push(String::new());
+        txt.push(how);
+        files.push(SplitFile { name: "assembly.txt".into(), data: (txt.join("\n") + "\n").into_bytes() });
+    }
+    for (name, data) in &opts.extra {
+        files.push(SplitFile { name: name.clone(), data: data.clone() });
+    }
+    files
+}
+
+/// `splitZip(res, opts)`: `split_files` in a stored zip.
+pub fn split_zip(res: &SplitResult, opts: &SplitFilesOpts) -> Vec<u8> {
+    let files = split_files(res, opts);
+    let pairs: Vec<(&str, &[u8])> = files.iter().map(|f| (f.name.as_str(), f.data.as_slice())).collect();
+    zip_stored(&pairs)
 }
 
 #[inline]

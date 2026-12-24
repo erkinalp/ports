@@ -14,12 +14,14 @@
 //! Ported: the constructor (fill rules), `Square`, `Circle`, booleans and `BatchBoolean`, `Area`, `IsEmpty`,
 //! `NumVert`, `NumContour`, `Bounds`, `ToPolygons`, `Translate` / `Rotate` / `Scale` / `Mirror` / `Transform`,
 //! `Simplify` and `Decompose` (through Clipper2's polytree).
-//! Not ported: `Offset`, `Hull`, `Warp`.
+//! Not ported: `Hull`, `Warp`; `Offset` is ported for the joins Square, Bevel, Round and Miter of closed paths (open
+//! paths are not: `CrossSection` has none).
 
 #[allow(unused_imports)]
 use std::sync::Arc;
 
 use crate::OpType;
+pub use crate::clipper::JoinType;
 use crate::clipper::engine::PolyTreeD;
 pub use crate::clipper::{ClipError, FillRule};
 use crate::clipper::{ClipType, PD, PathD, area_d, boolean_op_d, boolean_op_tree_d, simplify_path_d};
@@ -281,6 +283,27 @@ impl CrossSection {
         }
         // Rect({left, bottom}, {right, top})
         ([la_min(left, right), la_min(bottom, top)], [la_max(left, right), la_max(bottom, top)])
+    }
+
+    /// `Offset(delta, jointype, miter_limit, circularSegments)`: inflate the contours by `delta` (a positive delta
+    /// expands outer contours and retracts holes), joining corners as `join` says (Miter squares off a join longer
+    /// than `miter_limit` times the delta). Round joins use `circular_segments` per 360° (0: the default from the
+    /// delta's size). An empty CrossSection when Clipper2 refuses the coordinates.
+    pub fn offset(&self, delta: f64, join: JoinType, miter_limit: f64, circular_segments: i32) -> CrossSection {
+        if delta == 0.0 {
+            return self.clone();
+        }
+        let mut arc_tol = 0.0;
+        if join == JoinType::Round {
+            let n = if circular_segments > 2 { circular_segments } else { crate::cross_section::circular_segments(delta) };
+            let abs_delta = delta.abs();
+            arc_tol = ((core::f64::consts::PI / f64::from(n)).cos() - 1.0) * -abs_delta;
+        }
+        let paths = self.get_paths();
+        match crate::clipper::inflate_paths_d(&paths, delta, join, miter_limit, PRECISION, arc_tol) {
+            Ok(ps) => CrossSection::from_paths(ps),
+            Err(_) => CrossSection::default(),
+        }
     }
 
     /// `Simplify(epsilon)`: the contours unioned (Positive) through a polytree, flattened children first, those

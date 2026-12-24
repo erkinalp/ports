@@ -1121,6 +1121,1050 @@ fn split_for_print_errors() {
     assert_eq!(split_for_print(&cube, &o).unwrap_err().to_string(), "bed");
     let o = SplitOpts { connector: Connector::Teeth, planes: Some(vec![pl([0.6, 0.8, 0.0], 0.0)]), ..SplitOpts::default() };
     assert_eq!(split_for_print(&cube, &o).unwrap_err().to_string(), "teeth-slant");
+}
+
+// ---- slice 3/3 oracle: expected values from running modelcraft-v0.16.0/app/print-split.js under Node (v26) with
+// the manifold-3d 3.5.4 wasm and the 0.16.0 en.json strings (i18n.init), the non-exported functions read through a
+// copy of the module with them exported.
+
+#[test]
+fn teeth_and_jigsaw_helpers_match_reference() {
+    let p = teeth_profile(TeethShape::Square, 0.0, 60.0, 6, 6.0, 1.0, 20.0);
+    close_all(
+        &p.pts.iter().flatten().copied().collect::<Vec<f64>>(),
+        &[
+            -1.0, -20.0, 61.0, -20.0, 61.0, 0.0, 60.0, 0.0, 60.0, -3.0, 50.0, -3.0, 50.0, 3.0, 40.0, 3.0, 40.0, -3.0, 30.0, -3.0, 30.0,
+            3.0, 20.0, 3.0, 20.0, -3.0, 10.0, -3.0, 10.0, 3.0, 0.0, 3.0, 0.0, 0.0, -1.0, 0.0,
+        ],
+    );
+    assert_eq!(
+        p.flats,
+        vec![
+            Flat { c: 5.0, w: 10.0, hi: true },
+            Flat { c: 15.0, w: 10.0, hi: false },
+            Flat { c: 25.0, w: 10.0, hi: true },
+            Flat { c: 35.0, w: 10.0, hi: false },
+            Flat { c: 45.0, w: 10.0, hi: true },
+            Flat { c: 55.0, w: 10.0, hi: false }
+        ]
+    );
+    let p = teeth_profile(TeethShape::Saw, 0.0, 60.0, 6, 6.0, 1.0, 20.0);
+    close_all(
+        &p.pts.iter().flatten().copied().collect::<Vec<f64>>(),
+        &[
+            -1.0, -20.0, 61.0, -20.0, 61.0, 0.0, 60.0, 0.0, 60.0, -3.0, 54.8, -3.0, 45.2, 3.0, 44.8, 3.0, 35.2, -3.0, 34.8, -3.0, 25.2,
+            3.0, 24.8, 3.0, 15.2, -3.0, 14.8, -3.0, 5.2, 3.0, 0.0, 3.0, 0.0, 0.0, -1.0, 0.0,
+        ],
+    );
+    assert_eq!(
+        p.flats,
+        vec![
+            Flat { c: 2.6, w: 5.2, hi: true },
+            Flat { c: 15.0, w: 0.4, hi: false },
+            Flat { c: 25.0, w: 0.4, hi: true },
+            Flat { c: 35.0, w: 0.4, hi: false },
+            Flat { c: 45.0, w: 0.4, hi: true },
+            Flat { c: 57.4, w: 5.2, hi: false }
+        ]
+    );
+    let p = teeth_profile(TeethShape::Saw, 0.0, 30.0, 3, 4.0, 1.0, 12.0);
+    close_all(
+        &p.pts.iter().flatten().copied().collect::<Vec<f64>>(),
+        &[
+            -1.0, -12.0, 31.0, -12.0, 31.0, 0.0, 30.0, 0.0, 30.0, 2.0, 24.8, 2.0, 15.2, -2.0, 14.8, -2.0, 5.2, 2.0, 0.0, 2.0, 0.0, 0.0,
+            -1.0, 0.0,
+        ],
+    );
+    assert_eq!(p.flats, vec![Flat { c: 2.6, w: 5.2, hi: true }, Flat { c: 15.0, w: 0.4, hi: false }, Flat { c: 27.4, w: 5.2, hi: true }]);
+    let p = teeth_profile(TeethShape::Saw, 0.0, 20.0, 1, 6.0, 1.0, 12.0);
+    close_all(
+        &p.pts.iter().flatten().copied().collect::<Vec<f64>>(),
+        &[-1.0, -12.0, 21.0, -12.0, 21.0, 0.0, 20.0, 0.0, 20.0, 3.0, 10.2, 3.0, 0.0, 3.0, 0.0, 0.0, -1.0, 0.0],
+    );
+    assert_eq!(p.flats, vec![Flat { c: 5.1, w: 10.2, hi: true }]);
+    let ss: Vec<(Vec<[f64; 3]>, Option<[f64; 3]>)> = vec![
+        (vec![[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]], None),
+        (vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], Some([0.0, 0.0, 1.0])),
+        (vec![[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], Some([1.0, 0.0, 0.0])),
+        (vec![[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]], Some([0.0, 0.0, 1.0])),
+        (vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], None),
+        (vec![[0.6, 0.8, 0.0], [-0.8, 0.6, 0.0]], Some([0.0, 0.0, 1.0])),
+    ];
+    for (normals, want) in ss {
+        let got = shared_slide(&normals);
+        match (got, want) {
+            (None, None) => {}
+            (Some(a), Some(b)) => assert!(close_all_t(&a, &b, 1e-9), "{a:?} vs {b:?}"),
+            (a, b) => panic!("shared_slide: {a:?} vs {b:?}"),
+        }
+    }
+    let spec = conn_spec(&SplitOpts { connector: Connector::Jigsaw, ..SplitOpts::default() }).unwrap();
+    let t = tab_outline(&spec, 0.2, 1.0);
+    assert_eq!(t.len(), 37);
+    close_all(
+        &t.iter().flatten().copied().collect::<Vec<f64>>(),
+        &[
+            4.2,
+            8.4,
+            4.119298177693568,
+            9.219379352467739,
+            3.8802940365474043,
+            10.007270415933377,
+            3.4921723716706903,
+            10.73339497868233,
+            2.9698484809835,
+            11.3698484809835,
+            2.3333949786823296,
+            11.892172371670691,
+            1.6072704159333775,
+            12.280294036547405,
+            0.8193793524677391,
+            12.519298177693567,
+            2.571758278209442e-16,
+            12.600000000000001,
+            -0.8193793524677384,
+            12.519298177693567,
+            -1.6072704159333768,
+            12.280294036547405,
+            -2.3333949786823283,
+            11.892172371670691,
+            -2.9698484809834995,
+            11.3698484809835,
+            -3.4921723716706907,
+            10.73339497868233,
+            -3.8802940365474043,
+            10.007270415933379,
+            -4.119298177693568,
+            9.21937935246774,
+            -4.2,
+            8.4,
+            -4.119298177693568,
+            7.580620647532261,
+            -3.880294036547405,
+            6.792729584066624,
+            -3.492172371670691,
+            6.066605021317672,
+            -2.9698484809835004,
+            5.430151519016501,
+            2.969848480983499,
+            5.4301515190164995,
+            3.4921723716706903,
+            6.066605021317671,
+            3.8802940365474035,
+            6.79272958406662,
+            4.119298177693567,
+            7.5806206475322595,
+            2.4000000000000004,
+            0.05,
+            -2.4000000000000004,
+            0.05,
+            2.4000000000000004,
+            1.05,
+            -2.4000000000000004,
+            1.05,
+            2.4000000000000004,
+            2.05,
+            -2.4000000000000004,
+            2.05,
+            2.4000000000000004,
+            3.05,
+            -2.4000000000000004,
+            3.05,
+            2.4000000000000004,
+            4.05,
+            -2.4000000000000004,
+            4.05,
+            2.4000000000000004,
+            4.9532624120771835,
+            -2.4000000000000004,
+            4.9532624120771835,
+        ],
+    );
+    let spec = conn_spec(&SplitOpts { connector: Connector::Jigsaw, ..SplitOpts::default() }).unwrap();
+    let t = tab_outline(&spec, 0.5, 1.0);
+    assert_eq!(t.len(), 37);
+    close_all(
+        &t.iter().flatten().copied().collect::<Vec<f64>>(),
+        &[
+            4.5,
+            8.4,
+            4.413533761814537,
+            9.277906449072578,
+            4.15745789630079,
+            10.122075445642905,
+            3.7416132553614534,
+            10.90006604858821,
+            3.1819805153394642,
+            11.581980515339463,
+            2.5000660485882102,
+            12.141613255361454,
+            1.7220754456429042,
+            12.55745789630079,
+            0.8779064490725775,
+            12.813533761814536,
+            2.755455298081545e-16,
+            12.9,
+            -0.8779064490725769,
+            12.813533761814536,
+            -1.7220754456429037,
+            12.55745789630079,
+            -2.500066048588209,
+            12.141613255361454,
+            -3.181980515339464,
+            11.581980515339465,
+            -3.741613255361454,
+            10.90006604858821,
+            -4.15745789630079,
+            10.122075445642905,
+            -4.413533761814537,
+            9.27790644907258,
+            -4.5,
+            8.4,
+            -4.413533761814537,
+            7.522093550927423,
+            -4.157457896300791,
+            6.677924554357097,
+            -3.7416132553614547,
+            5.899933951411791,
+            -3.1819805153394647,
+            5.2180194846605366,
+            3.181980515339463,
+            5.218019484660536,
+            3.7416132553614534,
+            5.899933951411791,
+            4.157457896300789,
+            6.6779245543570935,
+            4.413533761814536,
+            7.522093550927421,
+            2.7,
+            0.05,
+            -2.7,
+            0.05,
+            2.7,
+            1.05,
+            -2.7,
+            1.05,
+            2.7,
+            2.05,
+            -2.7,
+            2.05,
+            2.7,
+            3.05,
+            -2.7,
+            3.05,
+            2.7,
+            4.05,
+            -2.7,
+            4.05,
+            2.7,
+            4.800000000000001,
+            -2.7,
+            4.800000000000001,
+        ],
+    );
+    assert!(in_tab(&spec, 0.0, 0.0));
+    assert!(in_tab(&spec, 2.2, 8.4));
+    assert!(in_tab(&spec, 2.2, 8.5));
+    assert!(!in_tab(&spec, 4.0, 12.4));
+    assert!(in_tab(&spec, 0.0, 12.4));
+    assert!(!in_tab(&spec, 2.3, 0.0));
+    assert!(in_tab(&spec, -2.2, 5.0));
+    assert!(!in_tab(&spec, 3.0, 5.0));
+}
+
+#[derive(Clone, Debug)]
+struct ConnExpect3 {
+    kind: Connector,
+    at: [f64; 3],
+    n: [f64; 3],
+    dir: Option<[f64; 3]>,
+    open: Option<i32>,
+    shape: Option<TeethShape>,
+    count: Option<i64>,
+    w: Option<f64>,
+    depth: Option<f64>,
+    lines_len: usize,
+    lines: Vec<Vec<[f64; 3]>>,
+}
+#[derive(Clone, Debug)]
+struct JointExpect3 {
+    id: usize,
+    a: usize,
+    b: usize,
+    label: &'static str,
+    plane: usize,
+    area: f64,
+    connectors: Vec<ConnExpect3>,
+    labels: Vec<([f64; 3], f64)>,
+    notes: Vec<&'static str>,
+}
+#[derive(Clone, Debug)]
+struct Case3 {
+    name: &'static str,
+    tris: Vec<[[f64; 3]; 3]>,
+    opts: SplitOpts,
+    ok: bool,
+    volume: f64,
+    size: [f64; 3],
+    notes: Vec<&'static str>,
+    pieces: Vec<(usize, f64, [f64; 3], [f64; 3], bool, bool, Vec<usize>)>,
+    pins: Vec<(usize, usize, bool)>,
+    joints: Vec<JointExpect3>,
+}
+fn run_case3(c: &Case3) {
+    let r = split_for_print(&c.tris, &c.opts).unwrap_or_else(|e| panic!("{}: {e}", c.name));
+    assert_eq!(r.ok, c.ok, "{}: ok", c.name);
+    assert!(close_rel(r.volume, c.volume), "{}: volume {} vs {}", c.name, r.volume, c.volume);
+    assert!(close_all_t(&r.size, &c.size, 1e-9), "{}: size", c.name);
+    assert_eq!(r.notes, c.notes, "{}: notes", c.name);
+    assert_eq!(r.pieces.len(), c.pieces.len(), "{}: piece count", c.name);
+    for (p, e) in r.pieces.iter().zip(&c.pieces) {
+        assert_eq!(p.number, e.0, "{}: piece number", c.name);
+        assert!(close_rel(p.volume, e.1), "{}: piece {} volume {} vs {}", c.name, e.0, p.volume, e.1);
+        assert!(close_all_t(&p.lo, &e.2, 5e-3), "{}: piece {} lo {:?} vs {:?}", c.name, e.0, p.lo, e.2);
+        assert!(close_all_t(&p.hi, &e.3, 5e-3), "{}: piece {} hi {:?} vs {:?}", c.name, e.0, p.hi, e.3);
+        assert_eq!(p.fits, e.4, "{}: piece {} fits", c.name, e.0);
+        assert_eq!(p.check.ok, e.5, "{}: piece {} print check", c.name, e.0);
+        assert_eq!(p.joints, e.6, "{}: piece {} joints", c.name, e.0);
+    }
+    assert_eq!(r.pins.len(), c.pins.len(), "{}: pin count", c.name);
+    for (p, e) in r.pins.iter().zip(&c.pins) {
+        assert_eq!((p.number, p.joint, p.check.ok), *e, "{}: pin", c.name);
+    }
+    assert_eq!(r.joints.len(), c.joints.len(), "{}: joint count", c.name);
+    for (j, e) in r.joints.iter().zip(&c.joints) {
+        assert_eq!((j.id, j.a, j.b, j.label.as_str(), j.plane), (e.id, e.a, e.b, e.label, e.plane), "{}: joint", c.name);
+        assert!(close_rel(j.area, e.area), "{}: joint {} area {} vs {}", c.name, j.id, j.area, e.area);
+        assert_eq!(j.connectors.len(), e.connectors.len(), "{}: joint {} connectors", c.name, j.id);
+        for (c1, c2) in j.connectors.iter().zip(&e.connectors) {
+            assert_eq!(c1.kind, c2.kind, "{}: joint {} connector kind", c.name, j.id);
+            assert!(close_all_t(&c1.at, &c2.at, 1e-4), "{}: joint {} connector at {:?} vs {:?}", c.name, j.id, c1.at, c2.at);
+            assert!(close_all_t(&c1.n, &c2.n, 1e-9), "{}: joint {} connector n", c.name, j.id);
+            match (c1.dir, c2.dir) {
+                (Some(a), Some(b)) => assert!(close_all_t(&a, &b, 1e-6), "{}: joint {} connector dir", c.name, j.id),
+                (None, None) => {}
+                _ => panic!("{}: joint {} connector dir mismatch", c.name, j.id),
+            }
+            assert_eq!(c1.open, c2.open, "{}: joint {} connector open", c.name, j.id);
+            assert_eq!(c1.shape, c2.shape, "{}: joint {} connector shape", c.name, j.id);
+            assert_eq!(c1.count, c2.count, "{}: joint {} connector count", c.name, j.id);
+            match (c1.w, c2.w, c1.depth, c2.depth) {
+                (Some(a), Some(b), Some(d1), Some(d2)) => assert!(close(a, b) && close(d1, d2)),
+                (None, None, None, None) => {}
+                _ => panic!("{}: joint {} connector w/depth mismatch", c.name, j.id),
+            }
+            assert_eq!(c1.lines.len(), c2.lines_len, "{}: joint {} connector lines", c.name, j.id);
+            if !c2.lines.is_empty() {
+                for (l1, l2) in c1.lines.iter().zip(&c2.lines) {
+                    assert_eq!(l1.len(), l2.len(), "{}: joint {} connector line length", c.name, j.id);
+                    for (a, b) in l1.iter().zip(l2) {
+                        assert!(close_all_t(a, b, 1e-4), "{}: joint {} connector line {a:?} vs {b:?}", c.name, j.id);
+                    }
+                }
+            }
+        }
+        assert_eq!(j.labels.len(), e.labels.len(), "{}: joint {} labels", c.name, j.id);
+        for (l, el) in j.labels.iter().zip(&e.labels) {
+            assert!(close_all_t(&l.at, &el.0, 1e-4), "{}: joint {} label at {:?} vs {:?}", c.name, j.id, l.at, el.0);
+            assert!(close(l.h, el.1), "{}: joint {} label h", c.name, j.id);
+        }
+        assert_eq!(j.notes, e.notes, "{}: joint {} notes", c.name, j.id);
+    }
+}
+
+#[test]
+fn split_for_print_teeth_and_jigsaw_match_reference() {
+    let cases = vec![
+        Case3 {
+            name: "jigsaw",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts { connector: Connector::Jigsaw, planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]), ..SplitOpts::default() },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 40219.63843, [-30.0, -20.0, -15.0], [12.4, 20.0, 15.0], true, true, vec![1]),
+                (2, 31389.931386, [0.0, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![
+                    ConnExpect3 {
+                        kind: Connector::Jigsaw,
+                        at: [0.0, 10.0, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: Some(2),
+                        shape: None,
+                        count: None,
+                        w: None,
+                        depth: None,
+                        lines_len: 0,
+                        lines: vec![],
+                    },
+                    ConnExpect3 {
+                        kind: Connector::Jigsaw,
+                        at: [0.0, -10.0, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: Some(2),
+                        shape: None,
+                        count: None,
+                        w: None,
+                        depth: None,
+                        lines_len: 0,
+                        lines: vec![],
+                    },
+                ],
+                labels: vec![([0.0, -0.3125, -0.3125], 5.0)],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "jigsaw_nonum",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Jigsaw,
+                numbers: false,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 40229.555943, [-30.0, -20.0, -15.0], [12.4, 20.0, 15.0], true, true, vec![1]),
+                (2, 31399.848899, [0.0, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![
+                    ConnExpect3 {
+                        kind: Connector::Jigsaw,
+                        at: [0.0, 10.0, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: Some(2),
+                        shape: None,
+                        count: None,
+                        w: None,
+                        depth: None,
+                        lines_len: 0,
+                        lines: vec![],
+                    },
+                    ConnExpect3 {
+                        kind: Connector::Jigsaw,
+                        at: [0.0, -10.0, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: Some(2),
+                        shape: None,
+                        count: None,
+                        w: None,
+                        depth: None,
+                        lines_len: 0,
+                        lines: vec![],
+                    },
+                ],
+                labels: vec![],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "jigsaw_perface1",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Jigsaw,
+                per_face: 1,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 38104.860458, [-30.0, -20.0, -15.0], [12.4, 20.0, 15.0], true, true, vec![1]),
+                (2, 33690.006936, [0.0, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Jigsaw,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 0.0, 1.0]),
+                    open: Some(2),
+                    shape: None,
+                    count: None,
+                    w: None,
+                    depth: None,
+                    lines_len: 0,
+                    lines: vec![],
+                }],
+                labels: vec![([0.0, -9.6875, -4.6875], 5.0)],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "jigsaw_placed",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Jigsaw,
+                place: Some(vec![("1-2".to_string(), vec![[0.0, 0.0, 0.0], [0.0, 5.0, 15.0]])].into_iter().collect()),
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 38104.860458, [-30.0, -20.0, -15.0], [12.4, 20.0, 15.0], true, true, vec![1]),
+                (2, 33690.006936, [0.0, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Jigsaw,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 0.0, 1.0]),
+                    open: Some(2),
+                    shape: None,
+                    count: None,
+                    w: None,
+                    depth: None,
+                    lines_len: 0,
+                    lines: vec![],
+                }],
+                labels: vec![([0.0, -9.6875, -4.6875], 5.0)],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "jigsaw_h5",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Jigsaw,
+                jigsaw_h: 5.0,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 36695.008477, [-30.0, -20.0, -15.0], [12.4, 20.0, 15.0], true, true, vec![1]),
+                (2, 35192.722963, [0.0, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![
+                    ConnExpect3 {
+                        kind: Connector::Jigsaw,
+                        at: [0.0, 10.0, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: Some(1),
+                        shape: None,
+                        count: None,
+                        w: None,
+                        depth: None,
+                        lines_len: 0,
+                        lines: vec![],
+                    },
+                    ConnExpect3 {
+                        kind: Connector::Jigsaw,
+                        at: [0.0, -10.0, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: Some(1),
+                        shape: None,
+                        count: None,
+                        w: None,
+                        depth: None,
+                        lines_len: 0,
+                        lines: vec![],
+                    },
+                ],
+                labels: vec![([0.0, -0.3125, -0.3125], 5.0)],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "teeth_square",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts { connector: Connector::Teeth, planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]), ..SplitOpts::default() },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 35993.153881, [-30.0, -20.0, -15.0], [3.0, 20.0, 15.0], true, true, vec![1]),
+                (2, 35629.435921, [-2.8, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Teeth,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 0.0, -1.0]),
+                    open: None,
+                    shape: Some(TeethShape::Square),
+                    count: Some(4),
+                    w: Some(10.0),
+                    depth: Some(6.0),
+                    lines_len: 2,
+                    lines: vec![
+                        vec![
+                            [0.0, -20.0, 15.0],
+                            [3.0, -20.0, 15.0],
+                            [3.0, -10.0, 15.0],
+                            [-3.0, -10.0, 15.0],
+                            [-3.0, 0.0, 15.0],
+                            [3.0, 0.0, 15.0],
+                            [3.0, 10.0, 15.0],
+                            [-3.0, 10.0, 15.0],
+                            [-3.0, 20.0, 15.0],
+                            [0.0, 20.0, 15.0],
+                        ],
+                        vec![
+                            [0.0, -20.0, -15.0],
+                            [3.0, -20.0, -15.0],
+                            [3.0, -10.0, -15.0],
+                            [-3.0, -10.0, -15.0],
+                            [-3.0, 0.0, -15.0],
+                            [3.0, 0.0, -15.0],
+                            [3.0, 10.0, -15.0],
+                            [-3.0, 10.0, -15.0],
+                            [-3.0, 20.0, -15.0],
+                            [0.0, 20.0, -15.0],
+                        ],
+                    ],
+                }],
+                labels: vec![([0.0, -15.0, 0.0], 4.0)],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "teeth_saw",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Teeth,
+                teeth_shape: TeethShape::Saw,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 36000.0, [-30.0, -20.0, -15.0], [3.0, 20.0, 15.0], true, true, vec![1]),
+                (2, 35711.026005, [-2.8, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Teeth,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 0.0, -1.0]),
+                    open: None,
+                    shape: Some(TeethShape::Saw),
+                    count: Some(4),
+                    w: Some(10.0),
+                    depth: Some(6.0),
+                    lines_len: 2,
+                    lines: vec![],
+                }],
+                labels: vec![],
+                notes: vec!["no-label"],
+            }],
+        },
+        Case3 {
+            name: "teeth_saw_nonum",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Teeth,
+                teeth_shape: TeethShape::Saw,
+                numbers: false,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 36000.0, [-30.0, -20.0, -15.0], [3.0, 20.0, 15.0], true, true, vec![1]),
+                (2, 35711.026005, [-2.8, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Teeth,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 0.0, -1.0]),
+                    open: None,
+                    shape: Some(TeethShape::Saw),
+                    count: Some(4),
+                    w: Some(10.0),
+                    depth: Some(6.0),
+                    lines_len: 2,
+                    lines: vec![],
+                }],
+                labels: vec![],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "teeth_two",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Teeth,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0), pl([0.0, 1.0, 0.0], 0.0)]),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 17984.834413, [-30.0, -20.0, -15.0], [3.0, 3.0, 15.0], true, true, vec![2, 4]),
+                (2, 17828.416147, [-2.8, -20.0, -15.0], [30.0, 3.0, 15.0], true, true, vec![2, 3]),
+                (3, 17771.648324, [-30.0, -2.8, -15.0], [3.0, 20.0, 15.0], true, true, vec![1, 4]),
+                (4, 17579.879075, [-2.8, -2.8, -15.0], [30.0, 20.0, 15.0], true, true, vec![1, 3]),
+            ],
+            pins: vec![],
+            joints: vec![
+                JointExpect3 {
+                    id: 1,
+                    a: 3,
+                    b: 4,
+                    label: "3-4",
+                    plane: 0,
+                    area: 600.0,
+                    connectors: vec![ConnExpect3 {
+                        kind: Connector::Teeth,
+                        at: [0.0, 12.03125, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, -1.0]),
+                        open: None,
+                        shape: Some(TeethShape::Square),
+                        count: Some(2),
+                        w: Some(7.96875),
+                        depth: Some(6.0),
+                        lines_len: 2,
+                        lines: vec![],
+                    }],
+                    labels: vec![([0.0, 8.046875, 0.0], 3.0)],
+                    notes: vec![],
+                },
+                JointExpect3 {
+                    id: 2,
+                    a: 1,
+                    b: 2,
+                    label: "1-2",
+                    plane: 0,
+                    area: 600.0,
+                    connectors: vec![ConnExpect3 {
+                        kind: Connector::Teeth,
+                        at: [0.0, -12.03125, 0.0],
+                        n: [1.0, 0.0, 0.0],
+                        dir: Some([0.0, 0.0, -1.0]),
+                        open: None,
+                        shape: Some(TeethShape::Square),
+                        count: Some(2),
+                        w: Some(7.96875),
+                        depth: Some(6.0),
+                        lines_len: 2,
+                        lines: vec![],
+                    }],
+                    labels: vec![([0.0, -16.015625, 0.0], 3.0)],
+                    notes: vec![],
+                },
+                JointExpect3 {
+                    id: 3,
+                    a: 2,
+                    b: 4,
+                    label: "2-4",
+                    plane: 1,
+                    area: 900.0,
+                    connectors: vec![ConnExpect3 {
+                        kind: Connector::Teeth,
+                        at: [17.109375, 0.0, 0.0],
+                        n: [0.0, 1.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: None,
+                        shape: Some(TeethShape::Square),
+                        count: Some(2),
+                        w: Some(12.890625),
+                        depth: Some(6.0),
+                        lines_len: 2,
+                        lines: vec![],
+                    }],
+                    labels: vec![([10.664063, 0.0, 0.0], 5.0)],
+                    notes: vec![],
+                },
+                JointExpect3 {
+                    id: 4,
+                    a: 1,
+                    b: 3,
+                    label: "1-3",
+                    plane: 1,
+                    area: 900.0,
+                    connectors: vec![ConnExpect3 {
+                        kind: Connector::Teeth,
+                        at: [-17.109375, 0.0, 0.0],
+                        n: [0.0, 1.0, 0.0],
+                        dir: Some([0.0, 0.0, 1.0]),
+                        open: None,
+                        shape: Some(TeethShape::Square),
+                        count: Some(2),
+                        w: Some(12.890625),
+                        depth: Some(6.0),
+                        lines_len: 2,
+                        lines: vec![],
+                    }],
+                    labels: vec![([-23.554688, 0.0, 0.0], 5.0)],
+                    notes: vec![],
+                },
+            ],
+        },
+        Case3 {
+            name: "teeth_dir2",
+            tris: oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0),
+            opts: SplitOpts {
+                connector: Connector::Teeth,
+                planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]),
+                teeth_dir: TeethDir::Axis(2),
+                ..SplitOpts::default()
+            },
+            ok: true,
+            volume: 72000.0,
+            size: [60.0, 40.0, 30.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 37193.153881, [-30.0, -20.0, -15.0], [3.0, 20.0, 15.0], true, true, vec![1]),
+                (2, 34459.435921, [-2.8, -20.0, -15.0], [30.0, 20.0, 15.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 1200.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Teeth,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 1.0, 0.0]),
+                    open: None,
+                    shape: Some(TeethShape::Square),
+                    count: Some(3),
+                    w: Some(10.0),
+                    depth: Some(6.0),
+                    lines_len: 2,
+                    lines: vec![],
+                }],
+                labels: vec![([0.0, 0.0, -10.0], 4.0)],
+                notes: vec![],
+            }],
+        },
+        Case3 {
+            name: "teeth_small",
+            tris: oracle_box_tris(-12.0, 12.0, -8.0, 8.0, -6.0, 6.0),
+            opts: SplitOpts { connector: Connector::Teeth, planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]), ..SplitOpts::default() },
+            ok: true,
+            volume: 4608.0,
+            size: [24.0, 16.0, 12.0],
+            notes: vec![],
+            pieces: vec![
+                (1, 2298.683758, [-12.0, -8.0, -6.0], [3.0, 8.0, 6.0], true, true, vec![1]),
+                (2, 2240.455839, [-2.8, -8.0, -6.0], [12.0, 8.0, 6.0], true, true, vec![1]),
+            ],
+            pins: vec![],
+            joints: vec![JointExpect3 {
+                id: 1,
+                a: 1,
+                b: 2,
+                label: "1-2",
+                plane: 0,
+                area: 192.0,
+                connectors: vec![ConnExpect3 {
+                    kind: Connector::Teeth,
+                    at: [0.0, 0.0, 0.0],
+                    n: [1.0, 0.0, 0.0],
+                    dir: Some([0.0, 0.0, -1.0]),
+                    open: None,
+                    shape: Some(TeethShape::Square),
+                    count: Some(2),
+                    w: Some(8.0),
+                    depth: Some(6.0),
+                    lines_len: 2,
+                    lines: vec![],
+                }],
+                labels: vec![([0.0, -4.0, 0.0], 3.0)],
+                notes: vec![],
+            }],
+        },
+    ];
+    for c in &cases {
+        run_case3(c);
+    }
+}
+
+#[test]
+fn assembly_sheet_and_split_files_match_reference() {
+    let cube = oracle_box_tris(-30.0, 30.0, -20.0, 20.0, -15.0, 15.0);
     let o = SplitOpts { connector: Connector::Jigsaw, planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0)]), ..SplitOpts::default() };
-    assert!(split_for_print(&cube, &o).unwrap_err().to_string().contains("slice 3/3"));
+    let rjig = split_for_print(&cube, &o).unwrap();
+    let o = SplitOpts {
+        connector: Connector::Teeth,
+        planes: Some(vec![pl([1.0, 0.0, 0.0], 0.0), pl([0.0, 1.0, 0.0], 0.0)]),
+        ..SplitOpts::default()
+    };
+    let rteeth = split_for_print(&cube, &o).unwrap();
+
+    // the rows: reference strings from the 0.16.0 en.json catalog (i18n.init)
+    assert_eq!(
+        sheet_rows(&rjig),
+        vec![
+            "Piece 1: 42.4 × 40 × 30 mm, 40.2 cm³",
+            "Piece 2: 30 × 40 × 30 mm, 31.4 cm³",
+            "Pieces 1 and 2 (number 1-2 on both faces): 2 jigsaw tabs"
+        ]
+    );
+    assert_eq!(
+        sheet_rows(&rteeth),
+        vec![
+            "Piece 1: 33 × 23 × 30 mm, 18 cm³",
+            "Piece 2: 32.8 × 23 × 30 mm, 17.8 cm³",
+            "Piece 3: 33 × 22.8 × 30 mm, 17.8 cm³",
+            "Piece 4: 32.8 × 22.8 × 30 mm, 17.6 cm³",
+            "Pieces 1 and 2 (number 1-2 on both faces): 2 teeth",
+            "Pieces 1 and 3 (number 1-3 on both faces): 2 teeth",
+            "Pieces 2 and 4 (number 2-4 on both faces): 2 teeth",
+            "Pieces 3 and 4 (number 3-4 on both faces): 2 teeth",
+        ]
+    );
+
+    let files = split_files(&rjig, &SplitFilesOpts::default());
+    assert_eq!(files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["model-01.stl", "model-02.stl", "assembly.svg", "assembly.txt"]);
+    // STL: the 80-byte header names the piece and the triangles follow (50 bytes each). The reference's pieces have 972
+    // and 956 triangles here; the port's boolean triangulation can add a few sliver triangles while the piece's
+    // volume and bounds agree (checked in split_for_print_teeth_and_jigsaw_match_reference).
+    for (i, f) in files[..2].iter().enumerate() {
+        let nt = (f.data.len() - 84) / 50;
+        assert_eq!(f.data.len(), 84 + 50 * nt, "STL {i} length");
+        assert!(f.data.starts_with(format!("model-0{}", i + 1).as_bytes()), "STL {i} header");
+        let want = if i == 0 { 972i64 } else { 956 };
+        assert!((nt as i64 - want).abs() <= 8, "STL {i}: {nt} triangles vs {want}");
+    }
+    let svg = String::from_utf8(files[2].data.clone()).unwrap();
+    assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""), "svg opens");
+    assert!(svg.ends_with("</g></svg>"), "svg closes");
+    // the reference SVG is 69545 bytes for this split; the port's few extra sliver triangles move a handful of pixels
+    assert!((svg.len() as i64 - 69545).abs() <= 695, "svg length {} vs 69545", svg.len());
+    assert!(svg.contains("Assembly: 2 pieces"), "svg title");
+    for row in sheet_rows(&rjig) {
+        let esc = row.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        assert!(svg.contains(&esc), "svg row missing: {row}");
+    }
+    assert_eq!(
+        String::from_utf8(files[3].data.clone()).unwrap(),
+        "Assembly: 2 pieces\n\nPiece 1: 42.4 × 40 × 30 mm, 40.2 cm³\nPiece 2: 30 × 40 × 30 mm, 31.4 cm³\nPieces 1 and 2 (number 1-2 on both faces): 2 jigsaw tabs\n\nEach joint carries the same number on both faces. Lay the pieces face down on a flat table and slide each jigsaw tab into its pocket from the face.\n"
+    );
+    assert_eq!(files[3].data.len(), 304);
+
+    // 3MF files in a stored zip, with the name made safe for a file name
+    let opts = SplitFilesOpts { format: SplitFormat::ThreeMf, name: "My Model! <1>".into(), sheet: true, ..SplitFilesOpts::default() };
+    let files = split_files(&rteeth, &opts);
+    assert_eq!(
+        files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        ["My Model_ _1_-01.3mf", "My Model_ _1_-02.3mf", "My Model_ _1_-03.3mf", "My Model_ _1_-04.3mf", "assembly.svg", "assembly.txt"]
+    );
+    for f in &files[..4] {
+        assert!(f.data.starts_with(b"PK\x03\x04"), "{} is a zip", f.name);
+    }
+    // the reference 3MFs are 104560, 78536, 129731 and 105886 bytes (the port's triangulation differs slightly)
+    for (f, want) in files[..4].iter().zip([104560i64, 78536, 129731, 105886]) {
+        assert!((f.data.len() as i64 - want).abs() <= want / 20, "{}: {} vs {want}", f.name, f.data.len());
+    }
+    let svg = String::from_utf8(files[4].data.clone()).unwrap();
+    assert!(svg.contains("Assembly: 4 pieces"), "svg title");
+    assert!((svg.len() as i64 - 228490).abs() <= 2285, "svg length {} vs 228490", svg.len());
+    let txt = String::from_utf8(files[5].data.clone()).unwrap();
+    assert!(txt.starts_with("Assembly: 4 pieces\n\nPiece 1: 33 × 23 × 30 mm, 18 cm³\n"));
+    assert!(txt.ends_with("Each joint carries the same number on both faces. Lay the pieces flat and slide them together along the teeth, or press them straight in from the side.\n"));
+
+    // the stored zip: names inside, the end-of-central-directory record, and the reference's sizes
+    let z = split_zip(&rjig, &SplitFilesOpts::default());
+    assert!(z.starts_with(b"PK\x03\x04"));
+    assert!(z.windows(4).any(|w| w == [0x50, 0x4b, 0x05, 0x06]), "end of central directory");
+    for name in ["model-01.stl", "model-02.stl", "assembly.svg", "assembly.txt"] {
+        assert!(z.windows(name.len()).any(|w| w == name.as_bytes()), "zip entry {name}");
+    }
+    assert!((z.len() as i64 - 166839).abs() <= 1668, "zip length {} vs 166839", z.len());
+    let z = split_zip(&rjig, &SplitFilesOpts { sheet: false, name: "x/y".into(), ..SplitFilesOpts::default() });
+    assert!(z.windows(10).any(|w| w == b"x_y-01.stl"), "zip entry x_y-01.stl");
+    assert!(!z.windows(12).any(|w| w == b"assembly.svg"), "no sheet when sheet is false");
+    assert!((z.len() as i64 - 96782).abs() <= 967, "zip length {} vs 96782", z.len());
 }

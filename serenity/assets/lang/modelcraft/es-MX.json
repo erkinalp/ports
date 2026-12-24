@@ -5628,12 +5628,22 @@
     "one": "1 par de huecos para imanes",
     "other": "{n} pares de huecos para imanes"
   },
+  "sx.split.sheet.conn.jigsaw": {
+    "one": "1 pestaña de rompecabezas",
+    "other": "{n} pestañas de rompecabezas"
+  },
+  "sx.split.sheet.conn.teeth": {
+    "one": "1 diente",
+    "other": "{n} dientes"
+  },
   "sx.split.sheet.conn.none": "sin conectores (pegar)",
   "sx.split.sheet.pins": {
     "one": "1 espiga impresa de {d} mm de diámetro y {l} mm de largo",
     "other": "{n} espigas impresas de {d} mm de diámetro y {l} mm de largo"
   },
   "sx.split.sheet.note": "Cada unión lleva el mismo número en ambas caras. Un perno, chaveta o cola de milano entra en su agujero o ranura; una espiga entra mitad en cada lado; revisa los polos de los imanes antes de pegarlos.",
+  "sx.split.sheet.note.jigsaw": "Cada unión lleva el mismo número en ambas caras. Ponga las piezas sobre una mesa plana y deslice cada pestaña en su hueco desde la cara.",
+  "sx.split.sheet.note.teeth": "Cada unión tiene el mismo número en ambas caras. Coloque las piezas planas y deslícelas juntas a lo largo de los dientes, o presiónelas en línea recta desde el costado.",
   "sx.split.err.open": "lo que se imprime no es un sólido cerrado",
   "sx.split.err.empty": "no hay nada que dividir",
   "sx.split.err.bed": "demasiado grande para esta cama aun con 32 piezas por lado",

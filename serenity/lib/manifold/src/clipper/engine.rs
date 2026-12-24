@@ -400,6 +400,16 @@ macro_rules! getter {
 }
 
 impl Clipper {
+    /// `PreserveCollinear(bool)`.
+    pub(crate) fn set_preserve_collinear(&mut self, v: bool) {
+        self.preserve_collinear = v;
+    }
+
+    /// `ReverseSolution(bool)`.
+    pub(crate) fn set_reverse_solution(&mut self, v: bool) {
+        self.reverse_solution = v;
+    }
+
     pub(crate) fn new() -> Clipper {
         Clipper {
             cliptype: ClipType::NoClip,

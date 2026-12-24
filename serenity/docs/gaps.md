@@ -62,10 +62,18 @@ What landed, and what each item leaves open:
   `Manifold::cylinder`, `Manifold::split_by_plane` and `Manifold::decompose`. Open: `cc-manifold` has no
   `Manifold::Simplify`, so `splitForPrint`'s final `simplify(SIMPLIFY)` cleanup of each piece after its connector
   booleans is skipped (pieces keep the number-stroke slivers the reference removes; volumes and bounds match the
-  reference within the test tolerance); the jigsaw and teeth connectors (`teethProfile`, `teethMake`, `sharedSlide`,
-  `slideAxis`, `tabOutline`, `jigsawTry`, `jigsawPicks`, `jigsawSolids`; `split_for_print` returns an error for those
-  two kinds); and the assembly sheet and files (`assemblySheet`, `sheetRows`, `splitFiles`, `splitZip`) — all slice 3/3
-  (MOC-003). No ModelCraft UI for the split dialog.
+  reference within the test tolerance). Slice 3/3 (MOC-003) adds the jigsaw and teeth connectors (`teethProfile`/
+  `teeth_profile`, `teethMake`/`teeth_make` with the flat number labels, `sharedSlide`/`shared_slide`,
+  `slideAxis`/`slide_axis`, `tabOutline`/`tab_outline`, `inTab`/`in_tab`, `jigsawTry`/`jigsaw_try`,
+  `jigsawPicks`/`jigsaw_picks`, `jigsawSolids`/`jigsaw_solids`, and `split_for_print` for both kinds with the
+  `jigsaw-directions`/`teeth-directions` notes), the assembly sheet (`assemblySheet`/`assembly_sheet`,
+  `sheetRows`/`sheet_rows`), the split files (`splitFiles`/`split_files`: STL or 3MF, the safe name, per-piece bed
+  orientation, `assembly.svg` and `assembly.txt`) and `splitZip`/`split_zip`. `cc-manifold` gains `CrossSection::offset`
+  (Clipper2's closed-path `ClipperOffset` with Square, Bevel, Round and Miter joins; open paths are not ported) and
+  `JoinType`. The 0.16.0 `sx.split.sheet` jigsaw/teeth strings are in the `cc_io_m3d::i18n` English table and in
+  `assets/lang/modelcraft/en.json` and `es-MX.json`. The port's boolean triangulation of a jigsaw piece can carry a
+  few extra sliver triangles (volumes and bounds agree). Open: `cc-manifold` still has no `Manifold::Simplify`, and
+  there is no ModelCraft UI for the split dialog.
 
 ## Against 0.15.0
 

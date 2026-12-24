@@ -110,7 +110,7 @@ mod sort;
 mod transform;
 mod util;
 
-pub use cross_section::{ClipError, CrossSection, FillRule, MAX_CIRCLE_SEGMENTS, MAX_CS_POINTS, circular_segments};
+pub use cross_section::{ClipError, CrossSection, FillRule, JoinType, MAX_CIRCLE_SEGMENTS, MAX_CS_POINTS, circular_segments};
 pub use csg::Manifold;
 pub use polygon::triangulate_polys;
 
