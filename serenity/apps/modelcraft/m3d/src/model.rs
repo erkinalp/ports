@@ -79,6 +79,16 @@ pub struct SceneVis {
     pub section: Option<f64>,
     pub cuts: bool,
 }
+/// MW.23: the photo of a matched scene (cleanPhoto): a picture data URL, its pixel size, backdrop opacity and the
+/// marks to edit the match.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScenePhoto {
+    pub data: String,
+    pub iw: f64,
+    pub ih: f64,
+    pub opacity: f64,
+    pub match_: Option<serde_json::Value>,
+}
 /// A saved camera with its style (cleanScene's shape).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
@@ -89,6 +99,8 @@ pub struct Scene {
     pub fov: f64,
     pub persp: bool,
     pub height: f64,
+    /// MW.23: a matched photo kept with the scene.
+    pub photo: Option<ScenePhoto>,
     pub mode: String,
     pub edges: bool,
     pub shadows: bool,

@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-004
+
+- `MOC-004`: **ModelCraft model, slice 1/1** (`app/model.js` at `modelcraft-v0.16.0`): `cc_m3d::model_extra` adds the
+  divide cluster (`divide_plan` = `dividePlan`, `divide_edges` = `divideEdges`, `resegment_curve` = `resegmentCurve`,
+  `curve_run` = `curveRun`: straight edges divided with n − 1 corners, arcs and circles re-drawn with n segments on
+  the true arc, any other curve divided at equal lengths), multi-face Follow me (`follow_me_many` = `followMeMany`:
+  shared corners stay one point on each ring, side walls only along the outline, per-face paint kept, unsuitable
+  faces skipped with their reason), `invert_hidden` (`invertHidden`, 0.15 MW.720), and the whole-object colour scope
+  (`whole_scope` = `wholeScope`, `clear_own_colors` = `clearOwnColors`). The 0.14–0.16 fields are now read and
+  written by `cc_m3d::file`: `Scene.photo` (`cleanPhoto`, MW.23), `Inst.ifc` (`cleanIfcData`, 0.16), `Def.mods`
+  (`isStacked`/`groupModsOf`, 0.8 GH.2), plus `maps_of`/`mods_of`/`grow_of` and `json::out_value` (a `Value` written
+  with `JSON.stringify`'s rules). New `cc_m3d::mesh_def` ports the mesh ↔ push/pull bridge: `geometry_from_mesh`
+  (`geometryFromMesh`), `mesh_from_geometry` (`meshFromGeometry`) and `mesh_geometry` (`meshGeometry`). JS-oracle test
+  `model_extra` (Node v26, `modelcraft-v0.16.0` `model.js` and `mesh/primitives.js`): the divide cases and errors,
+  Follow me many on open and closed paths, skips and errors, `invertHidden` round trip, `wholeScope`/`clearOwnColors`,
+  `cleanPhoto` valid/invalid/clamps and its match limit, IFC data round trip, group mods validation, `mapsOf`, and the
+  mesh interop (cube geometry, paint/UV/sharp and mirror, cube round trip). Passing. Open: `MeshDef` (a mesh
+  definition's own mesh in `Def` and the file, and `meshHead`) is not modelled yet; `mesh_geometry` builds fresh
+  instead of caching per mesh state; `modsOf`/`growOf` follow the JS with no hooks installed; no UI wires the new
+  operations yet.
+
 ## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-003
 
 - `MOC-003`: **ModelCraft print-split, slice 3/3** (`app/print-split.js` at `modelcraft-v0.16.0`): `cc_io_m3d::print_split`

@@ -74,6 +74,25 @@ What landed, and what each item leaves open:
   `assets/lang/modelcraft/en.json` and `es-MX.json`. The port's boolean triangulation of a jigsaw piece can carry a
   few extra sliver triangles (volumes and bounds agree). Open: `cc-manifold` still has no `Manifold::Simplify`, and
   there is no ModelCraft UI for the split dialog.
+- **ModelCraft model (MOC-004; the ModelCraft 0.16.0 re-plan).** `cc_m3d::model_extra` ports the model.js additions
+  the 0.5 kernel lacked: the divide cluster (`dividePlan`/`divide_plan`, `divideEdges`/`divide_edges`,
+  `resegmentCurve`/`resegment_curve`, `curveRun`/`curve_run`, `DIVIDE_MAX`; a straight edge gets n − 1 corners, an arc
+  or circle that only its own faces touch is re-drawn with n segments on the true arc, any other curve gets corners at
+  equal lengths along it), multi-face Follow me (`followMeMany`/`follow_me_many`: shared corners stay one point on each
+  ring, only the outline makes side walls, per-face paint kept, faces along the path or off the first face's plane on a
+  closed path skipped and named with `m3d.model.the_face_lies_along_the_path` / `fm.not_same_plane`), `invertHidden`
+  (0.15 MW.720), and the whole-object colour scope (`wholeScope`/`whole_scope`, `clearOwnColors`/`clear_own_colors`).
+  Placement and definition fields added: `Scene.photo` (`cleanPhoto`), `Inst.ifc` (`cleanIfcData`),
+  `Def.mods` (`isStacked`/`groupModsOf`), and the `mapsOf`/`modsOf`/`growOf` helpers (the page's `clean`/`cleanGroup`/
+  `cleanGrow` hooks are not installed in the kernel: `modsOf` is empty and `growOf` null as in the JS with no hook).
+  `cc_m3d::mesh_def` ports the mesh ↔ push/pull bridge over the existing `Mesh` API: `geometryFromMesh`/
+  `geometry_from_mesh` (n-gons, triangle-split non-planar faces, paints, hard and soft edges), `meshFromGeometry`/
+  `mesh_from_geometry` (n-gons, paints, image-paint corner UVs, sharp edges, loose and dropped counts, optional matrix
+  and mirror), and `meshGeometry`/`mesh_geometry`. JS-oracle test `model_extra` (Node v26, modelcraft-v0.16.0
+  `model.js`, `mesh/primitives.js`). Open: a mesh definition itself (`MeshDef`: `def.mesh`, the mesh JSON in the file,
+  and `meshHead`) is still not modelled in `Def`/`file.rs` (mesh definitions in a file load as plain groups with no
+  geometry, as before), the `meshGeometry` cache is not kept (built fresh), and no ModelCraft UI calls the new
+  operations.
 
 ## Against 0.15.0
 

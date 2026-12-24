@@ -13,6 +13,9 @@
 //! - [`offset`], [`paint`], [`solids`], [`mesh`] (meshDef / edgesDef / worldTriangles / intersectFaces).
 //! - [`model`]: the Model — undo / redo / amend / previews over JSON snapshots, groups and components, tags,
 //!   sections, axes, scenes, lamps, guides, clipboard; [`dims`]: dimensions; [`file`]: toJSON / load.
+//! - [`model_extra`]: the 0.7–0.16 additions — the divide cluster, multi-face Follow me, `invertHidden`, the
+//!   whole-object colour scope, group-mods and baked-map helpers.
+//! - [`mesh_def`]: the mesh ↔ push/pull bridge (`geometryFromMesh`, `meshFromGeometry`, `meshGeometry`).
 //! - [`script`]: the op-script runner behind `cadcraft-cli m3d` and the parity harness.
 //!
 //! Where the JS would throw a TypeError on input it does not expect, the port returns [`error::Error::Type`]; where
@@ -62,6 +65,7 @@ pub mod materials;
 pub mod mesh;
 pub mod mesh_bake;
 pub mod mesh_curve;
+pub mod mesh_def;
 pub mod mesh_inflate;
 pub mod mesh_lasso;
 pub mod mesh_modifiers;
@@ -81,6 +85,7 @@ pub mod mesh_uv;
 pub mod mesh_ws;
 pub mod meshin;
 pub mod model;
+pub mod model_extra;
 pub mod myobjects_folders;
 pub mod nurbs_analysis;
 pub mod nurbs_basis;
