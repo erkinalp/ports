@@ -23,6 +23,7 @@
 pub mod agents;
 pub mod analysis;
 pub mod areaclip;
+pub mod autopilot;
 pub mod build;
 pub mod builtup;
 pub mod clash;

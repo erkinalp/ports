@@ -1354,7 +1354,26 @@ impl AgentApp {
                 Ok(json!({ "added": added }))
             }
             "frame_break" => Err("Break it is not available in this window: the frame analysis runner (analysis.js frameOf/analyse) and Break it (study/breakit.js, frame/frame-breakit.js) are not ported yet.".into()),
-            "connection_autopilot" => Err("The connection autopilot is not available: autopilot.js (propose, apply, boltFor, sizeShearTab, sizeEndPlate, sizeBasePlate and the EN bolt count) is the separate autopilot slice DET-014 and is not ported yet.".into()),
+            "connection_autopilot" => {
+                let p = crate::autopilot::propose(&self.model.state, Some(a));
+                if arr(p.get("items")).is_empty() {
+                    let left = arr(p.get("left")).len();
+                    let tail = if left > 0 { format!(" ({left} left for the person: see problems_list)") } else { String::new() };
+                    return Err(format!("No open joint to connect{tail}."));
+                }
+                let ids = self.model.change("Assistant: connection autopilot", |tx| crate::autopilot::apply(tx, &p))?;
+                let left: Vec<Value> = arr(p.get("left"))
+                    .iter()
+                    .map(|l| {
+                        let about = arr(l.get("about")).first().and_then(|x| x.get("id")).cloned().unwrap_or(Value::Null);
+                        json!({ "about": about, "reason": l.get("code").cloned().unwrap_or(Value::Null) })
+                    })
+                    .collect();
+                Ok(json!({
+                    "added": ids, "counts": p.get("counts").cloned().unwrap_or(Value::Null), "left": left,
+                    "startingValues": true
+                }))
+            }
             "usd_export" => Err("USD export is not available: usd-detailcraft.js steelUsd and the UsdBuilder (usd/build.js) are not ported yet; only the low-level USD readers, writers and USDC/USDZ codecs are in this tree.".into()),
             "undo" => {
                 let steps = a.get("steps").filter(|v| truthy(Some(v))).map_or(1.0, |v| num(Some(v)));
@@ -1561,11 +1580,62 @@ mod tests {
     fn unported_dependencies_say_so() {
         let o = oracle();
         let mut a = app_with(&o["state"]);
-        for name in ["frame_break", "connection_autopilot", "usd_export"] {
+        for name in ["frame_break", "usd_export"] {
             let e = err_of(&mut a, name, json!({}));
             assert!(e.contains("not ported"), "{name}: {e}");
         }
         let e = err_of(&mut a, "model_save", json!({ "path": "/tmp/x.detailcraft" }));
         assert_eq!(e, "File paths work only in CadCraft Studio (the desktop app).");
+    }
+
+    /// `connection_autopilot` (0.8 EG.73): propose and apply in one undo step, the counts and the joints left, and the
+    /// refusals when nothing is left to connect. Expected values follow the reference's tool body and the autopilot
+    /// oracle (`tests/data/autopilot_oracle.json`).
+    #[test]
+    fn connection_autopilot_tool() {
+        let state = json!({ "members": [
+            { "id": "c1", "type": "column", "profile": "W10X49", "start": [0, 0, 0], "end": [0, 0, 4000], "rotation": 0 },
+            { "id": "c2", "type": "column", "profile": "W10X49", "start": [6000, 0, 0], "end": [6000, 0, 4000], "rotation": 0 },
+            { "id": "b1", "type": "beam", "profile": "W16X26", "start": [0, 0, 4000], "end": [6000, 0, 4000], "rotation": 0 }
+        ], "connections": [], "seq": 1 });
+        let mut a = app_with(&state);
+        let r = a.run("connection_autopilot", &json!({})).unwrap_or(Value::Null);
+        assert_eq!(r["startingValues"], json!(true));
+        assert_eq!(r["counts"], json!({ "sheartab": 2, "baseplate": 2 }));
+        assert_eq!(r["left"], json!([]));
+        assert_eq!(r["added"], json!(["j1", "j2", "j3", "j4"]));
+        assert_eq!(a.model.state.len_of("connections"), 4);
+        assert_eq!(a.model.undo_stack.last().map(|s| s.label.as_str()), Some("Assistant: connection autopilot"));
+        // run again: nothing left to add, and the one undo step takes them all back
+        assert_eq!(err_of(&mut a, "connection_autopilot", json!({})), "No open joint to connect.");
+        a.run("undo", &json!({ "any": true })).unwrap_or(Value::Null);
+        assert_eq!(a.model.state.len_of("connections"), 0);
+
+        // one connection proposed, one joint left for the person
+        let partial = json!({ "members": [
+            { "id": "c1", "type": "column", "profile": "W10X49", "start": [0, 0, 0], "end": [0, 0, 4000], "rotation": 0 },
+            { "id": "b1", "type": "beam", "profile": "NOPE", "start": [0, 0, 4000], "end": [3000, 0, 4000], "rotation": 0 }
+        ], "connections": [], "seq": 1 });
+        let mut a2 = app_with(&partial);
+        let r2 = a2.run("connection_autopilot", &json!({})).unwrap_or(Value::Null);
+        assert_eq!(r2["counts"], json!({ "baseplate": 1 }));
+        assert_eq!(r2["left"], json!([{ "about": "b1", "reason": "no-profile" }]));
+        assert_eq!(r2["added"], json!(["j1"]));
+        assert_eq!(
+            err_of(&mut a2, "connection_autopilot", json!({})),
+            "No open joint to connect (1 left for the person: see problems_list)."
+        );
+
+        // nothing can be sized: the refusal names how many joints were left
+        let nothing = json!({ "members": [
+            { "id": "c1", "type": "column", "profile": "NOPE", "start": [0, 0, 0], "end": [0, 0, 4000], "rotation": 0 },
+            { "id": "b1", "type": "beam", "profile": "NOPE", "start": [0, 0, 4000], "end": [3000, 0, 4000], "rotation": 0 }
+        ], "connections": [], "seq": 1 });
+        let mut a3 = app_with(&nothing);
+        assert_eq!(
+            err_of(&mut a3, "connection_autopilot", json!({})),
+            "No open joint to connect (2 left for the person: see problems_list)."
+        );
+        assert_eq!(a3.model.state.len_of("connections"), 0);
     }
 }

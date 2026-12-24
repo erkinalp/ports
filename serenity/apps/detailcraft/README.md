@@ -54,3 +54,15 @@ notes) and `corbelDrawing` (the section to scale: outline, plate, load arrows, m
 Expected values are a Node run of the reference (`detail/tests/data/corbel_oracle.json`; the `corbel_016_oracle` test).
 The Corbels tab (`corbel-ui.js`) and the model's read/save of `state.corbels` are not ported yet; see
 [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+
+DetailCraft's connection autopilot (`autopilot.js`, 0.8 round 2 EG.73; EN bolt count 0.13 FX.745) is in
+[`detail/src/autopilot.rs`](detail/src/autopilot.rs): `propose` (a connection at every joint with none yet — shear tabs
+at beam ends on columns, end plates for moment beams on a flange, an end-plate upgrade when the web is too shallow,
+base plates under columns that stand on the ground, free splices, brace gussets and mitres when asked — with the
+rule and figures for each, and the joints left for the person: `moment-face`, `no-profile`, `no-fit`), `apply` (all of
+them in one undo step), `autopilotProblems` (the left joints in the shared Problems shape, with the member's mark and
+the English fallbacks), and the sizing (`boltFor`, `boltShearKN`, `boltEnKN`, `sizeShearTab`, `sizeEndPlate`,
+`sizeBasePlate`, `baseColumns`, `reactionOf`; the project's EN code gives EN 1993-1-8 counts and EN params). Expected
+values are a Node run of the reference (`detail/tests/data/autopilot_oracle.json`; the `autopilot_016_oracle` test,
+including apply/undo through `Model`). The `connection_autopilot` assistant tool is wired to the module. The Autopilot
+tab (`autopilot-ui.js`) is a deferred UI slice; see [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".

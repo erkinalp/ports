@@ -143,6 +143,33 @@ What landed, and what each item leaves open:
   assistant tool calls the module yet. The checks and the drawing take the cleaned corbel's numbers; a raw JSON
   object with numeric strings keeps the JS's own coercions (`+` over strings aside).
 
+- **DetailCraft's connection autopilot (DET-014, 0.16.0 re-plan).** `cc_detail::autopilot` ports `autopilot.js`
+  (0.8 round 2 EG.73, EN bolt count 0.13 FX.745): `propose(state, opts)` (every joint with no connection yet — shear
+  tabs at beam ends on columns, end plates for `moment` beams on a column flange, the end-plate `upgrade` when the
+  shear tab does not fit a flange face, base plates under `baseColumns` (columns no other column stands on), free
+  splices, brace gussets, and mitres only with `mitres: true` and not on an end an item already connects — each item
+  carrying its connection, `about`, `rule` (`sheartab-geom` / `-shear`, `endplate-*`, `upgrade`, `baseplate`,
+  `splice`, `gusset`, `mitre`) and `vars`, plus `counts` and the proposal's `opts`; joints left for the person as
+  `moment-face`, `no-profile` and `no-fit`), `apply(tx, proposal)` (adds every item in the caller's open change; one
+  `Model::change` step undoes the lot), `autopilotProblems` (left joints as shared Problems with id
+  `auto:<code>:<id>:<i>`, `severity: 'note'`, `msg.key = auto.prob.<code>`, `vars` starting with `mark` from
+  `labelOf`, `about` entries gaining `label`, source `detailcraft.autopilot`, and the English fallback texts; a `t`
+  hook replaces the text), `boltShearKN` (AISC 360-16 J3.6: φ 0.75, Fnv 372 MPa A325-N / 457 MPa A490-N, unknown
+  grades falling back to A325), `boltEnKN` (EN 1993-1-8 Table 3.4: the smaller of single shear and bearing on the
+  part, class 8.8 / steel S355 by default, null for an unknown class or bolt size), `boltFor` (16/20/22/24 mm by
+  depth), `sizeShearTab`, `sizeEndPlate`, `sizeBasePlate`, `baseColumns` and `reactionOf` (a number, a map by beam id
+  or a uniform w·L/2). With `code: 'en'` — or no code and a project whose `state.analysis.design` cleans to `en` —
+  the bolt counts are EN and the connection params gain `boltClass`, `grade`, `plateGrade` (and `concrete: 'C25/30'`
+  on a base plate). The `connection_autopilot` assistant tool now runs the module (`Assistant: connection autopilot`
+  undo step, `startingValues: true`, left joints as `{ about, reason }`, the reference's refusal text). Two reference
+  quirks are kept: the sizes look custom sections up in `state.customProfiles` while `findMitres` reads
+  `state.profiles`, and a moment beam on a column web or skew face gets the `moment-face` note and still the simple
+  shear tab the else branch sizes. Expected values are a Node run of the reference
+  (`apps/detailcraft/detail/tests/data/autopilot_oracle.json`; the `autopilot_016_oracle` test): 28 `boltShearKN`,
+  15 `boltFor`, 29 `boltEnKN`, 95 shear-tab and 95 end-plate sizes, 13 base plates, 48 proposals, 7 problem lists
+  and 11 apply/undo runs through the reference `Model`. **Open:** the Autopilot tab (`autopilot-ui.js`) is a deferred
+  UI slice; no engine command or script op calls the module yet (the assistant tool does).
+
 
 ## Against 0.15.0
 
