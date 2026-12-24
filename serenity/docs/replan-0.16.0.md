@@ -222,3 +222,41 @@ xtask ci` was not completed by any slice; that is the merge/tidy pass's job (run
 
 CAD-007 diagram 2/2 · MOC-002 print-split 2/3 · BIM-002 family-model 2/2 · CIV-002 landxml 2/2 · DET-007 weld-list ·
 PAR-002 ws-manufacture 2/6 · MRK-002 base-content 2/2 · TAK-002 model — all chained on the Wave-1 branches.
+
+## Wave 2 landed (2026-12-24)
+
+| Slice | Module | Commit | Notes |
+|---|---|---|---|
+| CAD-007 | diagram 2/2 | `fdb070ac` | draw.io reader, layout, diagramEntities, DIAGRAM command — CadCraft diagram module complete |
+| MOC-002 | print-split 2/3 | `4e37f9ef` | splitForPrint core, print-geom, simple connectors; slice 3/3 open (teeth/jigsaw, assembly sheet/zip) |
+| BIM-002 | family-model 2/2 | `2c7b0436` | IFC writing half, starters; family-edit/family-ops/UI open |
+| CIV-002 | landxml 2/2 | `4e63bd7b` | spirals/cant, PlanFeatures, CircCurve — landxml module complete |
+| DET-007 | weld-list 1/1 | `77437b11` | weld QC/list, spot welds/CSV, plate snap; weld-ui and model-edit wiring open |
+| PAR-002 | ws-manufacture 2/6 | `42a3c837` | all of cam-holder.js; cam.js/cam-paths/cam-postdef and panels open (3/6-6/6) |
+| MRK-002 | base-content 2/2 | `cd9df750` | writer half: edits, applyEdits, appendContent — base-content module complete (base-ui open) |
+| TAK-002 | model 1/1 | `51380487` | wall-area openings/junctions/head, method glue, olderCopy — model module complete |
+
+## Wave 3 and beyond (in progress, 2026-12-24)
+
+| Slice | Module | Status | Commit |
+|---|---|---|---|
+| DET-008 | foundation 1/1 | landed; oracle test needs a re-run after a fix (host crash) | `3ec43347` |
+| CIV-003 | geotech 1/1 | landed | `f0c0d7e4` |
+| TAK-003 | export 1/1 | landed (TakeoffCraft queue complete: 3/3 slices) | `d04a034a` |
+| MOC-003 | print-split 3/3 | in progress (checkpoint) | `85e79348` |
+| CAD-008 | metafile 1/2 | in progress | |
+| PAR-003 | ws-manufacture 3/6 | in progress | |
+| MRK-005 | base-edit 1/1 | in progress (base-ui skipped as UI) | |
+| BIM-003 | family-edit 1/2 | in progress | |
+| DET-009 | drawings 1/1 | in progress | |
+
+Still open after these: the remainder of the 212-slice queue (CadCraft metafile 2/2, ole, libitem, arrays, pdf-vector,
+tables, dyn-eval, ...; ModelCraft from model 1/1 on; BimCraft drafting/family-ops/analysis...; CivilCraft parcels,
+eg-agent, IFC civil family, erosion, ...; PartCraft ws-manufacture 4/6-6/6, sheet-mesh, hardware, cam-paths, ...;
+MarkupCraft base-lex, pages, UI track; DetailCraft corbel/autopilot/UI; TakeoffCraft UI track). The merge/tidy pass is
+at the very end, after the slice work.
+
+**Host note:** the machine is thermally marginal today (logical CPU 5 and other cores fault at low load; the whole user
+session died several times). Work is resumed after each harness restart from the worktrees on disk. CPU 5 carries a real
+single-thread compute load during slice work (per owner guidance); builds run under `taskset --cpu-list 0-4,6-31`,
+`RUSTUP_TOOLCHAIN=1.99.1`, `-j 1/2`, `-C opt-level=0 -C debuginfo=0`, `CARGO_INCREMENTAL=0`.
