@@ -810,3 +810,263 @@ fn the_project_is_written_as_json_stringify_with_indent_1() {
         "{\n \"a\": [\n  1,\n  {\n   \"b\": []\n  },\n  {}\n ],\n \"c\": \"x\\\"y\",\n \"d\": {\n  \"e\": null,\n  \"f\": 1.5\n }\n}";
     assert_eq!(cc_takeoff::jv::stringify_indent(&v, 1), want);
 }
+
+#[test]
+fn wall_face_openings_junctions_method_older_copy() {
+    // 0.10 BK.11/BK.42: openings, junctions, the opening head, the measurement-method glue, olderCopy and varHelp.
+    // Every expected value below comes from app/model.js at tag takeoffcraft-v0.16.0 run under node 26.
+    assert_eq!(model::MARK_EXTRAS.to_vec(), ["deducts", "area", "flag", "pitch", "slopes", "group", "z", "opens", "junc"]);
+    assert_eq!(model::MAX_OPENS, 500);
+    // markExtras carries opens and junc, in the JS key order
+    assert_eq!(
+        jv::stringify(&Value::Object(model::mark_extras(
+            &json!({ "kind": "linear", "deducts": [1], "opens": [[3, 7], [2, 2]], "junc": [4, 0], "pts": [] })
+        ))),
+        r#"{"deducts":[1],"opens":[[3,7],[2,2]],"junc":[4,0]}"#
+    );
+    assert_eq!(jv::stringify(&Value::Object(model::mark_extras(&json!({ "kind": "linear", "junc": [0, 0], "pts": [] })))), "{}");
+
+    // readMethod: the id, the cleaned name, an office file only when its id matches and is not built in
+    assert!(model::read_method(Some(&json!({ "id": "Office" }))).is_none());
+    assert!(model::read_method(Some(&json!({ "id": "" }))).is_none());
+    assert_eq!(
+        jv::stringify(&model::read_method(Some(&json!({ "id": "office-1", "name": "  Office\u{1} method  " }))).unwrap()),
+        r#"{"id":"office-1","name":"Office  method"}"#
+    );
+    let rics =
+        cc_takeoff::methods::builtin_methods().into_iter().find(|m| m.get("id").and_then(Value::as_str) == Some("rics-nrm2-2021")).unwrap();
+    assert_eq!(
+        jv::stringify(&model::read_method(Some(&json!({ "id": "rics-nrm2-2021", "name": "RICS", "file": rics }))).unwrap()),
+        r#"{"id":"rics-nrm2-2021","name":"RICS"}"#
+    );
+    let mut own = rics.clone();
+    if let Some(o) = own.as_object_mut() {
+        o.insert("id".into(), json!("office-x"));
+        o.insert("name".into(), json!("Office X"));
+    }
+    let rf = model::read_method(Some(&json!({ "id": "office-x", "name": "Own X", "file": own }))).unwrap();
+    assert_eq!(rf["file"]["id"], "office-x");
+    assert!(model::read_method(Some(&json!({ "id": "office-y", "name": "Own Y", "file": own }))).unwrap().get("file").is_none());
+
+    // methodOf / wallRule / methodNote
+    let empty = json!({ "items": [], "marks": [] });
+    let (m, missing) = model::method_of(&empty);
+    assert_eq!((m["id"].as_str().unwrap(), missing), ("cadcraft-default", false));
+    assert!(model::wall_rule(&empty).is_none());
+    assert_eq!(model::method_note(&empty), "");
+    let miss = json!({ "method": { "id": "nope", "name": "Nope" } });
+    let (m, missing) = model::method_of(&miss);
+    assert_eq!((m["id"].as_str().unwrap(), missing), ("cadcraft-default", true));
+    assert!(model::wall_rule(&miss).is_none());
+    assert_eq!(
+        model::method_note(&miss),
+        "This takeoff names the measurement method \"nope\", which is not on this computer. The CadCraft default is used."
+    );
+    let with_rics = json!({ "method": { "id": "rics-nrm2-2021", "name": "RICS NRM 2 (United Kingdom)" } });
+    let (m, missing) = model::method_of(&with_rics);
+    assert_eq!((m["id"].as_str().unwrap(), missing), ("rics-nrm2-2021", false));
+    let wr = model::wall_rule(&with_rics).unwrap();
+    assert!(near(wr["minArea"].as_f64().unwrap(), 5.381955208354861, 1e-12));
+    assert_eq!(wr["inclusive"], true);
+    assert_eq!(wr["junction"], "centre");
+    assert_eq!(wr["reveals"]["measured"], false);
+    assert_eq!(wr["fallback"], json!([]));
+    assert_eq!(model::method_note(&with_rics), cc_takeoff::methods::method_line(&rics));
+    assert_eq!(
+        model::method_note(&with_rics),
+        "Measurement method: RICS NRM 2 (United Kingdom). Source: NRM 2: Detailed measurement for building works, 2nd edition, October 2021, Royal Institution of Chartered Surveyors (RICS); read 2026-11-11. Unchecked by a quantity surveyor."
+    );
+
+    // varHelp: VAR_HELP[type][name] for every designator varsOf knows
+    assert_eq!(model::var_help("linear", "L"), "length");
+    assert_eq!(model::var_help("linear", "H"), "height");
+    assert_eq!(model::var_help("linear", "A"), "wall area (L × H)");
+    assert_eq!(model::var_help("linear", "N"), "number of runs");
+    assert_eq!(model::var_help("free", "A"), "var.free.a");
+    assert_eq!(model::var_help("fixed", "Q"), "the quantity typed (or imported)");
+
+    // the L-shaped wall run: 20' + 10' counted, a 4' door deducted, openings 3x7 and 1x1 SF, junc [10, 20]
+    let build = |method: Option<Value>| -> (Takeoff, String, String, String) {
+        let hash = "a".repeat(64);
+        let sk = model::sheet_key(&hash, 0.0);
+        let mut t = Takeoff::default();
+        t.add_file(&o(json!({ "hash": hash, "name": "p.pdf", "size": 1, "pages": 1 })));
+        t.set_scale(&sk, &json!({ "method": "preset", "ftPerUnit": 1.0 / 18.0, "preset": "a1/4", "label": "1/4\"", "cal": null }), None)
+            .unwrap();
+        if let Some(md) = method {
+            t.state.as_object_mut().unwrap().insert("method".into(), md);
+        }
+        let wall = item(&mut t, json!({ "name": "Wall", "type": "linear", "heightFt": 10, "headFt": 7, "mat": rate("1") }));
+        let run = mark(
+            &mut t,
+            json!({
+                "item": wall, "sheet": sk,
+                "pts": [{ "x": 0, "y": 0 }, { "x": 360, "y": 0 }, { "x": 432, "y": 0 }, { "x": 432, "y": 180 }],
+                "deducts": [1], "opens": [[3, 7], [1, 1]], "junc": [10, 20]
+            }),
+        );
+        (t, sk, wall, run)
+    };
+    let (mut td, sk, wall, run) = build(None);
+    assert_eq!(
+        jv::stringify(&Value::Object(model::mark_extras(td.mark(&run).unwrap()))),
+        r#"{"deducts":[1],"opens":[[3,7],[1,1]],"junc":[10,20]}"#
+    );
+    assert_eq!(
+        jv::stringify(&model::measure_mark(td.mark(&run).unwrap(), 1.0 / 18.0, td.item(&wall)).unwrap().to_json()),
+        r#"{"lengthFt":30,"grossFt":34,"deductFt":4,"planFt":30,"segmentsFt":[20,4,10],"slopedFt":[20,4,10],"slopes":[{"k":"flat","p":0},{"k":"flat","p":0},{"k":"flat","p":0}],"deducts":[1],"openSqft":22,"openN":2,"openKeptSqft":0,"juncSqft":0,"headSqft":12}"#
+    );
+    let qd = q(&td);
+    let q0 = qd.get(&wall).unwrap();
+    assert!(
+        near(q0.tot.length_ft, 30.0, 1e-9)
+            && near(q0.tot.open_sqft, 22.0, 1e-9)
+            && near(q0.tot.junc_sqft, 0.0, 1e-9)
+            && near(q0.tot.head_sqft, 12.0, 1e-9)
+    );
+    assert_eq!(
+        jv::stringify(&qd.to_json(&td.state)[&wall]["bySheet"][&sk]),
+        r#"{"lengthFt":30,"areaSqft":0,"perimeterFt":0,"count":1,"marks":1,"openSqft":22,"juncSqft":0,"headSqft":12}"#
+    );
+    let qj = qd.to_json(&td.state);
+    assert_eq!(jv::stringify(&qj[&wall]["openSqft"]), "22");
+    assert_eq!(jv::stringify(&qj[&wall]["juncSqft"]), "0");
+    assert_eq!(jv::stringify(&qj[&wall]["headSqft"]), "12");
+    assert_eq!(jv::stringify(&model::wall_area(td.item(&wall).unwrap(), &q0.tot)), r#"{"gross":312,"deductions":22,"net":290,"head":12}"#);
+    let vars = model::item_vars(td.item(&wall).unwrap(), &q0.tot);
+    assert_eq!(
+        jv::stringify(&json!({ "L": vars[0].1, "H": vars[1].1, "A": vars[2].1, "N": vars[3].1 })),
+        r#"{"L":30,"H":10,"A":290,"N":1}"#
+    );
+    let est = model::estimate_all(&td.state);
+    let wr0 = est.rows.iter().find(|x| model::rstr(x, "itemId") == wall && model::rstr(x, "kind") == "item").unwrap();
+    assert_eq!(jv::stringify(&wr0["wallArea"]), r#"{"value":290,"unit":"SF","gross":312,"deductions":22,"head":12}"#);
+    assert_eq!(n(wr0, "matExt"), 3000.0);
+    // a rule with a face junction takes m.junc[0] (overlap: m.junc[1]); openings are 22 SF out with no minimum
+    let m = td.mark(&run).unwrap();
+    let face = model::measure_mark_rule(m, 1.0 / 18.0, td.item(&wall), Some(&json!({ "junction": "face" }))).unwrap().to_json();
+    assert_eq!(
+        jv::stringify(&face),
+        r#"{"lengthFt":30,"grossFt":34,"deductFt":4,"planFt":30,"segmentsFt":[20,4,10],"slopedFt":[20,4,10],"slopes":[{"k":"flat","p":0},{"k":"flat","p":0},{"k":"flat","p":0}],"deducts":[1],"openSqft":22,"openN":2,"openKeptSqft":0,"juncSqft":10,"headSqft":12}"#
+    );
+    let overlap = model::measure_mark_rule(m, 1.0 / 18.0, td.item(&wall), Some(&json!({ "junction": "overlap" }))).unwrap().to_json();
+    assert_eq!(jv::stringify(&overlap["juncSqft"]), "20");
+    let minarea =
+        model::measure_mark_rule(m, 1.0 / 18.0, td.item(&wall), Some(&json!({ "junction": "face", "minArea": 5.38, "inclusive": true })))
+            .unwrap()
+            .to_json();
+    assert_eq!(
+        jv::stringify(&json!([minarea["openSqft"], minarea["openN"], minarea["openKeptSqft"], minarea["juncSqft"], minarea["headSqft"]])),
+        "[21,1,1,10,12]"
+    );
+    // no openings / no junc, then no head: wallArea is how it was (length x height), and the head key disappears
+    td.update_mark(&run, &o(json!({ "opens": [], "junc": null })), None).unwrap();
+    assert!(td.mark(&run).unwrap().get("opens").is_none() && td.mark(&run).unwrap().get("junc").is_none());
+    let qp = q(&td);
+    let qp0 = qp.get(&wall).unwrap();
+    assert_eq!(jv::stringify(&model::wall_area(td.item(&wall).unwrap(), &qp0.tot)), r#"{"gross":312,"deductions":0,"net":312,"head":12}"#);
+    let estp = model::estimate_all(&td.state);
+    let wrp = estp.rows.iter().find(|x| model::rstr(x, "itemId") == wall && model::rstr(x, "kind") == "item").unwrap();
+    assert_eq!(jv::stringify(&wrp["wallArea"]), r#"{"value":312,"unit":"SF","head":12}"#);
+    td.undo();
+    td.update_mark(&run, &o(json!({ "opens": [] })), None).unwrap();
+    td.update_mark(&run, &o(json!({ "junc": [0, 0] })), None).unwrap();
+    assert!(td.mark(&run).unwrap().get("junc").is_none());
+    td.undo();
+    td.undo();
+    td.update_item(&wall, &o(json!({ "headFt": 0 })), None).unwrap();
+    let qn = q(&td);
+    let qn0 = qn.get(&wall).unwrap();
+    assert!(near(qn0.tot.head_sqft, 0.0, 1e-9));
+    assert_eq!(jv::stringify(&model::wall_area(td.item(&wall).unwrap(), &qn0.tot)), r#"{"gross":300,"deductions":22,"net":278}"#);
+    let estn = model::estimate_all(&td.state);
+    let wrn = estn.rows.iter().find(|x| model::rstr(x, "itemId") == wall && model::rstr(x, "kind") == "item").unwrap();
+    assert_eq!(jv::stringify(&wrn["wallArea"]), r#"{"value":278,"unit":"SF","gross":300,"deductions":22}"#);
+
+    // under NRM 2 an opening of 1 SF is not deducted (kept in), 21 SF is; the wall area is 291 SF
+    let (tr, _sk2, wall2, run2) = build(Some(json!({ "id": "rics-nrm2-2021", "name": "RICS NRM 2 (United Kingdom)" })));
+    assert_eq!(
+        jv::stringify(
+            &model::measure_mark_rule(tr.mark(&run2).unwrap(), 1.0 / 18.0, tr.item(&wall2), model::wall_rule(&tr.state).as_ref())
+                .unwrap()
+                .to_json()
+        ),
+        r#"{"lengthFt":30,"grossFt":34,"deductFt":4,"planFt":30,"segmentsFt":[20,4,10],"slopedFt":[20,4,10],"slopes":[{"k":"flat","p":0},{"k":"flat","p":0},{"k":"flat","p":0}],"deducts":[1],"openSqft":21,"openN":1,"openKeptSqft":1,"juncSqft":0,"headSqft":12}"#
+    );
+    let qr = q(&tr);
+    let qr0 = qr.get(&wall2).unwrap();
+    assert!(near(qr0.tot.open_sqft, 21.0, 1e-9) && near(qr0.tot.head_sqft, 12.0, 1e-9));
+    assert_eq!(
+        jv::stringify(&model::wall_area(tr.item(&wall2).unwrap(), &qr0.tot)),
+        r#"{"gross":312,"deductions":21,"net":291,"head":12}"#
+    );
+    let estr = model::estimate_all(&tr.state);
+    let wrr = estr.rows.iter().find(|x| model::rstr(x, "itemId") == wall2 && model::rstr(x, "kind") == "item").unwrap();
+    assert_eq!(jv::stringify(&wrr["wallArea"]), r#"{"value":291,"unit":"SF","gross":312,"deductions":21,"head":12}"#);
+
+    // readProject validates opens/junc (a wrong entry is dropped, the others kept) and keeps the method
+    let fhash = "b".repeat(64);
+    let file = |extras: Value, method: Option<Value>| -> Value {
+        let mut m = json!({ "id": "m1", "item": "i1", "sheet": format!("{fhash}:0"), "kind": "linear", "pts": [[0, 0], [18, 0]] });
+        if let Some(eo) = extras.as_object() {
+            for (k, v) in eo {
+                m.as_object_mut().unwrap().insert(k.clone(), v.clone());
+            }
+        }
+        let mut f = json!({
+            "format": model::FORMAT, "version": 1, "formatVersion": 3, "name": "T", "seq": 0,
+            "files": [{ "hash": fhash, "name": "p.pdf", "size": 1, "pages": 1 }], "sheets": {},
+            "items": [{ "id": "i1", "name": "W", "type": "linear", "heightFt": 10 }],
+            "marks": [m], "areas": [], "groups": []
+        });
+        if let Some(md) = method {
+            f.as_object_mut().unwrap().insert("method".into(), md);
+        }
+        f
+    };
+    let rp =
+        model::read_project(&file(json!({ "opens": [[3, 7], [0, 2], [1, 10000], ["x", 2], [1], [1, 2, 3], [2, 3.5]] }), None)).unwrap();
+    assert_eq!(jv::stringify(&rp.state["marks"][0]["opens"]), "[[3,7],[2,3.5]]");
+    let many: Vec<Value> = (0..600).map(|_| json!([1, 1])).collect();
+    let rp = model::read_project(&file(json!({ "opens": many }), None)).unwrap();
+    assert_eq!(rp.state["marks"][0]["opens"].as_array().map_or(0, Vec::len), 500);
+    assert_eq!(jv::stringify(&model::read_project(&file(json!({ "junc": [10, 0] }), None)).unwrap().state["marks"][0]["junc"]), "[10,0]");
+    for bad in [json!([0, 0]), json!([-1, 2]), json!([1, 2, 3]), json!([1, "2"])] {
+        let r = model::read_project(&file(json!({ "junc": bad }), None)).unwrap();
+        assert!(r.state["marks"][0].get("junc").is_none());
+    }
+    let rp = model::read_project(&file(json!({}), Some(json!({ "id": "rics-nrm2-2021", "name": "RICS NRM 2 (United Kingdom)" })))).unwrap();
+    assert_eq!(jv::stringify(&rp.state["method"]), r#"{"id":"rics-nrm2-2021","name":"RICS NRM 2 (United Kingdom)"}"#);
+    let pj = model::project_json(&rp.state, "2026-01-01T00:00:00Z");
+    assert_eq!(jv::stringify(&pj["method"]), r#"{"id":"rics-nrm2-2021","name":"RICS NRM 2 (United Kingdom)"}"#);
+    let bad = model::read_project(&file(json!({}), Some(json!({ "id": "NOPE", "name": "x" })))).unwrap();
+    assert!(bad.state.get("method").is_none());
+
+    // olderCopy: ids above 1e9 renumbered from 1, references rewritten, formatVersion gone, seq kept (5)
+    let old = json!({
+        "format": "takeoffcraft-project", "version": 1, "formatVersion": 3, "name": "T", "seq": 5,
+        "files": [{ "hash": "c".repeat(64), "name": "p.pdf", "size": 1, "pages": 1 }], "sheets": {}, "areas": [],
+        "items": [{ "id": "i2073741825", "name": "Wall", "type": "linear", "heightFt": 10 }],
+        "marks": [{ "id": "m2073741826", "item": "i2073741825", "sheet": format!("{}:0", "c".repeat(64)), "kind": "linear", "pts": [[0, 0], [18, 0]] }],
+        "groups": []
+    });
+    let oc = model::older_copy(&old).unwrap();
+    assert!(oc.get("formatVersion").is_none());
+    assert_eq!(jv::stringify(&oc["seq"]), "5");
+    assert_eq!(oc["items"][0]["id"], "i1");
+    assert_eq!(oc["marks"][0]["id"], "m2");
+    assert_eq!(oc["marks"][0]["item"], "i1");
+    assert_eq!(
+        oc.as_object().unwrap().keys().cloned().collect::<Vec<_>>().join(","),
+        "format,version,name,seq,files,sheets,areas,items,marks,groups"
+    );
+    let mut old2 = old.clone();
+    old2.as_object_mut().unwrap().insert("seq".into(), json!(100));
+    old2["items"][0]["id"] = json!("i3");
+    old2["marks"][0]["id"] = json!("m4");
+    old2["marks"][0]["item"] = json!("i3");
+    assert_eq!(jv::stringify(&model::older_copy(&old2).unwrap()["seq"]), "100");
+    let mut old3 = old.clone();
+    old3.as_object_mut().unwrap().insert("seq".into(), json!(0));
+    assert_eq!(jv::stringify(&model::older_copy(&old3).unwrap()["seq"]), "2");
+}

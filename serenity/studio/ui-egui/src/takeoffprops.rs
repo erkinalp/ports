@@ -1125,7 +1125,7 @@ impl TakeoffMode {
         };
         match (&r, kind.as_str()) {
             (None, _) => kv(ui, t("item.measured"), t("mark.noscale")),
-            (Some(Measure::Linear { length_ft, gross_ft, deduct_ft, plan_ft, segments_ft, sloped_ft, slopes, deducts }), _) => {
+            (Some(Measure::Linear { length_ft, gross_ft, deduct_ft, plan_ft, segments_ft, sloped_ft, slopes, deducts, .. }), _) => {
                 kv(ui, t("mark.f.length"), tf("mark.length", &[("len", F::S(ft_in(*length_ft))), ("lf", F::S(U::fixed(*length_ft, 2)))]));
                 kv(ui, t("mark.f.segments"), segments_ft.len().to_string());
                 if !deducts.is_empty() {

@@ -64,6 +64,16 @@ What landed, and what each item leaves open:
   builder here); **price memory** is kept in the window (`TakeoffMode.prices`) but nothing records a saved takeoff's
   prices into it yet (`prices-ui.js` `saved()` is not wired and the store is not persisted), so `prices_list` is empty
   until that writer lands.
+- **TakeoffCraft's model wall face (TAK-002, 0.10 BK.11/BK.42)**: `cc_takeoff::model` carries the openings and
+  junctions on marks (`MARK_EXTRAS`/`markExtras`/`readExtras` validate `opens` and `junc`, 500 openings); `measureMark`
+  reports `openSqft`/`openN`/`openKeptSqft`/`juncSqft`/`headSqft`; the item and per-sheet totals carry
+  `openSqft`/`juncSqft`/`headSqft`, feed `wallArea` (gross, deductions, net, junctions, head: the wall above a deducted
+  segment's opening head) and the estimate row's `wallArea` and `itemVars`'s wall area `A` is the net. The measurement
+  method is wired: `readMethod`/`methodOf`/`wallRule`/`methodNote` (`state.method` is read from the project file and
+  written by `toJSON`; quantities pass the wall rule to `measureMark`) and `olderCopy`/`varHelp` are ported. Tests in
+  `tests/model.rs` pin the answers against `app/model.js` at `takeoffcraft-v0.16.0` under Node. Open: the export
+  `rowNote` still says only the net wall area (the head/junction/net notes are the export slice), and the Properties
+  panel's wall figure is still length × height (`wallArea`/`wallRule` are not called there).
 
 ## Against 0.15.0
 

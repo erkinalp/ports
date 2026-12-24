@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — TakeoffCraft model wall face (TAK-002)
+
+- `TAK-002`: **TakeoffCraft's model carries the 0.10 BK.11/BK.42 wall face** (`cc_takeoff::model`): marks keep and
+  validate `opens` and `junc` (`MARK_EXTRAS`, 500 openings); `measureMark` gives `openSqft`, `openN`,
+  `openKeptSqft`, `juncSqft` and `headSqft`; the item and per-sheet totals add the wall figures; `wallArea` gives the
+  net/gross/deductions/junctions/head, used by `itemVars`'s `A` and the estimate row's `wallArea`. The measurement
+  method is wired (`readMethod`, `methodOf`, `wallRule`, `methodNote`; `state.method` read from the project file and
+  written by `toJSON`; quantities measure by `wallRule(state)`), with `olderCopy` (`ids::narrow_ids`) and `varHelp`.
+  Tests: `apps/takeoffcraft/takeoff/tests/model.rs` against `app/model.js` at `takeoffcraft-v0.16.0` under Node.
+  Open: export `rowNote`'s head/junction/net notes and the Properties panel's wall figure. See `docs/gaps.md`
+  "Against 0.16.0".
+
 ## 2026-12-24 — TakeoffCraft 0.16 assistant tools (TAK-001)
 
 - `TAK-001`: **TakeoffCraft's window tools are 0.16 `agents.js`'s 24 tools** (`studio/mcp/data/live-tools-0.16.json`,
