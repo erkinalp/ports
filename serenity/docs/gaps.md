@@ -47,6 +47,23 @@ What landed, and what each item leaves open:
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
+- **TakeoffCraft's assistant tools (TAK-001, 0.16 `agents.js`)**: the window's 24 tools are registered from
+  `data/live-tools-0.16.json` (names, titles, descriptions and schemas as the 0.16 module declares them; previously 6
+  of 0.5). `cc_mcp::takeoff` ports the 0.16 answers and helpers with tests whose expected values come from the module
+  under Node: `takeoffEstimate` carries `itemId`/`markCount`/`marks`, `missingRate(s)`, the office-standard `layout`
+  when one is set, the sign-off and the hand-over state; `takeoffQuantities` by sheet carries its `layout`;
+  `addItemsTo`/`addMarksTo` (one undo step each, fraction units, holes and the outline check); `drawingScales`,
+  `cadSheetRows`, `cadCatalog`, `runCount`/`cadCount`/`cadCountAdd`/`cadMeasure` over the CAD engines;
+  `prices_list`/`prices_apply`, `supply_check`, `carbon_check`; `takeoff_export` with `format: "sheets"`; and
+  `marks_select` in the window. Opening a DWG / DXF now applies the drawing's scales (one undo step, clean stays
+  clean). Open: **the Count everything tools** (`legend_open`, `legend_count_start`, `legend_count_status`,
+  `legend_count_result`, `legend_count_add`) answer with an error: the legend panel's read and search
+  (`countall-ui.js`, which rasterizes pages and reads their positioned text) is not ported to the Rust window, and
+  there is no positioned PDF text reader for the legend labels; **`usd_export`** answers with an error:
+  `usd-takeoffcraft.js` and the 3D view's USD export are not ported (DetailCraft has USD file writers but no scene
+  builder here); **price memory** is kept in the window (`TakeoffMode.prices`) but nothing records a saved takeoff's
+  prices into it yet (`prices-ui.js` `saved()` is not wired and the store is not persisted), so `prices_list` is empty
+  until that writer lands.
 
 ## Against 0.15.0
 

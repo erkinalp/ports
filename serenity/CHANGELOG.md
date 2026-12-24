@@ -4,6 +4,20 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — TakeoffCraft 0.16 assistant tools (TAK-001)
+
+- `TAK-001`: **TakeoffCraft's window tools are 0.16 `agents.js`'s 24 tools** (`studio/mcp/data/live-tools-0.16.json`,
+  read by `defs::live_defs("takeoffcraft")`): the 6 of 0.5 plus `marks_select`, `items_add`, `marks_add`,
+  `legend_open`, `legend_count_start/status/result/add`, `prices_list`, `prices_apply`, `supply_check`, `carbon_check`,
+  `cad_sheets`, `cad_catalog`, `cad_count`, `cad_count_add`, `cad_measure`, `usd_export`. `cc_mcp::takeoff` ports the
+  0.16 answers: `estimate_of` (`itemId`, `markCount`, `marks`, `missingRate(s)`, office-standard `layout`, sign-off and
+  hand-over), `quantities_with` by sheet (`layout`), `add_items_to`/`add_marks_to`, `drawing_scales`, `cad_sheet_rows`,
+  `cad_catalog`, `cad_count`, `cad_count_add`, `cad_measure`, `prices_list`/`prices_apply`, `supply_check`,
+  `carbon_check`, `export_sheets`. `cc_takeoff::cad_ui::drawing_scales` is applied when a DWG / DXF is opened.
+  Tests: `studio/mcp/src/takeoff.rs` against the 0.16 modules under Node. Open: the Count everything tools and
+  `usd_export` answer with the reason (the legend panel/search and `usd-takeoffcraft.js` are not ported); price memory
+  has no saved-jobs writer yet. See `docs/gaps.md` "Against 0.16.0".
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

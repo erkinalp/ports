@@ -162,6 +162,8 @@ pub struct TakeoffMode {
     pub bids: cc_takeoff::bids_ui::BidsUi,
     pub bids_level: bool,
     pub bids_msg: String,
+    /// The assistant's price memory (`prices-ui.js`'s store; kept in this window, never in the takeoff's file)
+    pub prices: Value,
 }
 
 impl std::fmt::Debug for TakeoffMode {
@@ -316,6 +318,7 @@ impl TakeoffMode {
             bids: cc_takeoff::bids_ui::BidsUi::new(cc_clock::Zone::System, "en-US"),
             bids_level: false,
             bids_msg: String::new(),
+            prices: cc_takeoff::prices::empty_store(),
         }
     }
 

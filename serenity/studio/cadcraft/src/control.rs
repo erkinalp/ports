@@ -441,6 +441,115 @@ fn cc_io_cad_save(doc: &cc_cad::Doc, fmt: &str) -> Result<(Vec<u8>, &'static str
     cc_io_cad::save_bytes(doc, fmt, None).map_err(|e| e.0)
 }
 
+impl Win<'_> {
+    /// TakeoffCraft's live tools (0.16 agents.js `installAgents`): the pure answers and edits in `cc_mcp::takeoff` with
+    /// the window's sheets, Sheet views, drawings and price memory; `takeoff_export` and `marks_select` are the window's own.
+    fn takeoff_run(&mut self, name: &str, args: &Value, groups: &[String]) -> Result<Value, String> {
+        let p = self.app.pdf.as_mut().ok_or("No plan set is open.")?;
+        if name == "takeoff_export" {
+            if p.takeoff.tk.items().is_empty() {
+                return Err("The takeoff has no items yet.".into());
+            }
+            let fmt = args.get("format").and_then(Value::as_str).unwrap_or("xlsx").to_string();
+            if fmt == "sheets" {
+                return Ok(cc_mcp::takeoff::export_sheets(&p.takeoff.tk.state));
+            }
+            let id = if fmt == "csv" { "csv" } else { "xlsx" };
+            return self
+                .app
+                .run("takeoff.export", &cc_ui_egui::Params { name: Some(id.into()), ..Default::default() })
+                .map(|()| json!({"exported": fmt}));
+        }
+        if name == "marks_select" {
+            // item-list-ui.js `selectMarks(id)`: the item's marks on the sheet shown (opening the sheet that holds them)
+            let st = p.takeoff.tk.state.clone();
+            let item_arg = args.get("item").and_then(Value::as_str).unwrap_or("");
+            let want = item_arg.to_lowercase();
+            let items = st.get("items").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+            let it = items
+                .iter()
+                .find(|i| i.get("id").and_then(Value::as_str) == Some(item_arg))
+                .or_else(|| {
+                    items.iter().find(|i| i.get("name").and_then(Value::as_str).map(str::to_lowercase).as_deref() == Some(want.as_str()))
+                })
+                .cloned();
+            let Some(it) = it else {
+                return Err(format!("No item \"{item_arg}\"."));
+            };
+            let id = it.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            let item_name = it.get("name").cloned().unwrap_or(Value::Null);
+            let marks: Vec<Value> = st
+                .get("marks")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .iter()
+                .filter(|m| m.get("item").and_then(Value::as_str) == Some(id.as_str()))
+                .cloned()
+                .collect();
+            let total = marks.len();
+            let note = "This item has no marks on an open sheet (a typed quantity has none).";
+            if total == 0 {
+                return Ok(json!({"item": item_name, "selected": 0, "total": 0, "note": note}));
+            }
+            let on_sheet = |key: &str| -> Vec<String> {
+                marks
+                    .iter()
+                    .filter(|m| m.get("sheet").and_then(Value::as_str) == Some(key))
+                    .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_string))
+                    .collect()
+            };
+            if on_sheet(&format!("{}:{}", p.cur.hash(), p.page)).is_empty() {
+                let mut target: Option<(String, usize)> = None;
+                for f in p.files() {
+                    for i in 0..f.pages.len() {
+                        let key = format!("{}:{i}", f.hash());
+                        if marks.iter().any(|m| m.get("sheet").and_then(Value::as_str) == Some(key.as_str())) {
+                            target = Some((f.id.clone(), i));
+                            break;
+                        }
+                    }
+                    if target.is_some() {
+                        break;
+                    }
+                }
+                if let Some((fid, i)) = target {
+                    p.go_file(&fid, i);
+                }
+            }
+            let ids = on_sheet(&format!("{}:{}", p.cur.hash(), p.page));
+            let n = ids.len();
+            p.takeoff.item = Some(id);
+            let _ = p.takeoff.set_tool("select");
+            p.takeoff.set_selection(&ids);
+            if n == 0 {
+                return Ok(json!({"item": item_name, "selected": 0, "total": total, "note": note}));
+            }
+            return Ok(json!({"item": item_name, "selected": n, "total": total}));
+        }
+        // the open sheets as app.sheets() lists them (every open PDF, in the order opened) and the open drawings
+        let sheets: Vec<cc_mcp::takeoff::LiveSheet> = {
+            let mut v = Vec::new();
+            for f in p.files() {
+                for (i, pg) in f.pages.iter().enumerate() {
+                    let key = format!("{}:{i}", f.hash());
+                    let title = cc_mcp::takeoff::sheet_label(&p.takeoff.tk.state, &key);
+                    v.push(cc_mcp::takeoff::LiveSheet { key, title, view: Some(pg.view) });
+                }
+            }
+            v
+        };
+        let cad_sets: Vec<Value> = p.files().iter().filter_map(|f| f.cad.clone()).collect();
+        let current = p.takeoff.sheet(p.page);
+        let allowed = groups.to_vec();
+        let tk = &mut p.takeoff.tk;
+        let prices = &mut p.takeoff.prices;
+        let mut live =
+            cc_mcp::takeoff::Live { tk, sheets: &sheets, current: Some(&current), allowed: &allowed, cad_sets: &cad_sets, prices };
+        cc_mcp::takeoff::live_run(&mut live, name, args)
+    }
+}
+
 impl Tools for Win<'_> {
     fn tools(&self) -> Vec<ToolDef> {
         let slug = self.app.active_app();
@@ -476,25 +585,7 @@ impl Tools for Win<'_> {
                     r
                 }
             },
-            "takeoffcraft" => {
-                let p = self.app.pdf.as_ref().ok_or("No plan set is open.")?;
-                let st = p.takeoff.tk.state.clone();
-                let sheets: Vec<(String, String)> =
-                    (0..p.cur.pages.len()).map(|i| (p.takeoff.sheet(i), cc_mcp::takeoff::sheet_label(&st, &p.takeoff.sheet(i)))).collect();
-                let current = p.takeoff.sheet(p.page);
-                if name == "takeoff_export" {
-                    if p.takeoff.tk.items().is_empty() {
-                        return Err(ToolError::new("The takeoff has no items yet."));
-                    }
-                    let fmt = args.get("format").and_then(Value::as_str).unwrap_or("xlsx").to_string();
-                    let id = if fmt == "csv" { "csv" } else { "xlsx" };
-                    self.app
-                        .run("takeoff.export", &cc_ui_egui::Params { name: Some(id.into()), ..Default::default() })
-                        .map(|()| json!({"exported": fmt}))
-                } else {
-                    cc_mcp::takeoff::live_run(&st, &sheets, Some(&current), name, &args, &groups)
-                }
-            }
+            "takeoffcraft" => self.takeoff_run(name, &args, &groups),
             "markupcraft" => {
                 let sheets = self.pdf_sheets();
                 let p = self.app.pdf.as_mut().ok_or("No plan set is open.")?;

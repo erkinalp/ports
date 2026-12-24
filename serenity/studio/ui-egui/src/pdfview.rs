@@ -500,6 +500,20 @@ impl PdfView {
                 self.store.sheet_names.insert(key.clone(), cc_markup::model::SheetName { number: label.clone(), title: String::new() });
             }
         }
+        // files-ui.js applyDrawingScales (agents.js drawingScales): the scales the drawing gives its sheets, one undo
+        // step; opening a drawing leaves a clean takeoff clean
+        if let Some(set) = f.cad.as_ref() {
+            let map = cc_takeoff::cad_ui::drawing_scales(set, &self.takeoff.tk.state);
+            if let Some(o) = map.as_object().filter(|m| !m.is_empty()) {
+                let was_clean = !self.takeoff.tk.dirty();
+                let file_name = set.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+                let label = cc_takeoff::i18n::tf("cad.scale.undo", &[("file", cc_takeoff::i18n::F::S(file_name))]);
+                let _ = self.takeoff.tk.set_scales(o, Some(label.as_str()));
+                if was_clean && self.takeoff.tk.dirty() {
+                    self.takeoff.tk.mark_saved();
+                }
+            }
+        }
         self.others.push(f);
         self.switch(self.others.len().saturating_sub(1));
         self.go(0);

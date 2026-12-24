@@ -76,4 +76,19 @@ are absent from this port).
 - The dialogs: multileader styles, coordinate systems, the new-drawing template, the size-table grid; the UCS icon's
   clicks, grips and menu; the Tab key and its status line for snap cycling; NEW starting from the template.
 - Ordinate dimensions in DIMREBUILD; BCONVERT's text-to-attribute plan; the multileader text style.
-- The other seven apps' own changes at 0.16.0 (the tags are recorded above).
+- The other seven apps' own changes at 0.16.0 (the tags are recorded above), except TakeoffCraft's assistant tools
+  below.
+
+## The other apps at 0.16.0: TakeoffCraft
+
+TakeoffCraft's own 0.16.0 changes are its assistant tools (`agents.js` `installAgents`: the 18 tools the 0.5 port did
+not have, the 0.16 answers of `takeoff_estimate` and `takeoff_quantities`, and the CAD helpers `drawingScales`,
+`cadSheetRows`, `cadCatalog`, `runCount`, `cadCount`, `cadCountAdd`, `cadMeasure`). They are in `cc_mcp::takeoff`
+(tests pin the answers against the 0.16 modules run under Node), in `studio/mcp/data/live-tools-0.16.json` (the 24
+definitions exactly as `installAgents` registers them; `defs::live_defs("takeoffcraft")` prefers them over 0.5's six),
+and in the window's glue (`studio/cadcraft/src/control.rs`, `studio/ui-egui`). `takeoff_export` accepts `sheets`
+(tab-separated text), `marks_select` selects the marks behind an estimate line, and opening a DWG / DXF applies the
+drawing's own scales (`cc_takeoff::cad_ui::drawing_scales`). Open: the Count everything tools
+(`legend_open`, `legend_count_start/status/result/add`: the legend panel's sheet search is not ported), `usd_export`
+(`usd-takeoffcraft.js` and the 3D view's USD export are not ported), and the price memory has no saved-jobs writer in
+the window yet (the tools work over the in-window store, which starts empty).
