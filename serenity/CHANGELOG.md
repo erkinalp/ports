@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-001
+
+- `MOC-001`: **ModelCraft print-split, slice 1/3** (`app/print-split.js` at `modelcraft-v0.16.0`): `cc_io_m3d::print_split`
+  adds the option set and connector specifications (`SplitOpts` = `SPLIT_DEFAULTS`, `Connector`/`CONNECTORS`,
+  `TeethShape`, `TeethDir`, `teeth_sizes`, `jigsaw_sizes`, `conn_spec`), the cut-section sampling grid
+  (`plane_basis`, `section_segments`, `sample_section`, `bbox`) and the bed orientation (`orient_perm`, `parity_of`,
+  `orient_for_bed` on `print3d::Mesh`). JS-oracle test `print_split` (Node v26): connector specs for all seven kinds
+  plus custom options, teeth and jigsaw sizes (13 cases), plane bases, a box and a diagonal section (segment lists,
+  inside masks and every sample distance), and orientation (unturned, turned with a z flip, no bed, too small).
+  Passing. Open: `splitForPrint` and the `print-geom.js` helpers it needs, the connector solids and pickers, teeth and
+  jigsaw, the assembly sheet and split files (slices MOC-002 and MOC-003), and the split dialog UI.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

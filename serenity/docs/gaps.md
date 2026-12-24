@@ -47,6 +47,17 @@ What landed, and what each item leaves open:
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
+- **ModelCraft print-split (MOC-001, slice 1/3; the ModelCraft 0.16.0 re-plan).** `cc_io_m3d::print_split` now ports
+  `print-split.js`'s option set and connector specifications (`SPLIT_DEFAULTS` → `SplitOpts`, `CONNECTORS`,
+  `teethSizes`/`teeth_sizes`, `jigsawSizes`/`jigsaw_sizes`, `connSpec`/`conn_spec`), the cut-section grid
+  (`planeBasis`/`plane_basis`, `sectionSegments`/`section_segments`, `sampleSection`/`sample_section`, `bbox`) and bed
+  orientation (`orientPerm`/`orient_perm`, `parityOf`/`parity_of`, `orientForBed`/`orient_for_bed`), with expected
+  values from the module run under Node (v26). Open: `splitForPrint` itself (the manifold cuts, cells, pieces, joint
+  regions, piece build, print check and snap) and its `print-geom.js` helpers (`triMesh`, `rayNearest`, `nearestDist`);
+  the connector solids and spot pickers (`connSolids`, `textSolid`, `spreadPicks`, `dovetailRun`, `teethProfile`,
+  `teethMake`, `sharedSlide`, `slideAxis`, `tabOutline`, `jigsawTry`, `jigsawPicks`, `jigsawSolids`) and the assembly
+  sheet and files (`assemblySheet`, `sheetRows`, `splitFiles`, `splitZip`). Planned as slice 2/3 (split pipeline and
+  simple connectors) and slice 3/3 (teeth, jigsaw, assembly sheet, files and zip). No ModelCraft UI for the split dialog.
 
 ## Against 0.15.0
 

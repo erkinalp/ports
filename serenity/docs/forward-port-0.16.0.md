@@ -65,6 +65,17 @@ those two cases quietly, as LAYTRANS does, rather than print a key.
 Slices that turned out to have nothing to port: `tables.js` (`moveCols`), `keynotes.js`, `pdf-vector.js` (the features
 are absent from this port).
 
+## ModelCraft 0.16.0 re-plan
+
+ModelCraft's 0.16.0 tree has modules unported from 0.14.0 onward (the worklist is `modelcraft.md`, 28 slices); the ones
+landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.16.0".
+
+| Task | What | 0.16.0 source | State |
+|---|---|---|---|
+| MOC-001 | print-split slice 1/3: options, connector specifications and sizes, the cut-section sampling grid, bed orientation | `app/print-split.js` | landed 2026-12-24 |
+| MOC-002 | print-split slice 2/3: `splitForPrint` (manifold cuts, cells, pieces, joint regions, piece build and check), `print-geom.js`, and the simple connectors (spec spot picking, `connSolids`, engraved numbers) | `app/print-split.js`, `app/print-geom.js` | open |
+| MOC-003 | print-split slice 3/3: teeth and jigsaw connectors, the assembly sheet, the split files and the stored zip | `app/print-split.js` | open |
+
 ## Left for later
 
 - PASTESPEC and pasting from the system clipboard (the SerenityOS windows do not read other programs' clipboard forms);
