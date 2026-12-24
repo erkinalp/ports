@@ -4,6 +4,20 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — MarkupCraft 0.16.0: page content reader (MRK-001)
+
+- `MRK-001`: **Page content reader** (`base-content.js`, `base-lex.js`, `base-fonts.js` of MarkupCraft 0.16.0): new
+  `cc_io_markup::base_content` with `read_page` (the page's `/Contents` streams joined with their byte ranges, form
+  XObjects by ref with `MAX_FORM_DEPTH` and a loop seen-set, paths/clips/text/images/forms/shadings in painting
+  order with boxes, matrices, path data, colour, line width and text-run geometry), `edit_blocker` (encrypted,
+  `/Perms`, `/SigFlags`, a `/Sig` field with `/V`), `content_streams`, `content_use_counts`, `stream_bytes`,
+  `color_rgb`, the matrix helpers, `objects_of_kind` and `objects_in`. Prerequisites in the same crate: `base_lex`
+  (`next_token`, `parse_ops`, inline images, byte ranges, operation/token/nesting caps) and `base_fonts` (`font_info`
+  with encodings, Annex D names, ToUnicode, `/W`/`/DW`, `/Widths`, `have`/`seen`/`encode`, `cmap`/`metrics`). 9 tests
+  in `tests/base_content.rs`, expected JSON from the 0.16.0 JS run under node with pdf-lib on six fixtures. Open:
+  MRK-002 (edits and the writer half: `object_edits`, `transform_edits`, `recolor_edits`, `delete_edits`,
+  `text_edits`, `apply_edits`, `append_content`), and `base_lex`'s round-trip writer (`write_ops`, MRK-007).
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

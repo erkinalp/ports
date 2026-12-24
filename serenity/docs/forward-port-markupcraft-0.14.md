@@ -39,3 +39,12 @@ The slices follow the release notes, one commit each:
 Every slice: port the JS tests under `tests/bin/` first, implement the model/commands/UI, add the
 catalog keys (`assets/lang/markupcraft/0.12.1/en.json` and `0.14.0/en.json`, es-MX too), update
 `docs/gaps.md`, `ROADMAP.md` and `CHANGELOG.md`, and commit as `FP14.markupcraft.<n>`.
+
+## After 0.14.0: the 0.16.0 page content tool (slice MRK-001)
+
+The 0.16.0 work for this app is scheduled from the gap worklist (15 slices, MRK-001 to MRK-015); the plan of record is
+`docs/gaps.md` "Against 0.16.0". Landed so far:
+
+| # | Slice | JS modules | State |
+|---|---|---|---|
+| MRK-001 | **Page content reader** — the page's own content as operator objects, and the files we never change | `base-content.js` 1/2, `base-lex.js` (reader half), `base-fonts.js` | landed 2026-12-24: `cc_io_markup::base_content` (`read_page`, `edit_blocker`, `content_streams`, `content_use_counts`, `stream_bytes`, `color_rgb`, matrix helpers, `objects_of_kind`, `objects_in`), `base_lex` (`next_token`, `parse_ops`, inline images, caps), `base_fonts` (`font_info` with `have`/`seen`/`encode`). 9 node-oracle tests (`tests/base_content.rs`, six fixtures). Open: MRK-002 (edits + `apply_edits`/`append_content`), MRK-007 (`write_ops` and the rest of `base-lex`), MRK-009 (nothing left of `fontInfo` except anything the UI wants) |

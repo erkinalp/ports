@@ -20,6 +20,9 @@
 #![allow(clippy::cast_precision_loss)]
 
 pub mod annots;
+pub mod base_content;
+pub mod base_fonts;
+pub mod base_lex;
 pub mod forms_read;
 pub mod forms_write;
 pub mod image;

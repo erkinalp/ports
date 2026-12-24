@@ -44,6 +44,28 @@ What landed, and what each item leaves open:
   the same digits. Ordinate dimensions are not read: the tree has no ordinate dimension kind.
 - **PBTABLE (FP16.31)**: new, rename, add or remove a column or row, rename a row and set a cell, each cleaned as PBLOCK
   is and refused with nothing kept if unsound. No grid dialog.
+- **MarkupCraft page content reader (MRK-001, 0.16.0 `base-content.js` 1/2).** `cc_io_markup::base_content`
+  reads a page's own content into operator objects: `read_page` joins the page's `/Contents` streams keeping each
+  stream's byte range, walks paths, clips, text runs, images (named and inline), form XObjects (by reference, with
+  `MAX_FORM_DEPTH` and a seen-set against loops) and shadings in painting order with page-space boxes, matrices, path
+  data, colour, line width and text-run geometry; `edit_blocker` refuses encrypted files and signed ones (`/Perms`,
+  `/SigFlags`, a `/Sig` field with a `/V`). Helpers `content_streams`, `content_use_counts`, `stream_bytes`,
+  `color_rgb`, the matrix functions, `objects_of_kind` and `objects_in` are in as well. Its two prerequisites landed
+  with it: `base_lex` (`next_token`, `parse_ops`, inline-image end, byte ranges; caps on operations, tokens and
+  nesting) and `base_fonts` (`font_info`: base/subtype/subset/two-byte, `/Encoding` with `/Differences`, Type 1
+  built-in encodings, WinAnsi/Standard/MacRoman and Annex D glyph names, ToUnicode `bfchar`/`bfrange`, `/W`/`/DW`
+  and `/Widths`, `have`/`seen`/`encode`, and the `cmap`/`metrics` problems). Tests: `tests/base_content.rs`, 9 tests
+  whose expected JSON comes from the 0.16.0 JS modules run under node with pdf-lib on six hand-made fixtures
+  (`base-content-1.pdf`: two page streams, a clipped path, Helvetica/subset-ToUnicode/Type0 Identity-H text, a form
+  XObject, a form drawn twice, a named and an inline image, a shading; `base-plain.pdf`; signed, SigFlags, Perms and
+  encrypted variants). Open: **MRK-002** is the writer half of `base-content.js` — `object_range`, `transform_edits`,
+  `recolor_edits`, `delete_edits`, `run_advance`, `text_edits` (with the Helvetica fallback), `object_edits`,
+  `apply_edits` (new Flate streams for touched streams only, shared form XObjects copied per use, page streams split
+  back, across-streams refusal), `append_content`, `path_op_bytes`, `name_token` and `text_run`; `base_lex` still
+  lacks `write_ops`/`splice`/`num`/`ascii`/`string_token`/`token_value` (MRK-007). Spec gaps: content streams are
+  decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and RunLength report
+  "unreadable content stream" where pdf-lib decodes them), and `parse_ops` stops at a token budget where the JS has
+  no limit.
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
