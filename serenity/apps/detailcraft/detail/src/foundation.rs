@@ -1256,11 +1256,7 @@ pub fn check_wall_footing(f: &crate::rebar::Footing, load: &Value, soil_in: Opti
         let over = b / 2.0 - side * yw - s;
         sides.push((side, v, m, v2, over));
     }
-    let gov = sides
-        .iter()
-        .copied()
-        .reduce(|a, bb| if bb.2 > a.2 { bb } else { a })
-        .unwrap_or((1.0, 0.0, 0.0, 0.0, 0.0));
+    let gov = sides.iter().copied().reduce(|a, bb| if bb.2 > a.2 { bb } else { a }).unwrap_or((1.0, 0.0, 0.0, 0.0, 0.0));
     let mu = gov.2;
     let mu_per_m = mu * 1e6;
     let as_prov = by.area * 1000.0 / f.mat.s_y;
@@ -1422,11 +1418,7 @@ impl SpringMesh {
 
 /// The springs' pressure (kPa) at a point (mm): the bilinear field of the node settlements times ks.
 fn interp(rs: &Value, idx: &HashMap<String, usize>, mesh: &SpringMesh, x: f64, y: f64, ks: f64) -> f64 {
-    let Some(e) = mesh
-        .plates
-        .iter()
-        .find(|h| x >= h.x0 - 1e-6 && x <= h.x1 + 1e-6 && y >= h.y0 - 1e-6 && y <= h.y1 + 1e-6)
-    else {
+    let Some(e) = mesh.plates.iter().find(|h| x >= h.x0 - 1e-6 && x <= h.x1 + 1e-6 && y >= h.y0 - 1e-6 && y <= h.y1 + 1e-6) else {
         return 0.0;
     };
     let u = |id: &str| -> f64 {
@@ -1464,25 +1456,14 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
     let (l, b, hh) = (f.l, f.b, f.h);
     let fc = fc_of(&f.concrete);
     let all_loads = loads.as_array().cloned().unwrap_or_default();
-    let with_loads: Vec<&Value> = all_loads
-        .iter()
-        .filter(|l| truthy(l.get("service")) || truthy(l.get("strength")))
-        .collect();
+    let with_loads: Vec<&Value> = all_loads.iter().filter(|l| truthy(l.get("service")) || truthy(l.get("strength"))).collect();
     if with_loads.is_empty() {
         return json!({ "ok": false, "reason": "loads", "checks": [note("loads", "fnd", json!({}))] });
     }
     // the mesh must resolve the column footprints, within ~8000 nodes
-    let smallest = with_loads
-        .iter()
-        .map(|l| or_num(l.get("cx"), 300.0).min(or_num(l.get("cy"), 300.0)))
-        .fold(f64::INFINITY, f64::min);
-    let opt_size = opts
-        .and_then(|o| o.get("size"))
-        .filter(|v| truthy(Some(*v)))
-        .map(|v| jsnum(Some(v)));
-    let mut size = opt_size.unwrap_or_else(|| {
-        (600.0f64).min((150.0f64).max(l.min(b) / 14.0)).min((100.0f64).max(smallest / 3.0))
-    });
+    let smallest = with_loads.iter().map(|l| or_num(l.get("cx"), 300.0).min(or_num(l.get("cy"), 300.0))).fold(f64::INFINITY, f64::min);
+    let opt_size = opts.and_then(|o| o.get("size")).filter(|v| truthy(Some(*v))).map(|v| jsnum(Some(v)));
+    let mut size = opt_size.unwrap_or_else(|| (600.0f64).min((150.0f64).max(l.min(b) / 14.0)).min((100.0f64).max(smallest / 3.0)));
     size = size.max((l * b / 8000.0).sqrt());
     let ec = 4700.0 * fc.sqrt();
     let nu = 0.2;
@@ -1557,11 +1538,14 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
         let ly = jsnum(lv.get("y"));
         let hw = or_num(lv.get("cx"), 300.0) / 2.0 + 1.0;
         let hh2 = or_num(lv.get("cy"), 300.0) / 2.0 + 1.0;
-        let mut at: Vec<Value> =
-            nodes.iter().filter(|n| {
+        let mut at: Vec<Value> = nodes
+            .iter()
+            .filter(|n| {
                 (n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx).abs() <= hw
                     && (n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly).abs() <= hh2
-            }).cloned().collect();
+            })
+            .cloned()
+            .collect();
         if at.is_empty() {
             let mut best: Option<(Value, f64)> = None;
             for n in &nodes {
@@ -1576,14 +1560,8 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
                 at = vec![n];
             }
         }
-        let sx2: f64 = at
-            .iter()
-            .map(|n| ((n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx) / 1000.0).powi(2))
-            .sum();
-        let sy2: f64 = at
-            .iter()
-            .map(|n| ((n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly) / 1000.0).powi(2))
-            .sum();
+        let sx2: f64 = at.iter().map(|n| ((n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx) / 1000.0).powi(2)).sum();
+        let sy2: f64 = at.iter().map(|n| ((n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly) / 1000.0).powi(2)).sum();
         let sp = or_num(set.get("P"), 0.0);
         let smy = or_num(set.get("My"), 0.0);
         let smx = or_num(set.get("Mx"), 0.0);
@@ -1591,8 +1569,7 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
             .map(|n| {
                 let dx = (n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx) / 1000.0;
                 let dy = (n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly) / 1000.0;
-                let r = sp / at.len() as f64
-                    + (if sx2 > 1e-12 { smy * dx / sx2 } else { 0.0 })
+                let r = sp / at.len() as f64 + (if sx2 > 1e-12 { smy * dx / sx2 } else { 0.0 })
                     - (if sy2 > 1e-12 { smx * dy / sy2 } else { 0.0 });
                 json!({ "type": "node", "node": n.get("id").cloned().unwrap_or(Value::Null), "F": [0.0, 0.0, -r * 1000.0, 0.0, 0.0, 0.0] })
             })
@@ -1622,10 +1599,22 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
         let reason = match &err {
             Value::Object(o) => match o.get("code") {
                 Some(c) if truthy(Some(c)) => crate::js::string_of(Some(c)),
-                _ => if truthy(Some(&err)) { crate::js::string_of(Some(&err)) } else { String::new() },
+                _ => {
+                    if truthy(Some(&err)) {
+                        crate::js::string_of(Some(&err))
+                    } else {
+                        String::new()
+                    }
+                }
             },
             Value::Null => String::new(),
-            v => if truthy(Some(v)) { crate::js::string_of(Some(v)) } else { String::new() },
+            v => {
+                if truthy(Some(v)) {
+                    crate::js::string_of(Some(v))
+                } else {
+                    String::new()
+                }
+            }
         };
         return json!({
             "ok": false, "reason": "solve", "error": err,
@@ -1693,11 +1682,7 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
                 json!({ "q": r1f(q), "w": r2f(w), "diff": r2f(w - w_min) }),
             ));
         }
-        checks.push(note(
-            "mat-settlement",
-            "plate on springs",
-            json!({ "max": r2f(w), "min": r2f(w_min), "diff": r2f(w - w_min) }),
-        ));
+        checks.push(note("mat-settlement", "plate on springs", json!({ "max": r2f(w), "min": r2f(w_min), "diff": r2f(w - w_min) })));
     }
     if let Some(rs) = &r_strength {
         let prep = sol.get("prep").cloned().unwrap_or(Value::Null);
@@ -1716,8 +1701,7 @@ pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&V
             with_loads.iter().any(|lv| {
                 let lx = jsnum(lv.get("x"));
                 let ly = jsnum(lv.get("y"));
-                (nx - lx).abs() < or_num(lv.get("cx"), 300.0) / 2.0 + dd
-                    && (ny - ly).abs() < or_num(lv.get("cy"), 300.0) / 2.0 + dd
+                (nx - lx).abs() < or_num(lv.get("cx"), 300.0) / 2.0 + dd && (ny - ly).abs() < or_num(lv.get("cy"), 300.0) / 2.0 + dd
             })
         };
         for n in &nodes {

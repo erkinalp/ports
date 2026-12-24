@@ -397,6 +397,10 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
         });
     }
     for sv in crate::js::arr(state.get("stairs")) {
+        if crate::js::truthy(sv.get("gen")) {
+            build_gen_stair(sv, custom, &mut out, &mut problems, &mut welds)?;
+            continue;
+        }
         let st = Stair::from_value(sv);
         let g = stair_geometry(&st, &|name: &str| get_profile_str(name, custom));
         for pr in &g.problems {
@@ -512,6 +516,175 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
     out.welds = welds;
     out.problems = problems;
     Ok(out)
+}
+
+fn fills_f(v: Option<&Value>) -> Vec<(String, F)> {
+    v.and_then(Value::as_object)
+        .map(|m| {
+            m.iter()
+                .map(|(k, x)| {
+                    (
+                        k.clone(),
+                        match x {
+                            Value::Number(n) => F::N(n.as_f64().unwrap_or(f64::NAN)),
+                            Value::String(s) => F::S(s.clone()),
+                            _ => F::S(crate::js::to_js_string(x)),
+                        },
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A generator stair (0.10 SU.1814c): `steelstair.js build`, turned into parts and welds the way build.js does.
+fn build_gen_stair(sv: &Value, custom: &[Value], out: &mut Built, problems: &mut Vec<BProblem>, welds: &mut Vec<Weld>) -> Res<()> {
+    let st_id = crate::js::string_of(sv.get("id"));
+    let g = crate::steelstair::build(sv, &|name: &str| get_profile_str(name, custom).map(|p| crate::profiles::profile_json(&p, true)));
+    for pr in crate::js::arr(g.get("problems")) {
+        let code = crate::js::s(pr.get("code")).to_string();
+        let key = format!("stair.gen.prob.{code}");
+        let fs = fills_f(pr.get("fills"));
+        let vars: Vec<(&str, F)> = fs.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+        problems.push(BProblem { r#ref: Some(st_id.clone()), text: t(&key, &vars), hard: Some(code == "stringer") });
+    }
+    if crate::js::arr(g.get("problems")).iter().any(|pr| crate::js::s(pr.get("code")) == "stringer") {
+        return Ok(());
+    }
+    let phase = or(crate::js::f(sv.get("phase")), 1.0);
+    for q in crate::js::arr(g.get("parts")) {
+        let qkey = crate::js::s(q.get("key")).to_string();
+        let pname = crate::js::s(q.get("profileName")).to_string();
+        let Some(qprof) = get_profile_str(&pname, custom) else {
+            problems.push(BProblem {
+                r#ref: Some(st_id.clone()),
+                text: t("stair.gen.prob.section", &[("name", F::S(pname.clone()))]),
+                hard: Some(true),
+            });
+            continue;
+        };
+        let qtype = crate::js::s(q.get("type")).to_string();
+        let qrole = crate::js::string_of(q.get("role"));
+        let start = crate::js::p3_of(q.get("start"));
+        let end = crate::js::p3_of(q.get("end"));
+        let rot = crate::js::f(q.get("rotation"));
+        let mut f = frame(start, end, rot);
+        let mut a0 = 0.0f64;
+        let mut end_cuts: Option<EndCuts> = None;
+        let mut start_p = start;
+        let mut end_p = end;
+        if let Some(planes) = q.get("planes").filter(|v| v.is_object()) {
+            let turned = (rot % 180.0).abs() == 90.0;
+            let w2 = if turned { qprof.depth } else { qprof.width } / 2.0;
+            let h2 = if turned { qprof.width } else { qprof.depth } / 2.0;
+            let box_ = [[-w2, -h2], [w2, -h2], [w2, h2], [-w2, h2]];
+            let mut faces: [Option<(f64, f64, f64)>; 2] = [None, None];
+            let (mut a, mut b) = (0.0f64, f.len);
+            let mut bad = false;
+            for (i, e) in ["start", "end"].iter().enumerate() {
+                let Some(pl) = planes.get(*e) else { continue };
+                let n = crate::js::p3_of(pl.get("n"));
+                let p = crate::js::p3_of(pl.get("p"));
+                let nx = dot(n, f.x);
+                if if *e == "start" { nx > -0.1 } else { nx < 0.1 } {
+                    problems.push(BProblem { r#ref: Some(st_id.clone()), text: t0("build.err.cut-plane"), hard: Some(true) });
+                    bad = true;
+                    continue;
+                }
+                let c = dot(n, sub(p, f.o)) / nx;
+                let ku = -dot(n, f.u) / nx;
+                let kv = -dot(n, f.v) / nx;
+                let xs: Vec<f64> = box_.iter().map(|&[u, v]| c + ku * u + kv * v).collect();
+                if *e == "start" {
+                    a = crate::js::min_of(xs);
+                } else {
+                    b = crate::js::max_of(xs);
+                }
+                faces[i] = Some((c, ku, kv));
+            }
+            if !bad && b - a >= 1.0 {
+                a0 = a;
+                start_p = add(f.o, mul(f.x, a));
+                end_p = add(start_p, mul(f.x, b - a));
+                end_cuts = if faces[0].is_some() || faces[1].is_some() {
+                    Some(EndCuts {
+                        start: faces[0].map(|(c, ku, kv)| Face { x0: c - a, ku, kv }),
+                        end: faces[1].map(|(c, ku, kv)| Face { x0: c - a, ku, kv }),
+                    })
+                } else {
+                    None
+                };
+                f = Frame { o: start_p, len: b - a, ..f };
+            }
+        }
+        let holes: Vec<Hole> = crate::js::arr(q.get("holes"))
+            .iter()
+            .map(|h| Hole {
+                face: JStr::new(crate::js::s(h.get("face"))),
+                x: crate::js::f(h.get("x")) - a0,
+                y: crate::js::f(h.get("y")),
+                d: crate::js::f(h.get("d")),
+                id: None,
+                conn: None,
+            })
+            .collect();
+        let ifc = if qtype == "stringer" {
+            "IfcMember"
+        } else if qtype == "column" {
+            "IfcColumn"
+        } else {
+            "IfcPlate"
+        };
+        let attach = q.get("attachTo").filter(|v| !v.is_null()).map(|v| format!("{st_id}.{}", crate::js::to_js_string(v)));
+        let id = format!("{st_id}.{qkey}");
+        let profile_name = qprof.name.clone();
+        out.by_id.insert(id.clone(), out.parts.len());
+        out.parts.push(Part {
+            id,
+            member: None,
+            conn: None,
+            stair: Some(st_id.clone()),
+            kind: JStr::new(&qtype),
+            role: Some(qrole.clone()),
+            ifc: Some(ifc),
+            name: Some(JStr::new(&qrole)),
+            profile: qprof,
+            profile_name,
+            material: JStr::new(crate::js::s(q.get("material"))),
+            frame: f,
+            voff: 0.0,
+            length: f.len,
+            start: start_p,
+            end: end_p,
+            position: "middle".into(),
+            rotation: rot,
+            phase,
+            holes,
+            cuts: vec![],
+            setback: [0.0, 0.0],
+            end_cuts,
+            attach_to: attach,
+            loose: None,
+            outline: None,
+            asm_as: None,
+            weight: 0.0,
+        });
+    }
+    for w in crate::js::arr(g.get("welds")) {
+        let between = crate::js::arr(w.get("between"));
+        let (Some(b0), Some(b1)) = (between.first().and_then(Value::as_str), between.get(1).and_then(Value::as_str)) else { continue };
+        welds.push(Weld {
+            conn: None,
+            stair: Some(st_id.clone()),
+            kind: "fillet",
+            size: crate::js::f(w.get("size")),
+            between: [format!("{st_id}.{b0}"), format!("{st_id}.{b1}")],
+            length: crate::js::f(w.get("length")),
+            r#where: crate::js::string_of(w.get("where")),
+            all_round: false,
+        });
+    }
+    Ok(())
 }
 
 /// The JSON of a frame.

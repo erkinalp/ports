@@ -32,3 +32,16 @@ lightweight factor (`lam0`) and the wall-load branch of `cleanLoad`/`cleanFounda
 the reference (`detail/tests/data/foundation_oracle.json`; the `foundation_016_oracle` test). The Foundation tab
 (`foundation-ui.js`) is a UI slice and is not ported yet; see [`docs/gaps.md`](../../docs/gaps.md) under "Against
 0.16.0".
+
+DetailCraft's field connection and generator stair drawings (`drawings.js`, `field-details.js`, `solidview.js`, 0.16.0)
+are in [`detail/src/drawings.rs`](detail/src/drawings.rs), [`detail/src/field_details.rs`](detail/src/field_details.rs)
+and [`detail/src/solidview.rs`](detail/src/solidview.rs): one field sheet detail per like kind of site connection
+(`fieldTypes` from `field-details.js`: parts, bolts, plates and site welds seen from the joint, its places by assembly
+mark; `detailView`, `fieldWeld`, `leaderSpot` and the solid view with hidden edges, cuts and break lines), and the
+generator stair's shop sheet (`stairSheet`: each flight's left stringer with its fixing holes and stations, the tread
+detail with a folded pan's return, the nosing and the bolted end flange). `drawing_set` emits the field sheets after
+the anchor plan and the stair sheets after the assemblies (`GA-`, `A-`, `ST-` numbers), and `build.rs` builds a
+generator stair (`gen: 1`) through `steelstair::build`. Expected values are a Node run of the reference
+(`detail/tests/data/drawings_oracle.json`; the `drawings_016_oracle` test). Generator stair records in the model's
+read/save/edit path (`cleanStair`'s gen branch, `model.js`) and the Drawings UI's own changes are not ported yet; see
+[`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".

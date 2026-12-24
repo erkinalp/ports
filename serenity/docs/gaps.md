@@ -103,6 +103,28 @@ What landed, and what each item leaves open:
   wall loads through the dispatch). The mats already saved in the file (`state.foundation.mats`) are read by
   `cleanFoundation` as before.
 
+- **DetailCraft's field and stair sheets (DET-009, 0.16.0 re-plan).** `cc_detail::drawings` now ports the rest of
+  `drawings.js`: `fieldSheets` (with `detailView`, `fieldWeld`, and the label toolkit `itemsNear`/`linesAt`/`crossesBox`
+  and `labelFree`'s leader path through `leaderSpot`, also handed the part's points from the plan labels), `stairSheet`
+  and `treadDetailOf` (through `steelstair::tread_detail`), and `drawing_set` emits kind `field` after the anchor plan
+  and kind `stair` after the assemblies, numbering them `GA-`/`A-`/`ST-` (the flight's assembly mark), giving stair
+  sheets `sheet.sub.stair` and carrying `field` in `sheet_json`. Their unported helper modules came in with them, since
+  they were not on the worklist's top list: `cc_detail::field_details` (`field-details.js`: `fieldTypes` — like
+  connections grouped by the view from the joint, one of each kind with its marks, bolts, plates, site welds and
+  places) and `cc_detail::solidview` (`solidview.js`: `extrude`, `partSolid`, `boltSolids`, `viewOf` with occluded
+  edges, cut faces and break lines, `merge`). `build.rs` now builds a generator stair (`gen: 1`) through
+  `steelstair::build` as `build.js` does (parts with holes and plane-cut ends, welds, problems); the straight stair is
+  unchanged. Expected values are a Node run of the reference (`apps/detailcraft/detail/tests/data/drawings_oracle.json`;
+  the `drawings_016_oracle` test): six field connection kinds over two A3 pages (end plate twice, shear tab, bolted
+  splice, mitre, knife-welded gusset, bolted gusset), three generator stairs (chequer welded, folded bolted with two
+  flights and a landing, grating) and the set's sheet order, numbers and content hashes. **Open:** generator stair
+  records are not yet read, saved or edited as such — `stair::clean_stair` (and so `model.read_model`, `add_stairs`,
+  `update_stairs`) still expects the straight stair's record and drops the `gen` fields; a generator stair reaches
+  `build` and the drawings only in a state that holds the record as stored (the model slice, DET-022). The stair
+  geometry helper itself (`stair::stair_geometry`) remains the straight stair's; the generator branch lives in
+  `build.rs`. The Drawings dialog already shows whatever sheets `drawing_set` returns.
+
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.
