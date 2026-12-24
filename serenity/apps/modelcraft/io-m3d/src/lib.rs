@@ -37,6 +37,7 @@ pub mod native;
 pub mod num;
 pub mod obj;
 pub mod print3d;
+pub mod print_geom;
 pub mod print_split;
 pub mod printmc;
 pub mod site;

@@ -11,6 +11,7 @@
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 #[allow(unused_imports)]
 use crate::Status;
+use crate::cross_section::CrossSection;
 use crate::csg::Manifold;
 use crate::halfedge::next3;
 use crate::imp::Impl;
@@ -102,6 +103,29 @@ pub(crate) fn cube(size: V3, center: bool) -> Manifold {
     let t = if center { (-size) / 2.0 } else { V3::splat(0.0) };
     let m = Mat34([v3(size.x, 0.0, 0.0), v3(0.0, size.y, 0.0), v3(0.0, 0.0, size.z), t]);
     built(shape(false, &m))
+}
+
+/// `Manifold::Cylinder(height, radiusLow, radiusHigh, circularSegments, center)`: a circle of the larger radius
+/// extruded from `radiusLow` at z = 0 to `radiusHigh` at z = height (a cone when either radius is 0).
+pub(crate) fn cylinder(height: f64, radius_low: f64, radius_high: f64, circular_segments: i32, center: bool) -> Manifold {
+    if height.is_nan() || height <= 0.0 || radius_low.is_nan() || radius_low < 0.0 || radius_high.is_nan() || radius_high < 0.0 {
+        return Manifold::with_status(Status::InvalidConstruction);
+    }
+    let radius = std_max(radius_low, radius_high);
+    if radius <= 0.0 {
+        return Manifold::with_status(Status::InvalidConstruction);
+    }
+    let n = if circular_segments > 2 { circular_segments } else { circular_segments_capped(radius) };
+    let man = if radius_low > 0.0 {
+        let circle = CrossSection::circle(radius_low, n);
+        let s = radius_high / radius_low;
+        extrude(&circle.to_polygons(), height, 0, 0.0, [s, s])
+    } else {
+        // apex at the bottom: extrude from the top circle down to a point, then turn it over
+        let circle = CrossSection::circle(radius_high, n);
+        extrude(&circle.to_polygons(), height, 0, 0.0, [0.0, 0.0]).mirror([0.0, 0.0, 1.0]).translate([0.0, 0.0, height])
+    };
+    if center { man.translate([0.0, 0.0, -height / 2.0]) } else { man }
 }
 
 /// `Manifold::Sphere(radius, circularSegments)`: an octahedron with every edge split into n pieces, pushed out.

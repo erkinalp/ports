@@ -47,17 +47,25 @@ What landed, and what each item leaves open:
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
-- **ModelCraft print-split (MOC-001, slice 1/3; the ModelCraft 0.16.0 re-plan).** `cc_io_m3d::print_split` now ports
-  `print-split.js`'s option set and connector specifications (`SPLIT_DEFAULTS` → `SplitOpts`, `CONNECTORS`,
-  `teethSizes`/`teeth_sizes`, `jigsawSizes`/`jigsaw_sizes`, `connSpec`/`conn_spec`), the cut-section grid
-  (`planeBasis`/`plane_basis`, `sectionSegments`/`section_segments`, `sampleSection`/`sample_section`, `bbox`) and bed
-  orientation (`orientPerm`/`orient_perm`, `parityOf`/`parity_of`, `orientForBed`/`orient_for_bed`), with expected
-  values from the module run under Node (v26). Open: `splitForPrint` itself (the manifold cuts, cells, pieces, joint
-  regions, piece build, print check and snap) and its `print-geom.js` helpers (`triMesh`, `rayNearest`, `nearestDist`);
-  the connector solids and spot pickers (`connSolids`, `textSolid`, `spreadPicks`, `dovetailRun`, `teethProfile`,
-  `teethMake`, `sharedSlide`, `slideAxis`, `tabOutline`, `jigsawTry`, `jigsawPicks`, `jigsawSolids`) and the assembly
-  sheet and files (`assemblySheet`, `sheetRows`, `splitFiles`, `splitZip`). Planned as slice 2/3 (split pipeline and
-  simple connectors) and slice 3/3 (teeth, jigsaw, assembly sheet, files and zip). No ModelCraft UI for the split dialog.
+- **ModelCraft print-split (MOC-001, slice 1/3, and MOC-002, slice 2/3; the ModelCraft 0.16.0 re-plan).**
+  `cc_io_m3d::print_split` ports `print-split.js`'s option set and connector specifications (`SPLIT_DEFAULTS` →
+  `SplitOpts`, `CONNECTORS`, `teethSizes`/`teeth_sizes`, `jigsawSizes`/`jigsaw_sizes`, `connSpec`/`conn_spec`), the
+  cut-section grid (`planeBasis`/`plane_basis`, `sectionSegments`/`section_segments`, `sampleSection`/`sample_section`,
+  `bbox`), bed orientation (`orientPerm`/`orient_perm`, `parityOf`/`parity_of`, `orientForBed`/`orient_for_bed`), and in
+  slice 2/3 `splitForPrint`/`split_for_print` for the simple connectors: the manifold cuts (`splitByPlane`/`decompose`),
+  cells, pieces in their numbered order, the sampled joint regions, connector spots (`spreadPicks`/`spread_picks`,
+  `dovetailRun`/`dovetail_run`), the connector solids (`connSolids`/`conn_solids`), the engraved numbers
+  (`textSolid`/`text_solid`, `textBox`/`text_box`), the piece build, plane snap (SNAP) and print check, and pins. It
+  also ports `print-geom.js` (`triMesh`/`tri_mesh`, `rayNearest`/`ray_nearest`, `nearestDist`/`nearest_dist`,
+  `triPointDist2`/`tri_point_dist2`) in `cc_io_m3d::print_geom` over `cc_m3d::bvh::BoxTree`. Expected values in the JS
+  oracle test are from the module run under Node (v26) with the manifold-3d 3.5.4 wasm. `cc-manifold` gained
+  `Manifold::cylinder`, `Manifold::split_by_plane` and `Manifold::decompose`. Open: `cc-manifold` has no
+  `Manifold::Simplify`, so `splitForPrint`'s final `simplify(SIMPLIFY)` cleanup of each piece after its connector
+  booleans is skipped (pieces keep the number-stroke slivers the reference removes; volumes and bounds match the
+  reference within the test tolerance); the jigsaw and teeth connectors (`teethProfile`, `teethMake`, `sharedSlide`,
+  `slideAxis`, `tabOutline`, `jigsawTry`, `jigsawPicks`, `jigsawSolids`; `split_for_print` returns an error for those
+  two kinds); and the assembly sheet and files (`assemblySheet`, `sheetRows`, `splitFiles`, `splitZip`) — all slice 3/3
+  (MOC-003). No ModelCraft UI for the split dialog.
 
 ## Against 0.15.0
 

@@ -4,6 +4,22 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-002
+
+- `MOC-002`: **ModelCraft print-split, slice 2/3** (`app/print-split.js`, `app/print-geom.js` at `modelcraft-v0.16.0`):
+  `cc_io_m3d::print_split` adds `split_for_print` for the simple connectors — the manifold cuts (`splitByPlane`,
+  `decompose`), cells, pieces numbered bottom layer first then front to back and left to right, the sampled joint
+  regions, connector spots (`spread_picks`, `dovetail_run`), `conn_solids`, the engraved numbers (`text_solid`,
+  `text_box`), the piece build, plane snap and print check, and dowel pins. New `cc_io_m3d::print_geom` ports
+  `print-geom.js` (`tri_mesh`, `ray_nearest`, `nearest_dist`, `tri_point_dist2`) over `cc_m3d::bvh::BoxTree`.
+  `cc-manifold` gains `Manifold::cylinder`, `Manifold::split_by_plane` and `Manifold::decompose`. JS-oracle test
+  `print_split` (Node v26, manifold-3d 3.5.4 wasm): rays/hits/skips, nearest distances and point-triangle distances;
+  `spread_picks`/`dovetail_run` on a synthetic section; `text_box`; `split_for_print` for peg, key, dovetail, dowel,
+  magnet and none, two planes, a bed grid, placed spots, a small part, a slanting plane, dovetails in two directions
+  and a thin slab (pieces, volumes, bounds, checks, joints, connectors, labels, notes, pins), and the error cases
+  (empty, bed, teeth-slant). Passing. Open: the final `simplify(SIMPLIFY)` piece cleanup (`cc-manifold` has no
+  `Manifold::Simplify`), jigsaw and teeth, the assembly sheet and split files (slice MOC-003), and the split dialog UI.
+
 ## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-001
 
 - `MOC-001`: **ModelCraft print-split, slice 1/3** (`app/print-split.js` at `modelcraft-v0.16.0`): `cc_io_m3d::print_split`

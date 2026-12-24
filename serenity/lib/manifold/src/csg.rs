@@ -444,6 +444,100 @@ impl Manifold {
         crate::constructors::sphere(radius, circular_segments)
     }
 
+    /// `Cylinder(height, radiusLow, radiusHigh, circularSegments, center)`.
+    pub fn cylinder(height: f64, radius_low: f64, radius_high: f64, circular_segments: i32, center: bool) -> Manifold {
+        crate::constructors::cylinder(height, radius_low, radius_high, circular_segments, center)
+    }
+
+    /// `SplitByPlane(normal, originOffset)`: the part on the normal's side of the plane and the part on the other
+    /// side. The plane is `normal · x = originOffset` for a unit `normal`.
+    pub fn split_by_plane(&self, normal: [f64; 3], origin_offset: f64) -> (Manifold, Manifold) {
+        let above = self.trim_by_plane(normal, origin_offset);
+        let below = self.trim_by_plane([-normal[0], -normal[1], -normal[2]], -origin_offset);
+        (above, below)
+    }
+
+    /// `Decompose()`: the vertex-connected components that have at least one triangle, in the order their first
+    /// triangle appears in the mesh. Each piece is a Manifold of its own; an error or empty mesh gives none.
+    pub fn decompose(&self) -> Vec<Manifold> {
+        let imp = self.leaf_impl();
+        if imp.status != Status::NoError || imp.is_empty() {
+            return Vec::new();
+        }
+        let Ok(mesh) = crate::export::get_mesh(&imp) else { return Vec::new() };
+        let np = usize::try_from(mesh.num_prop).unwrap_or(3);
+        if np < 3 {
+            return Vec::new();
+        }
+        let nv = mesh.vert_properties.len() / np;
+        let ntri = mesh.tri_verts.len() / 3;
+        let vert = |t: usize, k: usize| -> Option<usize> {
+            mesh.tri_verts.get(t.saturating_mul(3).saturating_add(k)).copied().and_then(|v| usize::try_from(v).ok()).filter(|&v| v < nv)
+        };
+        let mut uf = match crate::disjoint::DisjointSets::new(nv) {
+            Ok(u) => u,
+            Err(_) => return Vec::new(),
+        };
+        for t in 0..ntri {
+            let (Some(a), Some(b), Some(c)) = (vert(t, 0), vert(t, 1), vert(t, 2)) else { return Vec::new() };
+            if uf.unite(a, b).is_err() || uf.unite(b, c).is_err() {
+                return Vec::new();
+            }
+        }
+        let mut labels = Vec::new();
+        let n = match uf.connected_components(&mut labels) {
+            Ok(n) => usize::try_from(n).unwrap_or(0),
+            Err(_) => return Vec::new(),
+        };
+        let mut slot: Vec<Option<usize>> = vec![None; n];
+        let mut comps: Vec<Vec<usize>> = Vec::new();
+        for t in 0..ntri {
+            let Some(v0) = vert(t, 0) else { return Vec::new() };
+            let Some(&lv) = labels.get(v0) else { return Vec::new() };
+            let Ok(r) = usize::try_from(lv) else { return Vec::new() };
+            let Some(cell) = slot.get_mut(r) else { return Vec::new() };
+            match cell {
+                Some(ci) => {
+                    if let Some(list) = comps.get_mut(*ci) {
+                        list.push(t);
+                    } else {
+                        return Vec::new();
+                    }
+                }
+                None => {
+                    *cell = Some(comps.len());
+                    comps.push(vec![t]);
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(comps.len());
+        for tris in comps {
+            let mut remap: Vec<u32> = vec![u32::MAX; nv];
+            let mut verts: Vec<f32> = Vec::new();
+            let mut idx: Vec<u32> = Vec::with_capacity(tris.len().saturating_mul(3));
+            for &t in &tris {
+                for k in 0..3 {
+                    let Some(vi) = vert(t, k) else { return Vec::new() };
+                    let Some(slotv) = remap.get_mut(vi) else { return Vec::new() };
+                    let ni = if *slotv == u32::MAX {
+                        let ni = u32::try_from(verts.len() / 3).unwrap_or(u32::MAX);
+                        *slotv = ni;
+                        for c in 0..3 {
+                            verts.push(mesh.vert_properties.get(vi.saturating_mul(np).saturating_add(c)).copied().unwrap_or(0.0));
+                        }
+                        ni
+                    } else {
+                        *slotv
+                    };
+                    idx.push(ni);
+                }
+            }
+            let sub = Mesh::new(3, verts, idx);
+            out.push(Manifold::from_mesh_unchecked(&sub));
+        }
+        out
+    }
+
     /// `Extrude(polygons, height, nDivisions, twistDegrees, scaleTop)`.
     pub fn extrude(polys: &[Vec<[f64; 2]>], height: f64, n_divisions: i32, twist_degrees: f64, scale_top: [f64; 2]) -> Manifold {
         crate::constructors::extrude(polys, height, n_divisions, twist_degrees, scale_top)
