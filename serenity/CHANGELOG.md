@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-004
+
+- `PAR-004`: **The post runner and the rotary-axis solver** (`cam-kin.js`, `cam-cycle.js` and `cam-postdef.js` at the
+  0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 4/6): `cc_part::cam_kin` completes `cam-kin.js` with
+  `solve_angles` (the angles a `none`/`a`/`b`/`ac`/`bc` machine is told for a tool direction, head or table, the short
+  way round, `tiltMax`), `head_matrix`, `vector_of`, `output_transform` (tool-tip control or a table machine's
+  `R·(p − pivot) + pivot`), `keeps_z`, `KinError` and `kin_message`; new `cc_part::cam_cycle` ports all of
+  `cam-cycle.js` (`PECK_BACKOFF`, `peck_steps`, `expand_cycle`); `cc_part::cam_postdef` adds `render_post` — the post
+  interpreter (variables, `??`, comparisons, modal words and groups, `set`/`reset`, `for` over tools, `do rapid`,
+  numeric and text filters, line numbers with `from`/`bare`/`all`, semicolon vs parenthesis comments, the caller's
+  note) and the program writer (lathe X/Z paths, rotary indexing and `rapid-rotary`/`feed-rotary` with inverse-time
+  feeds, probing, canned cycles and their expansion, arcs as arcs or short lines, manual steps with restated settings
+  and place notes, the lathe/milling and missing-event refusals). Checked against the JS under Node by
+  `tests/asm_cam_post_oracle.mjs` (10 FNV-1a hashes; 3 tests in `tests/cam_post_oracle.rs` over
+  `tests/fixtures/cam_post_fixture.json`). Spec gap: the JS reports `KinError` by `.code` and other errors by
+  `.message`; the Rust returns `KinError { code, data }` and the message texts as `Result<Value, String>`. Open
+  (slices 5/6–6/6): the machine model and the side/pin helpers of `cam.js`, `cam-paths.js`, the workspace panels and the
+  Manufacture commands.
+
 ## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-003
 
 - `PAR-003`: **The Manufacture study model** (`cam.js` at the 0.16.0 PartCraft tag, with its leaf CAM modules; re-plan

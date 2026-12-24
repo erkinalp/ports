@@ -56,9 +56,9 @@ What landed, and what each item leaves open:
   `saveCrib`, `renameCrib`, `deleteCrib`, `importCrib`); `cc_part::cam_holder` adds the record reader `read_holder` that
   `validateTool`/`readTool` call. Checked against the JS under Node by `tests/asm_cam_tools_oracle.mjs` (16 FNV-1a
   hashes; 12 tests in `tests/cam_tools_oracle.rs`). Spec gap: generated tool ids use a counter, not `Math.random()`.
-  The rest of `cam-holder.js` landed in PAR-002 below and the study model of `cam.js` in PAR-003 below. Open: the
-  machine model and side/pin helpers of `cam.js`, `cam-paths.js`, the runner of `cam-postdef.js`, the workspace panels
-  and Manufacture commands.
+  The rest of `cam-holder.js` landed in PAR-002 below and the study model of `cam.js` in PAR-003 below. The runner of
+  `cam-postdef.js` and `cam-kin.js`'s solver landed in PAR-004 below. Open: the machine model and side/pin helpers of
+  `cam.js`, `cam-paths.js`, the workspace panels and Manufacture commands.
 - **PartCraft Manufacture workspace, slice PAR-002** (0.16 re-plan gap `ws-manufacture`, 2/6): `cc_part::cam_holder`
   completes `cam-holder.js` — `newHolder`, `holderDiscs`, `toolOutline`, `triTopInDisc`, `partTop` (the XY-bin cache
   is a field of the mesh `Part`), `stockTop` (the block cache is a field of the `StockSim` height map), `placeOffsets`,
@@ -67,9 +67,9 @@ What landed, and what each item leaves open:
   `savedHolders`, `saveHolder` and `namedHolders` over the `Storage` callback. Checked against the JS under Node by
   `tests/asm_cam_holder_oracle.mjs` (14 FNV-1a hashes; 4 tests in `tests/cam_holder_oracle.rs`). Spec gap: the JS
   WeakMap caches keyed by object identity are fields of the Rust mesh/simulation values, and `createCheck` takes the
-  model, simulation and segment list as Rust values (the JS objects). The study model landed in PAR-003 below. Open
-  (slices 4/6–6/6): the rest of `cam.js` (the machine model and the side/pin helpers), `cam-paths.js`, `cam-postdef.js`'s
-  runner, the workspace panels and Manufacture commands.
+  model, simulation and segment list as Rust values (the JS objects). The study model landed in PAR-003 below and
+  `cam-postdef.js`'s runner in PAR-004 below. Open (slices 5/6–6/6): the rest of `cam.js` (the machine model and the
+  side/pin helpers), `cam-paths.js`, the workspace panels and Manufacture commands.
 
 - **PartCraft Manufacture workspace, slice PAR-003** (0.16 re-plan gap `ws-manufacture`, 3/6): `cc_part::cam` ports the
   study model of `cam.js` — `AXES`, `ORIGINS` (re-exported), `originLabel`, `POSTS`, `OP_TYPES`, `OP_GROUPS`,
@@ -85,10 +85,33 @@ What landed, and what each item leaves open:
   words). Checked against the JS under Node by `tests/asm_cam_study_oracle.mjs` (9 FNV-1a hashes; 4 tests in
   `tests/cam_study_oracle.rs`, including a part-file round trip). Spec gap: `newOp`'s generated id is a counter (`o1`,
   `o2` …) where the JS appends `Math.random().toString(36)`, and a plain-object table lookup in the JS accepts
-  `Object.prototype` names that the Rust tables answer as unknown. Open (slices 4/6–6/6): the rest of `cam.js` (the
-  machine model `machineModel` and its queries, `stockLoop`, and the side/pin helpers `sideLimits`, `turnLine`,
-  `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`, `pinsMissingTwin`), `cam-paths.js`, the runner of `cam-postdef.js`
-  (`renderPost`), the workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
+  `Object.prototype` names that the Rust tables answer as unknown. The runner of `cam-postdef.js` landed in PAR-004
+  below. Open (slices 5/6–6/6): the rest of `cam.js` (the machine model `machineModel` and its queries, `stockLoop`,
+  and the side/pin helpers `sideLimits`, `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`,
+  `pinsMissingTwin`), `cam-paths.js`, the workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation,
+  playback and post.
+
+- **PartCraft Manufacture workspace, slice PAR-004** (0.16 re-plan gap `ws-manufacture`, 4/6): `cc_part::cam_kin`
+  completes `cam-kin.js` with the rotary-axis solver — `solveAngles` (the angles a machine with `none`, `a`, `b`, `ac`
+  or `bc` kinematics is told for a tool direction, head or table, the short way round from the previous angles, the
+  `tiltMax` check and the `tilt` refusal), `headMatrix` (the head rotation for angles as written), `vectorOf`,
+  `outputTransform` (tool-tip control, or a table machine's `R·(p − pivot) + pivot` with `R = Hᵀ`; a head machine
+  without it is refused), `keepsZ`, the `KinError` code/data pair and `kinMessage` in the language catalog's words.
+  New `cc_part::cam_cycle` ports all of `cam-cycle.js`: `PECK_BACKOFF`, `peckSteps` and `expandCycle` (a canned cycle
+  as rapid/feed moves, dwell waits, peck back-off and shrinking pecks). `cc_part::cam_postdef` adds the runner of
+  `cam-postdef.js`: `renderPost` over a program (`setup`, `model.stock`, `paths`) returning `{text, ext, post}` — the
+  post interpreter (variables, `??`, `not`/`and`/`or`, `==`/`!=`, modal words and their groups, `set`/`reset`, the
+  `for` loop over tools, `do rapid`, numeric filters `sign`/`dec` and the text filters, line numbers with `from`,
+  `bare` and `all`, semicolon vs parenthesis comments, the caller's note) and the program writer (lathe X/Z paths
+  with diameter or radius X and threading, rotary indexing, `rapid-rotary`/`feed-rotary` with inverse-time feeds,
+  probing, canned cycles and their expansion, arcs written as arcs or short lines, manual steps with the start's
+  setting lines restated and place notes, the lathe/milling post refusals and the missing-event refusals). Checked
+  against the JS under Node by `tests/asm_cam_post_oracle.mjs` (10 FNV-1a hashes; 3 tests in `tests/cam_post_oracle.rs`
+  over `tests/fixtures/cam_post_fixture.json`). Spec gap: the JS throws `Error` objects the caller reads by `.message`
+  and `KinError` by `.code`; the Rust returns the same texts as `Result<Value, String>` and `KinError { code, data }`.
+  Open (slices 5/6–6/6): the rest of `cam.js` (the machine model `machineModel` and its queries, `stockLoop`, and the
+  side/pin helpers), `cam-paths.js` (the operation toolpaths the program is built from), the workspace panels
+  (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
 
 ## Against 0.15.0
 

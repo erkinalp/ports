@@ -76,6 +76,7 @@ from the CadCraft command list above.
 | PAR-001 | the tool-library model: the tool record, reader and check, feeds and speeds, the tip profile, starter library, the library file and the saved library and tool cribs over a `Storage` callback; `cam-holder.js` `readHolder` | `cam-tools.js`, `cam-holder.js` |
 | PAR-002 | the rest of `cam-holder.js`: the first holder and the body discs, the drawing outlines, the part and stock height queries (`partTop`, `stockTop`), the clearance check (`createCheck`, `holderWarnings`), the holder profile read off a part (`profileFromMesh`, `flipSegments`) and the named holders over `Storage` | `cam-holder.js` |
 | PAR-003 | the study model of `cam.js`: the setup, operations and their parameters, the study's own posts, manual steps, two-sided setups and the study reader (`newSetup`, `newStudy`, `newOp`, `readSetup`, `readParams`, `readStudy`, …), with `cam-fmt.js`, `cam-origins.js`, `cam-machines.js`, `cam-kin.js` (tool direction and matrices), `cam-lead.js` (`LEAD_KINDS`), `cam-tabs.js` (`cleanTabAt`), `cam-pattern.js` (`cleanPattern`, `placesOf`), `cam-materials.js` (`readMaterial`), `cam-machlib.js` (`readMachineDef`), `cam-fixtures.js` (`readFixtures`) and the `parsePost` parser of `cam-postdef.js` | `cam.js`, `cam-postdef.js`, the leaf CAM modules |
+| PAR-004 | the rest of `cam-kin.js` (`solveAngles`, `headMatrix`, `vectorOf`, `outputTransform`, `keepsZ`, `kinMessage`), `cam-cycle.js` (`PECK_BACKOFF`, `peckSteps`, `expandCycle`) and the runner of `cam-postdef.js` (`renderPost`: the post interpreter and the program writer for milling, lathes, rotary axes, probing and canned cycles) | `cam-kin.js`, `cam-cycle.js`, `cam-postdef.js` |
 
 PAR-001 lands `cc_part::cam_tools` (all of `cam-tools.js`) and `cc_part::cam_holder` (`read_holder` only), checked
 against the JS under Node (`tests/asm_cam_tools_oracle.mjs`, 16 FNV-1a hashes; `tests/cam_tools_oracle.rs`, 12 tests);
@@ -91,6 +92,12 @@ a part file carrying `studies.manufacture` reads and writes its study; checked a
 (`tests/asm_cam_study_oracle.mjs`, 9 FNV-1a hashes; `tests/cam_study_oracle.rs`, 4 tests). Slices 4/6–6/6: the rest of
 `cam.js` (the machine model and the side/pin helpers), `cam-paths.js`, the runner of `cam-postdef.js`, the workspace
 panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post; their state is in `docs/gaps.md`.
+
+PAR-004 completes `cc_part::cam_kin` (the rotary-axis solver and output transform) and ports `cc_part::cam_cycle`
+(the whole of `cam-cycle.js`) and the runner of `cam-postdef.js` (`renderPost` over a program), checked against the JS
+under Node (`tests/asm_cam_post_oracle.mjs`, 10 FNV-1a hashes; `tests/cam_post_oracle.rs`, 3 tests over
+`tests/fixtures/cam_post_fixture.json`). Slices 5/6–6/6 remain: the machine model and side/pin helpers of `cam.js`,
+`cam-paths.js`, and the workspace panels, picking, simulation, playback and post; their state is in `docs/gaps.md`.
 
 ## Left for later
 

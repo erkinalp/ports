@@ -61,6 +61,7 @@ pub mod asm_tree;
 pub mod asm_unload;
 pub mod bom;
 pub mod cam;
+pub mod cam_cycle;
 pub mod cam_fixtures;
 pub mod cam_fmt;
 pub mod cam_holder;
