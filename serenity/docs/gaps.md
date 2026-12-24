@@ -71,9 +71,25 @@ What landed, and what each item leaves open:
   segment's opening head) and the estimate row's `wallArea` and `itemVars`'s wall area `A` is the net. The measurement
   method is wired: `readMethod`/`methodOf`/`wallRule`/`methodNote` (`state.method` is read from the project file and
   written by `toJSON`; quantities pass the wall rule to `measureMark`) and `olderCopy`/`varHelp` are ported. Tests in
-  `tests/model.rs` pin the answers against `app/model.js` at `takeoffcraft-v0.16.0` under Node. Open: the export
-  `rowNote` still says only the net wall area (the head/junction/net notes are the export slice), and the Properties
+  `tests/model.rs` pin the answers against `app/model.js` at `takeoffcraft-v0.16.0` under Node. Open: the Properties
   panel's wall figure is still length × height (`wallArea`/`wallRule` are not called there).
+- **TakeoffCraft's exports (TAK-003, 0.16 `export.js`)**: `cc_io_takeoff::export` now writes the **Bid leveling**
+  worksheet (LC.13, last, from `level::leveling` at our own prices), the sign-off note and lines (`signoffNote`/
+  `signoffLines`: the count of lines with no rate, then the sign-off; 0.11 BK.144 always says "Not signed off by a
+  person" when unsigned; after an empty line in the CSV and under the markups in the Estimate worksheet), add-on
+  export columns (`ExportColumn`/`colCells`: header and one cell per row in the CSV, Estimate worksheet and XLSX, with
+  `undefined`/`""`/throwing values as empty cells), and `rowNote`'s 0.16 notes (no rate; wall area above the opening
+  head, junctions taken off, and the net with gross and deductions; subcontract package; awarded bidder and own
+  price; a count from a file with its origin and note; a typed quantity with its origin). The Estimate worksheet
+  writes a chosen bid as a subcontract row (quantity 1, its total in column K) and an awarded row (our rates shown,
+  the extensions zero); the CSV uses the subcontract type label. The "Page sizes" worksheet moved to its 0.16 place
+  among the optional sheets (before By bid area). Tests in `tests/export016.rs` pin the CSV, Estimate worksheet rows,
+  Bid leveling worksheet and sign-off lines against `app/export.js` at `takeoffcraft-v0.16.0` under Node. Open:
+  `model::base_estimate` does not apply `state.awards` yet (the awarded and subcontract rows appear only when an
+  estimate comes through `level::apply_awards`), so `subTotal` and the bid summary's subcontract line are still
+  missing from `cc_takeoff::bid` and the export's markups; the export also still iterates `est.rows` instead of
+  applying the office-standard estimate layout (`estimate_layout` exists but is not wired into the CSV/XLSX), and
+  the script runner cannot pass add-on column callbacks to `estimateCsv`/`estimateSheets`.
 
 ## Against 0.15.0
 

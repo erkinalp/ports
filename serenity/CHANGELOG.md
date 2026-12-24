@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — TakeoffCraft export 0.16 (TAK-003)
+
+- `TAK-003`: **TakeoffCraft's exports are 0.16 `export.js`** (`cc_io_takeoff::export`): the **Bid leveling** worksheet
+  (LC.13, last, over `level::leveling` at our own prices), the sign-off note and lines (0.10 BK.62; 0.11 BK.144: an
+  unsigned estimate always says "Not signed off by a person", after an empty line in the CSV), add-on export columns
+  (`ExportColumn` for `colCells` in the CSV, the Estimate worksheet and the XLSX), and `rowNote`'s newer notes (no
+  rate, wall area above the opening head / junctions / net with deductions, subcontract, awarded, a count from a file
+  with its origin and note, a typed quantity with its origin). The Estimate worksheet writes a chosen bid as a
+  subcontract row and an awarded row with zero extensions; the "Page sizes" worksheet takes its 0.16 place among the
+  optional sheets. Tests: `apps/takeoffcraft/io-takeoff/tests/export016.rs`, every expected value from
+  `app/export.js` at `takeoffcraft-v0.16.0` under Node. Open: `baseEstimate` does not apply `state.awards` yet (so the
+  awarded/subcontract rows need `level::apply_awards`; `subTotal` and the bid summary's subcontract line are not
+  ported either), and the export still does not apply the office-standard estimate layout. See `docs/gaps.md`
+  "Against 0.16.0".
+
 ## 2026-12-24 — TakeoffCraft model wall face (TAK-002)
 
 - `TAK-002`: **TakeoffCraft's model carries the 0.10 BK.11/BK.42 wall face** (`cc_takeoff::model`): marks keep and
@@ -13,8 +28,7 @@ behaviour is the CadCraft JavaScript application this port derives from.
   method is wired (`readMethod`, `methodOf`, `wallRule`, `methodNote`; `state.method` read from the project file and
   written by `toJSON`; quantities measure by `wallRule(state)`), with `olderCopy` (`ids::narrow_ids`) and `varHelp`.
   Tests: `apps/takeoffcraft/takeoff/tests/model.rs` against `app/model.js` at `takeoffcraft-v0.16.0` under Node.
-  Open: export `rowNote`'s head/junction/net notes and the Properties panel's wall figure. See `docs/gaps.md`
-  "Against 0.16.0".
+  Open: the Properties panel's wall figure. See `docs/gaps.md` "Against 0.16.0".
 
 ## 2026-12-24 — TakeoffCraft 0.16 assistant tools (TAK-001)
 

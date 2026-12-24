@@ -53,8 +53,11 @@ fn csv_cells_and_estimate_csv() {
     let csv = e::estimate_csv(&t.state, &est);
     let lines: Vec<&str> = csv.trim().split("\r\n").collect();
     assert_eq!(lines[0], e::estimate_head().join(","));
-    assert_eq!(lines.len(), 1 + est.rows.len() + 1);
-    assert!(lines[lines.len() - 1].starts_with("Job total,") && lines[lines.len() - 1].contains(",1597.87,"), "{}", lines[lines.len() - 1]);
+    // 0.11 BK.144: an unsigned estimate always ends with its sign-off line, after an empty line like the other parts
+    assert_eq!(lines.len(), 1 + est.rows.len() + 3);
+    assert!(lines[lines.len() - 3].starts_with("Job total,") && lines[lines.len() - 3].contains(",1597.87,"), "{}", lines[lines.len() - 3]);
+    assert_eq!(lines[lines.len() - 2], "");
+    assert_eq!(lines[lines.len() - 1], "Not signed off by a person.");
     assert!(lines.iter().any(|l| l.contains("Formula error: The formula divides by zero.")));
     // the estimate CSV reads back as a price library (T9)
     let (entries, _) = lb::read_library_csv(&csv).unwrap();
