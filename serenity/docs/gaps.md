@@ -82,6 +82,26 @@ What landed, and what each item leaves open:
   `cleanSpot` are DET-022, so no engine command stores a class, treatment or spot weld in `state` yet; the free
   bolt/spot-weld tool is `free-ui` (DET-016). The rows and the snap read the model's cleaned state (spot `p` numbers,
   `d` a number); an unclean `state.spotWelds` in a script is not coerced the way the JS's untyped fields would be.
+- **DetailCraft's foundation remainder (DET-008, 0.16.0 re-plan).** `cc_detail::foundation` now ports the rest of
+  `foundation.js`: `checkWallFooting` (the strip footing under one wall load per metre: bearing, liftoff, settlement,
+  sliding, overturning, flexure at the face of a concrete wall or halfway from a masonry wall's middle to its face,
+  one-way shear at d beyond that section, steel along the wall, development of the cross bars on the shorter overhang,
+  depth, and the punching note), with `checkFooting` handing a single wall load to it and noting a mixed wall/column
+  footing; `flexibleMat` (a mat as a plate on elastic springs: the footing is meshed with the frame library's MITC4
+  `slab_plates` with the column footprints as mesh points, the soil is a Winkler bed of `soil.ks` lumped on the nodes
+  by tributary area, every column load is spread over the nodes inside its footprint for the service and strength
+  cases, then service settlement, contact pressure and bearing, strength moments and shear, bottom flexure, top-face
+  hogging against the plain concrete's flexural strength, `mat-shear`, and punching on the springs' bilinearly
+  interpolated pressure `interp`); `lam0`; and the wall branch of `cleanLoad` (per-meter loads only, no x/cx/cy/Vx/My,
+  thickness 50–2000 mm else 200; a bad wall word falls back to a column load), which `cleanFoundation` keeps. Expected
+  values are a Node run of the reference (`apps/detailcraft/detail/tests/data/foundation_oracle.json`; the
+  `foundation_016_oracle` test). The `checkWallFooting` and wall-dispatch checks were run against the reference test
+  suite's own cases; the flexible mat is compared on six cases (four columns, two columns with a light-weight factor,
+  service only with a size override, no `ks`, no loads, column moments). **Open:** the Foundation tab and its forms
+  (`foundation-ui.js`, `footing-stair-ui.js` footing form) are UI slices, so no window shows a mat or a wall footing
+  yet; no engine command calls `flexible_mat` (the assistant's `footing_check` reads `checkFooting`, which now handles
+  wall loads through the dispatch). The mats already saved in the file (`state.foundation.mats`) are read by
+  `cleanFoundation` as before.
 
 ## Against 0.15.0
 

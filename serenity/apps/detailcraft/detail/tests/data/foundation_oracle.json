@@ -1,0 +1,3445 @@
+{
+ "source": "node v26.15.1 on app/foundation.js (+ rebar.js, frame/*) at detailcraft-v0.16.0",
+ "wall_cases": [
+  {
+   "name": "concrete",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 0,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 200
+     },
+     "strength": {
+      "P": 300
+     }
+    },
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 140.53333333333333,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.46844444444444444,
+      "status": "ok",
+      "vars": {
+       "q": 140.5,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 0
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 140.5
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 570.0321199495938,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5700332600161139,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 570,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "42.3",
+       "at": 0.1,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 89.76250000000039,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 1.0056953959619772,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "Vu": 89.8,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 575,
+      "unit": "mm",
+      "ratio": 0.5299279779421565,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 575,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 140.53333333333333,
+     "b": 0,
+     "c": 0,
+     "qmax": 140.53333333333333,
+     "qmin": 140.53333333333333,
+     "partial": false,
+     "N": 210.8,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "strength": {
+     "ok": true,
+     "a": 200,
+     "b": 0,
+     "c": 0,
+     "qmax": 200,
+     "qmin": 200,
+     "partial": false,
+     "N": 300,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 210.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 0,
+     "qmax": 140.5,
+     "partial": false,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "masonry",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 0,
+     "wall": "masonry",
+     "t": 200,
+     "service": {
+      "P": 200
+     },
+     "strength": {
+      "P": 300
+     }
+    },
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 140.53333333333333,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.46844444444444444,
+      "status": "ok",
+      "vars": {
+       "q": 140.5,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 0
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 140.5
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 663.9512310298094,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.6639525589349273,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 664,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "49.0",
+       "at": 0.05,
+       "wall": "masonry"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 99.76250000000095,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 1.1177349888835235,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "Vu": 99.8,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "masonry"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.2.3",
+      "demand": 604.5805303903571,
+      "capacity": 625,
+      "unit": "mm",
+      "ratio": 0.9673288486245714,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 605,
+       "avail": 625,
+       "by": "straight"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 140.53333333333333,
+     "b": 0,
+     "c": 0,
+     "qmax": 140.53333333333333,
+     "qmin": 140.53333333333333,
+     "partial": false,
+     "N": 210.8,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "strength": {
+     "ok": true,
+     "a": 200,
+     "b": 0,
+     "c": 0,
+     "qmax": 200,
+     "qmin": 200,
+     "partial": false,
+     "N": 300,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 210.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 0,
+     "qmax": 140.5,
+     "partial": false,
+     "wall": "masonry"
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "eccentric_service",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 150,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 200,
+      "Mx": 10
+     },
+     "strength": {
+      "P": 300
+     }
+    },
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 193.86666666666667,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.6462222222222223,
+      "status": "ok",
+      "vars": {
+       "q": 193.9,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 94.9
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 140.5
+      }
+     },
+     {
+      "id": "overturning",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 1.5,
+      "capacity": 7.905000000000002,
+      "unit": "",
+      "ratio": 0.1897533206831119,
+      "status": "ok",
+      "vars": {
+       "fs": 7.91,
+       "need": 1.5
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 529,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "39.3",
+       "at": 0.05,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 88.47688718749998,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 0.9912914423452511,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "Vu": 88.5,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 425,
+      "unit": "mm",
+      "ratio": 0.7169613819217411,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 425,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 140.53333333333333,
+     "b": 0,
+     "c": 71.11111111111111,
+     "qmax": 193.86666666666667,
+     "qmin": 87.19999999999999,
+     "partial": false,
+     "N": 210.8,
+     "ex": 0,
+     "ey": 0.09487666034155597,
+     "L": 1,
+     "B": 1.5
+    },
+    "strength": {
+     "ok": true,
+     "a": 200,
+     "b": 0,
+     "c": 160,
+     "qmax": 320,
+     "qmin": 80,
+     "partial": false,
+     "N": 300,
+     "ex": 0,
+     "ey": 0.15,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 210.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 94.9,
+     "qmax": 193.9,
+     "partial": false,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "eccentric_strength",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 150,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 200
+     },
+     "strength": {
+      "P": 300
+     }
+    },
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 220.53333333333333,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.7351111111111112,
+      "status": "ok",
+      "vars": {
+       "q": 220.5,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 142.3
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 140.5
+      }
+     },
+     {
+      "id": "overturning",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 1.5,
+      "capacity": 5.27,
+      "unit": "",
+      "ratio": 0.28462998102466797,
+      "status": "ok",
+      "vars": {
+       "fs": 5.27,
+       "need": 1.5
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 529,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "39.3",
+       "at": 0.05,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 88.47688718749998,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 0.9912914423452511,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "Vu": 88.5,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 425,
+      "unit": "mm",
+      "ratio": 0.7169613819217411,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 425,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 140.53333333333333,
+     "b": 0,
+     "c": 106.66666666666667,
+     "qmax": 220.53333333333333,
+     "qmin": 60.53333333333333,
+     "partial": false,
+     "N": 210.8,
+     "ex": 0,
+     "ey": 0.14231499051233396,
+     "L": 1,
+     "B": 1.5
+    },
+    "strength": {
+     "ok": true,
+     "a": 200,
+     "b": 0,
+     "c": 160,
+     "qmax": 320,
+     "qmin": 80,
+     "partial": false,
+     "N": 300,
+     "ex": 0,
+     "ey": 0.15,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 210.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 142.3,
+     "qmax": 220.5,
+     "partial": false,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "liftoff",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 0,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 100,
+      "Mx": -30
+     },
+     "strength": {
+      "P": 300
+     }
+    },
+    "soil": {
+     "qa": 500
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 154.14269940590725,
+      "capacity": 500,
+      "unit": "kPa",
+      "ratio": 0.3082853988118145,
+      "status": "ok",
+      "vars": {
+       "q": 154.1,
+       "qa": 500,
+       "partial": 1,
+       "ex": 0,
+       "ey": 270.8
+      }
+     },
+     {
+      "id": "liftoff",
+      "clause": "ACI 318-19 13.2.6.1",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "pct": 5
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 73.9
+      }
+     },
+     {
+      "id": "overturning",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 1.5,
+      "capacity": 2.7699999999999996,
+      "unit": "",
+      "ratio": 0.5415162454873647,
+      "status": "ok",
+      "vars": {
+       "fs": 2.77,
+       "need": 1.5
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 570.0321199495938,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5700332600161139,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 570,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "42.3",
+       "at": 0.1,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 89.76250000000039,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 1.0056953959619772,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "Vu": 89.8,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 575,
+      "unit": "mm",
+      "ratio": 0.5299279779421565,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 575,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 73.72907793974571,
+     "b": -2.5347003784107438e-14,
+     "c": 107.21816195488204,
+     "qmax": 154.14269940590725,
+     "qmin": 0,
+     "partial": true,
+     "N": 110.8,
+     "ex": 0,
+     "ey": 0.27075812274368233,
+     "L": 1,
+     "B": 1.5,
+     "residual": 1.8215612825271405e-12
+    },
+    "strength": {
+     "ok": true,
+     "a": 200,
+     "b": 0,
+     "c": 0,
+     "qmax": 200,
+     "qmin": 200,
+     "partial": false,
+     "N": 300,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 110.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 270.8,
+     "qmax": 154.1,
+     "partial": true,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 500,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "thin",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 200,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 400,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 0,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 200
+     },
+     "strength": {
+      "P": 600
+     }
+    },
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 138.13333333333333,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.46044444444444443,
+      "status": "ok",
+      "vars": {
+       "q": 138.1,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 0
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 138.1
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 3012.8131124948445,
+      "capacity": 499.99899999999997,
+      "unit": "mm²/m",
+      "ratio": 6.025638276266242,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 400,
+       "req": 3013,
+       "min": 360,
+       "prov": 500,
+       "Mu": "84.5",
+       "at": 0.1,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 219.52499999999895,
+      "capacity": 44.802515003741235,
+      "unit": "kN/m",
+      "ratio": 4.899836537785156,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "Vu": 219.5,
+       "phiVc": 44.8,
+       "d": 101,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 360,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.36000072000144,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 360,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 575,
+      "unit": "mm",
+      "ratio": 0.5299279779421565,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 575,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 93.25,
+      "unit": "mm",
+      "ratio": 1.6085790884718498,
+      "status": "fail",
+      "vars": {
+       "above": 93
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 138.13333333333333,
+     "b": 0,
+     "c": 0,
+     "qmax": 138.13333333333333,
+     "qmin": 138.13333333333333,
+     "partial": false,
+     "N": 207.2,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "strength": {
+     "ok": true,
+     "a": 400,
+     "b": 0,
+     "c": 0,
+     "qmax": 400,
+     "qmin": 400,
+     "partial": false,
+     "N": 600,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 207.2,
+     "W": 7.2,
+     "ex": 0,
+     "ey": 0,
+     "qmax": 138.1,
+     "partial": false,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "no_strength",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 0,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 100
+     }
+    },
+    "soil": {}
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 73.9,
+       "partial": 0,
+       "ex": 0,
+       "ey": 0
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 73.9
+      }
+     },
+     {
+      "id": "strength-loads",
+      "clause": "ACI 318-19 13.2.6.1",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {}
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 73.86666666666666,
+     "b": 0,
+     "c": 0,
+     "qmax": 73.86666666666666,
+     "qmin": 73.86666666666666,
+     "partial": false,
+     "N": 110.8,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 110.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 0,
+     "qmax": 73.9,
+     "partial": false,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 0,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "sliding_settlement",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "load": {
+     "y": 0,
+     "wall": "concrete",
+     "t": 200,
+     "service": {
+      "P": 200,
+      "Vy": 60,
+      "Mx": -15
+     },
+     "strength": {
+      "P": 300
+     }
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0.45,
+     "Es": 25,
+     "nu": 0.3,
+     "fsSlide": 1.5,
+     "fsOt": 2
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 228.53333333333333,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.7617777777777778,
+      "status": "ok",
+      "vars": {
+       "q": 228.5,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 156.5
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "demand": 15.0677333264739,
+      "capacity": 25,
+      "unit": "mm",
+      "ratio": 0.602709333058956,
+      "status": "ok",
+      "vars": {
+       "q": 140.5,
+       "centre": 15.1,
+       "corner": 7.5,
+       "diff": 7.5,
+       "lim": 25
+      }
+     },
+     {
+      "id": "sliding",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 90,
+      "capacity": 94.86000000000001,
+      "unit": "kN/m",
+      "ratio": 0.9487666034155596,
+      "status": "ok",
+      "vars": {
+       "fs": 1.58,
+       "need": 1.5,
+       "H": 60,
+       "N": 210.8
+      }
+     },
+     {
+      "id": "overturning",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 2,
+      "capacity": 4.790909090909091,
+      "unit": "",
+      "ratio": 0.41745730550284627,
+      "status": "ok",
+      "vars": {
+       "fs": 4.79,
+       "need": 2
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 570.0321199495938,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5700332600161139,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 570,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "42.3",
+       "at": 0.1,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 89.76250000000039,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 1.0056953959619772,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "Vu": 89.8,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 575,
+      "unit": "mm",
+      "ratio": 0.5299279779421565,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 575,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 140.53333333333333,
+     "b": 0,
+     "c": 117.33333333333333,
+     "qmax": 228.53333333333333,
+     "qmin": 52.53333333333333,
+     "partial": false,
+     "N": 210.8,
+     "ex": 0,
+     "ey": 0.15654648956356734,
+     "L": 1,
+     "B": 1.5
+    },
+    "strength": {
+     "ok": true,
+     "a": 200,
+     "b": 0,
+     "c": 0,
+     "qmax": 200,
+     "qmin": 200,
+     "partial": false,
+     "N": 300,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 210.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 156.5,
+     "qmax": 228.5,
+     "partial": false,
+     "wall": "concrete"
+    },
+    "soil": {
+     "qa": 300,
+     "mu": 0.45,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 2,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 25,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  }
+ ],
+ "check_footing_cases": [
+  {
+   "name": "wall",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "loads": [
+     {
+      "y": 0,
+      "wall": "concrete",
+      "t": 200,
+      "service": {
+       "P": 200
+      },
+      "strength": {
+       "P": 300
+      }
+     }
+    ],
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 140.53333333333333,
+      "capacity": 300,
+      "unit": "kPa",
+      "ratio": 0.46844444444444444,
+      "status": "ok",
+      "vars": {
+       "q": 140.5,
+       "qa": 300,
+       "partial": 0,
+       "ex": 0,
+       "ey": 0
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 140.5
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1",
+      "demand": 570.0321199495938,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5700332600161139,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 200,
+       "req": 570,
+       "min": 540,
+       "prov": 1000,
+       "Mu": "42.3",
+       "at": 0.1,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+      "demand": 89.76250000000039,
+      "capacity": 89.25416220498843,
+      "unit": "kN/m",
+      "ratio": 1.0056953959619772,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "Vu": 89.8,
+       "phiVc": 89.3,
+       "d": 201,
+       "wall": "concrete"
+      }
+     },
+     {
+      "id": "steel-along",
+      "clause": "ACI 318-19 24.4.3, 7.6.1",
+      "demand": 540,
+      "capacity": 999.9979999999999,
+      "unit": "mm²/m",
+      "ratio": 0.5400010800021601,
+      "status": "ok",
+      "vars": {
+       "bar": "#5",
+       "s": 200,
+       "min": 540,
+       "prov": 1000
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.3.1",
+      "demand": 304.70858731673997,
+      "capacity": 575,
+      "unit": "mm",
+      "ratio": 0.5299279779421565,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 305,
+       "avail": 575,
+       "by": "hook"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 193.25,
+      "unit": "mm",
+      "ratio": 0.7761966364812419,
+      "status": "ok",
+      "vars": {
+       "above": 193
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 22.6",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "n": 1,
+       "why": "wall"
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 140.53333333333333,
+     "b": 0,
+     "c": 0,
+     "qmax": 140.53333333333333,
+     "qmin": 140.53333333333333,
+     "partial": false,
+     "N": 210.8,
+     "ex": 0,
+     "ey": 0,
+     "L": 1,
+     "B": 1.5
+    },
+    "info": {
+     "N": 210.8,
+     "W": 10.8,
+     "ex": 0,
+     "ey": 0,
+     "qmax": 140.5,
+     "partial": false,
+     "wall": "concrete"
+    }
+   }
+  },
+  {
+   "name": "wall_mixed",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 6000,
+     "B": 1500,
+     "H": 300,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 200,
+      "barY": "#5",
+      "sY": 200,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "loads": [
+     {
+      "y": 0,
+      "wall": "concrete",
+      "t": 200,
+      "service": {
+       "P": 200
+      },
+      "strength": {
+       "P": 300
+      }
+     },
+     {
+      "x": 0,
+      "y": 0,
+      "cx": 400,
+      "cy": 400,
+      "service": {
+       "P": 100
+      },
+      "strength": {
+       "P": 140
+      }
+     }
+    ],
+    "soil": {
+     "qa": 300
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "wall-mixed",
+      "clause": "fnd",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {}
+     }
+    ],
+    "pressure": null,
+    "soil": {
+     "qa": 300,
+     "mu": 0,
+     "fill": 0,
+     "gammaSoil": 18,
+     "gammaConc": 24,
+     "fsSlide": 1.5,
+     "fsOt": 1.5,
+     "fy": 420,
+     "lambda": 1,
+     "Es": 0,
+     "nu": 0.3,
+     "slim": 25,
+     "ks": 0
+    }
+   }
+  },
+  {
+   "name": "column",
+   "in": {
+    "f": {
+     "x": 0,
+     "y": 0,
+     "top": 0,
+     "L": 2000,
+     "B": 2000,
+     "H": 600,
+     "rotation": 0,
+     "concrete": "4000 psi",
+     "mat": {
+      "barX": "#5",
+      "sX": 250,
+      "barY": "#5",
+      "sY": 250,
+      "cover": 75,
+      "hooks": true
+     },
+     "starters": {
+      "on": true,
+      "bar": "#6",
+      "nx": 2,
+      "ny": 2,
+      "sx": 250,
+      "sy": 250,
+      "projection": 600,
+      "hook": true
+     }
+    },
+    "loads": [
+     {
+      "x": 0,
+      "y": 0,
+      "cx": 400,
+      "cy": 400,
+      "service": {
+       "P": 700
+      },
+      "strength": {
+       "P": 979.9999999999999
+      }
+     }
+    ],
+    "soil": {
+     "qa": 200,
+     "mu": 0.5
+    }
+   },
+   "out": {
+    "checks": [
+     {
+      "id": "bearing",
+      "clause": "ACI 318-19 13.2.6.1",
+      "demand": 189.4,
+      "capacity": 200,
+      "unit": "kPa",
+      "ratio": 0.9470000000000001,
+      "status": "ok",
+      "vars": {
+       "q": 189.4,
+       "qa": 200,
+       "partial": 0,
+       "ex": 0,
+       "ey": 0
+      }
+     },
+     {
+      "id": "settlement",
+      "clause": "elastic half-space, Boussinesq",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 189.4
+      }
+     },
+     {
+      "id": "flexure-x",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1080,
+      "capacity": 799.9984,
+      "unit": "mm²/m",
+      "ratio": 1.3500027000054,
+      "status": "fail",
+      "vars": {
+       "dir": "x",
+       "bar": "#5",
+       "s": 250,
+       "req": 404,
+       "min": 1080,
+       "prov": 800,
+       "Mu": 78.4,
+       "at": 0.2
+      }
+     },
+     {
+      "id": "shear-x",
+      "clause": "ACI 318-19 13.2.6.2, 22.5.5.1",
+      "demand": 138.63937500000156,
+      "capacity": 251.02643626169225,
+      "unit": "kN",
+      "ratio": 0.552289938321363,
+      "status": "ok",
+      "vars": {
+       "dir": "x",
+       "Vu": 138.6,
+       "phiVc": 251,
+       "d": 517
+      }
+     },
+     {
+      "id": "development-x",
+      "clause": "ACI 318-19 25.4.2.3",
+      "demand": 604.5805303903571,
+      "capacity": 725,
+      "unit": "mm",
+      "ratio": 0.8339041798487684,
+      "status": "ok",
+      "vars": {
+       "dir": "x",
+       "ld": 605,
+       "avail": 725,
+       "by": "straight"
+      }
+     },
+     {
+      "id": "flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1080,
+      "capacity": 799.9984,
+      "unit": "mm²/m",
+      "ratio": 1.3500027000054,
+      "status": "fail",
+      "vars": {
+       "dir": "y",
+       "bar": "#5",
+       "s": 250,
+       "req": 417,
+       "min": 1080,
+       "prov": 800,
+       "Mu": 78.4,
+       "at": 0.2
+      }
+     },
+     {
+      "id": "shear-y",
+      "clause": "ACI 318-19 13.2.6.2, 22.5.5.1",
+      "demand": 146.41812500000006,
+      "capacity": 248.44606326375012,
+      "unit": "kN",
+      "ratio": 0.589335661336532,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "Vu": 146.4,
+       "phiVc": 248.4,
+       "d": 501
+      }
+     },
+     {
+      "id": "development-y",
+      "clause": "ACI 318-19 25.4.2.3",
+      "demand": 604.5805303903571,
+      "capacity": 725,
+      "unit": "mm",
+      "ratio": 0.8339041798487684,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "ld": 605,
+       "avail": 725,
+       "by": "straight"
+      }
+     },
+     {
+      "id": "depth",
+      "clause": "ACI 318-19 13.3.1.2",
+      "demand": 150,
+      "capacity": 493.25,
+      "unit": "mm",
+      "ratio": 0.30410542321338063,
+      "status": "ok",
+      "vars": {
+       "above": 493
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.41994792610649756,
+      "capacity": 1.0548558864675377,
+      "unit": "MPa",
+      "ratio": 0.3981092881917772,
+      "status": "ok",
+      "vars": {
+       "n": 1,
+       "where": "interior",
+       "Vu": 777.5,
+       "vu": 0.42,
+       "phivc": 1.05,
+       "bo": 3637,
+       "d": 509
+      }
+     }
+    ],
+    "pressure": {
+     "ok": true,
+     "a": 189.4,
+     "b": 0,
+     "c": 0,
+     "qmax": 189.4,
+     "qmin": 189.4,
+     "partial": false,
+     "N": 757.6,
+     "ex": 0,
+     "ey": 0,
+     "L": 2,
+     "B": 2
+    },
+    "info": {
+     "N": 757.6,
+     "W": 57.6,
+     "ex": 0,
+     "ey": 0,
+     "qmax": 189.4,
+     "partial": false
+    }
+   }
+  }
+ ],
+ "clean_load_cases": [
+  {
+   "in": {
+    "x": 5,
+    "y": 20,
+    "cx": 400,
+    "cy": 400,
+    "wall": "masonry",
+    "t": 150,
+    "service": {
+     "P": 100,
+     "Vx": 3,
+     "Vy": 4,
+     "Mx": 5,
+     "My": 6
+    },
+    "strength": {
+     "P": 140
+    }
+   },
+   "out": {
+    "y": 20,
+    "wall": "masonry",
+    "t": 150,
+    "service": {
+     "P": 100,
+     "Vy": 4,
+     "Mx": 5
+    },
+    "strength": {
+     "P": 140,
+     "Vy": 0,
+     "Mx": 0
+    }
+   }
+  },
+  {
+   "in": {
+    "y": 0,
+    "wall": "steel",
+    "t": 150
+   },
+   "out": {
+    "x": 0,
+    "y": 0,
+    "cx": 300,
+    "cy": 300
+   }
+  },
+  {
+   "in": {
+    "wall": "concrete",
+    "t": 5
+   },
+   "out": {
+    "y": 0,
+    "wall": "concrete",
+    "t": 200
+   }
+  },
+  {
+   "in": {
+    "wall": "concrete",
+    "t": "x"
+   },
+   "out": {
+    "y": 0,
+    "wall": "concrete",
+    "t": 200
+   }
+  },
+  {
+   "in": {
+    "wall": "concrete",
+    "t": 99999
+   },
+   "out": {
+    "y": 0,
+    "wall": "concrete",
+    "t": 200
+   }
+  },
+  {
+   "in": {
+    "x": 10,
+    "y": 0,
+    "cx": 300,
+    "cy": 300,
+    "service": {
+     "P": 1,
+     "Vx": 0,
+     "Vy": 0,
+     "Mx": 0,
+     "My": 0
+    }
+   },
+   "out": {
+    "x": 10,
+    "y": 0,
+    "cx": 300,
+    "cy": 300,
+    "service": {
+     "P": 1,
+     "Vx": 0,
+     "Vy": 0,
+     "Mx": 0,
+     "My": 0
+    }
+   }
+  },
+  {
+   "in": {
+    "y": 0,
+    "wall": "concrete",
+    "t": 200,
+    "service": {
+     "P": 100
+    }
+   },
+   "out": {
+    "y": 0,
+    "wall": "concrete",
+    "t": 200,
+    "service": {
+     "P": 100,
+     "Vy": 0,
+     "Mx": 0
+    }
+   }
+  }
+ ],
+ "clean_foundation": {
+  "in": {
+   "loads": {
+    "f1": [
+     {
+      "y": 0,
+      "wall": "concrete",
+      "t": 200,
+      "service": {
+       "P": 100
+      }
+     }
+    ]
+   }
+  },
+  "out": {
+   "soil": {
+    "qa": 0,
+    "mu": 0,
+    "fill": 0,
+    "gammaSoil": 18,
+    "gammaConc": 24,
+    "fsSlide": 1.5,
+    "fsOt": 1.5,
+    "fy": 420,
+    "lambda": 1,
+    "Es": 0,
+    "nu": 0.3,
+    "slim": 25,
+    "ks": 0
+   },
+   "loads": {
+    "f1": [
+     {
+      "y": 0,
+      "wall": "concrete",
+      "t": 200,
+      "service": {
+       "P": 100,
+       "Vy": 0,
+       "Mx": 0
+      }
+     }
+    ]
+   }
+  }
+ },
+ "flexible_mat_cases": [
+  {
+   "name": "four_columns",
+   "f": {
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 8000,
+    "B": 6000,
+    "H": 700,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#8",
+     "sX": 150,
+     "barY": "#8",
+     "sY": 150,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    }
+   },
+   "loads": [
+    {
+     "x": -2500,
+     "y": -1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    },
+    {
+     "x": 2500,
+     "y": -1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    },
+    {
+     "x": -2500,
+     "y": 1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    },
+    {
+     "x": 2500,
+     "y": 1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    }
+   ],
+   "soil": {
+    "ks": 20000,
+    "qa": 200,
+    "lambda": 1
+   },
+   "opts": {},
+   "out": {
+    "ok": true,
+    "checks": [
+     {
+      "id": "mat-bearing",
+      "clause": "plate on springs; ACI 318-19 13.2.6.1",
+      "demand": 139.5082953720591,
+      "capacity": 200,
+      "unit": "kPa",
+      "ratio": 0.6975414768602956,
+      "status": "ok",
+      "vars": {
+       "q": 139.5,
+       "qa": 200,
+       "w": 6.98,
+       "diff": 1.48
+      }
+     },
+     {
+      "id": "mat-settlement",
+      "clause": "plate on springs",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "max": 6.98,
+       "min": 5.49,
+       "diff": 1.48
+      }
+     },
+     {
+      "id": "mat-flexure-x",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1260,
+      "capacity": 3397.842666666667,
+      "unit": "mm²/m",
+      "ratio": 0.3708235264571795,
+      "status": "ok",
+      "vars": {
+       "dir": "x",
+       "bar": "#8",
+       "s": 150,
+       "req": 1252,
+       "min": 1260,
+       "prov": 3398,
+       "Mu": 284.6
+      }
+     },
+     {
+      "id": "mat-hogging-x",
+      "clause": "ACI 318-19 14.5.2.1",
+      "demand": 303.7225634271116,
+      "capacity": 108.07741353796361,
+      "unit": "kN·m/m",
+      "ratio": 2.810231606073965,
+      "status": "fail",
+      "vars": {
+       "dir": "x",
+       "Mu": 303.7,
+       "cap": 108.1
+      }
+     },
+     {
+      "id": "mat-flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1482.844600809517,
+      "capacity": 3397.842666666667,
+      "unit": "mm²/m",
+      "ratio": 0.43640766988902674,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#8",
+       "s": 150,
+       "req": 1483,
+       "min": 1260,
+       "prov": 3398,
+       "Mu": 321.5
+      }
+     },
+     {
+      "id": "mat-hogging-y",
+      "clause": "ACI 318-19 14.5.2.1",
+      "demand": 25.462477660478868,
+      "capacity": 108.07741353796361,
+      "unit": "kN·m/m",
+      "ratio": 0.23559480956245163,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "Mu": 25.5,
+       "cap": 108.1
+      }
+     },
+     {
+      "id": "mat-shear",
+      "clause": "ACI 318-19 22.5.5.1",
+      "demand": 377.7429764803985,
+      "capacity": 401.47765731602425,
+      "unit": "kN/m",
+      "ratio": 0.9408816894212797,
+      "status": "ok",
+      "vars": {
+       "Vu": 377.7,
+       "phiVc": 401.5,
+       "d": 600
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.7126723867582426,
+      "capacity": 0.9971087467043087,
+      "unit": "MPa",
+      "ratio": 0.7147388778945138,
+      "status": "ok",
+      "vars": {
+       "n": 1,
+       "where": "interior",
+       "Vu": 1879.5,
+       "vu": 0.71,
+       "phivc": 1,
+       "bo": 4398,
+       "d": 600
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.7126723867580792,
+      "capacity": 0.9971087467043087,
+      "unit": "MPa",
+      "ratio": 0.71473887789435,
+      "status": "ok",
+      "vars": {
+       "n": 2,
+       "where": "interior",
+       "Vu": 1879.5,
+       "vu": 0.71,
+       "phivc": 1,
+       "bo": 4398,
+       "d": 600
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.7126723867581459,
+      "capacity": 0.9971087467043087,
+      "unit": "MPa",
+      "ratio": 0.7147388778944168,
+      "status": "ok",
+      "vars": {
+       "n": 3,
+       "where": "interior",
+       "Vu": 1879.5,
+       "vu": 0.71,
+       "phivc": 1,
+       "bo": 4398,
+       "d": 600
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.7126723867580426,
+      "capacity": 0.9971087467043087,
+      "unit": "MPa",
+      "ratio": 0.7147388778943132,
+      "status": "ok",
+      "vars": {
+       "n": 4,
+       "where": "interior",
+       "Vu": 1879.5,
+       "vu": 0.71,
+       "phivc": 1,
+       "bo": 4398,
+       "d": 600
+      }
+     }
+    ],
+    "size": 166.66666666666666,
+    "nodes": 1900,
+    "plates": 1813,
+    "warnings": [],
+    "settleMax": 6.975414768602955,
+    "settleMin": 5.493896288542625,
+    "qMax": 139.5082953720591,
+    "reaction": 5999.999999996389,
+    "MxPos": 284.57387153751625,
+    "MxNeg": -303.7225634271116,
+    "MyPos": 321.5207266435024,
+    "MyNeg": -25.462477660478868,
+    "Vmax": 377.7429764803985
+   }
+  },
+  {
+   "name": "two_columns_lambda",
+   "f": {
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 6000,
+    "B": 4000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#7",
+     "sX": 200,
+     "barY": "#7",
+     "sY": 200,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    }
+   },
+   "loads": [
+    {
+     "x": -1500,
+     "y": 0,
+     "cx": 600,
+     "cy": 600,
+     "service": {
+      "P": 900
+     },
+     "strength": {
+      "P": 1260
+     }
+    },
+    {
+     "x": 1500,
+     "y": 0,
+     "cx": 600,
+     "cy": 600,
+     "service": {
+      "P": 900
+     },
+     "strength": {
+      "P": 1260
+     }
+    }
+   ],
+   "soil": {
+    "ks": 12000,
+    "qa": 150,
+    "lambda": 0.85
+   },
+   "opts": {},
+   "out": {
+    "ok": true,
+    "checks": [
+     {
+      "id": "mat-bearing",
+      "clause": "plate on springs; ACI 318-19 13.2.6.1",
+      "demand": 77.39332777858672,
+      "capacity": 150,
+      "unit": "kPa",
+      "ratio": 0.5159555185239115,
+      "status": "ok",
+      "vars": {
+       "q": 77.4,
+       "qa": 150,
+       "w": 6.45,
+       "diff": 0.49
+      }
+     },
+     {
+      "id": "mat-settlement",
+      "clause": "plate on springs",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "max": 6.45,
+       "min": 5.96,
+       "diff": 0.49
+      }
+     },
+     {
+      "id": "mat-flexure-x",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1080,
+      "capacity": 1935.4799999999998,
+      "unit": "mm²/m",
+      "ratio": 0.558001116002232,
+      "status": "ok",
+      "vars": {
+       "dir": "x",
+       "bar": "#7",
+       "s": 200,
+       "req": 871,
+       "min": 1080,
+       "prov": 1935,
+       "Mu": 166.7
+      }
+     },
+     {
+      "id": "mat-hogging-x",
+      "clause": "ACI 318-19 14.5.2.1",
+      "demand": 15.864604826352604,
+      "capacity": 67.49324192370788,
+      "unit": "kN·m/m",
+      "ratio": 0.23505471620826016,
+      "status": "ok",
+      "vars": {
+       "dir": "x",
+       "Mu": 15.9,
+       "cap": 67.5
+      }
+     },
+     {
+      "id": "mat-flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1242.9830986032753,
+      "capacity": 1935.4799999999998,
+      "unit": "mm²/m",
+      "ratio": 0.6422092186967964,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#7",
+       "s": 200,
+       "req": 1243,
+       "min": 1080,
+       "prov": 1935,
+       "Mu": 225.8
+      }
+     },
+     {
+      "id": "mat-shear",
+      "clause": "ACI 318-19 22.5.5.1",
+      "demand": 196.66274360374572,
+      "capacity": 286.14908236074797,
+      "unit": "kN/m",
+      "ratio": 0.6872737175365572,
+      "status": "ok",
+      "vars": {
+       "Vu": 196.7,
+       "phiVc": 286.1,
+       "d": 503
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.509086785472218,
+      "capacity": 0.9004012924974814,
+      "unit": "MPa",
+      "ratio": 0.5653998830456388,
+      "status": "ok",
+      "vars": {
+       "n": 1,
+       "where": "interior",
+       "Vu": 1129,
+       "vu": 0.51,
+       "phivc": 0.9,
+       "bo": 4411,
+       "d": 503
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.5090867854722403,
+      "capacity": 0.9004012924974814,
+      "unit": "MPa",
+      "ratio": 0.5653998830456636,
+      "status": "ok",
+      "vars": {
+       "n": 2,
+       "where": "interior",
+       "Vu": 1129,
+       "vu": 0.51,
+       "phivc": 0.9,
+       "bo": 4411,
+       "d": 503
+      }
+     }
+    ],
+    "size": 200,
+    "nodes": 682,
+    "plates": 630,
+    "warnings": [],
+    "settleMax": 6.449443981548894,
+    "settleMin": 5.960648883385973,
+    "qMax": 77.39332777858672,
+    "reaction": 1799.9999999999923,
+    "MxPos": 166.68862913565798,
+    "MxNeg": -15.864604826352604,
+    "MyPos": 225.7747434853252,
+    "MyNeg": -0.18046423147162485,
+    "Vmax": 196.66274360374572
+   }
+  },
+  {
+   "name": "service_only_size",
+   "f": {
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 5000,
+    "B": 5000,
+    "H": 650,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#6",
+     "sX": 200,
+     "barY": "#6",
+     "sY": 200,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    }
+   },
+   "loads": [
+    {
+     "x": 0,
+     "y": 0,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 800
+     }
+    },
+    {
+     "x": 2000,
+     "y": 0,
+     "cx": 400,
+     "cy": 400,
+     "service": {
+      "P": 500
+     }
+    }
+   ],
+   "soil": {
+    "ks": 15000
+   },
+   "opts": {
+    "size": 250
+   },
+   "out": {
+    "ok": true,
+    "checks": [
+     {
+      "id": "mat-bearing",
+      "clause": "plate on springs; ACI 318-19 13.2.6.1",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "q": 103.2,
+       "w": 6.88,
+       "diff": 6.79
+      }
+     },
+     {
+      "id": "mat-settlement",
+      "clause": "plate on springs",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "max": 6.88,
+       "min": 0.09,
+       "diff": 6.79
+      }
+     }
+    ],
+    "size": 250,
+    "nodes": 529,
+    "plates": 484,
+    "warnings": [],
+    "settleMax": 6.8781248971369795,
+    "settleMin": 0.08598322872132508,
+    "qMax": 103.1718734570547,
+    "reaction": 1300.0000000014222
+   }
+  },
+  {
+   "name": "no_ks",
+   "f": {
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 8000,
+    "B": 6000,
+    "H": 700,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#8",
+     "sX": 150,
+     "barY": "#8",
+     "sY": 150,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    }
+   },
+   "loads": [
+    {
+     "x": -2500,
+     "y": -1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    },
+    {
+     "x": 2500,
+     "y": -1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    },
+    {
+     "x": -2500,
+     "y": 1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    },
+    {
+     "x": 2500,
+     "y": 1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 1500
+     },
+     "strength": {
+      "P": 2100
+     }
+    }
+   ],
+   "soil": {
+    "ks": 0
+   },
+   "opts": {},
+   "out": {
+    "ok": false,
+    "reason": "ks",
+    "checks": [
+     {
+      "id": "mat-ks",
+      "clause": "plate on springs",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {}
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_loads",
+   "f": {
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 8000,
+    "B": 6000,
+    "H": 700,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#8",
+     "sX": 150,
+     "barY": "#8",
+     "sY": 150,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    }
+   },
+   "loads": [],
+   "soil": {
+    "ks": 20000
+   },
+   "opts": {},
+   "out": {
+    "ok": false,
+    "reason": "loads",
+    "checks": [
+     {
+      "id": "loads",
+      "clause": "fnd",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {}
+     }
+    ]
+   }
+  },
+  {
+   "name": "moments",
+   "f": {
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 6000,
+    "B": 5000,
+    "H": 700,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#8",
+     "sX": 150,
+     "barY": "#8",
+     "sY": 150,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    }
+   },
+   "loads": [
+    {
+     "x": -2000,
+     "y": 0,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 900,
+      "My": 120
+     },
+     "strength": {
+      "P": 1260,
+      "My": 160
+     }
+    },
+    {
+     "x": 2000,
+     "y": 1500,
+     "cx": 500,
+     "cy": 500,
+     "service": {
+      "P": 900
+     },
+     "strength": {
+      "P": 1260
+     }
+    }
+   ],
+   "soil": {
+    "ks": 18000,
+    "qa": 180,
+    "lambda": 1
+   },
+   "opts": {},
+   "out": {
+    "ok": true,
+    "checks": [
+     {
+      "id": "mat-bearing",
+      "clause": "plate on springs; ACI 318-19 13.2.6.1",
+      "demand": 131.68449813521565,
+      "capacity": 180,
+      "unit": "kPa",
+      "ratio": 0.7315805451956425,
+      "status": "ok",
+      "vars": {
+       "q": 131.7,
+       "qa": 180,
+       "w": 7.32,
+       "diff": 7.25
+      }
+     },
+     {
+      "id": "mat-settlement",
+      "clause": "plate on springs",
+      "status": "note",
+      "unit": "",
+      "demand": 0,
+      "capacity": 0,
+      "ratio": 0,
+      "vars": {
+       "max": 7.32,
+       "min": 0.07,
+       "diff": 7.25
+      }
+     },
+     {
+      "id": "mat-flexure-x",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1260,
+      "capacity": 3397.842666666667,
+      "unit": "mm²/m",
+      "ratio": 0.3708235264571795,
+      "status": "ok",
+      "vars": {
+       "dir": "x",
+       "bar": "#8",
+       "s": 150,
+       "req": 765,
+       "min": 1260,
+       "prov": 3398,
+       "Mu": 175
+      }
+     },
+     {
+      "id": "mat-hogging-x",
+      "clause": "ACI 318-19 14.5.2.1",
+      "demand": 139.3048480091252,
+      "capacity": 108.07741353796361,
+      "unit": "kN·m/m",
+      "ratio": 1.2889358048913018,
+      "status": "fail",
+      "vars": {
+       "dir": "x",
+       "Mu": 139.3,
+       "cap": 108.1
+      }
+     },
+     {
+      "id": "mat-flexure-y",
+      "clause": "ACI 318-19 13.3.3, 22.3",
+      "demand": 1310.9452574779934,
+      "capacity": 3397.842666666667,
+      "unit": "mm²/m",
+      "ratio": 0.3858169391827815,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "bar": "#8",
+       "s": 150,
+       "req": 1311,
+       "min": 1260,
+       "prov": 3398,
+       "Mu": 285
+      }
+     },
+     {
+      "id": "mat-hogging-y",
+      "clause": "ACI 318-19 14.5.2.1",
+      "demand": 50.870760750346676,
+      "capacity": 108.07741353796361,
+      "unit": "kN·m/m",
+      "ratio": 0.47068817697490195,
+      "status": "ok",
+      "vars": {
+       "dir": "y",
+       "Mu": 50.9,
+       "cap": 108.1
+      }
+     },
+     {
+      "id": "mat-shear",
+      "clause": "ACI 318-19 22.5.5.1",
+      "demand": 524.2238740377259,
+      "capacity": 401.47765731602425,
+      "unit": "kN/m",
+      "ratio": 1.3057361088093666,
+      "status": "fail",
+      "vars": {
+       "Vu": 524.2,
+       "phiVc": 401.5,
+       "d": 600
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.5000934405331808,
+      "capacity": 0.9971087467043087,
+      "unit": "MPa",
+      "ratio": 0.5015435299169859,
+      "status": "ok",
+      "vars": {
+       "n": 1,
+       "where": "interior",
+       "Vu": 1156.4,
+       "vu": 0.5,
+       "phivc": 1,
+       "bo": 4398,
+       "d": 600
+      }
+     },
+     {
+      "id": "punching",
+      "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+      "demand": 0.4125513049780898,
+      "capacity": 0.9971087467043087,
+      "unit": "MPa",
+      "ratio": 0.4137475539570523,
+      "status": "ok",
+      "vars": {
+       "n": 2,
+       "where": "interior",
+       "Vu": 1088,
+       "vu": 0.41,
+       "phivc": 1,
+       "bo": 4398,
+       "d": 600
+      }
+     }
+    ],
+    "size": 166.66666666666666,
+    "nodes": 1216,
+    "plates": 1147,
+    "warnings": [],
+    "settleMax": 7.315805451956425,
+    "settleMin": 0.06744033178658078,
+    "qMax": 131.68449813521565,
+    "reaction": 1799.9999999975544,
+    "MxPos": 175.03070961945906,
+    "MxNeg": -139.3048480091252,
+    "MyPos": 285.0113930363455,
+    "MyNeg": -50.870760750346676,
+    "Vmax": 524.2238740377259
+   }
+  }
+ ]
+}

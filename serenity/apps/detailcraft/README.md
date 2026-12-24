@@ -23,3 +23,12 @@ reader and the plate snap points (`plateShapes`, `snapPoint`, `planSpots`). Expe
 reference (`detail/tests/data/weld_list_oracle.json`; the `weld_list` test). The Welds tab (`weld-ui.js`, slice DET-011)
 and the model's edit methods and read cleaning (`model.js`, slice DET-022) are not ported yet; see
 [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+
+DetailCraft's foundation checks (`foundation.js`, 0.16.0) are in [`detail/src/foundation.rs`](detail/src/foundation.rs):
+the strip footing under one wall per metre (`checkWallFooting`, with `checkFooting` handing it a single wall load and
+noting a mixed wall/column footing), the flexible mat on elastic springs (`flexibleMat`: MITC4 plate mesh from the
+frame library, Winkler node springs, service and strength sets, flexure, hogging, one-way shear and punching), the
+lightweight factor (`lam0`) and the wall-load branch of `cleanLoad`/`cleanFoundation`. Expected values are a Node run of
+the reference (`detail/tests/data/foundation_oracle.json`; the `foundation_016_oracle` test). The Foundation tab
+(`foundation-ui.js`) is a UI slice and is not ported yet; see [`docs/gaps.md`](../../docs/gaps.md) under "Against
+0.16.0".
