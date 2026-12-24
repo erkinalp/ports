@@ -44,7 +44,7 @@ What landed, and what each item leaves open:
   the same digits. Ordinate dimensions are not read: the tree has no ordinate dimension kind.
 - **PBTABLE (FP16.31)**: new, rename, add or remove a column or row, rename a row and set a cell, each cleaned as PBLOCK
   is and refused with nothing kept if unsound. No grid dialog.
-- **MarkupCraft page content reader and editor (MRK-001, MRK-002; 0.16.0 `base-content.js`).** `cc_io_markup::base_content`
+- **MarkupCraft page content reader, editor and edit layer (MRK-001, MRK-002, MRK-005; 0.16.0 `base-content.js`, `base-edit.js`).** `cc_io_markup::base_content`
   reads a page's own content into operator objects: `read_page` joins the page's `/Contents` streams keeping each
   stream's byte range, walks paths, clips, text runs, images (named and inline), form XObjects (by reference, with
   `MAX_FORM_DEPTH` and a seen-set against loops) and shadings in painting order with page-space boxes, matrices, path
@@ -68,11 +68,30 @@ What landed, and what each item leaves open:
   Tests: `tests/base_content_writer.rs`, 7 tests whose expected JSON comes from the 0.16.0 JS run under node with
   pdf-lib (`tests/data/base-writer-oracle.json`: 75 edit cases, 16 apply cases including a shared page stream
   (`base-shared.pdf`) and shared form copies, and 3 append cases; saved output is written and read back through this
-  crate's writer). Still open: `base_lex` lacks `write_ops`/`token_value` (MRK-007). Spec gaps: content
+  crate's writer). MRK-005 added the edit layer `cc_io_markup::base_edit`: `clean_base`/`clean_pasted` clean one
+  sheet's edits (untrusted autosave data; limits in `LIMITS`), `empty_base`/`is_empty_base`, `with_move`,
+  `with_patch`, `with_delete`, `with_added`, `with_nodes`, `with_picture` return the next state, `pasted_d`,
+  `added_bytes`, `page_edits`, and `build_working` writes every sheet's edits into a working copy from the
+  original bytes: replacement pictures embedded and named `McPicN` in the resources of the content that draws the
+  old picture, Helvetica named `McHelv` in a run's fonts where its font lacks letters, `apply_edits`, and pasted
+  pages embedded once per file as form XObjects appended with the added paths (with pdf-lib's `q`/`Q` page
+  normalization and resource dictionaries). The edited geometry is exposed too: `object_geom`, `flatten_d`,
+  `shown`, `hit_test`, `in_rect`, `box_of`, `outline`, `nodes_of`, `move_node`, `content_from_list` and the
+  base64 helpers. Tests: `tests/base_edit.rs`, 13 tests whose expected JSON comes from the 0.16.0 JS run under
+  node with pdf-lib (`tests/data/base-edit-oracle.json`): state cleaning and every `with*`, pasted PDFs,
+  flattening/geometry/point editing, `shown` with hit/marquee/box/outline, `page_edits`, and `build_working` on
+  the `base-*.pdf` fixtures (move/recolor/delete/nodes, text with the Helvetica fallback, PNG/JPEG replacements,
+  pasted plain/rich/shared pages and a bad paste, refusals, blocked files, page skipping) plus the caps. Still
+  open: `base_lex` lacks `write_ops`/`token_value` (MRK-007); the egui Content tool UI (MRK-003/004) and
+  `content-clip`'s `copyContent`/`isolateState` are not built. Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
-  writing it back, and does not follow form resources inherited through a direct parent dictionary.
+  writing it back, and does not follow form resources inherited through a direct parent dictionary. `base_edit`'s
+  `build_working` refuses a replacement picture or pasted page whose bytes this crate's PNG decoder or stream
+  decoder cannot read (`picture`/`paste`) where pdf-lib would throw or decode LZW/ASCIIHex/ASCII85/RunLength and
+  interlaced PNGs; the pasted page copy caps recursion depth (64) and copied objects (500,000) for hostile input;
+  an inherited direct `/Resources` dictionary is copied rather than shared with the other page.
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).

@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — MarkupCraft 0.16.0: page content edits and working copy (MRK-005)
+
+- `MRK-005`: **Page content edits as data and the working copy they make** (`base-edit.js` of MarkupCraft 0.16.0):
+  new `cc_io_markup::base_edit` with `clean_base`/`clean_pasted` (untrusted state and autosave data; `LIMITS`),
+  `empty_base`/`is_empty_base`, `with_move`/`with_patch`/`with_delete`/`with_added`/`with_nodes`/`with_picture`
+  (each returns a new state), `pasted_d`, `added_bytes`, `page_edits`, `build_working` (original bytes + every
+  sheet's edits: replacement pictures embedded and named `McPicN` in the resources of the content that draws the
+  old one; Helvetica named `McHelv` in a run's fonts when its font lacks letters; `apply_edits`; pasted pages
+  embedded once per file as form XObjects and appended with the added paths, pdf-lib's `q`/`Q` page
+  normalization and resources), `object_geom`/`flatten_d`/`hit_test`/`in_rect`/`box_of`/`outline`/`shown`/
+  `nodes_of`/`move_node`, `content_from_list`, `from_b64`/`to_b64` and the state/geometry JSON shapes.
+  `base_content` exposes its resource helpers (`resource_slot`/`read_res`/`write_res`) to the same crate. 13
+  node-oracle tests in `tests/base_edit.rs` (`tests/data/base-edit-oracle.json`, `base-edit-curve.pdf`; state
+  cleaning, pasted PDFs, every `with*`, edited geometry, `shown`/hit/marquee/box/outline, `pageEdits`,
+  `build_working` with pictures, the text fallback, pastes, refusals and blocked files on the `base-*.pdf`
+  fixtures, and the caps). Open: MRK-003/004 (egui Content tool UI), `content-clip` `copyContent`/`isolateState`,
+  `base_lex` `write_ops`/`token_value` (MRK-007). Spec gaps: a replacement picture or pasted page whose bytes this
+  crate's PNG/stream decoders cannot read is refused (`picture`/`paste`) where pdf-lib would throw or decode
+  LZW/ASCIIHex/ASCII85/RunLength or an interlaced PNG; the pasted page copy caps recursion depth (64) and copied
+  objects (500,000) for hostile input; an inherited direct `/Resources` dictionary is copied, not shared.
+
 ## 2026-12-24 — MarkupCraft 0.16.0: page content editor and writer (MRK-002)
 
 - `MRK-002`: **Page content editor and writer** (`base-content.js` 2/2, `base-lex.js` writer helpers of MarkupCraft

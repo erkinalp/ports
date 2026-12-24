@@ -1648,7 +1648,7 @@ fn live_form_dict(doc: &LibDoc, c: &Content) -> Option<Dict> {
 }
 
 #[derive(Debug, Clone, Copy)]
-enum ResSlot {
+pub(crate) enum ResSlot {
     /// the resource dictionary is the object at this reference
     Obj(Ref),
     /// the resource dictionary is a direct `/Resources` value of the dictionary at this reference
@@ -1657,7 +1657,7 @@ enum ResSlot {
     StreamDirect(Ref),
 }
 
-fn resource_slot(doc: &LibDoc, pc: &PageContent, key: &str, seen: &mut Vec<String>) -> Option<ResSlot> {
+pub(crate) fn resource_slot(doc: &LibDoc, pc: &PageContent, key: &str, seen: &mut Vec<String>) -> Option<ResSlot> {
     if key == "page" {
         let mut node = pc.page;
         for _ in 0..64 {
@@ -1701,7 +1701,7 @@ fn resource_slot(doc: &LibDoc, pc: &PageContent, key: &str, seen: &mut Vec<Strin
     }
 }
 
-fn read_res(doc: &LibDoc, slot: &ResSlot) -> Option<Dict> {
+pub(crate) fn read_res(doc: &LibDoc, slot: &ResSlot) -> Option<Dict> {
     match slot {
         ResSlot::Obj(r) => doc.get(*r).and_then(Obj::as_dict).cloned(),
         ResSlot::Page(r) => doc.get(*r).and_then(Obj::as_dict).and_then(|d| d.get("Resources")).and_then(Obj::as_dict).cloned(),
@@ -1712,7 +1712,7 @@ fn read_res(doc: &LibDoc, slot: &ResSlot) -> Option<Dict> {
     }
 }
 
-fn write_res(doc: &mut LibDoc, slot: &ResSlot, res: Dict) {
+pub(crate) fn write_res(doc: &mut LibDoc, slot: &ResSlot, res: Dict) {
     match slot {
         ResSlot::Obj(r) => doc.put(*r, Obj::Dict(res)),
         ResSlot::Page(r) => {
