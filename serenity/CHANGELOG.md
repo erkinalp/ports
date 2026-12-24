@@ -4,6 +4,10 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — DetailCraft 0.16.0 re-plan: slice DET-003
+
+- `DET-003`: **DetailCraft's assistant tools, all 32 of `agents.js` `detailTools`** (`cc_detail::agents`): the 12 tools already there keep their places and the 20 missing ones are added with the 0.16.0 names, groups, titles, descriptions, input/output schemas and `untrusted` / `dryRun` / `rollbackPreview` flags. Expected values come from running the reference under Node (`apps/detailcraft/detail/tests/data/agents_tools_oracle.json`; `agents` tests in `agents.rs`). Wired to the existing engines: `footing_congestion` (`congestion.js`), `footing_check`, `pile_group_check`, `retaining_wall_check` (`foundation.js`), `framing_panels`, `framing_panel_add` (`framing.js`), `constructability_check` (`constructability.js`), `erection_describe`, `erection_crane_set` (`erection.js`), and `connection_get`, `connection_set`, `connection_delete`, `member_set`, `member_delete`, `footing_add`, `footing_set`, `bolt_add` (the model's own edit methods, one `Assistant: …` undo step each). `connection_add` gains `mitre` and drops the old skew-only filter; `model_save` and `model_export` take the 0.16.0 schemas (a path is refused outside Studio, as the reference's file host is). Studio's DetailCraft window registers all 32 tools (`studio/cadcraft/src/control.rs`). Open: `frame_break`, `connection_autopilot` and `usd_export` are registered with their 0.16.0 definitions but return an honest "not ported" error — the frame analysis runner (`analysis.js` `frameOf`/`analyse`), `autopilot.js` (slice DET-014), and `usd-detailcraft.js` `steelUsd` + `UsdBuilder` are not in the tree yet. The worklist's "33 tools / 21 missing" was off by one: the reference defines 32 and the port had 12.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

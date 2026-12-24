@@ -47,6 +47,24 @@ What landed, and what each item leaves open:
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
+- **DetailCraft's assistant tools (DET-003, 0.16.0 re-plan).** `cc_detail::agents` defines all 32 tools of
+  `agents.js` `detailTools` with the reference's names, groups, titles, descriptions, input schemas, `outputSchema`
+  (`erection_describe`) and `untrusted`/`dryRun`/`rollbackPreview` flags; the 12 tools there before keep their places.
+  Expected values are a Node run of the reference (`apps/detailcraft/detail/tests/data/agents_tools_oracle.json`; the
+  `agents` tests). Wired to the existing engines: `footing_congestion`, `footing_check`, `pile_group_check`,
+  `retaining_wall_check`, `framing_panels`, `framing_panel_add`, `constructability_check`, `erection_describe`,
+  `erection_crane_set`, `connection_get`, `connection_set`, `connection_delete`, `member_set`, `member_delete`,
+  `footing_add`, `footing_set`, `bolt_add`; `connection_add` gains `mitre`; `model_save`/`model_export` take the 0.16.0
+  schema. Studio's DetailCraft window lists all 32 (`studio/cadcraft/src/control.rs`). **Open (registered, returns a
+  "not ported" error):** `frame_break` needs `analysis.js` `frameOf`/`analyse` (only `analysedLength` and `sectionsOf`
+  are ported) and `study/breakit.js` + `frame/frame-breakit.js`; `connection_autopilot` needs `autopilot.js` (slice
+  DET-014, `propose`/`apply`/`boltFor`/`sizeShearTab`/`sizeEndPlate`/`sizeBasePlate`/EN bolt count); `usd_export` needs
+  `usd-detailcraft.js` `steelUsd` and `UsdBuilder` (`usd/build.js`; only the low-level USD codecs/writers are here).
+  Also open: `model_save`/`model_export` with a path are refused in the engine app (`File paths work only in CadCraft
+  Studio`) because `AgentApp` has no file host; Studio intercepts both and ignores `path`/`overwrite`; `selection_set`'s
+  dry-run preview context and the page's `busy()` check in `step` are not carried into the engine app (Studio checks
+  busy for `member_add`/`connection_add` only); the worklist's count of 33 tools / 21 missing was off by one (the
+  reference defines 32; 20 were missing).
 
 ## Against 0.15.0
 
