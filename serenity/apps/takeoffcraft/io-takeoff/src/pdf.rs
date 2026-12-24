@@ -12,8 +12,13 @@ pub fn sheet_number(label: &str, index: f64) -> String {
 
 /// The name a sheet goes by: "A-101", "A-101 — Set B" (several files open), or "Set B, page 3".
 pub fn sheet_title(file_name: &str, page: &Value, multi_file: bool) -> String {
+    // pdfset.js: file.name.replace(/\.(pdf|dwg|dxf)$/i, '') — a drawing's sheets are named the same way
     let lower = file_name.to_ascii_lowercase();
-    let fname = if lower.ends_with(".pdf") { file_name.get(..file_name.len().saturating_sub(4)).unwrap_or(file_name) } else { file_name };
+    let ext = [".pdf", ".dwg", ".dxf"].iter().find(|e| lower.ends_with(**e));
+    let fname = match ext {
+        Some(e) => file_name.get(..file_name.len().saturating_sub(e.len())).unwrap_or(file_name),
+        None => file_name,
+    };
     let number = page.get("number").filter(|v| jv::truthy(Some(v))).map(|v| jv::to_string(Some(v)));
     match number {
         None => format!("{fname}, page {}", cc_takeoff::jv::num_str(jv::to_number(page.get("index")) + 1.0)),

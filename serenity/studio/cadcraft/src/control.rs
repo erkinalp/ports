@@ -529,11 +529,15 @@ impl Win<'_> {
         }
         // the open sheets as app.sheets() lists them (every open PDF, in the order opened) and the open drawings
         let sheets: Vec<cc_mcp::takeoff::LiveSheet> = {
+            // pdfset.js `sheetTitle`: a page's own sheet number ("K-101" for a drawing's layout, the PDF's /PageLabels
+            // number) when it has one, else "<file>, page N" with every PDF (and drawing) of the plan set open
+            let files = p.files();
+            let multi = files.len() > 1;
             let mut v = Vec::new();
-            for f in p.files() {
+            for f in files {
                 for (i, pg) in f.pages.iter().enumerate() {
                     let key = format!("{}:{i}", f.hash());
-                    let title = cc_mcp::takeoff::sheet_label(&p.takeoff.tk.state, &key);
+                    let title = f.takeoff_title(&p.store, i, multi);
                     v.push(cc_mcp::takeoff::LiveSheet { key, title, view: Some(pg.view) });
                 }
             }
@@ -714,6 +718,74 @@ mod tests {
     fn call(c: &mut Control, app: &mut UiApp, name: &str, args: Value) -> Value {
         let r = ask(c, app, json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}));
         r["result"].clone()
+    }
+
+    /// A one-page, no-text PDF (the plan set a drawing joins in these tests).
+    fn tiny_pdf() -> Vec<u8> {
+        let objs: Vec<&[u8]> = vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            b"<< /Length 0 >>\nstream\n\nendstream",
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend_from_slice(o);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n", objs.len() + 1).as_bytes());
+        out.extend_from_slice(b"0000000000 65535 f \n");
+        for off in offsets {
+            out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+        out
+    }
+
+    /// 0.16 sheetTitle names a drawing's sheets by their layout ("Model", "K-101"), and the new CAD tools look sheets
+    /// up by that name: sheets_list and cad_catalog resolve "Model" on the sample drawing.
+    #[test]
+    fn takeoff_tools_name_drawing_sheets_like_js_and_find_them_by_name() {
+        let all: Vec<String> = ["read", "edit", "save", "export"].iter().map(|s| s.to_string()).collect();
+        let mut c = Control::new(all, "t");
+        let mut app = UiApp::default();
+        app.pdf = Some(cc_ui_egui::pdfview::PdfView::open("blank.pdf", &tiny_pdf()).expect("the blank plan set opens"));
+        app.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        app.open_bytes("plan.dxf", include_bytes!("../../../apps/cadcraft/cadcraft-serenity/sample/plan.dxf"));
+        assert!(app.error.is_none(), "{:?}", app.error);
+        let sheets = call(&mut c, &mut app, "sheets_list", json!({}));
+        let list = sheets["structuredContent"]["sheets"].as_array().cloned().unwrap_or_default();
+        let titles: Vec<&str> = list.iter().filter_map(|s| s["sheet"].as_str()).collect();
+        // two files are open, so pdfset.js `sheetTitle` appends " — <file>": the drawing's layout is "Model — plan",
+        // not "plan.dxf, page 2" (the PDF's own page has no label, so it keeps "<file>, page N")
+        assert_eq!(titles, ["blank, page 1", "Model — plan"], "the drawing's sheet is named by its layout: {sheets}");
+        // by name, lowercase, by part of the title, and by number: cad_catalog resolves and names the sheet like 0.16
+        for q in [json!({"sheet": "Model"}), json!({"sheet": "model — plan"}), json!({"sheet": "model"}), json!({"sheet": 2})] {
+            let cat = call(&mut c, &mut app, "cad_catalog", q.clone());
+            assert_eq!(cat["structuredContent"]["sheet"], "Model — plan", "{q}: {cat}");
+            assert!(cat["structuredContent"]["blocks"].is_array(), "{q}: {cat}");
+        }
+        // marks_add finds the drawing's sheet by its name too and answers with that title
+        let added = call(&mut c, &mut app, "items_add", json!({"items":[{"name":"Run","type":"linear","unit":"LF","material":2}]}));
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        let marks = call(&mut c, &mut app, "marks_add", json!({"item":"Run","sheet":"Model","marks":[{"pts":[[0,0],[10,0]]}]}));
+        assert_eq!(marks["structuredContent"]["sheet"], "Model — plan", "{marks}");
+        assert_eq!(marks["structuredContent"]["undo"], "Assistant: add 1 linear mark", "{marks}");
+        // marks_select selects that mark on the sheet shown (the window's own tool)
+        let sel = call(&mut c, &mut app, "marks_select", json!({"item":"Run"}));
+        assert_eq!(sel["structuredContent"]["item"], "Run", "{sel}");
+        assert_eq!((sel["structuredContent"]["selected"].as_u64(), sel["structuredContent"]["total"].as_u64()), (Some(1), Some(1)), "{sel}");
+        // takeoff_export {format:"sheets"}: the estimate as tab-separated text, in the answer
+        let ex = call(&mut c, &mut app, "takeoff_export", json!({"format":"sheets"}));
+        assert_eq!(ex["structuredContent"]["exported"], "sheets", "{ex}");
+        let text = ex["structuredContent"]["text"].as_str().unwrap_or("");
+        assert!(text.contains("Run") && text.contains('	'), "{ex}");
+        assert!(ex["structuredContent"]["how"].as_str().unwrap_or("").contains("Google"), "{ex}");
     }
 
     /// The live tools on the real window state: CadCraft's on the sample drawing, ModelCraft's on the sample model.

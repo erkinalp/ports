@@ -9,18 +9,21 @@
   {
    "name": "sheets_list",
    "group": "read",
+   "untrusted": true,
    "title": "List sheets",
    "description": "The sheets of the open PDFs, each with its scale (or none) and how many marks it holds."
   },
   {
    "name": "items_list",
    "group": "read",
+   "untrusted": true,
    "title": "List items",
    "description": "The takeoff items: type (linear, area, count), unit, height, waste, material and labor rates, and their assembly components with formulas."
   },
   {
    "name": "takeoff_quantities",
    "group": "read",
+   "untrusted": true,
    "title": "Quantities",
    "description": "Quantities per item (in its unit) or per sheet. Marks on sheets with no scale are listed as unscaled, never counted as zero.",
    "inputSchema": {
@@ -43,6 +46,7 @@
   {
    "name": "takeoff_estimate",
    "group": "read",
+   "untrusted": true,
    "title": "Estimate",
    "description": "The priced estimate as TakeoffCraft computes it: a row per item and per assembly component, totals in cents and as text; incomplete when a formula fails or marks are unscaled. Rows with a quantity and no rate carry missingRate and are listed under missingRates (an item priced through its components is not one). Each row names the marks its figures came from (marks, for marks_select). signoff says whether a person signed the estimate off, who, when and for what total; a sign-off is made only by a person in the app and is cleared by any change to the figures."
   },
@@ -93,6 +97,7 @@
   {
    "name": "items_add",
    "group": "edit",
+   "rollbackPreview": true,
    "title": "Add items",
    "description": "Add takeoff items as one undo step: name, type (linear, area, count, fixed), unit (LF, m · SF, SY, m² · EA · …), material and labor rates in dollars per unit, waste in percent, heightFt (walls: wall area = length × height). → their ids for marks_add.",
    "inputSchema": {
@@ -169,6 +174,7 @@
   {
    "name": "marks_add",
    "group": "edit",
+   "rollbackPreview": true,
    "title": "Add marks",
    "description": "Measure on a sheet for an item, as one undo step: each mark is pts (a run for a linear item, an outline for an area item with optional holes, points for a count item: one mark each). Points in PDF points (units \"pt\", the page's own coordinates) or as fractions of the page from its lower-left corner (units \"fraction\"). Lengths and areas only on a sheet with a scale; counts on any sheet.",
    "inputSchema": {
@@ -258,6 +264,7 @@
   {
    "name": "legend_open",
    "group": "read",
+   "untrusted": true,
    "title": "Read a symbol legend",
    "description": "Reads the symbol legend inside a box on a sheet: every symbol with a name beside it becomes a row with an id and the name printed there, shown in the window's Count everything panel. Nothing in the takeoff changes; legend_count_start counts them on every open sheet.",
    "inputSchema": {
@@ -380,6 +387,7 @@
   {
    "name": "legend_count_result",
    "group": "read",
+   "untrusted": true,
    "title": "Counts from the legend",
    "description": "Returns the finished count: per symbol the total and its count on each sheet, which symbols look alike, how long it took, and sheets too large to search. Nothing is added to the takeoff until legend_count_add.",
    "inputSchema": {
@@ -406,12 +414,14 @@
   {
    "name": "legend_count_add",
    "group": "edit",
+   "preview": true,
    "title": "Add the counted symbols",
    "description": "Adds the finds of the finished legend count to the takeoff as one undo step: a count item per symbol (an existing item of the same name is reused) and a count mark where each was found. Marks already placed there by hand are not doubled."
   },
   {
    "name": "prices_list",
    "group": "read",
+   "untrusted": true,
    "title": "Remembered prices",
    "description": "Lists the takeoff items that have a price remembered from the person's past jobs: the last job's rates, the typical rates, how many jobs, the item's current rates and whether the unit differs. Rates are in 1/10000 of a dollar per unit.",
    "inputSchema": {
@@ -432,6 +442,7 @@
   {
    "name": "prices_apply",
    "group": "edit",
+   "rollbackPreview": true,
    "title": "Price items from memory",
    "description": "Sets the material and labor rates of takeoff items from the prices remembered from past jobs, as one undo step. By default only items with no price yet, from the last job; items remembered in another unit are skipped and listed.",
    "inputSchema": {
@@ -468,6 +479,7 @@
   {
    "name": "supply_check",
    "group": "read",
+   "untrusted": true,
    "title": "Check stock and lead times",
    "description": "Checks what the takeoff needs, with waste, against the supplier stock files the person added: per item or assembly part the need, the stock, the shortfall, the lead time and a status (ok, short, late, unknown, unit). Names the longest wait that matters.",
    "inputSchema": {
@@ -499,6 +511,7 @@
   {
    "name": "carbon_check",
    "group": "read",
+   "untrusted": true,
    "title": "Check embodied carbon",
    "description": "Adds up the embodied carbon (kgCO2e) of the takeoff from each item's quantity with waste and the matching row of the open factor table (the same table BimCraft uses): per item the quantity, the factor, the kilograms, and what could not be counted (no factor, or a quantity in a unit the factor does not use). The shipped factors are generic starter values, unverified: say so when quoting a figure. An estimate, not an assessment. Also tells how many rows the 5D price table has.",
    "inputSchema": {
@@ -670,6 +683,7 @@
   {
    "name": "cad_count_add",
    "group": "edit",
+   "rollbackPreview": true,
    "title": "Count into the takeoff",
    "description": "Count in the drawing (as cad_count) and put a count mark on each object found, into a count item (item: its id or name) or a new count item (name): one undo step. Counting again adds only the objects not marked yet; two objects drawn on top of each other stay two.",
    "inputSchema": {
@@ -792,6 +806,7 @@
   {
    "name": "cad_measure",
    "group": "edit",
+   "rollbackPreview": true,
    "title": "Measure from a drawing",
    "description": "Measure a linear or an area item from the drawing's own geometry, as the Measure drawing tool does: the lines, arcs, polylines (bulges kept), circles, hatches (holes kept) and solids the sheet shows, filtered by layers, entity types or handles, become one mark each — one undo step. The sheet needs a scale; ellipses and splines are flagged approximate.",
    "inputSchema": {

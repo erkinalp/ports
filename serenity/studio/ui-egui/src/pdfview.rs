@@ -121,6 +121,30 @@ impl PdfFile {
         cc_io_markup::read::sheet_info(rec.map(|r| r.info.label.as_str()), &self.name, i, rec.and_then(|r| r.tb.as_ref()), manual.as_ref())
     }
 
+    /// The sheet number TakeoffCraft's `sheetTitle` (pdfset.js) shows for page `i`: a drawing's sheet label
+    /// (`cadset.js` sets `page.number = label`; open_cad_file kept it in the store's sheet names), else the PDF
+    /// page's own /PageLabels number (`page.number`; empty when the page has none).
+    pub fn sheet_number(&self, store: &cc_markup::model::Store, i: usize) -> String {
+        if self.cad.is_some()
+            && let Some(n) = store.sheet_names.get(&self.key_of(i)).map(|n| n.number.clone()).filter(|n| !n.is_empty())
+        {
+            return n;
+        }
+        self.pages.get(i).map(|p| p.number.clone()).unwrap_or_default()
+    }
+
+    /// The name TakeoffCraft's sheet list gives page `i` (pdfset.js `sheetTitle`): the sheet number when it has one
+    /// ("K-101" for a drawing's layout, the PDF's own page label), else "<file>, page N" (with the file's name when
+    /// several files are open).
+    pub fn takeoff_title(&self, store: &cc_markup::model::Store, i: usize, multi_file: bool) -> String {
+        let number = self.sheet_number(store, i);
+        let page = serde_json::json!({
+            "index": i,
+            "number": if number.is_empty() { serde_json::Value::Null } else { serde_json::Value::String(number) },
+        });
+        cc_io_takeoff::pdf::sheet_title(&self.name, &page, multi_file)
+    }
+
     /// Page `i`'s title (`s.page.title`).
     pub fn title(&self, store: &cc_markup::model::Store, i: usize) -> String {
         self.info(store, i).title
@@ -508,9 +532,15 @@ impl PdfView {
                 let was_clean = !self.takeoff.tk.dirty();
                 let file_name = set.get("name").and_then(Value::as_str).unwrap_or("").to_string();
                 let label = cc_takeoff::i18n::tf("cad.scale.undo", &[("file", cc_takeoff::i18n::F::S(file_name))]);
-                let _ = self.takeoff.tk.set_scales(o, Some(label.as_str()));
-                if was_clean && self.takeoff.tk.dirty() {
-                    self.takeoff.tk.mark_saved();
+                // files-ui.js applyDrawingScales is a UI action with no error path; here the refusal (a read-only
+                // takeoff, a cap) is typed, so it is shown where the window shows a takeoff's message, never swallowed
+                match self.takeoff.tk.set_scales(o, Some(label.as_str())) {
+                    Ok(_) => {
+                        if was_clean && self.takeoff.tk.dirty() {
+                            self.takeoff.tk.mark_saved();
+                        }
+                    }
+                    Err(e) => self.takeoff.message = e,
                 }
             }
         }
@@ -2340,6 +2370,37 @@ mod tests {
         assert_eq!(hex_color("#fff", 1.0), Some(Color32::WHITE));
         assert_eq!(hex_color("red", 1.0), None);
         assert_eq!(hex_color("#12345", 1.0), None);
+    }
+
+    /// files-ui.js applyDrawingScales (agents.js drawingScales): opening a drawing with a clean takeoff leaves it clean
+    /// (the scales are one undo step that is not an unsaved change), and a dirty takeoff stays dirty, with the same
+    /// step on its undo stack.
+    #[test]
+    fn opening_a_drawing_sets_scales_as_one_undo_step() {
+        let blank = |grid: &str| cc_io_markup::pages::blank_pdf(Some(&serde_json::json!({ "paper": "letter", "grid": grid, "pages": 1 })), "", 0.0);
+        let dxf: &[u8] = include_bytes!("../../../apps/cadcraft/cadcraft-serenity/sample/plan.dxf");
+        // clean stays clean
+        let mut v = PdfView::open("blank.pdf", &blank("square")).unwrap();
+        let before = v.takeoff.tk.undo_stack.len();
+        v.open_cad_file("plan.dxf", dxf).expect("drawing opens");
+        assert_eq!(v.takeoff.message, "", "no refusal is hidden in the message line");
+        assert_eq!(v.takeoff.tk.undo_stack.len(), before + 1, "the drawing's scales are one undo step");
+        let label = v.takeoff.tk.undo_stack.last().map(|s| s.label.clone()).unwrap_or_default();
+        assert!(label.contains("plan.dxf"), "{label}");
+        assert!(!v.takeoff.tk.dirty(), "a clean takeoff stays clean after a drawing's scales are set");
+        // dirty becomes one more undo step and stays dirty
+        let mut v = PdfView::open("blank.pdf", &blank("none")).unwrap();
+        v.takeoff.add_item("Doors", "count");
+        assert!(v.takeoff.tk.dirty(), "the added item is unsaved");
+        let before = v.takeoff.tk.undo_stack.len();
+        v.open_cad_file("plan.dxf", dxf).expect("drawing opens");
+        assert!(v.takeoff.tk.dirty(), "a dirty takeoff stays dirty");
+        assert_eq!(v.takeoff.tk.undo_stack.len(), before + 1, "the scales are one undo step on top of the item");
+        let last = v.takeoff.tk.undo_stack.last().map(|s| s.label.clone()).unwrap_or_default();
+        assert!(last.contains("plan.dxf"), "{last}");
+        // undo that one step: the scales are gone, the item stays
+        assert_eq!(v.takeoff.tk.undo().as_deref(), Some(last.as_str()));
+        assert_eq!(v.takeoff.tk.items().len(), 1, "the earlier item is not undone by the drawing's scale step");
     }
 
     #[test]

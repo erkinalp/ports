@@ -392,7 +392,9 @@ pub fn live_defs(app: &str) -> Vec<ToolDef> {
             list.iter()
                 .map(|t| {
                     let s = |k: &str| t.get(k).and_then(Value::as_str).unwrap_or("");
+                    let flag = |k: &str| t.get(k).and_then(Value::as_bool).unwrap_or(false);
                     ToolDef::new(s("name"), group(s("group")), s("title"), s("description"), t.get("inputSchema").cloned())
+                        .with_flags(flag("untrusted"), flag("rollbackPreview"), flag("preview"))
                 })
                 .collect()
         })

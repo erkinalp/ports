@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — TakeoffCraft review follow-up (TAK-004)
+
+- `TAK-004`: the review's fixes on the TakeoffCraft 0.16 slices. **Sheet names**: the window's sheet list is
+  pdfset.js `sheetTitle` (`cc_io_takeoff::pdf::sheet_title` over the PDF page's own number or a drawing's layout label,
+  stripped of `.pdf`/`.dwg`/`.dxf`), so a drawing's sheet ("Model", "K-101") is found by name by `marks_add` and the
+  `cad_*` tools and named that way in their answers; test in `studio/cadcraft/src/control.rs`. **Tool flags**:
+  `data/live-tools-0.16.json` and `cc_mcp::rpc::ToolDef` carry agents.js's `untrusted` (9), `rollbackPreview` (5) and
+  `preview` (1), emitted in `definition()`'s `_meta["com.getcadcraft/tool"]`. **Legend box (FX.1124)**:
+  `cc_takeoff::cadcount` ports `LEGEND_WORD`/`rectOf`/`legendOk`, marks inserts inside a legend `legend: true`,
+  excludes them from `countBlocks`/`catalog` (and `legend: "include"` counts them), and `cad_count`/`cad_count_add`
+  report the real `legendSkipped` instead of a hard-coded 0. **Allocation**: `items_for_add` pins the list handed to
+  `addItems` against agents.js's own output (the self-comparing assertion is gone). **Scales**: a `set_scales` refusal
+  on opening a DWG/DXF is shown in the takeoff's message; a test pins clean-stays-clean and dirty-becomes-one-undo-step.
+  **Answers**: `supply_check`'s key order is JS's (`leadDays, critical, rows, unmatched, files, total, returned`),
+  `carbon_check` writes `needs || null`, and oracle pins cover `prices_list`/`prices_apply`, `supply_check`,
+  `carbon_check`, `cad_catalog`/`marks_add` on a drawing sheet by name, `marks_select` and `takeoff_export {format:
+  "sheets"}`. Open: the reviewed `cad_count`/`cad_count_add`/`cad_measure` answer pins and the two office-standard
+  `layout` branches are not added yet; the dispatcher does not act on `untrusted`/`rollbackPreview`/`preview` (no
+  untrusted-content note, no preview argument or dry run); `state.awards` is still not applied by `base_estimate`;
+  the oracle harness script is not committed (see `docs/gaps.md` "Against 0.16.0").
+
 ## 2026-12-24 — TakeoffCraft export 0.16 (TAK-003)
 
 - `TAK-003`: **TakeoffCraft's exports are 0.16 `export.js`** (`cc_io_takeoff::export`): the **Bid leveling** worksheet

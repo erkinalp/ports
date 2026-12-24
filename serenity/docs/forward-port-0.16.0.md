@@ -85,10 +85,16 @@ TakeoffCraft's own 0.16.0 changes are its assistant tools (`agents.js` `installA
 not have, the 0.16 answers of `takeoff_estimate` and `takeoff_quantities`, and the CAD helpers `drawingScales`,
 `cadSheetRows`, `cadCatalog`, `runCount`, `cadCount`, `cadCountAdd`, `cadMeasure`). They are in `cc_mcp::takeoff`
 (tests pin the answers against the 0.16 modules run under Node), in `studio/mcp/data/live-tools-0.16.json` (the 24
-definitions exactly as `installAgents` registers them; `defs::live_defs("takeoffcraft")` prefers them over 0.5's six),
-and in the window's glue (`studio/cadcraft/src/control.rs`, `studio/ui-egui`). `takeoff_export` accepts `sheets`
-(tab-separated text), `marks_select` selects the marks behind an estimate line, and opening a DWG / DXF applies the
-drawing's own scales (`cc_takeoff::cad_ui::drawing_scales`). Open: the Count everything tools
+definitions' names, groups, titles, descriptions, schemas and per-tool flags as `installAgents` registers them: 9
+`untrusted`, 5 `rollbackPreview`, 1 `preview`, emitted under `_meta["com.getcadcraft/tool"]`; `defs::live_defs("takeoffcraft")`
+prefers them over 0.5's six), and in the window's glue (`studio/cadcraft/src/control.rs`, `studio/ui-egui`).
+Sheets are named as pdfset.js `sheetTitle` names them (a PDF page's own number, a drawing's layout label, else
+"<file>, page N"), so a drawing's sheet resolves by name; `cad_count`/`cad_count_add` skip blocks drawn in a
+drawing's legend box (FX.1124) and report `legendSkipped`. `takeoff_export` accepts `sheets` (tab-separated text),
+`marks_select` selects the marks behind an estimate line, and opening a DWG / DXF applies the drawing's own scales
+(`cc_takeoff::cad_ui::drawing_scales`; a refusal is shown in the takeoff's message). Open: the Count everything tools
 (`legend_open`, `legend_count_start/status/result/add`: the legend panel's sheet search is not ported), `usd_export`
-(`usd-takeoffcraft.js` and the 3D view's USD export are not ported), and the price memory has no saved-jobs writer in
-the window yet (the tools work over the in-window store, which starts empty).
+(`usd-takeoffcraft.js` and the 3D view's USD export are not ported), the price memory has no saved-jobs writer in the
+window yet (the tools work over the in-window store, which starts empty), and the dispatcher does not yet act on the
+carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content note, no preview dry-run or `preview`
+argument; see `docs/gaps.md` TAK-004).

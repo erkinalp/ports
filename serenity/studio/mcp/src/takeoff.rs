@@ -396,8 +396,9 @@ fn find_item<'a>(state: &'a Value, item: &str) -> Option<&'a Value> {
         .or_else(|| list.iter().find(|i| tkv::to_string(i.get("name")).to_lowercase() == want))
 }
 
-/// agents.js `addItemsTo(model, items)`: items as the assistant gives them → ONE undo step → `{ ids, undo }`.
-pub fn add_items_to(tk: &mut Takeoff, items: &[Value]) -> Result<Value, String> {
+/// agents.js `addItemsTo`'s list: items as the assistant gives them → the fields `model.addItems` takes (rates in
+/// 1/10000 of a dollar per unit, waste in basis points, the unit checked against the item's type).
+pub fn items_for_add(items: &[Value]) -> Result<Vec<Value>, String> {
     // UNITS_FOR in units.js (the reference's list, which carries SQ/ac/ha too)
     let units_for = |ty: &str| -> &'static [&'static str] {
         match ty {
@@ -455,6 +456,12 @@ pub fn add_items_to(tk: &mut Takeoff, items: &[Value]) -> Result<Value, String> 
         o.insert("lab".into(), cc_cad::num(lab));
         list.push(Value::Object(o));
     }
+    Ok(list)
+}
+
+/// agents.js `addItemsTo(model, items)`: items as the assistant gives them → ONE undo step → `{ ids, undo }`.
+pub fn add_items_to(tk: &mut Takeoff, items: &[Value]) -> Result<Value, String> {
+    let list = items_for_add(items)?;
     let label = format!("Assistant: add {} {}", list.len(), if list.len() == 1 { "item" } else { "items" });
     let ids = tk.add_items(&list, Some(&label))?;
     Ok(json!({"ids": ids, "undo": label}))
@@ -711,7 +718,8 @@ pub fn cad_count(set: &Value, i: usize, q: &Value) -> Result<Value, String> {
     o.insert("scope".into(), json!(scope));
     o.insert("total".into(), r.get("total").cloned().unwrap_or_else(|| json!(0)));
     o.insert("hiddenSkipped".into(), r.get("hiddenSkipped").cloned().unwrap_or_else(|| json!(0)));
-    o.insert("legendSkipped".into(), json!(0));
+    // FX.1124: symbols drawn inside the drawing's legend box are samples, not objects; cadcount.js counted them out
+    o.insert("legendSkipped".into(), json!(r.get("legendSkipped").and_then(Value::as_f64).unwrap_or(0.0)));
     if r.get("byVariant").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
         o.insert("byState".into(), r.get("byVariant").cloned().unwrap_or_else(|| Value::Array(Vec::new())));
     }
@@ -940,14 +948,17 @@ pub fn supply_check(state: &Value, status: Option<&str>, limit: usize) -> Result
             a.iter().map(|q| json!({"name": q.get("name"), "rows": q.get("rows").and_then(Value::as_array).map_or(0, Vec::len)})).collect()
         })
         .unwrap_or_default();
+    // agents.js `supply_check`: `{ ...r, total, returned, rows }` over supply-ui.js drive.check()'s
+    // `{ leadDays, critical, rows, unmatched, files }` — the spread keeps rows' own position, so `total` and
+    // `returned` come after `files`
     let mut o = Map::new();
     o.insert("leadDays".into(), res.get("leadDays").cloned().unwrap_or(Value::Null));
     o.insert("critical".into(), critical.unwrap_or(Value::Null));
-    o.insert("total".into(), json!(filtered.len()));
-    o.insert("returned".into(), json!(filtered.len().min(limit)));
     o.insert("rows".into(), Value::Array(filtered.iter().take(limit).cloned().collect()));
     o.insert("unmatched".into(), json!(res.get("unmatched").and_then(Value::as_array).map_or(0, Vec::len)));
     o.insert("files".into(), Value::Array(files));
+    o.insert("total".into(), json!(filtered.len()));
+    o.insert("returned".into(), json!(filtered.len().min(limit)));
     Ok(Value::Object(o))
 }
 
@@ -981,7 +992,11 @@ pub fn carbon_check(state: &Value, limit: usize) -> Value {
         .unwrap_or(&[])
         .iter()
         .take(limit)
-        .map(|l| json!({"item": l.get("name"), "why": l.get("why"), "needs": l.get("need").cloned().unwrap_or(Value::Null)}))
+        // carbon-ui.js drive.check: `needs: l.need || null` (a 0 becomes null)
+        .map(|l| {
+            let needs = l.get("need").filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::Null);
+            json!({"item": l.get("name"), "why": l.get("why"), "needs": needs})
+        })
         .collect();
     let mut o = Map::new();
     o.insert("totalKgCO2e".into(), round2(r.get("total").and_then(Value::as_f64).unwrap_or(f64::NAN)));
@@ -1315,13 +1330,19 @@ mod tests {
                 .cloned()
                 .unwrap_or_default(),
         );
-        // (the JS oracle's fake model took a list; the item fields it would add:)
+        // the list addItemsTo hands `model.addItems`: agents.js's own output for these arguments (run under node)
         assert_eq!(
+            stringify(
+                &items_for_add(
+                    &want(r##"[{"name":"Paint","type":"area","unit":"SF","material":"$1,250.50","labor":3.5,"waste":"7.5%","heightFt":8,"color":"#abcdef"},{"name":"Posts","type":"count","material":"0","lab":"12"}]"##)
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                )
+                .expect("items normalized")
+            ),
             stringify(&want(
-                r##"[{"name":"Paint","type":"area","unit":"SF","color":"#ABCDEF","heightFt":8,"waste":750,"mat":12505000,"lab":35000},{"name":"Posts","type":"count","waste":0,"mat":0,"lab":0}]"##
-            )),
-            stringify(&want(
-                r##"[{"name":"Paint","type":"area","unit":"SF","color":"#ABCDEF","heightFt":8,"waste":750,"mat":12505000,"lab":35000},{"name":"Posts","type":"count","waste":0,"mat":0,"lab":0}]"##
+                r##"[{"name":"Paint","type":"area","unit":"SF","color":"#abcdef","heightFt":8,"waste":750,"mat":12505000,"lab":35000},{"name":"Posts","type":"count","waste":0,"mat":0,"lab":0}]"##
             ))
         );
         let r = r.expect("items added");
@@ -1448,6 +1469,81 @@ mod tests {
         );
     }
 
+    /// agents.js's `prices_list` and `prices_apply` answers, pinned to `prices.js` (`recordJob`, `find`, `statsOf`,
+    /// `plan`) and `prices-ui.js` drive at takeoffcraft-v0.16.0 under Node: a previous job left Wall, Slab, Door and
+    /// Misc in memory; the current takeoff has Door unpriced.
+    #[test]
+    fn prices_answers_match_the_js_oracle() {
+        let mut prev = state();
+        prev["items"][2]["mat"] = json!(2500);
+        prev["items"][2]["lab"] = json!(1200);
+        let rec = prices::record_job(&prices::empty_store(), &prev, "j0123456789abcdef", "2026-12-17T00:00:00Z");
+        let store = rec.store;
+        let st = state();
+        let items = st["items"].as_array().cloned().unwrap_or_default();
+        assert_eq!(
+            stringify(&prices_list(&store, &items, 100)),
+            stringify(&want(
+                r#"{"total":3,"returned":3,"items":[{"id":"i1","name":"Wall","unit":"LF","exact":true,"remembered":"Wall","jobs":1,"last":{"mat":12000,"lab":5000,"waste":500,"unit":"LF"},"typical":{"mat":12000,"lab":5000,"waste":500},"lowestTotal":17000,"highestTotal":17000,"now":{"mat":12000,"lab":5000},"unitDiffers":false},{"id":"i2","name":"Slab","unit":"SF","exact":true,"remembered":"Slab","jobs":1,"last":{"mat":3000,"lab":1000,"waste":100,"unit":"SF"},"typical":{"mat":3000,"lab":1000,"waste":100},"lowestTotal":4000,"highestTotal":4000,"now":{"mat":3000,"lab":1000},"unitDiffers":false},{"id":"i3","name":"Door","unit":"EA","exact":true,"remembered":"Door","jobs":1,"last":{"mat":2500,"lab":1200,"waste":0,"unit":"EA"},"typical":{"mat":2500,"lab":1200,"waste":0},"lowestTotal":3700,"highestTotal":3700,"now":{"mat":0,"lab":0},"unitDiffers":false}],"remembered":4}"#
+            ))
+        );
+        // prices_apply: only unpriced items are considered, so Door gets its remembered rates as one undo step
+        let mut tk = Takeoff::new(st);
+        let r = prices_apply(&store, &mut tk, "last", "unpriced", false).expect("prices applied");
+        assert_eq!(
+            stringify(&r),
+            stringify(&want(
+                r#"{"priced":1,"items":[{"name":"Door","from":"Door","jobs":1}],"skipped":[],"undo":"Assistant: price 1 item from memory"}"#
+            ))
+        );
+        let door = tk.items().into_iter().find(|it| it.get("id").and_then(Value::as_str) == Some("i3")).unwrap_or(Value::Null);
+        assert_eq!((door.get("mat").and_then(Value::as_f64), door.get("lab").and_then(Value::as_f64)), (Some(2500.0), Some(1200.0)));
+        assert_eq!(tk.undo_stack.last().map(|s| s.label.as_str()), Some("Assistant: price 1 item from memory"));
+    }
+
+    /// agents.js's `supply_check` and `carbon_check` answers on the fixture, pinned to the JS run under Node
+    /// (`supply.js` `check` over `readSupply`, `supply-ui.js` drive.check, `carbon.js` calcCarbon/priceRows and
+    /// `carbon-ui.js` drive.check at takeoffcraft-v0.16.0).
+    #[test]
+    fn supply_and_carbon_answers_match_the_js_oracle() {
+        let mut st = state();
+        st["supply"] = want(
+            r#"{"v":1,"leadDays":14,"sources":[{"name":"a.csv","at":"2026-12-17T00:00:00Z","rows":[{"name":"Door","sku":"","unit":"EA","stock":5,"inStock":null,"lead":10,"backorder":false,"price":0,"supplier":"","eta":""},{"name":"Wall","sku":"","unit":"LF","stock":2,"inStock":null,"lead":20,"backorder":false,"price":0,"supplier":"","eta":""},{"name":"Misc","sku":"","unit":"LS","stock":0,"inStock":null,"lead":30,"backorder":true,"price":0,"supplier":"","eta":""}]}],"ignore":[]}"#,
+        );
+        // agents.js `supply_check`: `{ ...r, total, returned, rows }` — the key order is leadDays, critical, rows,
+        // unmatched, files, total, returned
+        assert_eq!(
+            stringify(&supply_check(&st, None, 100).expect("supply")),
+            stringify(&want(
+                r#"{"leadDays":14,"critical":{"name":"Wall","days":20},"rows":[{"id":"i1","name":"Wall","unit":"LF","need":5.25,"status":"short","stock":2,"short":3.25,"leadDays":20,"backorder":false,"supplier":"a.csv","exact":true,"matchedTo":"Wall"},{"id":"i3","name":"Door","unit":"EA","need":1,"status":"ok","stock":5,"short":0,"leadDays":10,"backorder":false,"supplier":"a.csv","exact":true,"matchedTo":"Door"}],"unmatched":2,"files":[{"name":"a.csv","rows":3}],"total":2,"returned":2}"#
+            ))
+        );
+        // status filters the rows; total and returned count the filtered rows
+        assert_eq!(
+            stringify(&supply_check(&st, Some("ok"), 100).expect("supply ok")),
+            stringify(&want(
+                r#"{"leadDays":14,"critical":{"name":"Wall","days":20},"rows":[{"id":"i3","name":"Door","unit":"EA","need":1,"status":"ok","stock":5,"short":0,"leadDays":10,"backorder":false,"supplier":"a.csv","exact":true,"matchedTo":"Door"}],"unmatched":2,"files":[{"name":"a.csv","rows":3}],"total":1,"returned":1}"#
+            ))
+        );
+        // carbon_check with the shipped starter table: no starter row matches these items, so every line is left out
+        // with `needs: null` (drive.check: `needs: l.need || null`); the price table has a row per priced item
+        assert_eq!(
+            stringify(&carbon_check(&st, 100)),
+            stringify(&want(
+                r#"{"totalKgCO2e":0,"modules":["a1a3"],"factorsNote":"Starter values: generic order-of-magnitude figures, not from any licensed database, unverified. Replace them with your source.","linesUsingUncheckedFactors":0,"lines":[],"leftOut":[{"item":"Wall","why":"nofactor","needs":null},{"item":"Slab","why":"nofactor","needs":null},{"item":"Door","why":"nofactor","needs":null},{"item":"Misc","why":"nofactor","needs":null}],"priceTable":{"rows":2,"skipped":2}}"#
+            ))
+        );
+        // a matched factor in another basis: why "noqty" and needs = the factor's basis ("m2"), not omitted
+        let mut c2 = st.clone();
+        c2["carbon"] = want(r#"{"v":1,"rows":[{"id":"door-m2","match":["Door"],"basis":"m2","a1a3":10}],"pick":{},"modules":["a1a3"]}"#);
+        assert_eq!(
+            stringify(&carbon_check(&c2, 100)),
+            stringify(&want(
+                r#"{"totalKgCO2e":0,"modules":["a1a3"],"factorsNote":"Starter values: generic order-of-magnitude figures, not from any licensed database, unverified. Replace them with your source.","linesUsingUncheckedFactors":0,"lines":[],"leftOut":[{"item":"Wall","why":"nofactor","needs":null},{"item":"Slab","why":"nofactor","needs":null},{"item":"Door","why":"noqty","needs":"m2"},{"item":"Misc","why":"nofactor","needs":null}],"priceTable":{"rows":2,"skipped":2}}"#
+            ))
+        );
+    }
+
     #[test]
     fn live_tools_are_the_016_agents() {
         let defs = crate::defs::live_defs("takeoffcraft");
@@ -1481,6 +1577,24 @@ mod tests {
                 "usd_export"
             ]
         );
+        // the per-tool flags agents.js registers: untrusted (text from a PDF or a drawing), rollbackPreview, preview
+        let flag = |n: &str, f: fn(&crate::rpc::ToolDef) -> bool| defs.iter().find(|d| d.name == n).is_some_and(f);
+        let untrusted: Vec<&str> = defs.iter().filter(|d| d.untrusted).map(|d| d.name.as_str()).collect();
+        assert_eq!(
+            untrusted,
+            ["sheets_list", "items_list", "takeoff_quantities", "takeoff_estimate", "legend_open", "legend_count_result", "prices_list", "supply_check", "carbon_check"]
+        );
+        let rollback: Vec<&str> = defs.iter().filter(|d| d.rollback_preview).map(|d| d.name.as_str()).collect();
+        assert_eq!(rollback, ["items_add", "marks_add", "prices_apply", "cad_count_add", "cad_measure"]);
+        let preview: Vec<&str> = defs.iter().filter(|d| d.preview).map(|d| d.name.as_str()).collect();
+        assert_eq!(preview, ["legend_count_add"]);
+        // and the definition carries them in core.mjs's _meta ("com.getcadcraft/tool") so a client can act on them
+        let def = |n: &str| defs.iter().find(|d| d.name == n).map(|d| d.definition()).unwrap_or(Value::Null);
+        assert_eq!(def("sheets_list")["_meta"]["com.getcadcraft/tool"], json!({"group":"read","untrusted":true}));
+        assert_eq!(def("cad_count_add")["_meta"]["com.getcadcraft/tool"], json!({"group":"edit","rollbackPreview":true}));
+        assert_eq!(def("legend_count_add")["_meta"]["com.getcadcraft/tool"], json!({"group":"edit","preview":true}));
+        assert!(def("cad_count").get("_meta").is_none(), "a tool with no flag has no _meta");
+        assert!(flag("sheets_list", |d| d.untrusted) && !flag("cad_count", |d| d.rollback_preview));
         // the names, titles, descriptions and schemas are the 0.16 data file's, read as the window's agents.js registers them
         let all = crate::defs::live_defs("cadcraft");
         assert!(all.iter().any(|d| d.name == "drawing_describe"));

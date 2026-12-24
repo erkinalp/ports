@@ -48,8 +48,8 @@ What landed, and what each item leaves open:
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
 - **TakeoffCraft's assistant tools (TAK-001, 0.16 `agents.js`)**: the window's 24 tools are registered from
-  `data/live-tools-0.16.json` (names, titles, descriptions and schemas as the 0.16 module declares them; previously 6
-  of 0.5). `cc_mcp::takeoff` ports the 0.16 answers and helpers with tests whose expected values come from the module
+  `data/live-tools-0.16.json` (names, titles, descriptions, schemas and per-tool flags as the 0.16 module declares
+  them; previously 6 of 0.5). `cc_mcp::takeoff` ports the 0.16 answers and helpers with tests whose expected values come from the module
   under Node: `takeoffEstimate` carries `itemId`/`markCount`/`marks`, `missingRate(s)`, the office-standard `layout`
   when one is set, the sign-off and the hand-over state; `takeoffQuantities` by sheet carries its `layout`;
   `addItemsTo`/`addMarksTo` (one undo step each, fraction units, holes and the outline check); `drawingScales`,
@@ -64,6 +64,26 @@ What landed, and what each item leaves open:
   builder here); **price memory** is kept in the window (`TakeoffMode.prices`) but nothing records a saved takeoff's
   prices into it yet (`prices-ui.js` `saved()` is not wired and the store is not persisted), so `prices_list` is empty
   until that writer lands.
+- **TakeoffCraft review follow-up (TAK-004)**: the window's sheet list names a sheet by its own number as 0.16
+  pdfset.js `sheetTitle` does (`cc_io_takeoff::pdf::sheet_title` over a PDF page's /PageLabels number, or a drawing's
+  layout label that `cadset.js` sets as `page.number` and `open_cad_file` keeps in the store's sheet names; the file
+  extension `.dwg`/`.dxf` is stripped as JS does), so `marks_add` and the `cad_*` tools find a drawing's sheet by name
+  ("Model", "K-101") or part of it and answer with that name. `data/live-tools-0.16.json` now carries agents.js's
+  flags — `untrusted` (9), `rollbackPreview` (5), `preview` (1) — into `cc_mcp::rpc::ToolDef` and
+  `definition()`'s `_meta["com.getcadcraft/tool"]`. `cc_takeoff::cadcount` ports FX.1124's legend box: the
+  `LEGEND`/`KEY`/`SYMBOL KEY` word at the top level, the smallest closed rectangle polyline round it (`rectOf`),
+  inserts inside marked `legend: true`, excluded from `countBlocks` and `catalog` unless the query says `legend:
+  "include"`, and the real `legendSkipped` reported by `cad_count`/`cad_count_add`. The `set_scales` refusal on a
+  DWG/DXF open is shown in the takeoff's message line instead of being discarded, and a test pins clean-stays-clean /
+  dirty-becomes-one-undo-step. `addItemsTo`'s normalised list is pinned against agents.js's own output. Open: the
+  dispatcher has no preview / rollback dry-run yet, so the `rollbackPreview`/`preview` flags are carried and advertised
+  but 0.16 host.js's `preview` argument is not added to their schemas and calling one is not a dry run; `untrusted`
+  adds no untrusted-content note to answers (0.16 host.js `UNTRUSTED_NOTE`); the oracle pins added for the reviewed
+  handlers cover `prices_list`/`prices_apply`, `supply_check` (JS key order), `carbon_check` (`needs || null`),
+  `cad_catalog`/`marks_add` on a drawing sheet by name, `marks_select` and `takeoff_export {format:"sheets"}`; the
+  reviewed `cad_count`/`cad_count_add`/`cad_measure` answers and the two office-standard `layout` branches of
+  `takeoff_estimate`/`takeoff_quantities` still have no pinned oracle answer (only the legend count through
+  `cadcount`'s own pinned tests).
 - **TakeoffCraft's model wall face (TAK-002, 0.10 BK.11/BK.42)**: `cc_takeoff::model` carries the openings and
   junctions on marks (`MARK_EXTRAS`/`markExtras`/`readExtras` validate `opens` and `junc`, 500 openings); `measureMark`
   reports `openSqft`/`openN`/`openKeptSqft`/`juncSqft`/`headSqft`; the item and per-sheet totals carry

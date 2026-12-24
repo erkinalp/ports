@@ -28,6 +28,12 @@ pub struct ToolDef {
     pub description: String,
     pub input_schema: Value,
     pub output_schema: Option<Value>,
+    /// 0.16 `agents.js`: text in this tool's answer comes from a file (a PDF or a drawing) — untrusted content
+    pub untrusted: bool,
+    /// 0.16 `agents.js`: the tool's change can be shown as a rollback preview (host.js `rollbackPreview`)
+    pub rollback_preview: bool,
+    /// 0.16 `agents.js`: the tool has its own preview (`preview` in host.js)
+    pub preview: bool,
 }
 
 impl ToolDef {
@@ -40,7 +46,18 @@ impl ToolDef {
             description: description.into(),
             input_schema: input_schema.unwrap_or_else(|| json!({"type": "object", "properties": {}, "additionalProperties": false})),
             output_schema: None,
+            untrusted: false,
+            rollback_preview: false,
+            preview: false,
         }
+    }
+
+    /// The per-tool flags a 0.16 `agents.js` registration carries (`untrusted`, `rollbackPreview`, `preview`).
+    pub fn with_flags(mut self, untrusted: bool, rollback_preview: bool, preview: bool) -> Self {
+        self.untrusted = untrusted;
+        self.rollback_preview = rollback_preview;
+        self.preview = preview;
+        self
     }
 
     /// The MCP tool definition (`definition()` in core.mjs).
@@ -56,6 +73,24 @@ impl ToolDef {
         d.insert("description".into(), Value::String(format!("{} (Permission: {}.)", self.description, self.group)));
         d.insert("inputSchema".into(), self.input_schema.clone());
         d.insert("annotations".into(), Value::Object(ann));
+        if self.untrusted || self.rollback_preview || self.preview {
+            // 0.16 host.js `definition()` names the tool's registration in _meta (core.mjs: `com.getcadcraft/tool`);
+            // the flags a later slice has to act on are carried there, never dropped silently
+            let mut m = Map::new();
+            m.insert("group".into(), Value::String(self.group.to_string()));
+            if self.untrusted {
+                m.insert("untrusted".into(), Value::Bool(true));
+            }
+            if self.rollback_preview {
+                m.insert("rollbackPreview".into(), Value::Bool(true));
+            }
+            if self.preview {
+                m.insert("preview".into(), Value::Bool(true));
+            }
+            let mut meta = Map::new();
+            meta.insert("com.getcadcraft/tool".into(), Value::Object(m));
+            d.insert("_meta".into(), Value::Object(meta));
+        }
         if let Some(o) = &self.output_schema {
             d.insert("outputSchema".into(), o.clone());
         }

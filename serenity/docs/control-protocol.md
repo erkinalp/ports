@@ -9,6 +9,7 @@ dispatcher.
 | 2026-10-18 | M16.2: the headless MCP server `cadcraft-cli mcp` with 0.5's 22 tools; parity harness `forks/tools/mcpdiff.mjs`. |
 | 2026-10-18 | M16.3: the window's live tools (CadCraft, TakeoffCraft, MarkupCraft, ModelCraft; DetailCraft listed). |
 | 2026-12-24 | TAK-001: TakeoffCraft's window tools are 0.16 `agents.js`'s 24 tools (`data/live-tools-0.16.json`). |
+| 2026-12-24 | TAK-004: the 0.16 flags (`untrusted`, `rollbackPreview`, `preview`) are carried in `ToolDef` and shown in `tools/list` under `_meta["com.getcadcraft/tool"]`. |
 
 The apps contain no AI. They give the person's own assistant (or script) **tools**, and the person decides which
 permission groups are allowed: `read`, `edit`, `save`, `export` (0.5 `docs/AGENTS-SPEC.md` § 3). Tool names, titles,
@@ -85,7 +86,10 @@ The fork has one window, `main`. `tools/list` = Studio's `windows_list` + the wi
 refused while the person is in the middle of a command. Which app the window is follows what is open in it.
 
 The window's tools are 0.5's live tools of that app (`data/live-tools-0.5.json`, read from the frozen 0.5 agents.js by
-`forks/tools/livedefs.mjs`; `mcpdiff.mjs` checks all 43 definitions):
+`forks/tools/livedefs.mjs`; `mcpdiff.mjs` checks all 43 definitions), or 0.16's for TakeoffCraft. A 0.16 tool that
+registers `untrusted`, `rollbackPreview` or `preview` carries them in `cc_mcp::rpc::ToolDef` and its `tools/list`
+definition adds `_meta["com.getcadcraft/tool"]` with that group and the true flags (no other definition changes; the
+dispatcher does not yet add an untrusted-content note or run a preview — TAK-004's Open in `docs/gaps.md`):
 
 | App shown | Tools | Not available yet (a clear error) |
 |---|---|---|
