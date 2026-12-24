@@ -16,6 +16,9 @@ pub mod dwg;
 pub mod ifc;
 pub mod mesh;
 pub mod rfa;
+pub mod view;
+
+pub use view::*;
 
 use serde_json::{Map, Value as J};
 

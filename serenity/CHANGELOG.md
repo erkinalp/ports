@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — 0.16.0 gap pass (re-plan): CadCraft libitem slice 1/2
+
+- `CAD-012`: **libitem.js variants, type catalog, preview and localization**. `cc_bim::libitem::view` (re-exported
+  from `cc_bim::libitem`) gains `variant_list` / `variant_of` / `ports_of` / `item_as_variant` and `body_box` (0.7
+  W3.19: defaults, a variant's own body / ports / footprint, the footprint plan on layer "0", params from the
+  footprint or body box, `named` names), `parse_type_catalog` (Revit type catalog CSV: `##` header columns, the
+  length units, quoted cells / CRLF, 500-type cap), `layer_linetype` and `length_label` (mm or whole / eighth
+  inches), `preview_svg` / `preview_map` (the 480×360 plan tile: linetype classes, outline fill on the matching
+  closed primitive or the footprint, primitive ordering, text with rotation, dimension strings with 45° ticks and
+  the Front marker, the "Your data" card; `PreviewMap::to_px` / `to_mm` from the tile's scale and origin) and
+  `locale_chain` / `localized` / `localized_item` (each word falling back from the exact tag to shorter ones to the
+  item's own text; `Localized::label`). Untrusted input: no panic paths, no shared mutable state (the JS `LAST_MAP`
+  global is returned with the tile), NaN-safe arithmetic. Tests: `apps/bimcraft/bim/src/libitem_view_oracle.json`
+  from app/libitem.js under Node v26.15.1 (variants / ports / itemAsVariant / bodyBox cases, 6 type catalogs, layer
+  names, 17 length labels, 9 exact preview SVGs, 9 preview maps, locale chains, 13 localized + label and 13
+  localizedItem cases) checked by the `libitem::view` tests, plus a hostile-input test. Not there yet: the
+  kind-record validators of `validateItem` (`checkDataBlock`, `checkComponent`, `checkTemplate`, `checkPlant`,
+  `checkBarrier`, `checkTypeBlock`, `checkDynamic`, `checkKit`) and their wiring into `validate_item` with the 0.16
+  `KINDS` / `CATEGORIES` / `TOP_KEYS` and content rules, the remaining `validateItem` rules (ports, variants,
+  material, regulation, i18n), `packver.js` for kits, and studio/cadcraft calling `cc_bim::libitem`; see
+  `docs/gaps.md`.
+
 ## 2026-12-25 — CadCraft core: nine modules that had no Rust function (FP17.101–123)
 
 The modules the port-worklist found with no matching Rust function now have functions of the same names (snake_case),

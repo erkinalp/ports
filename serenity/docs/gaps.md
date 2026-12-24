@@ -21,6 +21,31 @@
 The plan is [forward-port-0.16.0.md](forward-port-0.16.0.md); its "Left for later" lists what was not brought over.
 What landed, and what each item leaves open:
 
+- **libitem (CAD-012 slice 1/2)** ports the presentation half of `libitem.js`: `cc_bim::libitem::view` (re-exported
+  flat from `cc_bim::libitem`) has `variant_list` / `variant_of` / `ports_of` / `item_as_variant` (0.7 W3.19 — the
+  default from `variants.default` when it names a row else the first, a variant's own body / ports / footprint, the
+  footprint plan on layer "0", params width / depth / height from the footprint box or the body box, the name
+  `"<item> — <variant>"` with `named`), `body_box` (a box body or a mesh body's extent, `r4`), `parse_type_catalog`
+  (a Revit type catalog CSV: header columns `Name##Kind##Unit`, units millimeters / centimeters / meters / inches /
+  feet / decimal inches / decimal feet, a length cell that is a plain decimal given its unit, quoted cells and
+  CRLF, at most 500 types), `layer_linetype` (clear / hidden / center / thin by layer name), `length_label` (mm, or
+  whole / eighth inches `72"`, `25½"`), `preview_svg` (the 480×360 tile: one scale centred with margins,
+  entities drawn by linetype class, the outline fill (`fl`) on the matching closed primitive or the body footprint,
+  primitives sorted by class, circles / points / hatches / lines / arcs / bulged polylines / ellipses, text with its
+  rotation, overall dimension strings with 45° ticks and the Front marker, and the text-only "Your data" card
+  `libitem.d.your_data` for a `data` item) and `preview_map` (`PreviewMap` with `to_px` / `to_mm` and the tile's
+  `w` / `h`). Localization: `locale_chain` (`zh-Hant-TW` → `zh-Hant-TW`, `zh-Hant`, `zh`), `localized` (`Localized`
+  with `locale`, `name`, `description`, `type`, `translated`, `to_json` and `label(key, fallback)`), `localized_item`.
+  Differences: the JS keeps the preview's mapping in the module-level `LAST_MAP` that `previewMap` reads after
+  calling `previewSvg` (not re-entrant); here `preview_map` returns the tile and its mapping together, and
+  `preview_svg` / `preview_map` never share mutable state. A non-object item draws the empty-plan tile where the JS
+  throws; a non-object `i18n[tag]` is ignored where JS may throw on it; `layer_linetype` and `locale_chain` take
+  `&str`. Tests: `apps/bimcraft/bim/src/libitem_view_oracle.json` generated from `app/libitem.js` under Node
+  v26.15.1 (6 items through `variantList` / `variantOf` / `portsOf`, 8 `itemAsVariant`, 6 `bodyBox`, 6 type
+  catalogs, layer names, 17 length labels, 9 full `previewSvg` strings compared byte for byte, 9 `previewMap`
+  mappings, locale chains, 13 `localized` cases with `label` lookups and 13 `localizedItem` cases) checked by the
+  oracle tests in `libitem::view`, plus a hostile-input test. `validate_item` itself is still the 0.5 rule set: see
+  slice 2/2 below.
 - **CivilCraft LandXML alignment precision (CIV-001, the 0.16.0 re-plan's CivilCraft `landxml` slice 1/2).**
   `cc_io_civil::landxml_geom` ports landxml.js's coordinate-geometry reading for Line / Curve `CoordGeom`: the
   printed-number measures (`coordGeomMeasure`, `coordGeomStep`, `writtenCoordGeomMeasure`), join reconciliation

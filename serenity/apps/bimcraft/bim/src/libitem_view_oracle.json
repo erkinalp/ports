@@ -1,0 +1,7249 @@
+{
+ "variants": [
+  {
+   "label": "full",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "list": [
+    {
+     "id": "s",
+     "name": "Small",
+     "values": {
+      "width": 400,
+      "height": 700
+     },
+     "default": false
+    },
+    {
+     "id": "l",
+     "name": "Large",
+     "values": {
+      "width": 600,
+      "height": 900
+     },
+     "default": true
+    },
+    {
+     "id": "m",
+     "name": "Mesh",
+     "values": {
+      "width": 100,
+      "height": 50
+     },
+     "default": false
+    }
+   ],
+   "ofNull": {
+    "id": "l",
+    "name": "Large",
+    "values": {
+     "width": 600,
+     "height": 900
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -300,
+     "z": 0,
+     "w": 600,
+     "d": 300,
+     "h": 900
+    },
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     },
+     {
+      "name": "out",
+      "system": "cw",
+      "direction": "out",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "footprint": {
+     "x": -300,
+     "y": -300,
+     "w": 600,
+     "d": 300
+    }
+   },
+   "ofL": {
+    "id": "l",
+    "name": "Large",
+    "values": {
+     "width": 600,
+     "height": 900
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -300,
+     "z": 0,
+     "w": 600,
+     "d": 300,
+     "h": 900
+    },
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     },
+     {
+      "name": "out",
+      "system": "cw",
+      "direction": "out",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "footprint": {
+     "x": -300,
+     "y": -300,
+     "w": 600,
+     "d": 300
+    }
+   },
+   "ofS": {
+    "id": "s",
+    "name": "Small",
+    "values": {
+     "width": 400,
+     "height": 700
+    }
+   },
+   "ofUnknown": {
+    "id": "l",
+    "name": "Large",
+    "values": {
+     "width": 600,
+     "height": 900
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -300,
+     "z": 0,
+     "w": 600,
+     "d": 300,
+     "h": 900
+    },
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     },
+     {
+      "name": "out",
+      "system": "cw",
+      "direction": "out",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "footprint": {
+     "x": -300,
+     "y": -300,
+     "w": 600,
+     "d": 300
+    }
+   },
+   "ofFirst": {
+    "id": "s",
+    "name": "Small",
+    "values": {
+     "width": 400,
+     "height": 700
+    }
+   }
+  },
+  {
+   "label": "nodefault",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Nodef",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "variants": {
+     "columns": [
+      {
+       "key": "w"
+      }
+     ],
+     "rows": [
+      {
+       "id": "a",
+       "name": "A",
+       "values": {
+        "w": 1
+       }
+      },
+      {
+       "id": "b",
+       "name": "B",
+       "values": {
+        "w": 2
+       }
+      }
+     ]
+    }
+   },
+   "list": [
+    {
+     "id": "a",
+     "name": "A",
+     "values": {
+      "w": 1
+     },
+     "default": true
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "values": {
+      "w": 2
+     },
+     "default": false
+    }
+   ],
+   "ofNull": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofL": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofS": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofUnknown": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofFirst": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   }
+  },
+  {
+   "label": "baddefault",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Baddef",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "variants": {
+     "columns": [
+      {
+       "key": "w"
+      }
+     ],
+     "rows": [
+      {
+       "id": "a",
+       "name": "A",
+       "values": {
+        "w": 1
+       }
+      },
+      {
+       "id": "b",
+       "name": "B",
+       "values": {
+        "w": 2
+       }
+      }
+     ],
+     "default": "nope"
+    }
+   },
+   "list": [
+    {
+     "id": "a",
+     "name": "A",
+     "values": {
+      "w": 1
+     },
+     "default": true
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "values": {
+      "w": 2
+     },
+     "default": false
+    }
+   ],
+   "ofNull": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofL": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofS": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofUnknown": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   },
+   "ofFirst": {
+    "id": "a",
+    "name": "A",
+    "values": {
+     "w": 1
+    }
+   }
+  },
+  {
+   "label": "norows",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Norows",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "variants": {
+     "columns": [
+      {
+       "key": "w"
+      }
+     ],
+     "rows": []
+    }
+   },
+   "list": [],
+   "ofNull": null,
+   "ofL": null,
+   "ofS": null,
+   "ofUnknown": null,
+   "ofFirst": null
+  },
+  {
+   "label": "plain",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Test item",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   },
+   "list": [],
+   "ofNull": null,
+   "ofL": null,
+   "ofS": null,
+   "ofUnknown": null,
+   "ofFirst": null
+  },
+  {
+   "label": "zerolayer",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Has zero",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "A",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {
+     "width": 1,
+     "depth": 2
+    },
+    "variants": {
+     "columns": [
+      {
+       "key": "w"
+      }
+     ],
+     "rows": [
+      {
+       "id": "z",
+       "name": "Z",
+       "values": {
+        "w": 5
+       },
+       "footprint": {
+        "x": 1,
+        "y": 2,
+        "w": 30,
+        "d": 40
+       }
+      }
+     ]
+    }
+   },
+   "list": [
+    {
+     "id": "z",
+     "name": "Z",
+     "values": {
+      "w": 5
+     },
+     "default": true
+    }
+   ],
+   "ofNull": {
+    "id": "z",
+    "name": "Z",
+    "values": {
+     "w": 5
+    },
+    "footprint": {
+     "x": 1,
+     "y": 2,
+     "w": 30,
+     "d": 40
+    }
+   },
+   "ofL": {
+    "id": "z",
+    "name": "Z",
+    "values": {
+     "w": 5
+    },
+    "footprint": {
+     "x": 1,
+     "y": 2,
+     "w": 30,
+     "d": 40
+    }
+   },
+   "ofS": {
+    "id": "z",
+    "name": "Z",
+    "values": {
+     "w": 5
+    },
+    "footprint": {
+     "x": 1,
+     "y": 2,
+     "w": 30,
+     "d": 40
+    }
+   },
+   "ofUnknown": {
+    "id": "z",
+    "name": "Z",
+    "values": {
+     "w": 5
+    },
+    "footprint": {
+     "x": 1,
+     "y": 2,
+     "w": 30,
+     "d": 40
+    }
+   },
+   "ofFirst": {
+    "id": "z",
+    "name": "Z",
+    "values": {
+     "w": 5
+    },
+    "footprint": {
+     "x": 1,
+     "y": 2,
+     "w": 30,
+     "d": 40
+    }
+   }
+  }
+ ],
+ "portsOf": [
+  {
+   "label": "plain-null",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": null,
+   "out": [
+    {
+     "name": "in",
+     "system": "cw",
+     "direction": "in",
+     "shape": "round",
+     "size": 15,
+     "x": 0,
+     "y": -100,
+     "z": 200
+    }
+   ]
+  },
+  {
+   "label": "plain-l",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": "l",
+   "out": [
+    {
+     "name": "in",
+     "system": "cw",
+     "direction": "in",
+     "shape": "round",
+     "size": 15,
+     "x": 0,
+     "y": -100,
+     "z": 200
+    },
+    {
+     "name": "out",
+     "system": "cw",
+     "direction": "out",
+     "shape": "round",
+     "size": 15,
+     "x": 0,
+     "y": -100,
+     "z": 200
+    }
+   ]
+  },
+  {
+   "label": "plain-s",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": "s",
+   "out": [
+    {
+     "name": "in",
+     "system": "cw",
+     "direction": "in",
+     "shape": "round",
+     "size": 15,
+     "x": 0,
+     "y": -100,
+     "z": 200
+    }
+   ]
+  },
+  {
+   "label": "no-ports",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Test item",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   },
+   "id": null,
+   "out": []
+  }
+ ],
+ "itemAsVariant": [
+  {
+   "label": "null-id",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": null,
+   "named": false,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -300,
+         -300
+        ],
+        [
+         300,
+         -300
+        ],
+        [
+         300,
+         0
+        ],
+        [
+         -300,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -300,
+     "z": 0,
+     "w": 600,
+     "d": 300,
+     "h": 900
+    },
+    "params": {
+     "width": 600,
+     "depth": 300,
+     "height": 900,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     },
+     {
+      "name": "out",
+      "system": "cw",
+      "direction": "out",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ]
+   }
+  },
+  {
+   "label": "l-plain",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": "l",
+   "named": false,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -300,
+         -300
+        ],
+        [
+         300,
+         -300
+        ],
+        [
+         300,
+         0
+        ],
+        [
+         -300,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -300,
+     "z": 0,
+     "w": 600,
+     "d": 300,
+     "h": 900
+    },
+    "params": {
+     "width": 600,
+     "depth": 300,
+     "height": 900,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     },
+     {
+      "name": "out",
+      "system": "cw",
+      "direction": "out",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ]
+   }
+  },
+  {
+   "label": "l-named",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": "l",
+   "named": true,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate — Large",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -300,
+         -300
+        ],
+        [
+         300,
+         -300
+        ],
+        [
+         300,
+         0
+        ],
+        [
+         -300,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -300,
+     "z": 0,
+     "w": 600,
+     "d": 300,
+     "h": 900
+    },
+    "params": {
+     "width": 600,
+     "depth": 300,
+     "height": 900,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     },
+     {
+      "name": "out",
+      "system": "cw",
+      "direction": "out",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ]
+   }
+  },
+  {
+   "label": "s",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": "s",
+   "named": false,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ]
+   }
+  },
+  {
+   "label": "m-mesh",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -200,
+     "y": -200,
+     "z": 0,
+     "w": 400,
+     "d": 200,
+     "h": 750
+    },
+    "params": {
+     "width": 400,
+     "depth": 200,
+     "height": 750,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ],
+    "variants": {
+     "columns": [
+      {
+       "key": "width",
+       "label": "Width",
+       "unit": "mm"
+      },
+      {
+       "key": "height",
+       "label": "Height"
+      }
+     ],
+     "rows": [
+      {
+       "id": "s",
+       "name": "Small",
+       "values": {
+        "width": 400,
+        "height": 700
+       }
+      },
+      {
+       "id": "l",
+       "name": "Large",
+       "values": {
+        "width": 600,
+        "height": 900
+       },
+       "body": {
+        "type": "box",
+        "x": -300,
+        "y": -300,
+        "z": 0,
+        "w": 600,
+        "d": 300,
+        "h": 900
+       },
+       "ports": [
+        {
+         "name": "in",
+         "system": "cw",
+         "direction": "in",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        },
+        {
+         "name": "out",
+         "system": "cw",
+         "direction": "out",
+         "shape": "round",
+         "size": 15,
+         "x": 0,
+         "y": -100,
+         "z": 200
+        }
+       ],
+       "footprint": {
+        "x": -300,
+        "y": -300,
+        "w": 600,
+        "d": 300
+       }
+      },
+      {
+       "id": "m",
+       "name": "Mesh",
+       "values": {
+        "width": 100,
+        "height": 50
+       },
+       "body": {
+        "type": "mesh",
+        "positions": [
+         0,
+         0,
+         0,
+         10,
+         0,
+         0,
+         0,
+         20,
+         5,
+         2,
+         4,
+         6
+        ],
+        "indices": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ],
+     "default": "l"
+    }
+   },
+   "id": "m",
+   "named": false,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mounting plate",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": 7
+      },
+      {
+       "name": "X",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         -200,
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "mesh",
+     "positions": [
+      0,
+      0,
+      0,
+      10,
+      0,
+      0,
+      0,
+      20,
+      5,
+      2,
+      4,
+      6
+     ],
+     "indices": [
+      0,
+      1,
+      2
+     ]
+    },
+    "params": {
+     "width": 10,
+     "depth": 20,
+     "height": 6,
+     "remarks": "keep"
+    },
+    "description": "A plate",
+    "ports": [
+     {
+      "name": "in",
+      "system": "cw",
+      "direction": "in",
+      "shape": "round",
+      "size": 15,
+      "x": 0,
+      "y": -100,
+      "z": 200
+     }
+    ]
+   }
+  },
+  {
+   "label": "none",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Plain",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   },
+   "id": null,
+   "named": false,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Plain",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   }
+  },
+  {
+   "label": "zerolayer",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Has zero",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "A",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {
+     "width": 1,
+     "depth": 2
+    },
+    "variants": {
+     "columns": [
+      {
+       "key": "w"
+      }
+     ],
+     "rows": [
+      {
+       "id": "z",
+       "name": "Z",
+       "values": {
+        "w": 5
+       },
+       "footprint": {
+        "x": 1,
+        "y": 2,
+        "w": 30,
+        "d": 40
+       }
+      }
+     ]
+    }
+   },
+   "id": "z",
+   "named": true,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Has zero — Z",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0"
+      },
+      {
+       "name": "A",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         1,
+         2
+        ],
+        [
+         31,
+         2
+        ],
+        [
+         31,
+         42
+        ],
+        [
+         1,
+         42
+        ]
+       ]
+      }
+     ]
+    },
+    "body": null,
+    "params": {
+     "width": 30,
+     "depth": 40
+    }
+   }
+  },
+  {
+   "label": "baddefault",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Baddef",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "variants": {
+     "columns": [
+      {
+       "key": "w"
+      }
+     ],
+     "rows": [
+      {
+       "id": "a",
+       "name": "A",
+       "values": {
+        "w": 1
+       }
+      },
+      {
+       "id": "b",
+       "name": "B",
+       "values": {
+        "w": 2
+       }
+      }
+     ],
+     "default": "nope"
+    }
+   },
+   "id": "zzz",
+   "named": false,
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Baddef",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   }
+  }
+ ],
+ "bodyBox": [
+  {
+   "label": "null",
+   "body": null,
+   "out": null
+  },
+  {
+   "label": "box",
+   "body": {
+    "type": "box",
+    "x": -1,
+    "y": 2,
+    "z": 3,
+    "w": 4,
+    "d": 5,
+    "h": 6
+   },
+   "out": {
+    "x": -1,
+    "y": 2,
+    "z": 3,
+    "w": 4,
+    "d": 5,
+    "h": 6
+   }
+  },
+  {
+   "label": "mesh",
+   "body": {
+    "type": "mesh",
+    "positions": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     -7,
+     8,
+     9,
+     1.23456,
+     2.34567,
+     3.45678
+    ],
+    "indices": [
+     0,
+     1,
+     2
+    ]
+   },
+   "out": {
+    "x": -7,
+    "y": 2,
+    "z": 3,
+    "w": 11,
+    "d": 6,
+    "h": 6
+   }
+  },
+  {
+   "label": "mesh-short",
+   "body": {
+    "type": "mesh",
+    "positions": [
+     1,
+     2
+    ],
+    "indices": []
+   },
+   "out": null
+  },
+  {
+   "label": "mesh-ragged",
+   "body": {
+    "type": "mesh",
+    "positions": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "indices": [
+     0,
+     1,
+     2
+    ]
+   },
+   "out": {
+    "x": 1,
+    "y": 2,
+    "z": 3,
+    "w": 3,
+    "d": 3,
+    "h": 3
+   }
+  },
+  {
+   "label": "other",
+   "body": {
+    "type": "sphere",
+    "x": 1
+   },
+   "out": null
+  }
+ ],
+ "parseTypeCatalog": [
+  {
+   "label": "catalog",
+   "text": "﻿Type Name##Other##,Width##Length##inches,Height##Length##millimeters,Decimal##Length##Decimal Inches,Note##Other##,Weight##Number##kg\r\nSmall,24,600,12,ok,4.5\r\n\"Large, XL\",36,900,12.5,\"say \"\"hi\"\"\",\r\n,1,2,3,skip-row\r\nBare,not-a-number,,\r\n\r\nLast,10,20,3,tail,9\r\n",
+   "out": [
+    {
+     "name": "Small",
+     "params": [
+      {
+       "name": "Width",
+       "value": "24 in"
+      },
+      {
+       "name": "Height",
+       "value": "600 mm"
+      },
+      {
+       "name": "Decimal",
+       "value": "12 in"
+      },
+      {
+       "name": "Note",
+       "value": "ok"
+      },
+      {
+       "name": "Weight",
+       "value": "4.5"
+      }
+     ]
+    },
+    {
+     "name": "Large, XL",
+     "params": [
+      {
+       "name": "Width",
+       "value": "36 in"
+      },
+      {
+       "name": "Height",
+       "value": "900 mm"
+      },
+      {
+       "name": "Decimal",
+       "value": "12.5 in"
+      },
+      {
+       "name": "Note",
+       "value": "say \"hi\""
+      }
+     ]
+    },
+    {
+     "name": "Bare",
+     "params": [
+      {
+       "name": "Width",
+       "value": "not-a-number"
+      }
+     ]
+    },
+    {
+     "name": "Last",
+     "params": [
+      {
+       "name": "Width",
+       "value": "10 in"
+      },
+      {
+       "name": "Height",
+       "value": "20 mm"
+      },
+      {
+       "name": "Decimal",
+       "value": "3 in"
+      },
+      {
+       "name": "Note",
+       "value": "tail"
+      },
+      {
+       "name": "Weight",
+       "value": "9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "label": "empty",
+   "text": "",
+   "out": []
+  },
+  {
+   "label": "no-header-marks",
+   "text": "Name,Width\nA,1\n",
+   "out": []
+  },
+  {
+   "label": "header-only",
+   "text": "Name##Other##,Width##Length##mm\n",
+   "out": []
+  },
+  {
+   "label": "feet-meters",
+   "text": "Name,Size##Length##Decimal Feet,Other##Length##meters\nOne,5,2.5\nTwo,-3.25,0\n",
+   "out": [
+    {
+     "name": "One",
+     "params": [
+      {
+       "name": "Size",
+       "value": "5 ft"
+      },
+      {
+       "name": "Other",
+       "value": "2.5 m"
+      }
+     ]
+    },
+    {
+     "name": "Two",
+     "params": [
+      {
+       "name": "Size",
+       "value": "-3.25 ft"
+      },
+      {
+       "name": "Other",
+       "value": "0 m"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "label": "quoted-newline",
+   "text": "Name##Other##,Note##Other##\n\"A\nB\",c\n",
+   "out": [
+    {
+     "name": "A\nB",
+     "params": [
+      {
+       "name": "Note",
+       "value": "c"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "layerLinetype": [
+  {
+   "name": "0",
+   "out": ""
+  },
+  {
+   "name": "A-WALL",
+   "out": ""
+  },
+  {
+   "name": "clear",
+   "out": "clear"
+  },
+  {
+   "name": "Door Swing",
+   "out": "clear"
+  },
+  {
+   "name": "service",
+   "out": "clear"
+  },
+  {
+   "name": "HIDDEN",
+   "out": "hidden"
+  },
+  {
+   "name": "dashed",
+   "out": "hidden"
+  },
+  {
+   "name": "above",
+   "out": "hidden"
+  },
+  {
+   "name": "Below",
+   "out": "hidden"
+  },
+  {
+   "name": "Centre",
+   "out": "center"
+  },
+  {
+   "name": "center-line",
+   "out": "center"
+  },
+  {
+   "name": "Detail",
+   "out": "thin"
+  },
+  {
+   "name": "thin",
+   "out": "thin"
+  },
+  {
+   "name": "fine",
+   "out": "thin"
+  },
+  {
+   "name": "",
+   "out": ""
+  },
+  {
+   "name": null,
+   "out": ""
+  }
+ ],
+ "lengthLabel": [
+  {
+   "mm": 762,
+   "inches": false,
+   "out": "762"
+  },
+  {
+   "mm": 762,
+   "inches": true,
+   "out": "30\""
+  },
+  {
+   "mm": 610,
+   "inches": true,
+   "out": "24\""
+  },
+  {
+   "mm": 600,
+   "inches": true,
+   "out": "23⅝\""
+  },
+  {
+   "mm": 900,
+   "inches": true,
+   "out": "35⅜\""
+  },
+  {
+   "mm": 25.4,
+   "inches": true,
+   "out": "1\""
+  },
+  {
+   "mm": 0,
+   "inches": true,
+   "out": "0\""
+  },
+  {
+   "mm": 0,
+   "inches": false,
+   "out": "0"
+  },
+  {
+   "mm": 1200,
+   "inches": false,
+   "out": "1200"
+  },
+  {
+   "mm": 762.3,
+   "inches": false,
+   "out": "762"
+  },
+  {
+   "mm": 300,
+   "inches": true,
+   "out": "11¾\""
+  },
+  {
+   "mm": 304.8,
+   "inches": true,
+   "out": "12\""
+  },
+  {
+   "mm": 45,
+   "inches": true,
+   "out": "1¾\""
+  },
+  {
+   "mm": 609.6,
+   "inches": true,
+   "out": "24\""
+  },
+  {
+   "mm": 19.05,
+   "inches": true,
+   "out": "¾\""
+  },
+  {
+   "mm": 3.175,
+   "inches": true,
+   "out": "⅛\""
+  },
+  {
+   "mm": 1234.5,
+   "inches": false,
+   "out": "1235"
+  }
+ ],
+ "previewSvg": [
+  {
+   "label": "box",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Sink",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -300,
+         -250
+        ],
+        [
+         300,
+         -250
+        ],
+        [
+         300,
+         0
+        ],
+        [
+         -300,
+         0
+        ]
+       ]
+      },
+      {
+       "type": "circle",
+       "layer": "hidden",
+       "color": null,
+       "x": 0,
+       "y": -125,
+       "r": 80
+      },
+      {
+       "type": "text",
+       "layer": "0",
+       "color": null,
+       "x": -50,
+       "y": -110,
+       "h": 24,
+       "rot": 0,
+       "value": "Sink <1> & \"quoted\""
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -250,
+     "z": 0,
+     "w": 600,
+     "d": 250,
+     "h": 800
+    },
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/><path class=\"fl\" d=\"M46,260.8L434,260.8L434,99.2L46,99.2Z\"/><circle class=\"hd\" cx=\"240\" cy=\"180\" r=\"51.7\"/><path class=\"k\" d=\"M46,260.8L434,260.8L434,99.2L46,99.2Z\"/><text x=\"207.7\" y=\"170.3\" font-size=\"11\">Sink &lt;1&gt; &amp; &quot;quoted&quot;</text><path class=\"t\" d=\"M46,96.2V77.2M434,96.2V77.2M42,81.2H438M437,99.2H458M437,260.8H458M454,95.2V264.8\"/><path class=\"tk\" d=\"M43,84.2l6,-6M431,84.2l6,-6M451,102.2l6,-6M451,263.8l6,-6\"/><text text-anchor=\"middle\" x=\"240\" y=\"76.2\">600</text><text text-anchor=\"middle\" transform=\"translate(467 180) rotate(-90)\">250 mm</text><path class=\"f\" d=\"M236,275.8H244L240,268.8Z\"/><text text-anchor=\"middle\" x=\"240\" y=\"287.8\">Front</text></svg>"
+  },
+  {
+   "label": "circle",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Round",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "circle",
+       "layer": "0",
+       "color": null,
+       "x": 100,
+       "y": 50,
+       "r": 40
+      },
+      {
+       "type": "point",
+       "layer": "0",
+       "color": null,
+       "x": 100,
+       "y": 50
+      }
+     ]
+    },
+    "body": null,
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/><circle class=\"fl\" cx=\"240\" cy=\"180\" r=\"134\"/><circle class=\"f\" cx=\"240\" cy=\"180\" r=\"1.5\"/><circle class=\"k\" cx=\"240\" cy=\"180\" r=\"134\"/><path class=\"t\" d=\"M106,43V24M374,43V24M102,28H378M377,46H398M377,314H398M394,42V318\"/><path class=\"tk\" d=\"M103,31l6,-6M371,31l6,-6M391,49l6,-6M391,317l6,-6\"/><text text-anchor=\"middle\" x=\"240\" y=\"23\">80</text><text text-anchor=\"middle\" transform=\"translate(407 180) rotate(-90)\">80 mm</text><path class=\"f\" d=\"M236,329H244L240,322Z\"/><text text-anchor=\"middle\" x=\"240\" y=\"341\">Front</text></svg>"
+  },
+  {
+   "label": "mixed",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mixed",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "Detail",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         0,
+         0,
+         0.4
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         200,
+         100,
+         -0.25
+        ],
+        [
+         0,
+         100
+        ]
+       ]
+      },
+      {
+       "type": "arc",
+       "layer": "center",
+       "color": null,
+       "x": 50,
+       "y": 50,
+       "r": 30,
+       "a0": 30,
+       "a1": 200
+      },
+      {
+       "type": "ellipse",
+       "layer": "clear",
+       "color": null,
+       "cx": 100,
+       "cy": 50,
+       "mx": 30,
+       "my": 10,
+       "ratio": 0.5,
+       "t0": 0,
+       "t1": 360
+      },
+      {
+       "type": "line",
+       "layer": "hidden",
+       "color": null,
+       "x1": 0,
+       "y1": 0,
+       "x2": 200,
+       "y2": 100
+      },
+      {
+       "type": "hatch",
+       "layer": "0",
+       "color": null,
+       "solid": true,
+       "loops": [
+        [
+         0,
+         0,
+         10,
+         0,
+         10,
+         10,
+         0,
+         10
+        ],
+        [
+         2,
+         2,
+         4,
+         2,
+         4,
+         4,
+         2,
+         4
+        ]
+       ]
+      },
+      {
+       "type": "text",
+       "layer": "0",
+       "color": null,
+       "x": 10,
+       "y": 20,
+       "h": 120,
+       "rot": 30,
+       "value": "Rotated\ntext"
+      },
+      {
+       "type": "text",
+       "layer": "0",
+       "color": null,
+       "x": 999,
+       "y": 999,
+       "h": 0,
+       "rot": 0,
+       "value": ""
+      }
+     ]
+    },
+    "body": null,
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/><path class=\"fl\" d=\"M47.9,238.1L84.6,267.6L125.7,290.5L170.1,306.1L216.5,314L263.5,314L309.9,306.1L354.3,290.5L395.4,267.6L432.1,238.1L432.1,46L371,72.4L306.4,88.6L240,94L173.6,88.6L109,72.4L47.9,46Z\"/><path class=\"cr\" d=\"M297.6,122.9L295.1,118.1L290.9,114.2L285.1,111L278,108.8L269.7,107.6L260.5,107.5L250.7,108.4L240.5,110.4L230.4,113.2L220.5,117L211.3,121.6L202.9,126.7L195.6,132.3L189.7,138.3L185.3,144.3L182.5,150.3L181.6,156L182.4,161.3L184.9,166L189.1,170L194.9,173.1L202,175.3L210.3,176.5L219.5,176.6L229.3,175.7L239.5,173.8L249.6,170.9L259.5,167.1L268.7,162.6L277.1,157.4L284.4,151.8L290.3,145.9L294.7,139.8L297.5,133.9L298.4,128.2L297.6,122.9\"/><path class=\"cl\" d=\"M193.8,113.2L188.1,105L181,97.9L172.8,92.2L163.6,87.9L153.9,85.3L143.9,84.4L133.9,85.3L124.2,87.9L115.1,92.2L106.9,97.9L99.8,105L94,113.2L89.8,122.4L87.2,132.1L86.3,142.1L87.2,152.1L89.8,161.8\"/><path class=\"hd\" d=\"M47.9,238.1L432.1,46\"/><path class=\"f\" fill-opacity=\".25\" d=\"M47.9,238.1L67.1,238.1L67.1,218.9L47.9,218.9ZM51.7,234.3L55.5,234.3L55.5,230.5L51.7,230.5Z\"/><path class=\"t\" d=\"M47.9,238.1L84.6,267.6L125.7,290.5L170.1,306.1L216.5,314L263.5,314L309.9,306.1L354.3,290.5L395.4,267.6L432.1,238.1L432.1,46L371,72.4L306.4,88.6L240,94L173.6,88.6L109,72.4L47.9,46Z\"/><text x=\"67.1\" y=\"199.7\" font-size=\"11\" transform=\"rotate(-30 67.1 199.7)\">Rotated\ntext</text><text x=\"1967.3\" y=\"-1681.3\" font-size=\"6\"></text><path class=\"t\" d=\"M47.9,43V24M432.1,43V24M43.9,28H436.1M435.1,46H456.1M435.1,314H456.1M452.1,42V318\"/><path class=\"tk\" d=\"M44.9,31l6,-6M429.1,31l6,-6M449.1,49l6,-6M449.1,317l6,-6\"/><text text-anchor=\"middle\" x=\"240\" y=\"23\">200</text><text text-anchor=\"middle\" transform=\"translate(465.1 180) rotate(-90)\">139 mm</text><path class=\"f\" d=\"M236,329H244L240,322Z\"/><text text-anchor=\"middle\" x=\"240\" y=\"341\">Front</text></svg>"
+  },
+  {
+   "label": "bulge",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Bulge",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         0,
+         0
+        ],
+        [
+         609.6,
+         0
+        ],
+        [
+         609.6,
+         914.4
+        ],
+        [
+         0,
+         914.4
+        ]
+       ]
+      },
+      {
+       "type": "poly",
+       "layer": "thin",
+       "color": null,
+       "closed": false,
+       "pts": [
+        [
+         10,
+         10,
+         0.5
+        ],
+        [
+         100,
+         10
+        ],
+        [
+         100,
+         100,
+         -0.5
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 609.6,
+     "d": 914.4,
+     "h": 900
+    },
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/><path class=\"fl\" d=\"M151.9,310.4L328.1,310.4L328.1,46L151.9,46Z\"/><path class=\"t\" d=\"M154.7,307.6L156.6,309.6L158.7,311.3L161.1,312.6L163.7,313.5L166.4,314L169.1,314L171.8,313.5L174.4,312.6L176.8,311.3L178.9,309.6L180.8,307.6L180.8,281.5\"/><path class=\"k\" d=\"M151.9,310.4L328.1,310.4L328.1,46L151.9,46Z\"/><path class=\"t\" d=\"M151.9,43V24M328.1,43V24M147.9,28H332.1M331.1,46H352.1M331.1,310.4H352.1M348.1,42V314.4\"/><path class=\"tk\" d=\"M148.9,31l6,-6M325.1,31l6,-6M345.1,49l6,-6M345.1,313.4l6,-6\"/><text text-anchor=\"middle\" x=\"240\" y=\"23\">24&quot;</text><text text-anchor=\"middle\" transform=\"translate(361.1 178.2) rotate(-90)\">36&quot;</text><path class=\"f\" d=\"M236,329H244L240,322Z\"/><text text-anchor=\"middle\" x=\"240\" y=\"341\">Front</text></svg>"
+  },
+  {
+   "label": "ellipse",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Ellipse",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "ellipse",
+       "layer": "0",
+       "color": null,
+       "cx": 0,
+       "cy": 0,
+       "mx": 50,
+       "my": 0,
+       "ratio": 0.6,
+       "t0": 90,
+       "t1": 450
+      },
+      {
+       "type": "line",
+       "layer": "0",
+       "color": null,
+       "x1": -60,
+       "y1": 0,
+       "x2": 60,
+       "y2": 0
+      }
+     ]
+    },
+    "body": null,
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/><path class=\"m\" d=\"M240,83L211.9,84.5L184.7,88.8L159.2,96L136.1,105.7L116.2,117.6L100,131.5L88.1,146.8L80.8,163.2L78.3,180L80.8,196.8L88.1,213.2L100,228.5L116.2,242.4L136.1,254.3L159.2,264L184.7,271.2L211.9,275.5L240,277L268.1,275.5L295.3,271.2L320.8,264L343.9,254.3L363.8,242.4L380,228.5L391.9,213.2L399.2,196.8L401.7,180L399.2,163.2L391.9,146.8L380,131.5L363.8,117.6L343.9,105.7L320.8,96L295.3,88.8L268.1,84.5L240,83\"/><path class=\"m\" d=\"M46,180L434,180\"/><path class=\"t\" d=\"M46,80V61M434,80V61M42,65H438M437,83H458M437,277H458M454,79V281\"/><path class=\"tk\" d=\"M43,68l6,-6M431,68l6,-6M451,86l6,-6M451,280l6,-6\"/><text text-anchor=\"middle\" x=\"240\" y=\"60\">120</text><text text-anchor=\"middle\" transform=\"translate(467 180) rotate(-90)\">60 mm</text><path class=\"f\" d=\"M236,292H244L240,285Z\"/><text text-anchor=\"middle\" x=\"240\" y=\"304\">Front</text></svg>"
+  },
+  {
+   "label": "data",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "My data",
+    "kind": "data",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "a record",
+    "data": {
+     "format": "ifc-property-export",
+     "version": 1,
+     "source": {
+      "title": "A very long handbook title that will be cut by the card",
+      "edition": "Second"
+     },
+     "text": "hello"
+    }
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\" font-family=\"sans-serif\" fill=\"#17202B\"><rect x=\"30\" y=\"30\" width=\"420\" height=\"300\" fill=\"none\" stroke=\"#17202B\" stroke-width=\"2\"/><text x=\"46\" y=\"120\" font-size=\"22\" font-weight=\"700\">Your data</text><text x=\"46\" y=\"158\" font-size=\"18\" font-weight=\"600\">ifc-property-export</text><text x=\"46\" y=\"192\" font-size=\"15\" font-weight=\"400\">A very long handbook title that will be cut…</text><text x=\"46\" y=\"223\" font-size=\"13\" font-weight=\"400\">Second</text></svg>"
+  },
+  {
+   "label": "data-bare",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Data bare",
+    "kind": "data",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "data": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\" font-family=\"sans-serif\" fill=\"#17202B\"><rect x=\"30\" y=\"30\" width=\"420\" height=\"300\" fill=\"none\" stroke=\"#17202B\" stroke-width=\"2\"/><text x=\"46\" y=\"120\" font-size=\"22\" font-weight=\"700\">Your data</text></svg>"
+  },
+  {
+   "label": "empty",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Empty",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/></svg>"
+  },
+  {
+   "label": "mesh",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mesh",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         0,
+         0
+        ],
+        [
+         100,
+         0
+        ],
+        [
+         100,
+         100
+        ],
+        [
+         0,
+         100
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "mesh",
+     "positions": [
+      0,
+      0,
+      0,
+      100,
+      0,
+      0,
+      0,
+      100,
+      0,
+      0,
+      0,
+      80
+     ],
+     "indices": [
+      0,
+      1,
+      2
+     ]
+    },
+    "params": {}
+   },
+   "out": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 360\" width=\"480\" height=\"360\"><style>path,circle{vector-effect:non-scaling-stroke}.k,.m,.t,.hd,.hdk,.cl,.cr,.tk{fill:none;stroke:#17202B;stroke-linecap:butt;stroke-linejoin:miter}.k{stroke-width:1.5}.m{stroke-width:1}.t,.tk{stroke-width:.6}.hd{stroke-width:.6;stroke-dasharray:4 2.5}.hdk{stroke-width:1.2;stroke-dasharray:6 3}.cl{stroke-width:.6;stroke-dasharray:12 3 2 3}.cr{stroke-width:.6;stroke-dasharray:2 2.5;stroke-opacity:.65}.fl{fill:#17202B;fill-opacity:.06;stroke:none}.f{fill:#17202B;stroke:none}text{fill:#17202B;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}</style><rect width=\"480\" height=\"360\" fill=\"#fff\"/><path class=\"fl\" d=\"M106,314L374,314L374,46L106,46Z\"/><path class=\"k\" d=\"M106,314L374,314L374,46L106,46Z\"/><path class=\"t\" d=\"M106,43V24M374,43V24M102,28H378M377,46H398M377,314H398M394,42V318\"/><path class=\"tk\" d=\"M103,31l6,-6M371,31l6,-6M391,49l6,-6M391,317l6,-6\"/><text text-anchor=\"middle\" x=\"240\" y=\"23\">100</text><text text-anchor=\"middle\" transform=\"translate(407 180) rotate(-90)\">100 mm</text><path class=\"f\" d=\"M236,329H244L240,322Z\"/><text text-anchor=\"middle\" x=\"240\" y=\"341\">Front</text></svg>"
+  }
+ ],
+ "previewMap": [
+  {
+   "label": "box",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Sink",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         -300,
+         -250
+        ],
+        [
+         300,
+         -250
+        ],
+        [
+         300,
+         0
+        ],
+        [
+         -300,
+         0
+        ]
+       ]
+      },
+      {
+       "type": "circle",
+       "layer": "hidden",
+       "color": null,
+       "x": 0,
+       "y": -125,
+       "r": 80
+      },
+      {
+       "type": "text",
+       "layer": "0",
+       "color": null,
+       "x": -50,
+       "y": -110,
+       "h": 24,
+       "rot": 0,
+       "value": "Sink <1> & \"quoted\""
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": -300,
+     "y": -250,
+     "z": 0,
+     "w": 600,
+     "d": 250,
+     "h": 800
+    },
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     240,
+     99.16666666666667
+    ],
+    [
+     304.66666666666663,
+     66.83333333333334
+    ],
+    [
+     395.20000000000005,
+     -17.23333333333332
+    ],
+    [
+     549.7533333333333,
+     -132.98666666666662
+    ]
+   ],
+   "toMm": [
+    [
+     -371.13402061855675,
+     153.35051546391756
+    ],
+    [
+     0,
+     -125
+    ],
+    [
+     369.58762886597947,
+     -401.8041237113402
+    ],
+    [
+     -347.93814432989694,
+     88.40206185567011
+    ]
+   ]
+  },
+  {
+   "label": "circle",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Round",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "circle",
+       "layer": "0",
+       "color": null,
+       "x": 100,
+       "y": 50,
+       "r": 40
+      },
+      {
+       "type": "point",
+       "layer": "0",
+       "color": null,
+       "x": 100,
+       "y": 50
+      }
+     ]
+    },
+    "body": null,
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     -95,
+     347.5
+    ],
+    [
+     240,
+     180
+    ],
+    [
+     709,
+     -255.5
+    ],
+    [
+     1509.65,
+     -855.15
+    ]
+   ],
+   "toMm": [
+    [
+     28.35820895522388,
+     103.73134328358209
+    ],
+    [
+     100,
+     50
+    ],
+    [
+     171.34328358208955,
+     -3.4328358208955194
+    ],
+    [
+     32.83582089552239,
+     91.19402985074626
+    ]
+   ]
+  },
+  {
+   "label": "mixed",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mixed",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "Detail",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         0,
+         0,
+         0.4
+        ],
+        [
+         200,
+         0
+        ],
+        [
+         200,
+         100,
+         -0.25
+        ],
+        [
+         0,
+         100
+        ]
+       ]
+      },
+      {
+       "type": "arc",
+       "layer": "center",
+       "color": null,
+       "x": 50,
+       "y": 50,
+       "r": 30,
+       "a0": 30,
+       "a1": 200
+      },
+      {
+       "type": "ellipse",
+       "layer": "clear",
+       "color": null,
+       "cx": 100,
+       "cy": 50,
+       "mx": 30,
+       "my": 10,
+       "ratio": 0.5,
+       "t0": 0,
+       "t1": 360
+      },
+      {
+       "type": "line",
+       "layer": "hidden",
+       "color": null,
+       "x1": 0,
+       "y1": 0,
+       "x2": 200,
+       "y2": 100
+      },
+      {
+       "type": "hatch",
+       "layer": "0",
+       "color": null,
+       "solid": true,
+       "loops": [
+        [
+         0,
+         0,
+         10,
+         0,
+         10,
+         10,
+         0,
+         10
+        ],
+        [
+         2,
+         2,
+         4,
+         2,
+         4,
+         4,
+         2,
+         4
+        ]
+       ]
+      },
+      {
+       "type": "text",
+       "layer": "0",
+       "color": null,
+       "x": 10,
+       "y": 20,
+       "h": 120,
+       "rot": 30,
+       "value": "Rotated\ntext"
+      },
+      {
+       "type": "text",
+       "layer": "0",
+       "color": null,
+       "x": 999,
+       "y": 999,
+       "h": 0,
+       "rot": 0,
+       "value": ""
+      }
+     ]
+    },
+    "body": null,
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     47.8604330713695,
+     238.1395669286305
+    ],
+    [
+     240,
+     142.06978346431526
+    ],
+    [
+     508.9953937000827,
+     -107.7116535429044
+    ],
+    [
+     968.2089586595096,
+     -451.641478345153
+    ]
+   ],
+   "toMm": [
+    [
+     -24.909202116161254,
+     123.94093040559757
+    ],
+    [
+     100,
+     30.259028818476637
+    ],
+    [
+     224.38874710734393,
+     -62.90241775982696
+    ],
+    [
+     -17.102376983901177,
+     102.08182003526936
+    ]
+   ]
+  },
+  {
+   "label": "bulge",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Bulge",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         0,
+         0
+        ],
+        [
+         609.6,
+         0
+        ],
+        [
+         609.6,
+         914.4
+        ],
+        [
+         0,
+         914.4
+        ]
+       ]
+      },
+      {
+       "type": "poly",
+       "layer": "thin",
+       "color": null,
+       "closed": false,
+       "pts": [
+        [
+         10,
+         10,
+         0.5
+        ],
+        [
+         100,
+         10
+        ],
+        [
+         100,
+         100,
+         -0.5
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "box",
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 609.6,
+     "d": 914.4,
+     "h": 900
+    },
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     151.85240322542842,
+     310.44279032371475
+    ],
+    [
+     180.77221844018288,
+     295.9828827163375
+    ],
+    [
+     221.25995974083912,
+     258.38712293715673
+    ],
+    [
+     290.3783181041023,
+     206.62065370274624
+    ]
+   ],
+   "toMm": [
+    [
+     -525.0808212216916,
+     1073.4604907341575
+    ],
+    [
+     304.8,
+     451.04987481788885
+    ],
+    [
+     1131.2229844666012,
+     -167.90290434328938
+    ],
+    [
+     -473.2132698953359,
+     928.2313470203615
+    ]
+   ]
+  },
+  {
+   "label": "ellipse",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Ellipse",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "ellipse",
+       "layer": "0",
+       "color": null,
+       "cx": 0,
+       "cy": 0,
+       "mx": 50,
+       "my": 0,
+       "ratio": 0.6,
+       "t0": 90,
+       "t1": 450
+      },
+      {
+       "type": "line",
+       "layer": "0",
+       "color": null,
+       "x1": -60,
+       "y1": 0,
+       "x2": 60,
+       "y2": 0
+      }
+     ]
+    },
+    "body": null,
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     240,
+     180
+    ],
+    [
+     563.3333333333334,
+     18.33333333333333
+    ],
+    [
+     1016,
+     -402
+    ],
+    [
+     1788.7666666666667,
+     -980.7666666666667
+    ]
+   ],
+   "toMm": [
+    [
+     -74.22680412371133,
+     55.670103092783506
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     73.91752577319588,
+     -55.360824742268036
+    ],
+    [
+     -69.58762886597938,
+     42.68041237113402
+    ]
+   ]
+  },
+  {
+   "label": "data",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "My data",
+    "kind": "data",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "a record",
+    "data": {
+     "format": "ifc-property-export",
+     "version": 1,
+     "source": {
+      "title": "A very long handbook title that will be cut by the card",
+      "edition": "Second"
+     },
+     "text": "hello"
+    }
+   },
+   "w": null,
+   "h": null,
+   "toPx": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "toMm": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "data-bare",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Data bare",
+    "kind": "data",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "data": {}
+   },
+   "w": null,
+   "h": null,
+   "toPx": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "toMm": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "empty",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Empty",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": []
+    },
+    "body": null,
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     240,
+     180
+    ],
+    [
+     508,
+     46
+    ],
+    [
+     883.2,
+     -302.40000000000003
+    ],
+    [
+     1523.72,
+     -782.12
+    ]
+   ],
+   "toMm": [
+    [
+     -89.55223880597015,
+     67.16417910447761
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     89.17910447761193,
+     -66.79104477611939
+    ],
+    [
+     -83.955223880597,
+     51.492537313432834
+    ]
+   ]
+  },
+  {
+   "label": "mesh",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mesh",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [],
+     "entities": [
+      {
+       "type": "poly",
+       "layer": "0",
+       "color": null,
+       "closed": true,
+       "pts": [
+        [
+         0,
+         0
+        ],
+        [
+         100,
+         0
+        ],
+        [
+         100,
+         100
+        ],
+        [
+         0,
+         100
+        ]
+       ]
+      }
+     ]
+    },
+    "body": {
+     "type": "mesh",
+     "positions": [
+      0,
+      0,
+      0,
+      100,
+      0,
+      0,
+      0,
+      100,
+      0,
+      0,
+      0,
+      80
+     ],
+     "indices": [
+      0,
+      1,
+      2
+     ]
+    },
+    "params": {}
+   },
+   "w": 480,
+   "h": 360,
+   "toPx": [
+    [
+     106,
+     314
+    ],
+    [
+     374,
+     180
+    ],
+    [
+     749.2,
+     -168.4
+    ],
+    [
+     1389.72,
+     -648.12
+    ]
+   ],
+   "toMm": [
+    [
+     -39.55223880597015,
+     117.16417910447761
+    ],
+    [
+     50,
+     50
+    ],
+    [
+     139.17910447761193,
+     -16.791044776119392
+    ],
+    [
+     -33.95522388059701,
+     101.49253731343283
+    ]
+   ]
+  }
+ ],
+ "localeChain": [
+  {
+   "locale": "zh-Hant-TW",
+   "out": [
+    "zh-Hant-TW",
+    "zh-Hant",
+    "zh"
+   ]
+  },
+  {
+   "locale": "es-MX",
+   "out": [
+    "es-MX",
+    "es"
+   ]
+  },
+  {
+   "locale": "es",
+   "out": [
+    "es"
+   ]
+  },
+  {
+   "locale": "pt-BR",
+   "out": [
+    "pt-BR",
+    "pt"
+   ]
+  },
+  {
+   "locale": "es-419",
+   "out": [
+    "es-419",
+    "es"
+   ]
+  },
+  {
+   "locale": "",
+   "out": []
+  },
+  {
+   "locale": null,
+   "out": []
+  },
+  {
+   "locale": "a-b-c-d",
+   "out": [
+    "a-b-c-d",
+    "a-b-c",
+    "a-b",
+    "a"
+   ]
+  },
+  {
+   "locale": "en-US",
+   "out": [
+    "en-US",
+    "en"
+   ]
+  },
+  {
+   "locale": "x",
+   "out": [
+    "x"
+   ]
+  }
+ ],
+ "localized": [
+  {
+   "locale": "de",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "de",
+    "name": "Tisch",
+    "description": "A table",
+    "type": null,
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Breite"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Spannung"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "de-DE",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "de",
+    "name": "Tisch",
+    "description": "A table",
+    "type": null,
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Breite"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Spannung"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "es-MX",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "es-MX",
+    "name": "Mesa",
+    "description": "Una mesa",
+    "type": "Mesa",
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Ancho"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Fondo"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "es-419",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "es",
+    "name": "Mesa ES",
+    "description": "Una mesa ES",
+    "type": "Mesa",
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Ancho ES"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Fondo"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "zh-Hant-TW",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "zh-Hant-TW",
+    "name": "桌子",
+    "description": "一張桌子",
+    "type": null,
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "寬度"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "深度"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "zh-TW",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": null,
+    "name": "Table",
+    "description": "A table",
+    "type": null,
+    "translated": false
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Width"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "zh-Hant-HK",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "zh-Hant",
+    "name": "桌子H",
+    "description": "A table",
+    "type": null,
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Width"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "深度"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "fr",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "fr",
+    "name": "Table",
+    "description": "Une table",
+    "type": null,
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Largeur"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "fr-CA",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": "fr",
+    "name": "Table",
+    "description": "Une table",
+    "type": null,
+    "translated": true
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Largeur"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "en",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": null,
+    "name": "Table",
+    "description": "A table",
+    "type": null,
+    "translated": false
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Width"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "locale": null,
+    "name": "Table",
+    "description": "A table",
+    "type": null,
+    "translated": false
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Width"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "de",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Plain",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "d"
+   },
+   "out": {
+    "locale": null,
+    "name": "Plain",
+    "description": "d",
+    "type": null,
+    "translated": false
+   },
+   "labels": [
+    {
+     "key": "width",
+     "fallback": "Width",
+     "out": "Width"
+    },
+    {
+     "key": "depth",
+     "fallback": "Depth",
+     "out": "Depth"
+    },
+    {
+     "key": "elec.volts",
+     "fallback": "Volts",
+     "out": "Volts"
+    },
+    {
+     "key": "missing",
+     "fallback": "Fallback",
+     "out": "Fallback"
+    }
+   ]
+  },
+  {
+   "locale": "de",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Weird",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "i18n": [
+     "de"
+    ]
+   },
+   "out": {
+    "locale": null,
+    "name": "Weird",
+    "description": "",
+    "type": null,
+    "translated": false
+   },
+   "labels": []
+  }
+ ],
+ "localizedItem": [
+  {
+   "locale": "de",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Tisch",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "de-DE",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Tisch",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "es-MX",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mesa",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "Una mesa",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "es-419",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Mesa ES",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "Una mesa ES",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "zh-Hant-TW",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "桌子",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "一張桌子",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "zh-TW",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "zh-Hant-HK",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "桌子H",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "fr",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "Une table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "fr-CA",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "Une table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "en",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Table",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "A table",
+    "i18n": {
+     "de": {
+      "name": "Tisch",
+      "description": "",
+      "params": {
+       "width": "Breite",
+       "elec.volts": "Spannung"
+      }
+     },
+     "es-MX": {
+      "name": "Mesa",
+      "description": "Una mesa",
+      "params": {
+       "width": "Ancho"
+      }
+     },
+     "es": {
+      "name": "Mesa ES",
+      "description": "Una mesa ES",
+      "type": "Mesa",
+      "params": {
+       "width": "Ancho ES",
+       "depth": "Fondo"
+      }
+     },
+     "zh-Hant-TW": {
+      "name": "桌子",
+      "description": "一張桌子",
+      "params": {
+       "width": "寬度"
+      }
+     },
+     "zh-Hant": {
+      "name": "桌子H",
+      "params": {
+       "depth": "深度"
+      }
+     },
+     "fr": {
+      "description": "Une table",
+      "params": {
+       "width": "Largeur"
+      }
+     }
+    }
+   }
+  },
+  {
+   "locale": "de",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Plain",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "d"
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Plain",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "description": "d"
+   }
+  },
+  {
+   "locale": "de",
+   "item": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Weird",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "i18n": [
+     "de"
+    ]
+   },
+   "out": {
+    "format": "cadcraft-library-item",
+    "format_version": 1,
+    "name": "Weird",
+    "kind": "equipment",
+    "category": "other/other",
+    "plan": {
+     "layers": [
+      {
+       "name": "0",
+       "color": null
+      }
+     ],
+     "entities": []
+    },
+    "body": null,
+    "params": {},
+    "i18n": [
+     "de"
+    ]
+   }
+  }
+ ]
+}
