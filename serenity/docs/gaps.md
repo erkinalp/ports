@@ -47,19 +47,25 @@ What landed, and what each item leaves open:
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
-- **BimCraft families (BIM-001, `family-model` 1/2)**: the family recipe (0.6 DC.114) is in `cc_bim::family_model` —
-  `readFamily` (parameters, formulas, planes, solids box / extrude / revolve / sweep with arrays, booleans, nested parts,
-  connectors, hotspots, the 2D symbol, script declarations and stored builds, sizes, notes, license, every `fam.err.*`
-  refusal) and `evaluateFamily` (driven parameters, planes, solids, arcs, arrays, nested parts turned in quarter turns,
-  the Boolean tree, connectors, hotspots, symbol, script builds), with `sizeValues` / `instanceValues` / `fullValues` /
-  `hasInstance` / `sizeKey` / `defaultSizeName` / `cleanValue` / `newFamilyKey`. It brings the read side of
-  `family-categories` (the 27-row DC.123 list), `family-symbol` (read / eval / geometry) and `family-script`
-  (comment declarations, `clampInput`, `stampOf`). JS-oracle tests (14) pass. Open for slice 2/2: the IFC writing half
-  — `bodyItems` / `solidItem` / `nodeItem`, `typePset` / `setTypePset`, `familyIndex` / `familyFor` / `storeFamily`,
-  `sizeTypeFor` / `sizeRows` / `makeType` / `writeSizeMaps`, `familyShape` / `footprint` / `planBounds` / `planeTo3`,
-  `familyDetail` / `detailForScale`, `projectMaterial`, `readInstance` / `writeInstance`, the script preludes / `sourceFor`
-  / starter scripts, `family-starters`, and the remaining `family-categories` helpers (`applyCategory`, `groupByCategory`,
-  `filterByCategory`, `familyScheduleRows`). No family UI (family-ui / family-editor), `family-edit` or `family-ops` yet.
+- **BimCraft families (BIM-001 + BIM-002, `family-model` complete)**: the family recipe (0.6 DC.114) is in
+  `cc_bim::family_model` — `readFamily` (parameters, formulas, planes, solids box / extrude / revolve / sweep with
+  arrays, booleans, nested parts, connectors, hotspots, the 2D symbol, script declarations and stored builds, sizes,
+  notes, license, every `fam.err.*` refusal) and `evaluateFamily` (driven parameters, planes, solids, arcs, arrays,
+  nested parts turned in quarter turns, the Boolean tree, connectors, hotspots, symbol, script builds), with
+  `sizeValues` / `instanceValues` / `fullValues` / `hasInstance` / `sizeKey` / `defaultSizeName` / `cleanValue` /
+  `newFamilyKey`. BIM-002 adds the IFC writing half — `typePset` / `setTypePset`, `familyIndex` / `familyFor` /
+  `storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` / `writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` /
+  `profileCurve` / `planeFrame` / `angleK`, `familyShape` / `footprint` / `planBounds` / `planeTo3`, `familyDetail` /
+  `detailForScale`, `projectMaterial` (the project material library read as far as a family reads it), `readInstance` /
+  `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex`, `evalCtx`; the whole `family-categories` module
+  (27-row DC.123 list with `applyCategory` / `groupByCategory` / `filterByCategory` / `familyScheduleRows`);
+  `family-symbol` (read / eval / geometry); `family-script` (comment declarations, `clampInput`, `stampOf`, the
+  Lua/Python preludes, `sourceFor`, the starter scripts); and `cc_bim::family_starters` (the 0.16.0
+  `opening-types.js` table, `STARTER_KEYS` / `STARTER_FURNITURE` / `STARTER_FIXTURES`, `starterRecipe` and
+  `starterFamily`). JS-oracle tests (`family_model_oracle.json` and `family_write_oracle.json`) and writer tests on
+  the house sample pass (21 `family*` tests). Open: the sealed-worker script run (`family-script-run.js`), the family
+  UI (family-ui / family-editor), `family-edit` and `family-ops`, and the 0.14 opening kinds in the draw table
+  (`opening-kinds.js`; the family starters carry the 0.16.0 types themselves).
 
 ## Against 0.15.0
 

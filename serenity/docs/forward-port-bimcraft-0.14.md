@@ -274,10 +274,18 @@ declarations and stored builds, sizes, notes, license), the size / instance help
 (`parseDeclared`, `clampInput`, `stampOf`, limits). Tests: `family_*` (14) against
 `apps/bimcraft/bim/src/family_model_oracle.json`, generated with Node from the 0.16.0 `app/family-model.js`.
 
-Open for slice 2/2 (`family-model` 2/2): the IFC writing half — `typePset` / `setTypePset`, `familyIndex` / `familyFor` /
-`storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` / `writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` /
-`profileCurve` / `planeFrame` / `angleK`, `familyShape` / `footprint` / `planBounds` / `planeTo3`, `familyDetail` /
-`detailForScale`, `projectMaterial`, `readInstance` / `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex`,
-`evalCtx`, the script preludes / `sourceFor` / starter scripts, and `family-starters` (`starterRecipe`). Still absent:
-`family-edit`, `family-ops`, the family UI (`family-ui`, `family-editor`), and the roof-window starter (`win-roof`) in
-the Rust opening table, which `readFamily`'s hosted-base check accepts locally.
+Slice **BIM-002** (`family-model` 2/2) adds the IFC writing half to `cc_bim::family_model`: `typePset` /
+`setTypePset`, `familyIndex` / `familyFor` / `storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` /
+`writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` / `profileCurve` / `planeFrame` / `angleK`, `familyShape` /
+`footprint` / `planBounds` / `planeTo3`, `familyDetail` / `detailForScale`, `projectMaterial` (with the project
+material library read as far as a family reads it, plus the starter and legacy wall-assembly materials),
+`readInstance` / `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex` and `evalCtx`; the rest of
+`family-categories` (`applyCategory`, `groupByCategory`, `filterByCategory`, `familyScheduleRows`); the script
+preludes, `sourceFor` and starter scripts in `family-script`; and new `cc_bim::family_starters` (the whole 0.16.0
+`opening-types.js` table, `starterRecipe`, `STARTER_KEYS` / `STARTER_FURNITURE` / `STARTER_FIXTURES`). The writer
+adds `origin`, `polyline3` and `clearDefs` to `draw::writer::W`, and `cc-io-ifc`'s `Schema` exposes a defined type's
+enumeration members (`type_members`) for the generic IFC type path (`schemaClasses` / `schemaExtra`). Tests: 4 new
+Node-oracle/writer tests against `apps/bimcraft/bim/src/family_write_oracle.json` plus the existing 17 `family_*`
+tests. Still absent: the sealed-worker run (`family-script-run.js`), `family-edit`, `family-ops`, the family UI
+(`family-ui`, `family-editor`), and the 0.14 opening kinds in the draw table (`opening-kinds.js` — the family
+starters carry the 0.16.0 table themselves).

@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-002
+
+- `BIM-002`: **family-model 2/2 — the IFC writing half** (0.6 DC.114/DC.123): `cc_bim::family_model` gains
+  `typePset` / `setTypePset`, `familyIndex` / `familyFor` / `storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` /
+  `writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` / `profileCurve` / `planeFrame` / `angleK`, `familyShape` /
+  `footprint` / `planBounds` / `planeTo3`, `familyDetail` / `detailForScale`, `projectMaterial` (the project material
+  library read as far as a family reads it), `readInstance` / `writeInstance`, `dropMap` / `keepBuild` /
+  `forgetFamilyIndex` and `evalCtx`; `cc_bim::family_categories` completes `applyCategory` / `groupByCategory` /
+  `filterByCategory` / `familyScheduleRows`; `cc_bim::family_script` gains the Lua/Python preludes, `sourceFor` and
+  the starter scripts; new `cc_bim::family_starters` carries the 0.16.0 opening-types table, `starterRecipe`,
+  `STARTER_KEYS` / `STARTER_FURNITURE` / `STARTER_FIXTURES`. `draw::writer::W` gains `origin` / `polyline3` /
+  `clearDefs`; `cc_io_ifc::schema::Schema` gains `type_members` for the generic IFC type path. JS-oracle/writer tests
+  (`family_write_oracle.json`, 4 new tests; 21 `family*` tests passing). Open: the sealed-worker script run,
+  `family-edit`, `family-ops` and the family UI.
+
 ## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-001
 
 - `BIM-001`: **family-model 1/2 — family recipe, readFamily and evaluateFamily** (0.6 DC.114): new `cc_bim::family_model`

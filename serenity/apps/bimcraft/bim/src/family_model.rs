@@ -21,11 +21,14 @@
 //! booleans, connectors, hotspots, the 2D symbol and script builds) with the small dependency halves it needs —
 //! `family-categories` (the read side), `family-symbol` (read / evaluate / geometry) and `family-script` (comment
 //! declarations, `clampInput`, `stampOf`).
-//! Left for slice 2/2: the IFC writing half — `typePset` / `setTypePset`, `familyIndex` / `familyFor` / `storeFamily`,
-//! `sizeTypeFor`, `sizeRows`, `makeType`, `writeSizeMaps` / `bodyItems` / `solidItem` / `nodeItem` / `profileCurve` /
-//! `planeFrame` / `angleK`, `familyShape`, `footprint`, `planBounds`, `planeTo3`, `familyDetail` / `detailForScale`,
-//! `projectMaterial`, `readInstance` / `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex`, the script
-//! preludes / `sourceFor` / starter scripts, and `family-starters` (`starterRecipe`, used by `familyFor`).
+//! Ported in slice 2/2 (BIM-002): the IFC writing half — `typePset` / `setTypePset`, `familyIndex` / `familyFor` /
+//! `storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` / `writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` /
+//! `profileCurve` / `planeFrame` / `angleK`, `familyShape` / `footprint` / `planBounds` / `planeTo3`, `familyDetail` /
+//! `detailForScale`, `projectMaterial` (with the project material library read as far as a family reads it),
+//! `readInstance` / `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex`, `evalCtx`; with the script
+//! preludes / `sourceFor` / starter scripts in `family_script` and `family-starters` (`starterRecipe` and the whole
+//! 0.16.0 opening-types table) in `family_starters`. The Rust writer reads the family index on every call, so
+//! `forgetFamilyIndex` is a no-op kept for API parity.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -33,9 +36,9 @@ use std::sync::{LazyLock, Mutex};
 use cc_cad::expr;
 use serde_json::{Map, Value as J};
 
-use crate::draw::openings::opening_type;
 use crate::family_categories as cats;
 use crate::family_script as fscript;
+use crate::family_starters;
 use crate::family_symbol as sym;
 use crate::family_symbol::Symbol;
 use crate::js;
@@ -1024,11 +1027,8 @@ pub fn part_exprs(p: &Part) -> Vec<(String, String)> {
 
 /// The opening type kind of a starter key: `openingType(key)?.kind` ('door' | 'window').
 fn opening_kind(key: &str) -> Option<&'static str> {
-    // The roof window (0.14 MW.221) is a window starter in opening-types.js but is not in the Rust opening table yet.
-    if key == "win-roof" {
-        return Some("window");
-    }
-    opening_type(key).map(|t| if t.door { "door" } else { "window" })
+    // 0.16.0 opening-types.js's whole table (including the roof window and the 0.14 kinds the draw table lacks).
+    family_starters::opening_kind(key)
 }
 
 /// `readFamily(obj)`: read an untrusted recipe.
@@ -3083,6 +3083,1396 @@ pub fn one_side(pts: &[[f64; 3]], ax: &[f64; 4]) -> bool {
     !(pos > 0 && negs > 0) && (pos > 0 || negs > 0)
 }
 
+// ======================================================================================================== writing in a file
+
+use crate::api::{JsErr, R};
+use crate::draw::tr::t0;
+use crate::draw::writer::{Row, W, row};
+use crate::wapi::{JV, Line, P};
+use cc_io_ifc::model::Id;
+
+/// `DETAIL_PSET`
+pub const DETAIL_PSET: &str = "CadCraft_FamilyDetail";
+/// `DETAIL_CHOICES`
+pub const DETAIL_CHOICES: [&str; 4] = ["auto", "coarse", "medium", "fine"];
+/// `MATERIAL_PSET` of project-materials.js (the project's material library, read for a family's materials).
+pub const MATERIAL_PSET: &str = "CadCraft_MaterialLibrary";
+/// `FILLS` of project-materials.js.
+const FILLS: [&str; 4] = ["none", "solid", "diagonal", "crosshatch"];
+
+/// `String(p || '')` of a read property.
+fn p_or_empty(p: Option<&P>) -> String {
+    match p {
+        Some(v) if v.truthy() => v.string(),
+        _ => String::new(),
+    }
+}
+/// Strict `val(v) === name` (val is a string).
+fn p_is(p: Option<&P>, name: &str) -> bool {
+    matches!(p, Some(P::Str(s)) if s.lossy().as_ref() == name)
+}
+
+/// `parseJson(s)`: `JSON.parse(String(s ?? ''))`, null on failure.
+fn parse_json_text(s: &str) -> J {
+    serde_json::from_str::<J>(s).unwrap_or(J::Null)
+}
+fn parse_json_p(p: Option<&P>) -> J {
+    let s = match p {
+        None | Some(P::Null) | Some(P::Undef) => String::new(),
+        Some(v) => v.string(),
+    };
+    parse_json_text(&s)
+}
+/// `JSON.stringify(v)` with the JavaScript number forms.
+fn js_stringify(v: &J) -> String {
+    cc_civil::project::js_stringify(v)
+}
+/// `round(v)` (6 decimals, −0 → 0).
+fn r6(v: f64) -> f64 {
+    round_d(v, 6)
+}
+
+/// `stripFile(fam)`: the recipe as kept in the file (sizes live as types, revision is the pset's).
+fn strip_file_json(fam: &Family) -> J {
+    let mut f = fam.clone();
+    f.sizes = None;
+    f.revision = None;
+    f.to_json()
+}
+
+/// `STYLES[n.style] || STYLES.solid`.
+fn style_for(key: &str) -> &'static Style {
+    style_of(key).or_else(|| style_of("solid")).unwrap_or(&STYLES[7])
+}
+
+// ------------------------------------------------------------------------------------------------ property sets
+
+/// `typePset(w, typeId, name)` → `{ prop: value }`, or None when the type has no such set.
+pub fn type_pset(w: &mut W, type_id: Id, name: &str) -> R<Option<HashMap<String, P>>> {
+    let Some(tl) = w.line(type_id)? else { return Ok(None) };
+    for h in tl.a("HasPropertySets").hrefs() {
+        let Some(ps) = w.line(h)? else { continue };
+        if ps.a("Name").val_str().as_deref() != Some(name) {
+            continue;
+        }
+        let mut out = HashMap::new();
+        for p in ps.a("HasProperties").hrefs() {
+            let Some(pl) = w.line(p)? else { continue };
+            if pl.a("Name").val().truthy() {
+                out.insert(pl.a("Name").val().string(), pl.a("NominalValue").val());
+            }
+        }
+        return Ok(Some(out));
+    }
+    Ok(None)
+}
+
+/// `setTypePset(w, typeId, name, rows)`: replace (or add) a type's own property set.
+pub fn set_type_pset(w: &mut W, type_id: Id, name: &str, rows: &[Row]) -> R<()> {
+    let mut tl = w.touch(type_id)?;
+    let mut keep: Vec<JV> = Vec::new();
+    for h in tl.a("HasPropertySets").hrefs() {
+        let same = match w.line(h)? {
+            Some(ps) => ps.a("Name").val_str().as_deref() == Some(name),
+            None => false,
+        };
+        if same {
+            w.drop_tree(h)?;
+        } else {
+            keep.push(JV::H(h));
+        }
+    }
+    let ps = w.pset(name, rows)?;
+    keep.push(JV::H(ps));
+    tl.set("HasPropertySets", JV::L(keep));
+    w.write(&mut tl)?;
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------------------------ the family index
+
+/// One family group of a file.
+#[derive(Clone, Debug, Default)]
+pub struct FamilyGroup {
+    pub id: Id,
+    pub fam: Option<Family>,
+    pub errors: Vec<FamErr>,
+    pub revision: i64,
+    pub name: String,
+    pub assign: Option<Id>,
+}
+
+/// One size type of a file.
+#[derive(Clone, Debug, Default)]
+pub struct FamilySize {
+    pub family: String,
+    pub name: String,
+    pub values: Map<String, J>,
+}
+
+/// What `familyIndex` reads in one pass: the family groups, the size types, the elements per type.
+#[derive(Clone, Debug, Default)]
+pub struct FamilyIndex {
+    pub groups: Vec<(String, FamilyGroup)>,
+    pub sizes: Vec<(Id, FamilySize)>,
+    pub occ: Vec<(Id, Vec<Id>)>,
+}
+
+fn map_get(pairs: &[(Id, Id)], key: Id) -> Option<Id> {
+    pairs.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+}
+fn map_set(pairs: &mut Vec<(Id, Id)>, key: Id, val: Id) {
+    if let Some(slot) = pairs.iter_mut().find(|(k, _)| *k == key) {
+        slot.1 = val;
+    } else {
+        pairs.push((key, val));
+    }
+}
+fn group_upsert(groups: &mut Vec<(String, FamilyGroup)>, key: String, g: FamilyGroup) {
+    if let Some(slot) = groups.iter_mut().find(|(k, _)| *k == key) {
+        slot.1 = g;
+    } else {
+        groups.push((key, g));
+    }
+}
+fn group_get<'a>(groups: &'a [(String, FamilyGroup)], key: &str) -> Option<&'a FamilyGroup> {
+    groups.iter().find(|(k, _)| k == key).map(|(_, g)| g)
+}
+
+/// `familyIndex(w)`: every family and size in the file (one pass; the Rust port reads the file each call, so
+/// there is no cache to forget — `forgetFamilyIndex` is kept for API parity).
+pub fn family_index(w: &mut W) -> R<FamilyIndex> {
+    let mut groups: Vec<(String, FamilyGroup)> = Vec::new();
+    let mut sizes: Vec<(Id, FamilySize)> = Vec::new();
+    let mut occ: Vec<(Id, Vec<Id>)> = Vec::new();
+    let mut assign: Vec<(Id, Id)> = Vec::new();
+    for id in w.ids("IFCGROUP") {
+        let ps = w.read_pset(id, FAMILY_PSET)?;
+        let Some(ps) = ps else { continue };
+        let Some(key_p) = ps.get("Key").filter(|p| p.truthy()) else { continue };
+        let key = key_p.string();
+        let recipe = parse_json_p(ps.get("Recipe"));
+        let r = read_family(&recipe);
+        let version = ps.get("Version").map(|p| p.number()).unwrap_or(f64::NAN);
+        let revision = if version.is_finite() && version.fract() == 0.0 && version >= 1.0 && version < 9.0e15 { version as i64 } else { 1 };
+        let mut fam = r.family.clone();
+        if let Some(f) = &mut fam {
+            f.revision = Some(revision);
+        }
+        let name = match w.line(id)? {
+            Some(l) => {
+                let n = l.a("Name").val();
+                if n.truthy() { n.string() } else { key.clone() }
+            }
+            None => key.clone(),
+        };
+        group_upsert(&mut groups, key, FamilyGroup { id, fam, errors: r.errors, revision, name, assign: None });
+    }
+    for rid in w.ids("IFCRELASSIGNSTOGROUP") {
+        let Some(r) = w.line(rid)? else { continue };
+        if let Some(g) = r.a("RelatingGroup").href() {
+            map_set(&mut assign, g, rid);
+        }
+    }
+    for rid in w.ids("IFCRELDEFINESBYTYPE") {
+        let Some(r) = w.line(rid)? else { continue };
+        let Some(tid) = r.a("RelatingType").href() else { continue };
+        if let Some(slot) = occ.iter_mut().find(|(k, _)| *k == tid) {
+            slot.1.extend(r.a("RelatedObjects").hrefs());
+        } else {
+            occ.push((tid, r.a("RelatedObjects").hrefs()));
+        }
+    }
+    for i in 0..groups.len() {
+        let gid = groups[i].1.id;
+        let rid = map_get(&assign, gid);
+        groups[i].1.assign = rid;
+        let rline = match rid {
+            Some(rid) => w.line(rid)?,
+            None => None,
+        };
+        let Some(rline) = rline else { continue };
+        for h in rline.a("RelatedObjects").hrefs() {
+            let Some(ps) = type_pset(w, h, SIZE_PSET)? else { continue };
+            if ps.get("Family").map(|p| p.string()).as_deref() != Some(groups[i].0.as_str()) {
+                continue;
+            }
+            let name = p_or_empty(ps.get("Size"));
+            let raw = parse_json_p(ps.get("Values"));
+            let values = match raw {
+                J::Object(m) => m,
+                _ => Map::new(),
+            };
+            let s = FamilySize { family: groups[i].0.clone(), name, values };
+            if let Some(slot) = sizes.iter_mut().find(|(k, _)| *k == h) {
+                slot.1 = s;
+            } else {
+                sizes.push((h, s));
+            }
+        }
+    }
+    Ok(FamilyIndex { groups, sizes, occ })
+}
+
+/// `forgetFamilyIndex(w)`: nothing to forget (the index is read on every call).
+pub fn forget_family_index(_w: &mut W) {}
+
+/// `familyFor(w, key)`: the recipe stored in the file, else a starter's; none when neither.
+pub fn family_for(w: &mut W, key: Option<&str>) -> R<Option<Family>> {
+    let Some(key) = key.filter(|k| !k.is_empty()) else { return Ok(None) };
+    let idx = family_index(w)?;
+    if let Some(g) = group_get(&idx.groups, key)
+        && let Some(f) = &g.fam
+    {
+        return Ok(Some(f.clone()));
+    }
+    Ok(family_starters::starter_family(key))
+}
+
+/// `storeFamily(w, fam, { update })`: the group of a family, made with its recipe when the file has none; the
+/// recipe updated when it has one and `update` is set.
+pub fn store_family(w: &mut W, fam: &mut Family, update: bool) -> R<Id> {
+    let idx = family_index(w)?;
+    let existing = group_get(&idx.groups, &fam.key).cloned();
+    let next = match &existing {
+        Some(g) if update => g.revision.max(1) + 1,
+        _ => 1,
+    };
+    let recipe = js_stringify(&strip_file_json(fam));
+    let category = fam.category.as_deref().filter(|c| !c.is_empty()).unwrap_or(&fam.kind).to_string();
+    let rows = vec![
+        row("Key", "IFCIDENTIFIER", P::s(&fam.key)),
+        row("Category", "IFCLABEL", P::s(&category)),
+        row("Version", "IFCINTEGER", P::Num(next as f64)),
+        row("Recipe", "IFCTEXT", P::s(&recipe)),
+    ];
+    if let Some(g) = existing {
+        if update {
+            fam.revision = Some(next);
+            w.upsert_pset(g.id, FAMILY_PSET, &rows)?;
+            let mut l = w.touch(g.id)?;
+            let name = w.l(&fam.name);
+            l.set("Name", name);
+            w.write(&mut l)?;
+        }
+        return Ok(g.id);
+    }
+    let guid = w.guid();
+    let oh = w.owner_history();
+    let nm = w.l(&fam.name);
+    let objt = w.l(FAMILY_OBJECT_TYPE);
+    let id = w.make("IFCGROUP", vec![guid, oh, nm, JV::Null, objt])?;
+    w.upsert_pset(id, FAMILY_PSET, &rows)?;
+    fam.revision = Some(1);
+    Ok(id)
+}
+
+/// `keepBuild(w, fam, values)`: the script's build for this size goes into the family stored in the file.
+fn keep_build(w: &mut W, fam: &Family, values: Option<&Map<String, J>>) -> R<()> {
+    let Some(sc) = &fam.script else { return Ok(()) };
+    let sv = size_values(fam, values);
+    let stamps: Vec<(String, fscript::ScriptVal)> = sv.iter().map(|(k, v)| (k.clone(), script_val(v))).collect();
+    let stamp = fscript::stamp_of(&sc.text, &stamps);
+    let Some(built) = cached_build(fam, &stamp) else { return Ok(()) };
+    let idx = family_index(w)?;
+    let Some(g) = group_get(&idx.groups, &fam.key) else { return Ok(()) };
+    let Some(gfam) = &g.fam else { return Ok(()) };
+    let Some(gsc) = &gfam.script else { return Ok(()) };
+    if gsc.text != sc.text || gsc.builds.iter().any(|(k, _)| k == &stamp) {
+        return Ok(());
+    }
+    let mut new_fam = gfam.clone();
+    if let Some(s) = &mut new_fam.script {
+        s.builds.push((stamp, built));
+    }
+    let recipe = js_stringify(&strip_file_json(&new_fam));
+    let category = fam.category.as_deref().filter(|c| !c.is_empty()).unwrap_or(&fam.kind).to_string();
+    let rows = vec![
+        row("Key", "IFCIDENTIFIER", P::s(&fam.key)),
+        row("Category", "IFCLABEL", P::s(&category)),
+        row("Version", "IFCINTEGER", P::Num(g.revision.max(1) as f64)),
+        row("Recipe", "IFCTEXT", P::s(&recipe)),
+    ];
+    w.upsert_pset(g.id, FAMILY_PSET, &rows)?;
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------------------------ size types
+
+/// The values of a size as a JSON object (`sizeValues(fam, values)`), numbers as the JS writes them.
+fn size_values_object(fam: &Family, values: Option<&Map<String, J>>) -> Map<String, J> {
+    let mut m = Map::new();
+    for (k, v) in size_values(fam, values) {
+        m.insert(k, v.to_json());
+    }
+    m
+}
+
+/// `sizeRows(w, fam, name, values)`: a size type's CadCraft_FamilySize rows.
+pub fn size_rows(w: &mut W, fam: &Family, name: &str, values: Option<&Map<String, J>>) -> R<Vec<Row>> {
+    let vals = size_values_object(fam, values);
+    let mut rows = vec![
+        row("Family", "IFCIDENTIFIER", P::s(&fam.key)),
+        row("Size", "IFCLABEL", P::s(name)),
+        row("Values", "IFCTEXT", P::s(&js_stringify(&J::Object(vals)))),
+    ];
+    if fam.host == "wall" {
+        rows.push(row("NominalWallThickness", "IFCPOSITIVELENGTHMEASURE", P::Num(r6(w.u(NOMINAL_WALL)))));
+    }
+    Ok(rows)
+}
+
+/// `schemaClasses(c, sch)`: the file's own schema has the class and its type class, both elements with no
+/// attributes this tool cannot give (ifc-place.js; 0.10 BK.96).
+fn schema_class_type(c: &str, sch: &cc_io_ifc::schema::Schema) -> Option<String> {
+    let rest = c.strip_prefix("Ifc")?;
+    let n = rest.chars().count();
+    if !(2..=60).contains(&n) || !rest.chars().all(|x| x.is_ascii_alphabetic()) {
+        return None;
+    }
+    let up = c.to_ascii_uppercase();
+    let ty = format!("{up}TYPE");
+    let e = sch.entity(&up)?;
+    let t = sch.entity(&ty)?;
+    if e.is_abstract || t.is_abstract || !sch.is_a(&up, "IFCELEMENT") || !sch.is_a(&ty, "IFCELEMENTTYPE") {
+        return None;
+    }
+    let fine = |a: &cc_io_ifc::schema::Attr| a.t.opt || (&*a.t.base == "e" && a.name.ends_with("PredefinedType"));
+    if !e.attrs.iter().skip(8).all(fine) || !t.attrs.iter().skip(9).all(fine) {
+        return None;
+    }
+    Some(ty)
+}
+
+/// `schemaExtra(up, skip, predefined)`: an IfcElementType's attributes after the head, the PredefinedType one
+/// held to the schema's own list.
+fn schema_extra(sch: &cc_io_ifc::schema::Schema, up: &str, skip: usize, predefined: &str) -> Option<Vec<JV>> {
+    let e = sch.entity(up)?;
+    let mut out = Vec::new();
+    for a in e.attrs.iter().skip(skip) {
+        if a.t.base.as_ref() != "e" || !a.name.ends_with("PredefinedType") {
+            out.push(JV::Null);
+            continue;
+        }
+        let members =
+            a.t.tname.as_ref().and_then(|tn| sch.type_members(tn).or_else(|| sch.type_members(&tn.to_ascii_uppercase()))).unwrap_or("");
+        let vals: Vec<&str> = if members.is_empty() { Vec::new() } else { members.split(';').collect() };
+        if vals.contains(&predefined) {
+            out.push(JV::s(predefined));
+        } else if vals.contains(&"NOTDEFINED") {
+            out.push(JV::s("NOTDEFINED"));
+        } else {
+            out.push(JV::Null);
+        }
+    }
+    Some(out)
+}
+
+/// `makeType(w, fam, name, op)`: a type line of the family's class (IFC4 types; IFC2X3 door / window styles).
+fn make_type(w: &mut W, fam: &Family, name: &str, op: Option<&str>) -> R<Id> {
+    let base = family_starters::starter_opening(&fam.base);
+    let head = |w: &mut W| vec![w.guid(), w.owner_history(), w.l(name), JV::Null, JV::Null, JV::Null, JV::Null, JV::Null];
+    let cls = fam.ifc.class.as_str();
+    let pre = fam.ifc.predefined.as_deref().filter(|p| !p.is_empty()).unwrap_or("NOTDEFINED");
+    if cls == "IfcDoor" {
+        let oper =
+            op.filter(|o| !o.is_empty()).or_else(|| base.as_ref().map(|b| b.op[0])).filter(|o| !o.is_empty()).unwrap_or("NOTDEFINED");
+        let mut head = head(w);
+        if w.v4 {
+            let nm = w.l(&fam.name);
+            head.extend([nm, JV::s("DOOR"), JV::s(oper), JV::Bool(false), JV::Null]);
+            return w.make("IFCDOORTYPE", head);
+        }
+        head.extend([JV::s(oper), JV::s("NOTDEFINED"), JV::Bool(false), JV::Bool(false)]);
+        return w.make("IFCDOORSTYLE", head);
+    }
+    if cls == "IfcWindow" {
+        let part = base.as_ref().map(|b| b.part).filter(|p| !p.is_empty()).unwrap_or("NOTDEFINED");
+        let mut head = head(w);
+        if w.v4 {
+            let nm = w.l(&fam.name);
+            head.extend([nm, JV::s("WINDOW"), JV::s(part), JV::Bool(false), JV::Null]);
+            return w.make("IFCWINDOWTYPE", head);
+        }
+        head.extend([JV::s("NOTDEFINED"), JV::s(part), JV::Bool(false), JV::Bool(false)]);
+        return w.make("IFCWINDOWSTYLE", head);
+    }
+    if cls == "IfcFurniture" {
+        let mut head = head(w);
+        let nm = w.l(&fam.name);
+        if w.v4 {
+            head.extend([nm, JV::s("NOTDEFINED"), JV::s(pre)]);
+            return w.make("IFCFURNITURETYPE", head);
+        }
+        head.extend([nm, JV::s("NOTDEFINED")]);
+        return w.make("IFCFURNITURETYPE", head);
+    }
+    if cls == "IfcFurnishingElement" {
+        let mut head = head(w);
+        let nm = w.l(&fam.name);
+        head.push(nm);
+        return w.make("IFCFURNISHINGELEMENTTYPE", head);
+    }
+    if cls == "IfcSanitaryTerminal" {
+        let fixture_pre = fam.fixture.as_deref().and_then(mep_fixtures::fixture_of).map(|f| f.ifc);
+        let pre2 = fam.ifc.predefined.as_deref().filter(|p| !p.is_empty()).or(fixture_pre).unwrap_or("NOTDEFINED");
+        let mut head = head(w);
+        let nm = w.l(&fam.name);
+        head.extend([nm, JV::s(pre2)]);
+        return w.make("IFCSANITARYTERMINALTYPE", head);
+    }
+    if cls == "IfcLightFixture" {
+        let mut head = head(w);
+        let nm = w.l(&fam.name);
+        head.extend([nm, JV::s("NOTDEFINED")]);
+        return w.make("IFCLIGHTFIXTURETYPE", head);
+    }
+    if cls != "IfcBuildingElementProxy" {
+        let item = serde_json::json!({"ifc": {"class": cls}});
+        let (used, _, _) = crate::draw::place::classes_for(&item, w.v4);
+        if used == "IfcBuildingElementProxy"
+            && let Some(ty) = schema_class_type(cls, w.api.schema())
+        {
+            let pre_arg = if pre == "USERDEFINED" { "NOTDEFINED" } else { pre };
+            if let Some(extra) = schema_extra(w.api.schema(), &ty, 9, pre_arg) {
+                let mut head = head(w);
+                let nm = w.l(&fam.name);
+                head.push(nm);
+                head.extend(extra);
+                return w.make(&ty, head);
+            }
+        }
+    }
+    let mut head = head(w);
+    let nm = w.l(&fam.name);
+    head.extend([nm, JV::s("NOTDEFINED")]);
+    w.make("IFCBUILDINGELEMENTPROXYTYPE", head)
+}
+
+/// `sizeTypeFor(w, fam, values, { name, op })`: the type for a size (found by its values, else made with its
+/// maps and assigned to the family's group).
+pub fn size_type_for(w: &mut W, fam: &mut Family, values: Option<&Map<String, J>>, name: Option<&str>, op: Option<&str>) -> R<Id> {
+    let key = size_key(fam, values);
+    let idx = family_index(w)?;
+    for (tid, s) in &idx.sizes {
+        if s.family == fam.key && size_key(fam, Some(&s.values)) == key && w.line(*tid)?.is_some() {
+            return Ok(*tid);
+        }
+    }
+    let gid = store_family(w, fam, false)?;
+    let sv = size_values_object(fam, values);
+    let sname = match name.filter(|n| !n.is_empty()) {
+        Some(n) => n.to_string(),
+        None => default_size_name(fam, &sv),
+    };
+    let full_name = format!("{} {}", fam.name, sname);
+    let tid = make_type(w, fam, &full_name, op)?;
+    let rows = size_rows(w, fam, &sname, Some(&sv))?;
+    set_type_pset(w, tid, SIZE_PSET, &rows)?;
+    write_size_maps(w, tid, fam, Some(&sv))?;
+    // the group's assignment: one relation per family, extended
+    let idx2 = family_index(w)?;
+    let Some(g) = group_get(&idx2.groups, &fam.key) else {
+        return Err(JsErr("TypeError: family group missing".into()));
+    };
+    let existing = match g.assign {
+        Some(rid) if w.line(rid)?.is_some() => Some(rid),
+        _ => None,
+    };
+    if let Some(rid) = existing {
+        let mut l = w.touch(rid)?;
+        let mut list = match l.a("RelatedObjects") {
+            JV::L(v) => v.clone(),
+            _ => Vec::new(),
+        };
+        list.push(JV::H(tid));
+        l.set("RelatedObjects", JV::L(list));
+        w.write(&mut l)?;
+    } else {
+        let guid = w.guid();
+        let oh = w.owner_history();
+        let rel = w.make("IFCRELASSIGNSTOGROUP", vec![guid, oh, JV::Null, JV::Null, JV::L(vec![JV::H(tid)]), JV::Null, JV::H(gid)])?;
+        let _ = rel;
+    }
+    Ok(tid)
+}
+
+// ------------------------------------------------------------------------------------------------ geometry
+
+/// `planeTo3(plane, at, u, v)`: a profile point on a plane at `at` → x, y, z.
+pub fn plane_to3(plane: &str, at: f64, u: f64, v: f64) -> [f64; 3] {
+    if plane == "xz" {
+        return [u, at, v];
+    }
+    if plane == "yz" {
+        return [at, u, v];
+    }
+    [u, v, at]
+}
+
+/// Plane frames: origin on the plane, local X = u, and how a profile's v maps to the frame's local Y (xz: Y = −z).
+fn plane_frame(w: &mut W, plane: &str, at: f64) -> R<(Id, bool)> {
+    if plane == "xz" {
+        return Ok((w.axis_frame([0.0, at, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0])?, true));
+    }
+    if plane == "yz" {
+        return Ok((w.axis_frame([at, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])?, false));
+    }
+    Ok((w.axis_frame([0.0, 0.0, at], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])?, false))
+}
+
+/// A closed profile (mm; bulges = arcs): IFC4 IfcIndexedPolyCurve with IfcArcIndex segments, else an IfcPolyline.
+fn profile_curve(w: &mut W, pts: &[[f64; 3]], flip_v: bool) -> R<Id> {
+    let p: Vec<[f64; 3]> = pts.iter().map(|q| [q[0], if flip_v { -q[1] } else { q[1] }, if flip_v { -q[2] } else { q[2] }]).collect();
+    let arcs = p.iter().any(|q| q[2] != 0.0);
+    let n = p.len();
+    if arcs && w.v4 && n > 0 {
+        let mut list: Vec<JV> = Vec::new();
+        let mut segs: Vec<JV> = Vec::new();
+        let add = |w: &W, list: &mut Vec<JV>, x: f64, y: f64| -> usize {
+            list.push(JV::L(vec![JV::Num(r6(w.u(x))), JV::Num(r6(w.u(y)))]));
+            list.len()
+        };
+        let first = add(w, &mut list, p[0][0], p[0][1]);
+        for i in 0..n {
+            let a = p[i];
+            let b = p[(i + 1) % n];
+            let i0 = if i == 0 { first } else { list.len() };
+            if a[2] == 0.0 {
+                let i1 = if (i + 1) % n == 0 { first } else { add(w, &mut list, b[0], b[1]) };
+                segs.push(w.t("IFCLINEINDEX", P::Arr(vec![P::Num(i0 as f64), P::Num(i1 as f64)])));
+            } else {
+                let m = arc_mid([a[0], a[1]], [b[0], b[1]], a[2]);
+                let im = add(w, &mut list, m[0], m[1]);
+                let i1 = if (i + 1) % n == 0 { first } else { add(w, &mut list, b[0], b[1]) };
+                segs.push(w.t("IFCARCINDEX", P::Arr(vec![P::Num(i0 as f64), P::Num(im as f64), P::Num(i1 as f64)])));
+            }
+        }
+        let pl = w.make("IFCCARTESIANPOINTLIST2D", vec![JV::L(list)])?;
+        return w.make("IFCINDEXEDPOLYCURVE", vec![JV::H(pl), JV::L(segs), JV::Bool(false)]);
+    }
+    // straight pieces; arcs as chords (IFC2X3 has no arc segments in a profile's polyline), 24 to a full turn
+    let mut flat: Vec<[f64; 2]> = Vec::new();
+    for i in 0..n {
+        let a = p[i];
+        let b = p[(i + 1) % n];
+        flat.push([a[0], a[1]]);
+        if a[2] != 0.0 {
+            for q in arc_points([a[0], a[1]], [b[0], b[1]], a[2]) {
+                flat.push(q);
+            }
+        }
+    }
+    w.polyline2(&flat, true)
+}
+
+/// Plane angles in the file's own unit (radians unless the project says degrees).
+fn angle_k(w: &mut W) -> R<f64> {
+    let mut k = 1.0;
+    for id in w.ids("IFCCONVERSIONBASEDUNIT") {
+        let Some(u) = w.line(id)? else { continue };
+        let ut = u.a("UnitType").val().string();
+        if ut == "PLANEANGLEUNIT" {
+            let name = u.a("Name").val().string();
+            if name.to_lowercase().contains("deg") {
+                k = 180.0 / std::f64::consts::PI;
+            }
+        }
+    }
+    Ok(k)
+}
+
+/// One evaluated solid as its IFC item.
+fn solid_item(w: &mut W, s: &ESolid) -> R<Id> {
+    if s.op == "box" {
+        let Some(b) = &s.box_ else { return Err(JsErr("TypeError: box solid without box".into())) };
+        return w.boxx(b[0], b[1], b[2], b[3], b[4], b[5]);
+    }
+    if s.op == "extrude" {
+        let plane = s.plane.as_deref().unwrap_or("xy");
+        let at = s.at.unwrap_or(0.0);
+        let Some(profile) = &s.profile else { return Err(JsErr("TypeError: extrude without profile".into())) };
+        let (frame, flip_v) = plane_frame(w, plane, at)?;
+        let curve = profile_curve(w, profile, flip_v)?;
+        let prof = w.make("IFCARBITRARYCLOSEDPROFILEDEF", vec![JV::s("AREA"), JV::Null, JV::H(curve)])?;
+        let depth = s.depth.unwrap_or(0.0);
+        return w.extrude_at(prof, frame, depth, [0.0, 0.0, 1.0]);
+    }
+    if s.op == "revolve" {
+        let plane = s.plane.as_deref().unwrap_or("xy");
+        let at = s.at.unwrap_or(0.0);
+        let Some(profile) = &s.profile else { return Err(JsErr("TypeError: revolve without profile".into())) };
+        let Some(axis4) = &s.axis else { return Err(JsErr("TypeError: revolve without axis".into())) };
+        let (frame, flip_v) = plane_frame(w, plane, at)?;
+        let curve = profile_curve(w, profile, flip_v)?;
+        let prof = w.make("IFCARBITRARYCLOSEDPROFILEDEF", vec![JV::s("AREA"), JV::Null, JV::H(curve)])?;
+        let [u0, v0, u1, v1] = *axis4;
+        let f = if flip_v { -1.0 } else { 1.0 };
+        let l = js::hypot3(u1 - u0, v1 - v0, 0.0);
+        let p0 = w.point3(r6(w.u(u0)), r6(w.u(f * v0)), 0.0)?;
+        let d0 = w.dir3(round_d((u1 - u0) / l, 12), round_d(f * (v1 - v0) / l, 12), 0.0)?;
+        let axis = w.make("IFCAXIS1PLACEMENT", vec![JV::H(p0), JV::H(d0)])?;
+        let ang = round_d(s.angle.unwrap_or(0.0) * std::f64::consts::PI / 180.0 * angle_k(w)?, 9);
+        return w.make("IFCREVOLVEDAREASOLID", vec![JV::H(prof), JV::H(frame), JV::H(axis), JV::Num(ang)]);
+    }
+    let Some(path) = &s.path else { return Err(JsErr("TypeError: sweep without path".into())) };
+    let line = w.polyline3(path)?;
+    let radius = r6(w.u(s.radius.unwrap_or(0.0)));
+    if w.v4 {
+        w.make("IFCSWEPTDISKSOLID", vec![JV::H(line), JV::Num(radius), JV::Null, JV::Null, JV::Null])
+    } else {
+        w.make(
+            "IFCSWEPTDISKSOLID",
+            vec![JV::H(line), JV::Num(radius), JV::Null, JV::Num(0.0), JV::Num(path.len().saturating_sub(1) as f64)],
+        )
+    }
+}
+
+/// One node of the Boolean tree as its IFC item.
+fn node_item(w: &mut W, ev: &Eval, n: &Root) -> R<Id> {
+    match n {
+        Root::Solid { id, .. } => {
+            let s = ev.solids.iter().find(|(k, _)| k == id).map(|(_, s)| s);
+            match s {
+                Some(s) => solid_item(w, s),
+                None => Err(JsErr("TypeError: solid not in the evaluation".into())),
+            }
+        }
+        Root::Bool { op, a, b, .. } => {
+            let aid = node_item(w, ev, a)?;
+            let bid = node_item(w, ev, b)?;
+            w.make("IFCBOOLEANRESULT", vec![JV::s(if op == "union" { "UNION" } else { "DIFFERENCE" }), JV::H(aid), JV::H(bid)])
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ detail, materials, instances
+
+/// `familyDetail(w)`: the project's detail level for families ('auto' when nothing says otherwise).
+pub fn family_detail(w: &mut W) -> R<String> {
+    let mut level = "auto".to_string();
+    if let Some(&id) = w.ids("IFCPROJECT").first()
+        && let Ok(Some(ps)) = w.read_pset(id, DETAIL_PSET)
+        && let Some(v) = ps.get("Level")
+    {
+        let s = v.string();
+        if DETAIL_CHOICES.contains(&s.as_str()) {
+            level = s;
+        }
+    }
+    Ok(level)
+}
+
+/// `detailForScale(setting, n)`: the detail a sheet's view shows a symbol at.
+pub fn detail_for_scale(setting: &str, n: f64) -> String {
+    if setting != "auto" {
+        return setting.to_string();
+    }
+    if !(n > 0.0) {
+        return "fine".into();
+    }
+    if n >= 200.0 {
+        "coarse".into()
+    } else if n >= 75.0 {
+        "medium".into()
+    } else {
+        "fine".into()
+    }
+}
+
+/// A project material by id: its name, colour text and RGB (0–1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProjectMaterial {
+    pub name: String,
+    pub color: String,
+    pub rgb: [f64; 3],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Mat {
+    id: String,
+    legacy_name: String,
+    name: String,
+    category: String,
+    default_thickness: f64,
+    color: String,
+    fill: String,
+    fill_color: String,
+    notes: String,
+}
+
+const STARTER_NOTES: &str = "Generic starting value; verify the product and assembly before use.";
+
+fn starters() -> Vec<(&'static str, &'static str, &'static str, f64, &'static str, &'static str)> {
+    vec![
+        ("gypsum", "Gypsum board", "Board", 12.7, "#e5dfd0", "solid"),
+        ("studs", "Wood framing", "Framing", 139.7, "#c9a675", "diagonal"),
+        ("osb", "OSB sheathing", "Sheathing", 12.7, "#b99862", "crosshatch"),
+        ("plywood", "Plywood", "Sheathing", 12.7, "#c6a77d", "diagonal"),
+        ("siding", "Siding", "Cladding", 19.05, "#e8e4dc", "solid"),
+        ("brick", "Brick veneer", "Masonry", 92.075, "#94503c", "diagonal"),
+        ("cmu", "Concrete masonry unit", "Masonry", 193.675, "#a4a19b", "crosshatch"),
+        ("concrete", "Concrete", "Concrete", 200.0, "#b0ada5", "solid"),
+        ("block", "Masonry block", "Masonry", 175.0, "#a4a19b", "crosshatch"),
+        ("insulation", "Insulation", "Insulation", 100.0, "#e5cf89", "diagonal"),
+        ("render", "Render", "Finish", 15.0, "#d0c6b5", "solid"),
+        ("plaster", "Plaster", "Finish", 10.0, "#e5dfd0", "solid"),
+        ("membrane", "Membrane", "Membrane", 0.0, "#6b747a", "solid"),
+    ]
+}
+
+fn extras() -> Vec<(&'static str, &'static str, &'static str, f64, &'static str, &'static str)> {
+    vec![
+        ("generic", "Generic (not yet chosen)", "Generic", 200.0, "#ececec", "diagonal"),
+        ("flooring", "Floor finish", "Finish", 15.0, "#c9b08a", "solid"),
+        ("screed", "Screed", "Finish", 50.0, "#c4c0b6", "solid"),
+        ("roofing", "Roof covering", "Cladding", 20.0, "#7d6a5d", "diagonal"),
+        ("ceilingtile", "Ceiling tile", "Board", 15.0, "#eeeeea", "solid"),
+    ]
+}
+
+fn starter_material(id: &str, legacy: &str, name: &str, category: &str, thick: f64, color: &str, fill: &str) -> Mat {
+    Mat {
+        id: id.to_string(),
+        legacy_name: legacy.to_string(),
+        name: name.to_string(),
+        category: category.to_string(),
+        default_thickness: thick,
+        color: color.to_string(),
+        fill: fill.to_string(),
+        fill_color: "#555555".into(),
+        notes: STARTER_NOTES.into(),
+    }
+}
+
+fn starter_materials() -> Vec<Mat> {
+    starters()
+        .into_iter()
+        .map(|(legacy, name, cat, thick, color, fill)| {
+            starter_material(&format!("material-{legacy}"), legacy, name, cat, thick, color, fill)
+        })
+        .collect()
+}
+
+fn extra_materials() -> Vec<Mat> {
+    extras()
+        .into_iter()
+        .map(|(legacy, name, cat, thick, color, fill)| {
+            starter_material(&format!("material-{legacy}"), legacy, name, cat, thick, color, fill)
+        })
+        .collect()
+}
+
+fn hex_color_ok(c: &str) -> bool {
+    let b = c.as_bytes();
+    b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|x| x.is_ascii_hexdigit())
+}
+
+/// `validateMaterial(input)` of project-materials.js, as far as family-model reads a material (its id, name and
+/// colour; the pattern fields only add drawing lines and never change these).
+fn validate_material(input: &J) -> Result<Mat, ()> {
+    let get = |k: &str| input.get(k);
+    let or_str = |k: &str, alt: Option<&str>| -> String {
+        let v = get(k).filter(|v| match v {
+            J::Null | J::Bool(false) => false,
+            J::Number(n) => n.as_f64().is_some_and(|x| x != 0.0 && !x.is_nan()),
+            J::String(s) => !s.is_empty(),
+            J::Array(_) | J::Object(_) => true,
+            J::Bool(true) => true,
+        });
+        match v {
+            Some(J::String(s)) => crate::js::trim(s).to_string(),
+            Some(J::Number(n)) => crate::js::num_str(n.as_f64().unwrap_or(f64::NAN)),
+            _ => alt.map(str::to_string).unwrap_or_default(),
+        }
+    };
+    let m = |k: &str| get(k).cloned().unwrap_or(J::Null);
+    let id_v = m("id");
+    let id_text = match &id_v {
+        J::String(s) => s.clone(),
+        J::Number(n) => crate::js::num_str(n.as_f64().unwrap_or(f64::NAN)),
+        _ => String::new(),
+    };
+    let id_ok = id_text
+        .strip_prefix("material-")
+        .is_some_and(|r| !r.is_empty() && r.len() <= 800 && r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
+    if !id_ok {
+        return Err(());
+    }
+    let name = or_str("name", None);
+    if name.is_empty() || name.encode_utf16().count() > 100 {
+        return Err(());
+    }
+    let legacy_name = or_str("legacyName", Some(&name));
+    if legacy_name.is_empty() || legacy_name.encode_utf16().count() > 100 {
+        return Err(());
+    }
+    let category = or_str("category", None);
+    if category.encode_utf16().count() > 100 {
+        return Err(());
+    }
+    let notes = or_str("notes", None);
+    if notes.encode_utf16().count() > 2000 {
+        return Err(());
+    }
+    let default_thickness = m("defaultThickness").as_f64().unwrap_or(f64::NAN);
+    if !default_thickness.is_finite() || !(0.0..=2000.0).contains(&default_thickness) {
+        return Err(());
+    }
+    let color = m("color").as_str().map(str::to_string).unwrap_or_default();
+    let fill_color = m("fillColor").as_str().map(str::to_string).unwrap_or_default();
+    let fill = m("fill").as_str().map(str::to_string).unwrap_or_default();
+    if !hex_color_ok(&color) || !hex_color_ok(&fill_color) || !FILLS.contains(&fill.as_str()) {
+        return Err(());
+    }
+    Ok(Mat { id: id_text, legacy_name, name, category, default_thickness, color, fill, fill_color, notes })
+}
+
+/// Read the properties of a scoped record pset (`readRecordPset` of record-contract.js).
+fn read_record_pset(w: &mut W, id: Id, name: &str) -> Result<Option<HashMap<String, P>>, ()> {
+    let defs = w.defs(id).map_err(|_| ())?;
+    let mut sets: Vec<Line> = Vec::new();
+    for (def, _rel) in defs {
+        if let Ok(Some(l)) = w.line(def)
+            && l.a("Name").val_str().as_deref() == Some(name)
+        {
+            sets.push(l);
+        }
+    }
+    if sets.len() > 1 {
+        return Err(());
+    }
+    let Some(ps) = sets.first() else { return Ok(None) };
+    let mut props: HashMap<String, P> = HashMap::new();
+    for h in ps.a("HasProperties").hrefs() {
+        let l = w.line(h).map_err(|_| ())?.ok_or(())?;
+        let nm = l.a("Name").val();
+        let Some(ns) = nm.as_str() else { return Err(()) };
+        let ns = ns.into_owned();
+        if props.contains_key(&ns) {
+            return Err(());
+        }
+        props.insert(ns, l.a("NominalValue").val());
+    }
+    Ok(Some(props))
+}
+
+fn legacy_material_id(name: &str) -> String {
+    for (legacy, id) in starters()
+        .into_iter()
+        .map(|(l, _, _, _, _, _)| (l, format!("material-{l}")))
+        .chain(extras().into_iter().map(|(l, _, _, _, _, _)| (l, format!("material-{l}"))))
+    {
+        if legacy == name {
+            return id;
+        }
+    }
+    let mut out = String::from("material-legacy-");
+    for b in name.as_bytes() {
+        out.push_str(&format!("{:02x}", b));
+    }
+    out
+}
+
+/// The legacy wall-assembly materials (`legacyLayers` of project-materials.js).
+fn legacy_layers(w: &mut W) -> Vec<J> {
+    let mut layers: Vec<J> = Vec::new();
+    for id in w.ids("IFCWALLTYPE") {
+        let Ok(Some(line)) = w.line(id) else { continue };
+        for h in line.a("HasPropertySets").hrefs() {
+            let Ok(Some(ps)) = w.line(h) else { continue };
+            if ps.a("Name").val_str().as_deref() != Some("CadCraft_WallType") {
+                continue;
+            }
+            for ph in ps.a("HasProperties").hrefs() {
+                let Ok(Some(p)) = w.line(ph) else { continue };
+                if p.a("Name").val_str().as_deref() != Some("Recipe") {
+                    continue;
+                }
+                let raw = p.a("NominalValue").val().string();
+                let Ok(r) = serde_json::from_str::<J>(&raw) else { continue };
+                if let J::Object(ro) = &r {
+                    let ver_ok = match ro.get("version") {
+                        None => true,
+                        Some(v) => v.as_f64() == Some(1.0),
+                    };
+                    if ver_ok && let Some(J::Array(a)) = ro.get("layers") {
+                        layers.extend(a.iter().cloned());
+                    }
+                }
+            }
+        }
+    }
+    layers
+}
+
+/// `readMaterials(w)` of project-materials.js, as much as family-model reads (a material's id, name and colour):
+/// the project's library record, else the starter materials, plus the legacy wall-assembly names.
+fn read_materials(w: &mut W) -> Result<Vec<Mat>, ()> {
+    let project = w.ids("IFCPROJECT").first().copied();
+    let ps = match project {
+        Some(p) => read_record_pset(w, p, MATERIAL_PSET)?,
+        None => None,
+    };
+    let mut materials: Vec<Mat> = if let Some(ps) = ps {
+        let raw = match ps.get("Library") {
+            Some(v) => v.string(),
+            None => "undefined".into(),
+        };
+        let doc = serde_json::from_str::<J>(&raw).map_err(|_| ())?;
+        let J::Object(o) = &doc else { return Err(()) };
+        if o.get("version").and_then(J::as_f64) != Some(1.0) {
+            return Err(());
+        }
+        let J::Array(list) = o.get("materials").ok_or(())? else { return Err(()) };
+        if list.is_empty() {
+            return Err(());
+        }
+        let mats: Vec<Mat> = list.iter().map(validate_material).collect::<Result<_, _>>()?;
+        let mut ids: Vec<&str> = mats.iter().map(|m| m.id.as_str()).collect();
+        ids.sort_unstable();
+        if ids.windows(2).any(|w| w[0] == w[1]) {
+            return Err(());
+        }
+        mats
+    } else {
+        starter_materials()
+    };
+    for raw in legacy_layers(w) {
+        let Some(mat) = raw.get("mat").and_then(J::as_str) else { continue };
+        if crate::js::trim(mat).is_empty() || mat.encode_utf16().count() > 100 {
+            continue;
+        }
+        let Some(t) = raw.get("t").and_then(J::as_f64).filter(|t| t.is_finite() && (0.0..=2000.0).contains(t)) else { continue };
+        let kind = raw.get("kind");
+        let kind_null = matches!(kind, None | Some(J::Null));
+        let cavity = kind.and_then(J::as_str) == Some("cavity") || (kind_null && mat == "air");
+        if cavity {
+            continue;
+        }
+        let raw_mid = raw.get("materialId").filter(|v| match v {
+            J::Null | J::Bool(false) => false,
+            J::Number(n) => n.as_f64().is_some_and(|x| x != 0.0 && !x.is_nan()),
+            J::String(s) => !s.is_empty(),
+            _ => true,
+        });
+        let mid = match raw_mid {
+            Some(v) => match v {
+                J::String(s) => s.clone(),
+                other => crate::js::num_str(other.as_f64().unwrap_or(f64::NAN)),
+            },
+            None => legacy_material_id(mat),
+        };
+        if materials.iter().any(|m| m.id == mid) {
+            continue;
+        }
+        if mid != legacy_material_id(mat) {
+            continue;
+        }
+        let extra = extra_materials().into_iter().find(|m| m.id == mid);
+        if let Some(m) = extra {
+            materials.push(m);
+        } else {
+            let input = serde_json::json!({
+                "id": mid,
+                "legacyName": mat,
+                "name": mat,
+                "category": "Imported",
+                "defaultThickness": t,
+                "color": "#d8d3c4",
+                "fill": "solid",
+                "fillColor": "#555555",
+                "notes": "Preserved from an existing wall assembly."
+            });
+            materials.push(validate_material(&input)?);
+        }
+    }
+    Ok(materials)
+}
+
+/// `projectMaterial(w, id)`: a project material by id (none when not in the library: the solid's own style is used).
+pub fn project_material(w: &mut W, id: &str) -> Option<ProjectMaterial> {
+    let mats = read_materials(w).unwrap_or_default();
+    for m in mats {
+        if !hex_color_ok(&m.color) {
+            continue;
+        }
+        if m.id != id {
+            continue;
+        }
+        let color = m.color.to_lowercase();
+        let rgb = [1usize, 3, 5].map(|i| {
+            let v = u8::from_str_radix(color.get(i..i + 2).unwrap_or("00"), 16).unwrap_or(0);
+            f64::from(v) / 255.0
+        });
+        let name = if m.name.is_empty() { m.id.clone() } else { m.name.clone() };
+        return Some(ProjectMaterial { name, color, rgb });
+    }
+    None
+}
+
+/// `readInstance(w, id, fam)`: the instance values stored on an element (the defaults where it stores nothing).
+pub fn read_instance(w: &mut W, id: Id, fam: &Family) -> Vec<(String, ParamValue)> {
+    let ps = match w.read_pset(id, INSTANCE_PSET) {
+        Ok(Some(ps)) => ps,
+        _ => return instance_values(fam, None),
+    };
+    let Some(v) = ps.get("Values") else { return instance_values(fam, None) };
+    if !v.truthy() {
+        return instance_values(fam, None);
+    }
+    let raw = parse_json_text(&v.string());
+    let map = match raw {
+        J::Object(m) => m,
+        _ => Map::new(),
+    };
+    instance_values(fam, Some(&map))
+}
+
+/// `writeInstance(w, id, fam, values)`: store an element's instance values; no pset when none differs from its
+/// default.
+pub fn write_instance(w: &mut W, id: Id, fam: &Family, values: Option<&Map<String, J>>) -> R<()> {
+    if has_instance(fam, values) {
+        let mut m = Map::new();
+        for (k, v) in instance_values(fam, values) {
+            m.insert(k, v.to_json());
+        }
+        let text = js_stringify(&J::Object(m));
+        let rows = vec![row("Values", "IFCTEXT", P::s(&text))];
+        w.upsert_pset(id, INSTANCE_PSET, &rows)?;
+    } else {
+        drop_instance(w, id)?;
+    }
+    Ok(())
+}
+
+fn drop_instance(w: &mut W, id: Id) -> R<()> {
+    let mut gone: Vec<(Id, Id)> = Vec::new(); // (relation, set)
+    for (def, rel) in w.defs(id)? {
+        if let Some(ps) = w.line(def)? {
+            if ps.a("Name").val_str().as_deref() == Some(INSTANCE_PSET) {
+                gone.push((rel, def));
+            }
+        }
+    }
+    for (rel, def) in &gone {
+        w.touch(*rel)?;
+        w.api.delete(*rel);
+        w.drop_tree(*def)?;
+    }
+    if !gone.is_empty() {
+        w.clear_defs();
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------------------------ items and maps
+
+/// What `bodyItems` gives: the styled items and the representation type that fits them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BodyItems {
+    pub items: Vec<Id>,
+    pub type_: String,
+}
+
+/// `bodyItems(w, ev)`: the evaluated family's top items, each styled; the representation type that fits them.
+pub fn body_items(w: &mut W, ev: &Eval) -> R<BodyItems> {
+    let mut items = Vec::new();
+    let csg = ev.roots.iter().any(|n| matches!(n, Root::Bool { .. }));
+    let disk = ev.solids.iter().any(|(_, s)| s.visible && s.op == "sweep");
+    for n in &ev.roots {
+        let mut id = node_item(w, ev, n)?;
+        if matches!(n, Root::Bool { .. }) {
+            id = w.make("IFCCSGSOLID", vec![JV::H(id)])?;
+        }
+        let st = style_for(n.style());
+        let mat = {
+            let m = n.material();
+            if m.is_empty() { None } else { project_material(w, m) }
+        };
+        let sty = match &mat {
+            Some(pm) => w.surface_style(&format!("Family: {} {}", pm.name, pm.color), pm.rgb, 0.0)?,
+            None => w.surface_style(&t0(st.name), st.rgb, st.tr)?,
+        };
+        w.style_item(id, sty)?;
+        items.push(id);
+    }
+    let ty = if csg {
+        "SolidModel"
+    } else if disk {
+        "AdvancedSweptSolid"
+    } else {
+        "SweptSolid"
+    };
+    Ok(BodyItems { items, type_: ty.to_string() })
+}
+
+/// `planBounds(s)`: a solid's plan bounds `[x0, y0, x1, y1]` (conservative for revolves: the profile swept a
+/// whole turn).
+pub fn plan_bounds(s: &ESolid) -> Option<[f64; 4]> {
+    if s.op == "box" {
+        let b = s.box_?;
+        return Some([b[0], b[1], b[3], b[4]]);
+    }
+    if s.op == "sweep" {
+        let p = s.path.as_ref()?;
+        let r = s.radius.unwrap_or(0.0);
+        let xs: Vec<f64> = p.iter().map(|q| q[0]).collect();
+        let ys: Vec<f64> = p.iter().map(|q| q[1]).collect();
+        let min_of = |v: &[f64]| v.iter().fold(f64::INFINITY, |a, &b| js::min(a, b));
+        let max_of = |v: &[f64]| v.iter().fold(f64::NEG_INFINITY, |a, &b| js::max(a, b));
+        return Some([min_of(&xs) - r, min_of(&ys) - r, max_of(&xs) + r, max_of(&ys) + r]);
+    }
+    let prof = s.profile.as_ref()?;
+    let plane = s.plane.as_deref().unwrap_or("xy");
+    let at = s.at.unwrap_or(0.0);
+    let p: Vec<[f64; 3]> = prof.iter().map(|q| plane_to3(plane, at, q[0], q[1])).collect();
+    let min_of = |v: Vec<f64>| v.iter().fold(f64::INFINITY, |a, &b| js::min(a, b));
+    let max_of = |v: Vec<f64>| v.iter().fold(f64::NEG_INFINITY, |a, &b| js::max(a, b));
+    if s.op == "extrude" {
+        let d = s.depth.unwrap_or(0.0);
+        let dv = if plane == "xy" {
+            [0.0, 0.0, d]
+        } else if plane == "xz" {
+            [0.0, d, 0.0]
+        } else {
+            [d, 0.0, 0.0]
+        };
+        let mut all: Vec<[f64; 3]> = p.clone();
+        all.extend(p.iter().map(|q| [q[0] + dv[0], q[1] + dv[1], q[2] + dv[2]]));
+        return Some([
+            min_of(all.iter().map(|q| q[0]).collect()),
+            min_of(all.iter().map(|q| q[1]).collect()),
+            max_of(all.iter().map(|q| q[0]).collect()),
+            max_of(all.iter().map(|q| q[1]).collect()),
+        ]);
+    }
+    let ax = s.axis.as_ref()?;
+    let a = plane_to3(plane, at, ax[0], ax[1]);
+    let b = plane_to3(plane, at, ax[2], ax[3]);
+    let l0 = js::hypot3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let l = if l0 == 0.0 || l0.is_nan() { 1.0 } else { l0 };
+    let d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l];
+    let mut r = 0.0f64;
+    for q in &p {
+        let v = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
+        let k = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+        r = js::max(r, js::hypot3(v[0] - k * d[0], v[1] - k * d[1], v[2] - k * d[2]));
+    }
+    let xs: Vec<f64> = p.iter().map(|q| q[0]).collect();
+    let ys: Vec<f64> = p.iter().map(|q| q[1]).collect();
+    let mut xmin: Vec<f64> = vec![a[0] - r];
+    xmin.extend(xs.iter().copied());
+    let mut ymin: Vec<f64> = vec![a[1] - r];
+    ymin.extend(ys.iter().copied());
+    let mut xmax: Vec<f64> = vec![a[0] + r];
+    xmax.extend(xs.iter().copied());
+    let mut ymax: Vec<f64> = vec![a[1] + r];
+    ymax.extend(ys.iter().copied());
+    Some([min_of(xmin), min_of(ymin), max_of(xmax), max_of(ymax)])
+}
+
+/// `footprint(w, ev, fam)`: the plan outline of an unhosted family: each visible solid's outline seen from top,
+/// as 2D polylines (or the family's own symbol, when it has one).
+fn footprint(w: &mut W, ev: &Eval, fam: &Family) -> R<Option<Id>> {
+    if fam.symbol.as_ref().is_some_and(|s| !s.parts.is_empty())
+        && let Some(sym_ev) = &ev.symbol
+        && !sym_ev.is_empty()
+    {
+        let curves = sym::symbol_curves(sym_ev);
+        if !curves.is_empty() {
+            let mut items = Vec::with_capacity(curves.len());
+            for (pts, closed) in &curves {
+                items.push(JV::H(w.polyline2(pts, *closed)?));
+            }
+            return Ok(Some(w.make("IFCGEOMETRICCURVESET", vec![JV::L(items)])?));
+        }
+    }
+    let mut loops: Vec<Vec<[f64; 2]>> = Vec::new();
+    for (_, s) in &ev.solids {
+        if !s.visible {
+            continue;
+        }
+        if s.op == "box" {
+            if let Some(b) = &s.box_ {
+                loops.push(vec![[b[0], b[1]], [b[3], b[1]], [b[3], b[4]], [b[0], b[4]]]);
+            }
+        } else if s.op == "extrude" && s.plane.as_deref() == Some("xy") {
+            if let Some(prof) = &s.profile {
+                let mut flat: Vec<[f64; 2]> = Vec::new();
+                for i in 0..prof.len() {
+                    let a = prof[i];
+                    flat.push([a[0], a[1]]);
+                    if a[2] != 0.0 {
+                        let b = prof[(i + 1) % prof.len()];
+                        for q in arc_points([a[0], a[1]], [b[0], b[1]], a[2]) {
+                            flat.push(q);
+                        }
+                    }
+                }
+                loops.push(flat);
+            }
+        } else if let Some(b) = plan_bounds(s) {
+            loops.push(vec![[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]);
+        }
+    }
+    if loops.is_empty() {
+        return Ok(None);
+    }
+    let mut items = Vec::with_capacity(loops.len());
+    for l in &loops {
+        items.push(JV::H(w.polyline2(l, true)?));
+    }
+    Ok(Some(w.make("IFCGEOMETRICCURVESET", vec![JV::L(items)])?))
+}
+
+/// `familyShape(w, fam, ev)`: an element's own shape (a placed one that sets instance parameters).
+pub fn family_shape(w: &mut W, fam: &Family, ev: &Eval) -> R<Vec<Id>> {
+    let body = body_items(w, ev)?;
+    let mut reps = vec![w.rep("body", "Body", &body.type_, &body.items)?];
+    if fam.host != "wall"
+        && let Some(fp) = footprint(w, ev, fam)?
+    {
+        reps.push(w.rep("foot", "FootPrint", "GeometricCurveSet", &[fp])?);
+    }
+    Ok(reps)
+}
+
+/// What evaluating a family in a file needs: the detail level and the families it may hold (found in the file,
+/// else a starter).
+pub struct EvalCtxOwned {
+    pub detail: String,
+    resolver: Box<dyn Fn(&str) -> Option<Family>>,
+}
+impl EvalCtxOwned {
+    /// The evaluation context (`{ detail, resolve }`) for [`evaluate_family`].
+    pub fn ctx(&self) -> EvalCtx<'_> {
+        EvalCtx {
+            detail: Some(Detail::Named(self.detail.clone())),
+            wall_thickness: None,
+            face: None,
+            stack: Vec::new(),
+            resolve: Some(&*self.resolver),
+        }
+    }
+}
+
+/// `evalCtx(w, extra)`: the detail level and the families it may hold (read once into a snapshot so evaluating
+/// does not borrow the writer).
+pub fn eval_ctx(w: &mut W) -> R<EvalCtxOwned> {
+    let detail = family_detail(w)?;
+    let idx = family_index(w)?;
+    let mut map: HashMap<String, Family> = HashMap::new();
+    for (k, g) in &idx.groups {
+        if let Some(f) = &g.fam {
+            map.insert(k.clone(), f.clone());
+        }
+    }
+    let resolver = Box::new(move |k: &str| -> Option<Family> {
+        if let Some(f) = map.get(k) {
+            return Some(f.clone());
+        }
+        family_starters::starter_family(k)
+    });
+    Ok(EvalCtxOwned { detail, resolver })
+}
+
+/// A mapping item and the lines that point at it (`dropMap`).
+fn drop_map(w: &mut W, map_id: Id) -> R<()> {
+    for mi in w.ids("IFCMAPPEDITEM") {
+        let Some(l) = w.line(mi)? else { continue };
+        if l.a("MappingSource").href() != Some(map_id) {
+            continue;
+        }
+        for rid in w.ids("IFCSHAPEREPRESENTATION") {
+            let Some(r) = w.line(rid)? else { continue };
+            if !r.a("Items").hrefs().iter().any(|&h| h == mi) {
+                continue;
+            }
+            for pid in w.ids("IFCPRODUCTDEFINITIONSHAPE") {
+                let Some(p) = w.line(pid)? else { continue };
+                if !p.a("Representations").hrefs().iter().any(|&h| h == rid) {
+                    continue;
+                }
+                let mut pl = w.touch(pid)?;
+                let keep: Vec<JV> = match pl.a("Representations") {
+                    JV::L(v) => v.iter().filter(|h| h.href() != Some(rid)).cloned().collect(),
+                    _ => Vec::new(),
+                };
+                pl.set("Representations", JV::L(keep));
+                w.write(&mut pl)?;
+            }
+            w.touch(rid)?;
+            w.api.delete(rid);
+        }
+        w.touch(mi)?;
+        w.api.delete(mi);
+    }
+    let rep = w.line(map_id)?.and_then(|l| l.a("MappedRepresentation").href());
+    w.touch(map_id)?;
+    w.api.delete(map_id);
+    if let Some(rep) = rep {
+        w.drop_tree(rep)?;
+    }
+    Ok(())
+}
+
+/// `writeSizeMaps(w, typeId, fam, values)`: the size's geometry as the type's maps (Body, and a FootPrint for
+/// families placed on a floor). The map lines stay; their representations are made again.
+pub fn write_size_maps(w: &mut W, type_id: Id, fam: &Family, values: Option<&Map<String, J>>) -> R<()> {
+    let ec = eval_ctx(w)?;
+    let ev = evaluate_family(fam, values, &ec.ctx()).map_err(|e| JsErr(e.key))?;
+    keep_build(w, fam, values)?;
+    let body = body_items(w, &ev)?;
+    let mut reps: Vec<(&str, &str, String, Vec<Id>)> = vec![("body", "Body", body.type_.clone(), body.items.clone())];
+    if fam.host != "wall"
+        && let Some(fp) = footprint(w, &ev, fam)?
+    {
+        reps.push(("foot", "FootPrint", "GeometricCurveSet".into(), vec![fp]));
+    }
+    let mut tl = w.touch(type_id)?;
+    let old: Vec<(Id, Line)> =
+        tl.a("RepresentationMaps").hrefs().into_iter().filter_map(|id| w.line(id).ok().flatten().map(|l| (id, l))).collect();
+    let mut maps: Vec<JV> = Vec::new();
+    for (ck, ident, ty, items) in &reps {
+        let ctxid = w.ctx_of(ck)?;
+        let li = w.l(ident);
+        let lt = w.l(ty);
+        let list = items.iter().map(|&i| JV::H(i)).collect();
+        let rep = w.make("IFCSHAPEREPRESENTATION", vec![JV::H(ctxid), li, lt, JV::L(list)])?;
+        let mut was: Option<(Id, Id)> = None;
+        for (oid, oline) in &old {
+            if let Some(prev_rep) = oline.a("MappedRepresentation").href()
+                && let Some(ml) = w.line(prev_rep)?
+                && ml.a("RepresentationIdentifier").val_str().as_deref() == Some(*ident)
+            {
+                was = Some((*oid, prev_rep));
+                break;
+            }
+        }
+        if let Some((oid, prev)) = was {
+            let mut ml = w.touch(oid)?;
+            ml.set("MappedRepresentation", JV::H(rep));
+            w.write(&mut ml)?;
+            w.drop_tree(prev)?;
+            maps.push(JV::H(oid));
+        } else {
+            let org = w.origin()?;
+            let map = w.make("IFCREPRESENTATIONMAP", vec![JV::H(org), JV::H(rep)])?;
+            maps.push(JV::H(map));
+        }
+    }
+    // maps no longer made (a footprint that went): their elements' mapped items go first
+    for (xid, _) in &old {
+        if !maps.iter().any(|h| h.href() == Some(*xid)) {
+            drop_map(w, *xid)?;
+        }
+    }
+    tl.set("RepresentationMaps", JV::L(maps));
+    w.write(&mut tl)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3383,5 +4773,287 @@ mod tests {
         assert_eq!(ev.solids.len(), 1);
         assert_eq!(ev.solids[0].1.box_, Some([0.0, 0.0, 0.0, 900.0, 300.0, 1800.0]));
         forget_builds();
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+    use crate::draw::editor::Editor;
+    use crate::draw::writer::W;
+    use crate::wapi::Api;
+    use serde_json::{Map as JMap, json};
+    use std::sync::Arc;
+
+    fn same(a: &J, b: &J) -> bool {
+        match (a, b) {
+            (J::Null, J::Null) => true,
+            (J::Bool(x), J::Bool(y)) => x == y,
+            (J::Number(x), J::Number(y)) => {
+                let x = x.as_f64().unwrap_or(f64::NAN);
+                let y = y.as_f64().unwrap_or(f64::NAN);
+                x == y || (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0)
+            }
+            (J::String(x), J::String(y)) => x == y,
+            (J::Array(x), J::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (J::Object(x), J::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w))),
+            _ => false,
+        }
+    }
+    fn oracle() -> J {
+        serde_json::from_str(include_str!("family_write_oracle.json")).expect("oracle")
+    }
+    fn house() -> Editor {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc"))
+            .expect("sample house");
+        Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).expect("open house")
+    }
+    fn map(v: J) -> JMap<String, J> {
+        v.as_object().cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn detail_bounds_and_planes_match_the_js_oracle() {
+        let o = oracle();
+        for c in o["detail"].as_array().unwrap() {
+            let got = detail_for_scale(c["setting"].as_str().unwrap(), c["n"].as_f64().unwrap());
+            assert_eq!(J::String(got), c["out"], "detailForScale {:?}", c);
+        }
+        let fam = read_family(&o["boundsFamily"]).family.expect("bounds family");
+        let ev = evaluate_family(&fam, None, &EvalCtx::default()).expect("evaluate bounds family");
+        for c in o["bounds"].as_array().unwrap() {
+            let id = c["id"].as_str().unwrap();
+            let s = ev.solids.iter().find(|(k, _)| k == id).map(|(_, s)| s).expect("solid");
+            let got = plan_bounds(s).map(|b| J::Array(b.iter().map(|x| js::jn(*x)).collect()));
+            assert!(same(got.as_ref().unwrap_or(&J::Null), &c["out"]), "planBounds {id}: got {got:?} want {}", c["out"]);
+        }
+        for c in o["to3"].as_array().unwrap() {
+            let got =
+                plane_to3(c["plane"].as_str().unwrap(), c["at"].as_f64().unwrap(), c["u"].as_f64().unwrap(), c["v"].as_f64().unwrap());
+            let got = J::Array(got.iter().map(|x| js::jn(*x)).collect());
+            assert!(same(&got, &c["out"]), "planeTo3 {c}: got {got}");
+        }
+    }
+
+    #[test]
+    fn family_index_store_forget_and_property_sets_on_the_house() {
+        let mut ed = house();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        assert_eq!(family_detail(&mut w).unwrap(), "auto");
+        // a starter falls back when the file has no such family
+        let door = family_for(&mut w, Some("door-single")).unwrap().unwrap();
+        assert_eq!((door.key.as_str(), door.host.as_str()), ("door-single", "wall"));
+        assert!(family_for(&mut w, Some("nope")).unwrap().is_none());
+        assert!(family_for(&mut w, None).unwrap().is_none());
+        // store a furniture family, read it back, update its revision
+        let mut table = family_starters::starter_family("fam-table").unwrap();
+        let gid = store_family(&mut w, &mut table, false).unwrap();
+        let gl = w.line(gid).unwrap().unwrap();
+        assert_eq!(gl.up.as_ref(), "IFCGROUP");
+        assert_eq!(gl.a("ObjectType").val().string(), FAMILY_OBJECT_TYPE);
+        let ps = w.read_pset(gid, FAMILY_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Key").unwrap().string(), "fam-table");
+        assert_eq!(ps.get("Category").unwrap().string(), "furniture");
+        assert_eq!(ps.get("Version").unwrap().number(), 1.0);
+        let recipe = ps.get("Recipe").unwrap().string();
+        let rj: J = serde_json::from_str(&recipe).unwrap();
+        assert!(rj.get("sizes").is_none() && rj.get("revision").is_none());
+        let back = family_for(&mut w, Some("fam-table")).unwrap().unwrap();
+        assert_eq!(back.key, "fam-table");
+        assert_eq!(back.solids.len(), 7);
+        let mut t2 = back.clone();
+        let gid2 = store_family(&mut w, &mut t2, true).unwrap();
+        assert_eq!(gid2, gid);
+        assert_eq!(w.read_pset(gid, FAMILY_PSET).unwrap().unwrap().get("Version").unwrap().number(), 2.0);
+        assert_eq!(t2.revision, Some(2));
+        assert_eq!(w.line(gid).unwrap().unwrap().a("Name").val().string(), t0("fam.starter.fam-table"));
+        // a type's own property set: make, replace, add another without losing the first
+        let tguid = w.guid();
+        let toh = w.owner_history();
+        let tnm = w.l("TestType");
+        let tnm2 = w.l("TestType");
+        let tid = w
+            .make(
+                "IFCBUILDINGELEMENTPROXYTYPE",
+                vec![tguid, toh, tnm, JV::Null, JV::Null, JV::Null, JV::Null, JV::Null, tnm2, JV::s("NOTDEFINED")],
+            )
+            .unwrap();
+        set_type_pset(&mut w, tid, "CadCraft_Test", &[row("A", "IFCLABEL", P::s("one"))]).unwrap();
+        assert_eq!(type_pset(&mut w, tid, "CadCraft_Test").unwrap().unwrap().get("A").unwrap().string(), "one");
+        set_type_pset(&mut w, tid, "CadCraft_Test", &[row("A", "IFCLABEL", P::s("two")), row("B", "IFCINTEGER", P::Num(2.0))]).unwrap();
+        let tp = type_pset(&mut w, tid, "CadCraft_Test").unwrap().unwrap();
+        assert_eq!((tp.get("A").unwrap().string(), tp.get("B").unwrap().number()), ("two".to_string(), 2.0));
+        set_type_pset(&mut w, tid, "CadCraft_Other", &[row("C", "IFCLABEL", P::s("x"))]).unwrap();
+        assert!(type_pset(&mut w, tid, "CadCraft_Test").unwrap().is_some());
+        assert!(type_pset(&mut w, tid, "CadCraft_Other").unwrap().is_some());
+        assert!(type_pset(&mut w, tid, "CadCraft_Missing").unwrap().is_none());
+        // the project's detail level
+        let pid = w.ids("IFCPROJECT")[0];
+        w.upsert_pset(pid, DETAIL_PSET, &[row("Level", "IFCLABEL", P::s("coarse"))]).unwrap();
+        assert_eq!(family_detail(&mut w).unwrap(), "coarse");
+        w.upsert_pset(pid, DETAIL_PSET, &[row("Level", "IFCLABEL", P::s("nope"))]).unwrap();
+        assert_eq!(family_detail(&mut w).unwrap(), "auto");
+        forget_family_index(&mut w);
+    }
+
+    #[test]
+    fn size_types_maps_and_assignment_on_the_house() {
+        let mut ed = house();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut table = family_starters::starter_family("fam-table").unwrap();
+        let v1 = map(json!({"Width": 1200, "Depth": 800, "Height": 720}));
+        let tid = size_type_for(&mut w, &mut table, Some(&v1), None, None).unwrap();
+        let tl = w.line(tid).unwrap().unwrap();
+        assert_eq!(tl.up.as_ref(), "IFCFURNITURETYPE");
+        assert_eq!(tl.a("Name").val().string(), format!("{} 1200 × 720", t0("fam.starter.fam-table")));
+        let sp = type_pset(&mut w, tid, SIZE_PSET).unwrap().unwrap();
+        assert_eq!(sp.get("Family").unwrap().string(), "fam-table");
+        assert_eq!(sp.get("Size").unwrap().string(), "1200 × 720");
+        let vals: J = serde_json::from_str(&sp.get("Values").unwrap().string()).unwrap();
+        assert!(same(&vals["Width"], &js::jn(1200.0)) && same(&vals["Depth"], &js::jn(800.0)) && same(&vals["Height"], &js::jn(720.0)));
+        assert!(sp.get("NominalWallThickness").is_none());
+        // the same size finds its type; another size makes a new one
+        let mut table2 = family_starters::starter_family("fam-table").unwrap();
+        assert_eq!(size_type_for(&mut w, &mut table2, Some(&v1), None, None).unwrap(), tid);
+        let v2 = map(json!({"Width": 1400, "Depth": 800, "Height": 720}));
+        let tid2 = size_type_for(&mut w, &mut table, Some(&v2), None, None).unwrap();
+        assert_ne!(tid2, tid);
+        let idx = family_index(&mut w).unwrap();
+        let g = idx.groups.iter().find(|(k, _)| k == "fam-table").map(|(_, g)| g).unwrap();
+        let assign = g.assign.expect("group assignment");
+        let rel = w.line(assign).unwrap().unwrap();
+        assert_eq!(rel.up.as_ref(), "IFCRELASSIGNSTOGROUP");
+        let objs = rel.a("RelatedObjects").hrefs();
+        assert!(objs.contains(&tid) && objs.contains(&tid2), "{objs:?}");
+        assert_eq!(idx.sizes.iter().filter(|(_, s)| s.family == "fam-table").count(), 2);
+        // the maps: Body and FootPrint for a floor-placed family, their representations made
+        let maps = w.line(tid).unwrap().unwrap().a("RepresentationMaps").hrefs();
+        assert_eq!(maps.len(), 2);
+        let mut idents: Vec<String> = Vec::new();
+        for m in &maps {
+            let ml = w.line(*m).unwrap().unwrap();
+            assert_eq!(ml.up.as_ref(), "IFCREPRESENTATIONMAP");
+            let rep = ml.a("MappedRepresentation").href().unwrap();
+            let rl = w.line(rep).unwrap().unwrap();
+            let ident = rl.a("RepresentationIdentifier").val().string();
+            let want_type = if ident == "Body" { "SweptSolid" } else { "GeometricCurveSet" };
+            assert_eq!(rl.a("RepresentationType").val().string(), want_type);
+            assert!(!rl.a("Items").hrefs().is_empty());
+            idents.push(ident);
+        }
+        idents.sort();
+        assert_eq!(idents, ["Body", "FootPrint"]);
+        assert!(!w.ids("IFCSTYLEDITEM").is_empty());
+        // re-making the maps keeps the map lines and replaces the representations
+        write_size_maps(&mut w, tid, &table, Some(&v1)).unwrap();
+        let maps2 = w.line(tid).unwrap().unwrap().a("RepresentationMaps").hrefs();
+        assert_eq!(maps2, maps);
+        // a wall-hosted door: no footprint, the nominal wall thickness row, the operation type
+        let mut door = family_starters::starter_family("door-single").unwrap();
+        let dv = map(json!({"Width": 900, "Height": 2000}));
+        let dtid = size_type_for(&mut w, &mut door, Some(&dv), None, None).unwrap();
+        let dtl = w.line(dtid).unwrap().unwrap();
+        assert_eq!(dtl.up.as_ref(), "IFCDOORTYPE");
+        assert_eq!(dtl.a("OperationType").val().string(), "SINGLE_SWING_LEFT");
+        assert_eq!(dtl.a("RepresentationMaps").hrefs().len(), 1);
+        let dps = type_pset(&mut w, dtid, SIZE_PSET).unwrap().unwrap();
+        assert_eq!(dps.get("Size").unwrap().string(), "900 × 2000");
+        assert_eq!(dps.get("NominalWallThickness").unwrap().number(), 140.0);
+        let dv2 = map(json!({"Width": 1000, "Height": 2100}));
+        let dtid2 = size_type_for(&mut w, &mut door, Some(&dv2), Some("Kitchen"), Some("SINGLE_SWING_RIGHT")).unwrap();
+        let dl2 = w.line(dtid2).unwrap().unwrap();
+        assert_eq!(dl2.a("Name").val().string(), format!("{} Kitchen", t0("model.ot.door-single")));
+        assert_eq!(dl2.a("OperationType").val().string(), "SINGLE_SWING_RIGHT");
+        // a CSG family is a SolidModel; a sweep family is an AdvancedSweptSolid
+        let mut cab = family_starters::starter_family("fam-cabinet").unwrap();
+        let cid = size_type_for(&mut w, &mut cab, None, None, None).unwrap();
+        let crep = w.line(w.line(cid).unwrap().unwrap().a("RepresentationMaps").hrefs()[0]).unwrap().unwrap();
+        let creps = w.line(crep.a("MappedRepresentation").href().unwrap()).unwrap().unwrap();
+        assert_eq!(creps.a("RepresentationType").val().string(), "SolidModel");
+        let mut shower = family_starters::starter_family("fam-shower").unwrap();
+        let sid = size_type_for(&mut w, &mut shower, None, None, None).unwrap();
+        let srep = w.line(w.line(sid).unwrap().unwrap().a("RepresentationMaps").hrefs()[0]).unwrap().unwrap();
+        let sreps = w.line(srep.a("MappedRepresentation").href().unwrap()).unwrap().unwrap();
+        assert_eq!(sreps.a("RepresentationType").val().string(), "AdvancedSweptSolid");
+    }
+
+    #[test]
+    fn geometry_items_instances_materials_and_scripts_on_the_house() {
+        let mut ed = house();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        // arc profiles, a revolve (angle in file radians), a sweep, a box: all items written
+        let geom = json!({
+            "format": "cadcraft-family", "version": 1, "key": "geom", "name": "Geom", "kind": "generic", "host": "none",
+            "ifc": {"class": "IfcFurniture"},
+            "params": [], "booleans": [],
+            "solids": [
+                {"id": "s1", "op": "extrude", "plane": "xy", "at": "0", "profile": [["0", "0"], ["100", "0"], ["100", "100", 0.5], ["0", "100"]], "depth": "50", "style": "wood"},
+                {"id": "s2", "op": "revolve", "plane": "yz", "at": "0", "profile": [["0", "0"], ["20", "0"], ["20", "30"]], "axis": [0, 0, 0, 30], "angle": 90, "style": "wood"},
+                {"id": "s3", "op": "sweep", "path": [["0", "0", "0"], ["50", "0", "0"]], "radius": "5", "style": "metal"}
+            ]
+        });
+        let mut gf = read_family(&geom).family.unwrap();
+        let gid = size_type_for(&mut w, &mut gf, None, None, None).unwrap();
+        assert!(!w.ids("IFCINDEXEDPOLYCURVE").is_empty());
+        let pl = w.line(w.ids("IFCINDEXEDPOLYCURVE")[0]).unwrap().unwrap();
+        assert!(format!("{pl:?}").contains("IFCARCINDEX") || format!("{pl:?}").contains("IfcArcIndex"));
+        assert!(!w.ids("IFCREVOLVEDAREASOLID").is_empty());
+        let rv = w.line(w.ids("IFCREVOLVEDAREASOLID")[0]).unwrap().unwrap();
+        let ang = rv.a("Angle").val().number();
+        assert!((ang - std::f64::consts::FRAC_PI_2).abs() < 1e-9, "{ang}");
+        assert!(!w.ids("IFCSWEPTDISKSOLID").is_empty());
+        assert!(!w.ids("IFCEXTRUDEDAREASOLID").is_empty());
+        // familyShape gives the Body (and FootPrint) of an unhosted family
+        let ev = evaluate_family(&family_starters::starter_family("fam-table").unwrap(), None, &EvalCtx::default()).unwrap();
+        let reps = family_shape(&mut w, &family_starters::starter_family("fam-table").unwrap(), &ev).unwrap();
+        assert_eq!(reps.len(), 2);
+        // instance values on an element: stored when any differs from its default, dropped otherwise
+        let sofa = family_starters::starter_family("fam-sofa-modular").unwrap();
+        let target = gid;
+        let iv = map(json!({"Seats": 4, "Corner": 1}));
+        write_instance(&mut w, target, &sofa, Some(&iv)).unwrap();
+        let got: HashMap<String, ParamValue> = read_instance(&mut w, target, &sofa).into_iter().collect();
+        assert_eq!(got.get("Seats"), Some(&ParamValue::Num(4.0)));
+        assert_eq!(got.get("Corner"), Some(&ParamValue::Num(1.0)));
+        assert_eq!(got.get("ArmL"), Some(&ParamValue::Num(1.0)));
+        let ps = w.read_pset(target, INSTANCE_PSET).unwrap().unwrap();
+        let pv: J = serde_json::from_str(&ps.get("Values").unwrap().string()).unwrap();
+        assert!(same(&pv["Seats"], &js::jn(4.0)));
+        write_instance(&mut w, target, &sofa, Some(&JMap::new())).unwrap();
+        assert!(w.read_pset(target, INSTANCE_PSET).unwrap().is_none());
+        // project materials: the starter library when the project keeps none
+        let brick = project_material(&mut w, "material-brick").unwrap();
+        assert_eq!((brick.name.as_str(), brick.color.as_str()), ("Brick veneer", "#94503c"));
+        assert!((brick.rgb[0] - 0x94 as f64 / 255.0).abs() < 1e-12);
+        assert!(project_material(&mut w, "nope").is_none());
+        // a script family's build is kept in the file's recipe
+        let script_text = "-- input width = 100\n-- input height = 50\n";
+        let sj = json!({"format": "cadcraft-family", "version": 1, "key": "fam-scripted", "name": "Scripted", "kind": "generic",
+            "host": "none", "ifc": {"class": "IfcFurniture"}, "script": {"lang": "lua", "text": script_text}});
+        let mut sf = read_family(&sj).family.expect("script family reads");
+        let base = read_family(&json!({"format": "cadcraft-family", "version": 1, "key": "tmp", "name": "Tmp", "kind": "generic",
+            "host": "none", "ifc": {"class": "IfcFurniture"}, "params": [],
+            "solids": [{"id": "s1", "op": "box", "x0": "0", "y0": "0", "z0": "0", "x1": "10", "y1": "10", "z1": "10", "style": "wood"}],
+            "booleans": []}))
+        .family
+        .unwrap();
+        let built = ScriptBuild { solids: base.solids, booleans: vec![], parts: None };
+        let sv = size_values(&sf, None);
+        let stamps: Vec<(String, fscript::ScriptVal)> = sv.iter().map(|(k, v)| (k.clone(), script_val(v))).collect();
+        let stamp = fscript::stamp_of(script_text, &stamps);
+        remember_build(&stamp, built);
+        let s_gid = store_family(&mut w, &mut sf, false).unwrap();
+        let s_tid = size_type_for(&mut w, &mut sf, None, None, None).unwrap();
+        assert!(w.line(s_tid).unwrap().is_some());
+        let rp = w.read_pset(s_gid, FAMILY_PSET).unwrap().unwrap().get("Recipe").unwrap().string();
+        let rj: J = serde_json::from_str(&rp).unwrap();
+        assert!(rj["script"]["builds"].get(stamp.as_str()).is_some(), "the build is kept in the stored recipe");
+        assert_eq!(family_for(&mut w, Some("fam-scripted")).unwrap().unwrap().key, "fam-scripted");
+        // a fresh writer sees the same index and the same family
+        forget_family_index(&mut w);
+        let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
     }
 }

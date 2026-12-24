@@ -10,8 +10,9 @@
 //!   -- handle width at (width, 0, height / 2) along x
 //!   -- connector supply pipe chw_supply at (0, depth / 2, 150) toward -x size 20 in "Supply"
 //!
-//! Ported here: the declaration parser (`parseDeclared`), `clampInput`, the build stamp (`stampOf`) and the limits.
-//! Left for slice 2/2: the Lua/Python preludes, `sourceFor`, the starter scripts and the sealed-worker run.
+//! Ported here: the declaration parser (`parseDeclared`), `clampInput`, the build stamp (`stampOf`), the limits, and
+//! (BIM-002) the Lua/Python preludes, `sourceFor` and the starter scripts. Still absent: the sealed-worker run
+//! (`family-script-run.js`), which needs the scripting add-on.
 
 use cc_cad::expr;
 use regex::Regex;
@@ -466,6 +467,247 @@ fn json_str(s: &str) -> String {
     out
 }
 
+pub const PRELUDE: &str = r####"
+local __F = { solids = {}, booleans = {}, parts = {} }
+local __style, __n = 'solid', 0
+local __print = print
+local function __id(p) __n = __n + 1 if __n > 700 then error('too many solids', 3) end return p .. __n end
+local function __num(v, what)
+  if type(v) ~= 'number' or v ~= v or v > 1e7 or v < -1e7 then error(what .. ' must be a number', 3) end
+  return v
+end
+local function __pts(list, dim, what, min)
+  if type(list) ~= 'table' or #list < min then error(what .. ' needs at least ' .. min .. ' points', 3) end
+  local out = {}
+  for i, p in ipairs(list) do
+    if type(p) ~= 'table' then error(what .. ': point ' .. i .. ' must be a table', 3) end
+    local q = {}
+    for k = 1, dim do q[k] = __num(p[k], what .. ' point ' .. i) end
+    if dim == 2 and p[3] ~= nil then q[3] = __num(p[3], what .. ' bulge ' .. i) end
+    out[i] = q
+  end
+  return out
+end
+local function __add(s) s.id = __id('s') s.style = __style if __material then s.material = __material end __F.solids[#__F.solids + 1] = s return s.id end
+function material(name)
+  if type(name) ~= 'string' then error('material takes a name, like material("wood")', 2) end
+  local styles = { frame = 1, leaf = 1, glass = 1, garage = 1, wood = 1, metal = 1, stone = 1, solid = 1, ceramic = 1 }
+  if styles[name] then __style, __material = name, nil else __style, __material = 'solid', name end
+end
+function box(x0, y0, z0, x1, y1, z1)
+  return __add{ op = 'box', x0 = __num(x0, 'box x0'), y0 = __num(y0, 'box y0'), z0 = __num(z0, 'box z0'), x1 = __num(x1, 'box x1'), y1 = __num(y1, 'box y1'), z1 = __num(z1, 'box z1') }
+end
+function extrude(plane, at, profile, depth)
+  if plane ~= 'xy' and plane ~= 'xz' and plane ~= 'yz' then error('extrude: the plane is "xy", "xz" or "yz"', 2) end
+  return __add{ op = 'extrude', plane = plane, at = __num(at, 'extrude at'), profile = __pts(profile, 2, 'extrude profile', 3), depth = __num(depth, 'extrude depth') }
+end
+function revolve(plane, at, profile, axis, angle)
+  if plane ~= 'xy' and plane ~= 'xz' and plane ~= 'yz' then error('revolve: the plane is "xy", "xz" or "yz"', 2) end
+  if type(axis) ~= 'table' then error('revolve: the axis is { u0, v0, u1, v1 }', 2) end
+  return __add{ op = 'revolve', plane = plane, at = __num(at, 'revolve at'), profile = __pts(profile, 2, 'revolve profile', 3),
+    axis = { __num(axis[1], 'axis'), __num(axis[2], 'axis'), __num(axis[3], 'axis'), __num(axis[4], 'axis') }, angle = __num(angle or 360, 'revolve angle') }
+end
+function sweep(path, radius) return __add{ op = 'sweep', path = __pts(path, 3, 'sweep path', 2), radius = __num(radius, 'sweep radius') } end
+local function __bool(op, a, b)
+  if type(a) ~= 'string' or type(b) ~= 'string' then error('give two solids (what box, extrude ... returned)', 3) end
+  local id = __id('b')
+  __F.booleans[#__F.booleans + 1] = { id = id, op = op, a = a, b = b }
+  return id
+end
+function subtract(a, b) return __bool('difference', a, b) end
+function union(a, b) return __bool('union', a, b) end
+function part(family, x, y, z, rot, values)
+  if type(family) ~= 'string' then error('part takes a family key', 2) end
+  local id = __id('p')
+  local v = {}
+  for k, x2 in pairs(values or {}) do v[tostring(k)] = __num(x2, 'part value') end
+  __F.parts[#__F.parts + 1] = { id = id, family = family, at = { __num(x or 0, 'part x'), __num(y or 0, 'part y'), __num(z or 0, 'part z') }, rot = __num(rot or 0, 'part turn'), values = next(v) and v or nil }
+  return id
+end
+local function __json(v)
+  local t = type(v)
+  if t == 'number' then return (string.format('%.17g', v)) end
+  if t == 'string' then return '"' .. v:gsub('[%c\\"]', function(c) return string.format('\\u%04x', c:byte()) end) .. '"' end
+  if t == 'boolean' then return tostring(v) end
+  local out = {}
+  if #v > 0 or next(v) == nil then
+    for i = 1, #v do out[i] = __json(v[i]) end
+    return '[' .. table.concat(out, ',') .. ']'
+  end
+  for k, x in pairs(v) do out[#out + 1] = __json(tostring(k)) .. ':' .. __json(x) end
+  return '{' .. table.concat(out, ',') .. '}'
+end
+"####;
+
+pub const PY_PRELUDE: &str = r####"
+import json as __json
+__F = {'solids': [], 'booleans': [], 'parts': []}
+__S = {'style': 'solid', 'material': None, 'n': 0}
+def __id(p):
+    __S['n'] += 1
+    if __S['n'] > 700: raise ValueError('too many solids')
+    return p + str(__S['n'])
+def __num(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not -1e7 <= v <= 1e7: raise TypeError(what + ' must be a number')
+    return v
+def __pts(items, dim, what, low):
+    if not isinstance(items, (list, tuple)) or len(items) < low: raise ValueError(what + ' needs at least ' + str(low) + ' points')
+    return [[__num(x, what) for x in list(p)[:dim + (1 if dim == 2 else 0)]] for p in items]
+def __add(s):
+    s['id'] = __id('s'); s['style'] = __S['style']
+    if __S['material']: s['material'] = __S['material']
+    __F['solids'].append(s); return s['id']
+def material(name):
+    if not name: return
+    if name in ('frame', 'leaf', 'glass', 'garage', 'wood', 'metal', 'stone', 'solid', 'ceramic'): __S['style'], __S['material'] = name, None
+    else: __S['style'], __S['material'] = 'solid', str(name)
+def box(x0, y0, z0, x1, y1, z1):
+    v = [__num(a, 'box') for a in (x0, y0, z0, x1, y1, z1)]
+    return __add(dict(zip(('x0', 'y0', 'z0', 'x1', 'y1', 'z1'), v), op='box'))
+def __plane(plane):
+    if plane not in ('xy', 'xz', 'yz'): raise ValueError('the plane is "xy", "xz" or "yz"')
+    return plane
+def extrude(plane, at, profile, depth):
+    return __add({'op': 'extrude', 'plane': __plane(plane), 'at': __num(at, 'extrude at'), 'profile': __pts(profile, 2, 'extrude profile', 3), 'depth': __num(depth, 'extrude depth')})
+def revolve(plane, at, profile, axis, angle=360):
+    return __add({'op': 'revolve', 'plane': __plane(plane), 'at': __num(at, 'revolve at'), 'profile': __pts(profile, 2, 'revolve profile', 3), 'axis': [__num(a, 'axis') for a in axis], 'angle': __num(angle, 'revolve angle')})
+def sweep(path, radius):
+    return __add({'op': 'sweep', 'path': __pts(path, 3, 'sweep path', 2), 'radius': __num(radius, 'sweep radius')})
+def __bool(op, a, b):
+    if not isinstance(a, str) or not isinstance(b, str): raise TypeError('give two solids (what box, extrude ... returned)')
+    i = __id('b'); __F['booleans'].append({'id': i, 'op': op, 'a': a, 'b': b}); return i
+def subtract(a, b): return __bool('difference', a, b)
+def union(a, b): return __bool('union', a, b)
+def part(family, x=0, y=0, z=0, rot=0, values=None):
+    i = __id('p'); p = {'id': i, 'family': str(family), 'at': [__num(x, 'part x'), __num(y, 'part y'), __num(z, 'part z')], 'rot': __num(rot, 'part turn')}
+    if values: p['values'] = {str(k): __num(v, 'part value') for k, v in values.items()}
+    __F['parts'].append(p); return i
+"####;
+
+pub const STARTER_SCRIPT: &str = r####"-- input width = 900 in 600..1500
+-- input depth = 300 in 200..600
+-- input shelves = 3 in 1..12 integer
+-- handle width at (width, 0, 900) along x
+
+local height, t = 1800, 18
+material("wood")
+box(0, 0, 0, t, depth, height)                      -- left side
+box(width - t, 0, 0, width, depth, height)          -- right side
+box(t, 0, 0, width - t, depth, t)                   -- bottom
+box(t, 0, height - t, width - t, depth, height)     -- top
+for i = 1, shelves do
+  local z = i * (height - t) / (shelves + 1)
+  box(t, 0, z, width - t, depth, z + t)
+end
+"####;
+
+pub const STARTER_SCRIPT_PY: &str = r####"# input width = 900 in 600..1500
+# input depth = 300 in 200..600
+# input shelves = 3 in 1..12 integer
+# handle width at (width, 0, 900) along x
+
+height, t = 1800, 18
+material("wood")
+box(0, 0, 0, t, depth, height)                      # left side
+box(width - t, 0, 0, width, depth, height)          # right side
+box(t, 0, 0, width - t, depth, t)                   # bottom
+box(t, 0, height - t, width - t, depth, height)     # top
+for i in range(1, shelves + 1):
+    z = i * (height - t) / (shelves + 1)
+    box(t, 0, z, width - t, depth, z + t)
+"####;
+
+/// What `sourceFor` gives: the source the sealed worker runs, and the line offset that makes an error name the
+/// script's own line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    pub source: String,
+    pub offset: i64,
+}
+
+fn js_truthy(v: Option<&serde_json::Value>) -> bool {
+    match v {
+        None | Some(serde_json::Value::Null) => false,
+        Some(serde_json::Value::Bool(b)) => *b,
+        Some(serde_json::Value::Number(n)) => n.as_f64().is_some_and(|x| x != 0.0 && !x.is_nan()),
+        Some(serde_json::Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+    }
+}
+
+fn js_string(v: Option<&serde_json::Value>) -> String {
+    match v {
+        None => "undefined".into(),
+        Some(serde_json::Value::Null) => "null".into(),
+        Some(serde_json::Value::Bool(b)) => b.to_string(),
+        Some(serde_json::Value::Number(n)) => js::num_str(n.as_f64().unwrap_or(f64::NAN)),
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(serde_json::Value::Array(a)) => {
+            a.iter().map(|x| if x.is_null() { String::new() } else { js_string(Some(x)) }).collect::<Vec<_>>().join(",")
+        }
+        Some(serde_json::Value::Object(_)) => "[object Object]".into(),
+    }
+}
+
+/// `Number(v)` for a JSON value.
+fn js_number(v: Option<&serde_json::Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(serde_json::Value::Null) => 0.0,
+        Some(serde_json::Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(serde_json::Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(serde_json::Value::String(s)) => js::str_num(s),
+        Some(serde_json::Value::Array(a)) => match a.as_slice() {
+            [] => 0.0,
+            [x] => js::str_num(&js_string(Some(x))),
+            _ => f64::NAN,
+        },
+        Some(serde_json::Value::Object(_)) => f64::NAN,
+    }
+}
+
+/// `sourceFor(text, inputs, values, lang = 'lua')`: the solid tools, then each input as a global on one line, then
+/// the script, then the result on one line.
+pub fn source_for(text: &str, inputs: &[DeclInput], values: &serde_json::Map<String, serde_json::Value>, lang: &str) -> Source {
+    let py = lang == "python";
+    let lit = |p: &DeclInput| -> String {
+        let v = values.get(&p.key);
+        if p.kind == "yesno" {
+            let t = js_truthy(v);
+            return if py {
+                if t { "True".into() } else { "False".into() }
+            } else if t {
+                "true".into()
+            } else {
+                "false".into()
+            };
+        }
+        if p.kind == "text" || p.kind == "material" {
+            let s = match v {
+                None | Some(serde_json::Value::Null) => String::new(),
+                Some(x) => js_string(Some(x)),
+            };
+            return json_str(&s);
+        }
+        js::num_str(js_number(v))
+    };
+    let globals = inputs.iter().map(|p| format!("{} = {}", p.key, lit(p))).collect::<Vec<_>>().join(if py { "; " } else { " " });
+    let head = format!(
+        "{}
+{}
+",
+        if py { PY_PRELUDE.trim() } else { PRELUDE.trim() },
+        globals
+    );
+    let tail = if py {
+        format!("\nprint({} + __json.dumps(__F))\n", json_str(MARK))
+    } else {
+        format!("\n__print({} .. __json(__F))\n", json_str(MARK))
+    };
+    let offset = -(head.matches('\n').count() as i64);
+    Source { source: format!("{head}{text}{tail}"), offset }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -554,5 +796,60 @@ mod tests {
         assert!(st.starts_with('s') && st.contains('-'), "{st}");
         assert_eq!(stamp_of("abc", &[]), stamp_of("abc", &[]));
         assert_ne!(stamp_of("abc", &[]), stamp_of("abd", &[]));
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+    use serde_json::Value as J;
+
+    fn same(a: &J, b: &J) -> bool {
+        match (a, b) {
+            (J::Null, J::Null) => true,
+            (J::Bool(x), J::Bool(y)) => x == y,
+            (J::Number(x), J::Number(y)) => {
+                let x = x.as_f64().unwrap_or(f64::NAN);
+                let y = y.as_f64().unwrap_or(f64::NAN);
+                x == y || (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0)
+            }
+            (J::String(x), J::String(y)) => x == y,
+            (J::Array(x), J::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (J::Object(x), J::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w))),
+            _ => false,
+        }
+    }
+
+    fn decl_from_json(v: &J) -> DeclInput {
+        let value = match &v["value"] {
+            J::Number(n) => ScriptVal::Num(n.as_f64().unwrap_or(0.0)),
+            J::String(s) => ScriptVal::Str(s.clone()),
+            _ => ScriptVal::Num(0.0),
+        };
+        DeclInput {
+            key: v["key"].as_str().unwrap().to_string(),
+            kind: v["kind"].as_str().unwrap().to_string(),
+            value,
+            min: v.get("min").and_then(J::as_f64),
+            max: v.get("max").and_then(J::as_f64),
+            choices: v.get("choices").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()),
+        }
+    }
+
+    #[test]
+    fn source_for_matches_the_js_oracle() {
+        let o: J = serde_json::from_str(include_str!("family_write_oracle.json")).expect("oracle");
+        for c in o["source"].as_array().unwrap() {
+            let inputs: Vec<DeclInput> = c["inputs"].as_array().unwrap().iter().map(decl_from_json).collect();
+            let values = c["values"].as_object().unwrap().clone();
+            let got = source_for(c["text"].as_str().unwrap(), &inputs, &values, c["lang"].as_str().unwrap());
+            assert_eq!(J::String(got.source.clone()), c["source"], "source {:?}", c["name"]);
+            assert_eq!(got.offset, c["offset"].as_i64().unwrap(), "offset {:?}", c["name"]);
+            // the generated text is the prelude, the input globals, the script and the result line
+            let src = &got.source;
+            assert!(src.contains(&format!("{} = ", inputs[0].key)), "{:?}", c["name"]);
+            assert!(src.ends_with("__json(__F))\n") || src.ends_with("__json.dumps(__F))\n"));
+            assert!(same(&J::String(src.clone()), &c["source"]));
+        }
     }
 }

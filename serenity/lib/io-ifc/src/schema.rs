@@ -239,6 +239,12 @@ impl Schema {
         self.typs.get(up).map(|t| &*t.code)
     }
 
+    /// A defined type's enumeration members as the schema table lists them (`A;B;C`), when it has any
+    /// (the JS schema table's `table.typ[name][2]` that `schemaExtra` reads).
+    pub fn type_members(&self, up: &str) -> Option<&str> {
+        self.typs.get(up).map(|t| &*t.members)
+    }
+
     /// "IfcWall" for "IFCWALL" (entities and types); None when unknown.
     pub fn pretty(&self, up: &str) -> Option<&str> {
         if let Some(e) = self.entity(up) {
