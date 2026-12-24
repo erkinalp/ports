@@ -31,6 +31,7 @@ pub mod congestion;
 pub mod conn_templates;
 pub mod connections;
 pub mod constructability;
+pub mod corbel;
 pub mod csv;
 pub mod cutfile;
 pub mod display;

@@ -45,3 +45,12 @@ generator stair (`gen: 1`) through `steelstair::build`. Expected values are a No
 (`detail/tests/data/drawings_oracle.json`; the `drawings_016_oracle` test). Generator stair records in the model's
 read/save/edit path (`cleanStair`'s gen branch, `model.js`) and the Drawings UI's own changes are not ported yet; see
 [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+
+DetailCraft's concrete corbel checks (`corbel.js`, 0.16.0; MW.1055) are in [`detail/src/corbel.rs`](detail/src/corbel.rs):
+`cleanCorbel`/`cleanCorbels` (every number clamped, bars kept only from `BARS`, at most 50, duplicate ids gaining an
+`x`), `bendingSteel` and `checkCorbel` (ACI 318-19 16.5: `scope`, the horizontal force clamp, `shear-max`,
+`shear-friction`, `bending`, `pull`, `main-steel`, `ties`, `outer-depth`, `bearing`, `bearing-edge` and the not-checked
+notes) and `corbelDrawing` (the section to scale: outline, plate, load arrows, main bars, ties, dimensions, circles).
+Expected values are a Node run of the reference (`detail/tests/data/corbel_oracle.json`; the `corbel_016_oracle` test).
+The Corbels tab (`corbel-ui.js`) and the model's read/save of `state.corbels` are not ported yet; see
+[`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".

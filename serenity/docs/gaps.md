@@ -124,6 +124,25 @@ What landed, and what each item leaves open:
   geometry helper itself (`stair::stair_geometry`) remains the straight stair's; the generator branch lives in
   `build.rs`. The Drawings dialog already shows whatever sheets `drawing_set` returns.
 
+- **DetailCraft's concrete corbel (DET-013, 0.16.0 re-plan).** `cc_detail::corbel` ports `corbel.js` (MW.1055):
+  `cleanCorbel` / `cleanCorbels` (every number clamped to its range, `id` and `name` cleaned, `mainBar`/`tieBar` kept
+  only when `BARS` has them, arrays accepted as records with no fields, non-records refused, at most 50 with duplicate
+  ids gaining an `x`), `bendingSteel` (Af from Mu = φ·Af·fy·(d − a/2), the quadratic's smaller root, Infinity when the
+  section cannot carry Mu), `checkCorbel` (ACI 318-19 16.5: `scope` (`av/d ≤ 1`, `Nuc ≤ Vu`), the horizontal force
+  raised to `0.2 Vu` unless `prevented`, `shear-max` on normal-weight monolithic concrete with the `light`/`hardened`
+  note otherwise, `shear-friction` at φ = 0.75, `bending` and `pull`, `main-steel` `max(Af + An, 2/3 Avf + An,
+  0.04 fc/fy bw d)`, closed `ties` `0.5 (Asc − An)` over the upper two thirds of d, `outer-depth` `0.5 d`, `bearing` at
+  φ = 0.65 (22.8), `bearing-edge` and the not-checked notes for anchorage, column and seismic; the figures `d`, `mu`,
+  `phi`, `Nuc`, `Avf`, `Af`, `An`, `Asc`, `Ah`, `mu_kNm`, `Mu`) and `corbelDrawing` (the section to scale: column and
+  outline, plate, load arrows and texts, main bars with circles, ties, dimensions and labels; `d` and `Nuc` come from
+  a check result when given, else from the corbel). Expected values are a Node run of the reference
+  (`apps/detailcraft/detail/tests/data/corbel_oracle.json`; the `corbel_016_oracle` test): 27 `cleanCorbel` cases,
+  list cleaning with duplicates and the 50 cap, `bendingSteel`, 39 `checkCorbel` cases and 18 drawings. **Open:** the
+  Corbels tab (`corbel-ui.js`, a deferred UI slice) and `model.js`'s read/save of `state.corbels` through `cleanCorbels`
+  (the model slice DET-022) are not ported yet, so a saved corbel is not cleaned by the model and no engine command or
+  assistant tool calls the module yet. The checks and the drawing take the cleaned corbel's numbers; a raw JSON
+  object with numeric strings keeps the JS's own coercions (`+` over strings aside).
+
 
 ## Against 0.15.0
 
