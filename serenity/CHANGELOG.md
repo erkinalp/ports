@@ -4,6 +4,32 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft geotechnical suite (CIV-003)
+
+- `CIV-003` (CivilCraft `geotech`, slice 1/1): **geotechnical suite (0.8 EG.9)** in new `cc_civil::geotech`, the
+  Rust form of geotech.js with the JS object shapes kept as JSON values: `SOILS` / `soilInfo` / `typicalSoil` (the
+  `su` placeholders included); `cleanBoring` (hostile-input rules, layer gap / overlap closure, 80-layer cap,
+  kind boring / pit / probe, pit length and width, 2,000-reading cap, sorted readings and depth, `pointKind`,
+  `boringRows`); `sptCorrect` (N60, CN ≤ 1.7, (N1)60); the log drawings (`boringSvg`: boring, trial pit and probe
+  graphics with `data-kind` / `data-pit-wall` / `data-reading`, labels and units); `projectToLine`,
+  `sectionProfile` (unit order by first appearance, pinch-out half way, probes as ticks, `geo.profile.none`),
+  `stackAt`, `profileSvg` (`data-probe-tick`); `investigationPlanSvg` (outline, three symbols, north arrow, scale
+  bar, legend); `mirrorGeom`, `faceRight`, `bishop` (Bishop simplified with `mα` iteration and the ordinary method
+  of slices; water table / `ru`, surcharge, `cu` run as `c = cu`, `φ = 0`, `kh`; `geo.slope.nocut` / `floor` /
+  `ma` / `nodrive` and the mirrored circle), `searchSlip` (centre grid × radius fan with the corner radii, four
+  refinement rounds, `entry`, `tried`, `grid`, `floor`, `geo.slope.nocircle`), `slopeSvg`, `FS_TARGETS`;
+  `influenceCorner`, `stressRect`, `stress2to1`, `elasticCorner`, `elasticCentre`; `settlement` (sub-layers of at
+  most `step`, Boussinesq / 2:1, water table and effective stress, NC / OC / straddling `sigmaC`, the strain
+  method), `degreeOfConsolidation`, `timeFactor`, `timeFor`, `timeCurve`, `secondary`, `checkSettlement`,
+  `checkSlope`. Tests: `apps/civilcraft/civil/tests/geotech.rs` (7 tests) against
+  `tests/fixtures/geotech/oracle.json` generated from the 0.16.0 JS module under Node — exact JSON for the soils,
+  cleaned borings, rows, profile, stacks and checks, exact SVG strings for the boring / pit / probe logs, the
+  profile, the plan and the slope drawing, tolerance comparisons for settlement and slope numbers, and the
+  reference's published checks (Taylor 60° / 75° / 90° toe circles, the quarter-circle vertical cut, the infinite
+  slope, water / surcharge / `ru` / `kh`, the weak seam, the critical-circle `tried` / grid). Open: `geo-run.js`
+  and `geo-ui.js` (the Soils window) are other 0.16.0 modules; no `cadcraft-cli civil` script op is registered for
+  geotech yet (the Rust API is the entry point).
+
 ## 2026-12-24 — 0.16.0 re-plan: CivilCraft LandXML alignment precision (CIV-001)
 
 - `CIV-001` (CivilCraft `landxml`, slice 1/2): **alignment coordinate-geometry rounding fit** (landxml.js

@@ -24,3 +24,8 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   `tr`, the compound `lsc` block, spiral point / station queries); `cc_civil::profile` has the `R` circular vertical
   curve; `landxml` reads and writes `Spiral` elements (`csSpirals`, `SPI_TYPES`), `<Cant>` (`cantXml`) and
   `PlanFeatures` (read returns `features`), and reads/writes the profile `CircCurve` (`R` on a PVI).
+- **Geotechnical suite (CIV-003, `geotech` 1/1)**: [`civil/src/geotech.rs`](civil/src/geotech.rs) is the Rust form
+  of geotech.js (0.8 EG.9): USCS soils and typical values, boring / pit / probe clean-up and logs (`boringSvg`,
+  `investigationPlanSvg`), SPT corrections, the soil profile between borings (`sectionProfile`, `stackAt`,
+  `profileSvg`), slope stability (`bishop` simplified + ordinary slices, `searchSlip` critical-circle search,
+  `slopeSvg`) and settlement (stress influence, elastic, consolidation / immediate, time rate, checks).

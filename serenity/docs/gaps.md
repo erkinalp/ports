@@ -62,6 +62,32 @@ What landed, and what each item leaves open:
   `apps/civilcraft/io-civil/tests/landxml_spiral.rs` (5 tests) with expected values from the 0.16.0 JS modules run
   under Node; fixtures under `tests/fixtures/landxml_geom/`. Open: the writer's `a.profiles` list (the JS writer's
   every-profile-of-the-alignment loop) is not wired into `WAlignment` (only its active `profile` is written).
+- **CivilCraft geotechnical suite (CIV-003, the 0.16.0 re-plan's CivilCraft `geotech` slice 1/1).** New
+  `cc_civil::geotech` ports geotech.js (0.8 EG.9) with the JS object shapes kept as JSON values so the Node
+  oracle's results compare directly: the USCS table (`SOILS`, `soilInfo`, `typicalSoil` with the `su` placeholder);
+  boring / trial pit / probe clean-up (`cleanBoring`'s hostile-input rules, layer gap/overlap closure, 80-layer and
+  2,000-reading caps, kind, pit size, readings sort and depth, `pointKind`, `boringRows`); `sptCorrect` (N60, CN,
+  (N1)60, Pa = 101.325 kPa, CN ≤ 1.7); the log drawings (`boringSvg` for borings / pits / probes, `data-kind`,
+  `data-pit-wall`, `data-reading`); `projectToLine`, `sectionProfile` (units ordered by first appearance, pinching
+  out at the halfway point, probes as ticks, `geo.profile.none` for no column), `stackAt`, `profileSvg`
+  (`data-probe-tick`); `investigationPlanSvg` (outline, three symbols, north arrow, scale bar, legend);
+  `mirrorGeom`, `faceRight`, `bishop` (Bishop simplified with `mα` iteration, the ordinary method of slices,
+  water table / `ru`, surcharge, `cu` run as `c = cu`, `φ = 0`, `kh`, slice base above `floor`, the
+  `geo.slope.nocut` / `floor` / `ma` / `nodrive` codes and the mirrored circle), `searchSlip` (centre grid × radius
+  fan with corner radii and the best radius, four rounds of refinement, `entry`, `tried`, `grid`, `floor`,
+  `geo.slope.nocircle`), `slopeSvg`, `FS_TARGETS`; `influenceCorner`, `stressRect`, `stress2to1`,
+  `elasticCorner`, `elasticCentre`; `settlement` (sub-layers of at most `step`, Boussinesq or 2:1, effective stress
+  with a water table, NC / OC / straddling the preconsolidation stress, the strain method for `es`), the Terzaghi
+  series `degreeOfConsolidation`, `timeFactor`, `timeFor`, `timeCurve`, `secondary`, `checkSettlement` and
+  `checkSlope`. Tests: `apps/civilcraft/civil/tests/geotech.rs` (7 tests) against
+  `tests/fixtures/geotech/oracle.json`, generated from the 0.16.0 JS module under Node: exact JSON for the soils,
+  cleaned borings, rows, profile, stacks and checks; exact SVG strings for the boring / pit / probe logs, the
+  profile and plan drawings and the slope drawing; tolerance comparisons for the settlement and slope numbers, with
+  Taylor's three stability numbers, the quarter-circle cut, the infinite slope, water / surcharge / `ru` / `kh`
+  and the critical-circle searches compared to the oracle (including `tried` and the grid). Open: `geo-run.js`
+  (`runProfile`, `slopeGeometry`, `settlementFor`, the section view) and `geo-ui.js` (the Soils window) are other
+  modules of the 0.16.0 re-plan and are not ported here; `geotech` is not yet registered as `cadcraft-cli civil`
+  script ops (the Rust API is the entry point).
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

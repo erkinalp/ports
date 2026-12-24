@@ -40,6 +40,7 @@ pub mod feature_groups;
 pub mod feature_templates;
 pub mod featureline;
 pub mod geo;
+pub mod geotech;
 pub mod gis_analysis;
 pub mod gis_poly;
 pub mod gis_run;
