@@ -174,3 +174,26 @@ add-on runtime; see exclusions).
 3. Do the seven apps' 0.15/0.16 "Left for later" items get their own forward-port docs, or are they folded into
    this gap pass?
 4. First wave: start with the one-slice-per-app wave above, or pick a different starting slice per app?
+
+## Launch record (2026-12-24)
+
+Defaults used while the owner's answers to the open questions are pending: CadCraft add-ons are **out of scope** (like
+the other apps), and the missing-egui UI track is **later** (engine/command slices first).
+
+Wave 1 launched, one slice per app, each in its own worktree off `main` (`bd6d3027`):
+
+| Slice | App | Module | Slice | Branch | Worktree |
+|---|---|---|---|---|---|
+| CAD-006 | CadCraft | diagram | 1/2 | `slice/w16-cad006-diagram` | `wt/w16-cad006` |
+| MOC-001 | ModelCraft | print-split | 1/3 | `slice/w16-moc001-print-split` | `wt/w16-moc001` |
+| BIM-001 | BimCraft | family-model | 1/2 | `slice/w16-bim001-family-model` | `wt/w16-bim001` |
+| CIV-001 | CivilCraft | landxml | 1/2 | `slice/w16-civ001-landxml` | `wt/w16-civ001` |
+| DET-003 | DetailCraft | agents | 1/1 | `slice/w16-det003-agents` | `wt/w16-det003` |
+| PAR-001 | PartCraft | ws-manufacture | 1/6 | `slice/w16-par001-ws-manufacture` | `wt/w16-par001` |
+| MRK-001 | MarkupCraft | base-content | 1/2 | `slice/w16-mrk001-base-content` | `wt/w16-mrk001` |
+| TAK-001 | TakeoffCraft | agents | 1/1 | `slice/w16-tak001-agents` | `wt/w16-tak001` |
+
+Each slice agent: implements its slice from the 0.16.0 JS reference with `node`-derived expected values, updates
+`docs/gaps.md` and the plan row, runs fmt/clippy/tests for the touched crates, commits once (`<SLICE-ID>: ...`), and
+reports what remains for the next slice. Branches are merged into an integration branch and gated with
+`cargo xtask ci` (plus the SerenityOS suite where affected).
