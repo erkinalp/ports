@@ -93,6 +93,21 @@ What landed, and what each item leaves open:
   and `meshHead`) is still not modelled in `Def`/`file.rs` (mesh definitions in a file load as plain groups with no
   geometry, as before), the `meshGeometry` cache is not kept (built fresh), and no ModelCraft UI calls the new
   operations.
+- **ModelCraft block-build (MOC-005; the ModelCraft 0.16.0 re-plan).** `cc_m3d::block_build` ports
+  `app/block-build.js` (0.13 MW.112): the Build from blocks fill (`fillGrid`/`fill_grid` on a cell grid with the Z-ray
+  winding test, the fixed 1e-7 X/Y nudge and the edge/corner rule, `MAX_CELLS` 200 and the scaled cell of `too-many`),
+  the merged outer faces (`blocksTris`/`blocks_tris`, with `rectsOf`/`rects_of`, `trisFromRects`/`tris_from_rects`,
+  `pieceBits`/`piece_bits` and `countTouching`/`count_touching`), brick building (`layBricks`/`lay_bricks`: widths and
+  lengths sorted widest first, even courses along X or Y, the shortened end-piece plans with the fewest stacked joints,
+  `openTops`/`open_tops`, `countsText`/`counts_text`, `countsCsv`/`counts_csv`, `BRICK_DEFAULTS`), and the bricks as
+  solids (`brickTris`/`brick_tris` with `annulus` tops and studs or flat closed tops, `studPrisms`/`stud_prisms` with
+  the 0.6% sink into the slab, `courseTris`/`course_tris`). JS-oracle test `block_build` (Node v26,
+  `modelcraft-v0.16.0` `block-build.js`): fill grid, options, union and errors; rectangles, pieces and edge/corner
+  touching; wall, Y wall, slab and custom-sheet brick layouts; bricks and studs; courses and stud prisms. Open:
+  `channel-route.js` (which imports `fillGrid`) and the Build from blocks dialog/panel (`block-build-dialog.js`,
+  `info-ui.js`) are not ported; brick widths and lengths are whole cell counts in the port (the JS accepts numbers and
+  uses them as lattice indices); with a custom `lengths` that holds no length small enough for a run the JS makes a
+  brick with an `undefined` length, while the port skips that run.
 
 ## Against 0.15.0
 

@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-005
+
+- `MOC-005`: **ModelCraft block-build, slice 1/1** (`app/block-build.js` at `modelcraft-v0.16.0`, 0.13 MW.112):
+  `cc_m3d::block_build` adds the Build from blocks fill (`fill_grid` = `fillGrid`: ray-winding fill on a cell grid, the
+  fixed X/Y nudge and edge rule, `MAX_CELLS` 200 and the `too-many` scaled cell), the merged outer faces (`blocks_tris`
+  = `blocksTris`, with `rects_of` = `rectsOf`, `tris_from_rects` = `trisFromRects`, `piece_bits` = `pieceBits` and
+  `count_touching` = `countTouching`), brick building (`lay_bricks` = `layBricks`: courses and running bond, widths 2
+  and 1, lengths 8, 6, 4, 3, 2, 1 and custom sheets, the shortened end plans, stacked joints and the counts sorted by
+  area; `open_tops` = `openTops`; `counts_text`/`counts_csv`; `BRICK_DEFAULTS`), and the bricks as solids (`brick_tris`
+  = `brickTris` with the `annulus` tops and studs or flat closed tops; `stud_prisms` = `studPrisms`, the studs sinking
+  0.6% of their height into the slab; `course_tris` = `courseTris`). JS-oracle test `block_build` (Node v26,
+  `modelcraft-v0.16.0` `block-build.js`): fill grid, options, union, errors and the too-many factor; rectangles, pieces
+  and edge/corner touching (L shape, diagonal and corner cases); wall, Y wall, slab and custom-sheet brick layouts with
+  counts text/CSV and open tops; brick triangles and studs (open, closed, zero and callback tops) with the brick
+  volume; courses and stud prisms. Passing. Open: `channel-route` (which imports `fillGrid`) and the Build from blocks
+  dialog/panel are not ported; brick widths and lengths are whole cell counts here, and a custom `lengths` with no
+  length small enough for a run skips the run instead of the JS `undefined`-length brick.
+
 ## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-004
 
 - `MOC-004`: **ModelCraft model, slice 1/1** (`app/model.js` at `modelcraft-v0.16.0`): `cc_m3d::model_extra` adds the

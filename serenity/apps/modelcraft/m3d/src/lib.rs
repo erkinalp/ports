@@ -16,6 +16,8 @@
 //! - [`model_extra`]: the 0.7–0.16 additions — the divide cluster, multi-face Follow me, `invertHidden`, the
 //!   whole-object colour scope, group-mods and baked-map helpers.
 //! - [`mesh_def`]: the mesh ↔ push/pull bridge (`geometryFromMesh`, `meshFromGeometry`, `meshGeometry`).
+//! - [`block_build`]: Build from blocks (0.13 MW.112) — `fillGrid` on a cell grid, `blocksTris`, `layBricks` courses
+//!   and bond, `brickTris` with studs, `studPrisms` / `courseTris` and the brick counts.
 //! - [`script`]: the op-script runner behind `cadcraft-cli m3d` and the parity harness.
 //!
 //! Where the JS would throw a TypeError on input it does not expect, the port returns [`error::Error::Type`]; where
@@ -31,6 +33,7 @@
 
 #[allow(unused_imports)]
 pub mod bclass;
+pub mod block_build;
 pub mod bvh;
 pub mod bvh_core;
 pub mod bvh_scene;
