@@ -65,6 +65,23 @@ What landed, and what each item leaves open:
   dry-run preview context and the page's `busy()` check in `step` are not carried into the engine app (Studio checks
   busy for `member_add`/`connection_add` only); the worklist's count of 33 tools / 21 missing was off by one (the
   reference defines 32; 20 were missing).
+- **DetailCraft's weld list and spot welds (DET-007, 0.16.0 re-plan).** `cc_detail::weld_list` ports `weld-list.js`:
+  the weld QC record (`cleanWeldQc`, `cleanTreatments`, `cleanSpot`, the EXC1–EXC4 labels and the
+  connection/assembly/project lookup `effective`), the weld list rows (`weldRows` from the build's welds and
+  `state.spotWelds`, `partMiddle`, `manyTargets` with its skipped refs), the table's formats (`fmt`, `kindText`,
+  `weldCsv`, `weldJson`), the spot-weld CSV reader (`parseSpotCsv`: comma/semicolon/tab cells, an optional header that
+  sets the column order, decimal comma, the 20,000 limit and the `number`/`diameter`/`max` refusals) and the plate snap
+  (`plateShapes`, `snapPoint`, `planSpots`: rectangular plates clamp, shaped plates use their tessellated outline with
+  cutouts and arcs, 1 mm cells for `dup`, 5 mm default tolerance, `off`/`dup`/`max` refusals). Expected values are a
+  Node run of the reference (`apps/detailcraft/detail/tests/data/weld_list_oracle.json`; the `weld_list` test).
+  `assets/lang/detailcraft/0.16.0/{en,es-MX}.json` are the full 0.16.0 catalog overlays (503 English keys: 497 added
+  and 6 changed; 782 es-MX: 763 added and 19 changed), including the 80 `weld.*` strings, laid over 0.5/0.12.1/0.14.0;
+  `plate_shape::tessellate_loop` exposes the outline loop tessellation. **Open:** `weld-ui.js` (the Welds tab, the weld
+  blocks of Properties, the CSV file choose and its 5 MB check) is the UI slice DET-011; `model.js`'s edit methods
+  (`setWeldClass`, `setWeldTreatment`, `addSpotWelds`, `removeSpotWelds`) and `readModel` calling `cleanWeldQc` /
+  `cleanSpot` are DET-022, so no engine command stores a class, treatment or spot weld in `state` yet; the free
+  bolt/spot-weld tool is `free-ui` (DET-016). The rows and the snap read the model's cleaned state (spot `p` numbers,
+  `d` a number); an unclean `state.spotWelds` in a script is not coerced the way the JS's untyped fields would be.
 
 ## Against 0.15.0
 

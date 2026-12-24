@@ -132,6 +132,7 @@ pub mod usd_sdf;
 pub mod usd_usda;
 pub mod usdc_write;
 pub mod usdz;
+pub mod weld_list;
 pub mod wind_asce7;
 pub mod winsel;
 pub mod zip;
