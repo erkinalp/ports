@@ -48,6 +48,18 @@ What landed, and what each item leaves open:
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
 
+- **PartCraft Manufacture workspace, slice PAR-001** (0.16 re-plan gap `ws-manufacture`, 1/6): new `cc_part::cam_tools`
+  ports all of `cam-tools.js` — `KINDS`, `LATHE_FEED`, `PROBE_FEED`, `MATERIALS`, `SPEEDS_SOURCE`, `HSS_FACTOR`,
+  `newTool`, `describeTool`, `validateTool`, `readTool`, `speeds`, `latheSpeeds`, `latheRpm`, `profile`,
+  `starterLibrary`, the library file (`exportLibrary`, `readLibrary`, `sameTool`, `mergeTools`), the saved library
+  (`savedLibrary`, `saveToLibrary`, `removeFromLibrary` through a `Storage` callback) and the tool cribs (`savedCribs`,
+  `saveCrib`, `renameCrib`, `deleteCrib`, `importCrib`); `cc_part::cam_holder` adds the record reader `read_holder` that
+  `validateTool`/`readTool` call. Checked against the JS under Node by `tests/asm_cam_tools_oracle.mjs` (16 FNV-1a
+  hashes; 12 tests in `tests/cam_tools_oracle.rs`). Spec gap: generated tool ids use a counter, not `Math.random()`.
+  Open: the rest of `cam-holder.js` (`newHolder`, `holderDiscs`, `toolOutline`, `partTop`/`stockTop`, `createCheck`,
+  `holderWarnings`, `profileFromMesh`, `savedHolders`), `cam.js` (the study model and `readStudy`, so `part.rs` still
+  refuses files carrying `studies`), `cam-paths.js`, `cam-postdef.js`, the workspace panels and Manufacture commands.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

@@ -60,6 +60,8 @@ pub mod asm_sub;
 pub mod asm_tree;
 pub mod asm_unload;
 pub mod bom;
+pub mod cam_holder;
+pub mod cam_tools;
 pub mod clipboard;
 pub mod code_template;
 pub mod config_rules;

@@ -65,6 +65,22 @@ those two cases quietly, as LAYTRANS does, rather than print a key.
 Slices that turned out to have nothing to port: `tables.js` (`moveCols`), `keynotes.js`, `pdf-vector.js` (the features
 are absent from this port).
 
+## PartCraft Manufacture workspace (0.16 re-plan)
+
+The 0.16.0 re-plan (`recovery-20261220/worklists/partcraft.md`) found `ws-manufacture` (2,280 lines, 6 slices) genuinely
+absent: `apps/partcraft` has no CAM, `part.rs` refuses files carrying `studies`, and the 0.16.0 slice log is separate
+from the CadCraft command list above.
+
+| Task | What | 0.16.0 source |
+|---|---|---|
+| PAR-001 | the tool-library model: the tool record, reader and check, feeds and speeds, the tip profile, starter library, the library file and the saved library and tool cribs over a `Storage` callback; `cam-holder.js` `readHolder` | `cam-tools.js`, `cam-holder.js` |
+
+PAR-001 lands `cc_part::cam_tools` (all of `cam-tools.js`) and `cc_part::cam_holder` (`read_holder` only), checked
+against the JS under Node (`tests/asm_cam_tools_oracle.mjs`, 16 FNV-1a hashes; `tests/cam_tools_oracle.rs`, 12 tests);
+what is left open is in `docs/gaps.md` ("Against 0.16.0"). Slices 2/6–6/6: the rest of `cam-holder.js`, `cam.js` (the
+study model and `readStudy`, which lets `part.rs` accept `studies.manufacture`), `cam-paths.js`, `cam-postdef.js`, the
+workspace panels (`Operations`, `Setup`, `Tools`), picking, simulation, playback and post.
+
 ## Left for later
 
 - PASTESPEC and pasting from the system clipboard (the SerenityOS windows do not read other programs' clipboard forms);

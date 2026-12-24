@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-001
+
+- `PAR-001`: **Tool library model** (`cam-tools.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 1/6):
+  new `cc_part::cam_tools` with the tool record and its kind defaults (`KINDS`, `LATHE_FEED`, `PROBE_FEED`,
+  `MATERIALS`, `SPEEDS_SOURCE`, `HSS_FACTOR`, `new_tool`, `describe_tool`), `validate_tool`, `read_tool` (every field
+  range-checked, the holder record through `cc_part::cam_holder::read_holder`, the JS `mfg.tool.err.*` words),
+  `speeds` / `lathe_speeds` / `lathe_rpm` (clamped by the machine's maximum, HSS factor, the probe's fixed feed),
+  `profile` (`ToolProfile::h` / `tip` for flat, ball, bull, drill, chamfer), `starter_library`, the library file
+  (`export_library`, `read_library`, `same_tool`, `merge_tools` with T-number renumbering and the numbers-run-out
+  refusal), the saved library and tool cribs over a `Storage` callback (`saved_library`, `save_to_library`,
+  `remove_from_library`, `saved_cribs`, `save_crib`, `rename_crib`, `delete_crib`, `import_crib`, the damaged-store
+  keep). `cam_holder` ports the holder record reader only. Checked against the JS under Node by
+  `tests/asm_cam_tools_oracle.mjs` and `tests/cam_tools_oracle.rs` (16 FNV-1a hashes, 12 tests). Spec gap: generated
+  tool ids come from a counter, not `Math.random()`. Open (slices 2/6–6/6): the rest of `cam-holder.js`, `cam.js` (the
+  study model and `readStudy`, so `part.rs` still refuses files carrying `studies`), `cam-paths.js`, `cam-postdef.js`,
+  the workspace panels and the Manufacture commands.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu
