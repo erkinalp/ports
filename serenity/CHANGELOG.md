@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — MarkupCraft 0.16.0: content-stream writer and token values (MRK-007)
+
+- `MRK-007`: **Content-stream writer and token values** (`base-lex.js` 1/1 of MarkupCraft 0.16.0): `cc_io_markup::base_lex`
+  gains `write_ops` (with no edits the stream comes back byte for byte from its operations; with edits it is
+  `splice`; an operation range that goes backwards or past the stream is refused) and `token_value` (numbers, names
+  and keywords as themselves, strings and hex strings as byte arrays, arrays as arrays, dicts as objects keyed by
+  their keys with JS property-key spelling, bracket tokens as `undefined`). `num` now matches JavaScript's
+  `toFixed(4)`: magnitudes of 1e21 and above keep their JS spelling (and the trailing-zero strip that follows it).
+  7 node-oracle tests in `tests/base_lex_writer.rs` (`tests/data/base-lex-oracle.json`, the 0.16.0 `base-lex.js`
+  under node): 23 streams covering every token kind, escapes and continuations, nesting, inline images and damaged
+  streams with op ranges, problems and token values; 54 `write_ops` edit cases; `num`/`stringToken`/`ascii`
+  cases; synthetic `tokenValue` tokens (duplicate keys, undefined values and elements, JS number keys). Spec gaps:
+  `write_ops` refuses overlapping or out-of-range operation ranges where the JS `subarray` would duplicate bytes;
+  `token_value` turns a non-finite number into null.
+
 ## 2026-12-24 — MarkupCraft 0.16.0: page content edits and working copy (MRK-005)
 
 - `MRK-005`: **Page content edits as data and the working copy they make** (`base-edit.js` of MarkupCraft 0.16.0):

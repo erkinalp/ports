@@ -13,12 +13,15 @@
 //!
 //! Ported for MRK-001: `nextToken`, `compound`, `inlineEnd`, `parseOps` and `concat` (the reader's half). MRK-002
 //! brought the pieces the edit writer needs: `splice`, `num`, `ascii` and `stringToken` (with [`ByteEdit`] the range
-//! replacement `splice` applies). Still open for MRK-007: `writeOps` round-trip writing and `tokenValue` (`nameToken`
-//! is `base_content::name_token`).
-//! Spec gap: a nested array/dict deeper than [`MAX_NEST`] is reported as a problem instead of recursing (the JS has
-//! no limit; a hostile stream would overflow the stack).
+//! replacement `splice` applies). MRK-007 finished the module: `writeOps` (byte-exact round-trip writing and the
+//! edit path) and `tokenValue` (`nameToken` is `base_content::name_token`).
+//! Spec gaps: a nested array/dict deeper than [`MAX_NEST`] is reported as a problem instead of recursing (the JS has
+//! no limit; a hostile stream would overflow the stack); [`write_ops`] refuses an operation list whose ranges go
+//! backwards or past the stream (the JS `subarray` would duplicate bytes), and [`token_value`] turns a non-finite
+//! number into null (JSON has no Infinity or NaN).
 
 use cc_markup::js::f2u;
+use serde_json::{Map, Value};
 
 /// Deepest array/dict nesting read from a stream (the JS recurses without a limit).
 pub const MAX_NEST: usize = 64;
@@ -664,20 +667,19 @@ pub fn concat(parts: &[&[u8]]) -> Vec<u8> {
     out
 }
 
-/// `num(v)`: a number as a content stream writes it (no exponent, at most 4 decimals; non-finite → "0").
+/// `num(v)`: a number as a content stream writes it (no exponent, at most 4 decimals; non-finite → "0"). As
+/// JavaScript's `toFixed(4)`, a magnitude of 1e21 or more keeps its JS spelling (`1.7976931348623157e+308`), and the
+/// `/\.?0+$/` strip that follows removes trailing zeros from that spelling too (so 1e100 becomes `1e+1`).
 pub fn num(v: f64) -> String {
     if !v.is_finite() {
         return "0".into();
     }
     let x = if v.abs() < 5e-5 { 0.0 } else { v };
-    let mut s = format!("{x:.4}");
-    if s.contains('.') {
-        while s.ends_with('0') {
-            s.pop();
-        }
-        if s.ends_with('.') {
-            s.pop();
-        }
+    let mut s = if x.abs() >= 1e21 { js_num_str(x) } else { format!("{x:.4}") };
+    let trimmed = s.trim_end_matches('0');
+    if trimmed.len() != s.len() {
+        let keep = trimmed.strip_suffix('.').unwrap_or(trimmed).len();
+        s.truncate(keep);
     }
     if s == "-0" { "0".into() } else { s }
 }
@@ -735,4 +737,113 @@ pub fn splice(b: &[u8], edits: &[ByteEdit]) -> Result<Vec<u8>, &'static str> {
     }
     parts.push(b.get(at..).ok_or("overlapping edits")?);
     Ok(concat(&parts))
+}
+
+/// `writeOps(b, ops, edits)`: the stream back from its operation list. With no edits the result is the input, byte for
+/// byte (the bytes between operations — white space, comments — are copied as they were, and an operation's bytes are
+/// copied from `s..e`); with edits it is [`splice`] of those byte ranges. `Err` when an operation's range goes
+/// backwards or past the stream, where the JS `subarray` would silently duplicate bytes; the ops [`parse_ops`]
+/// returns never do.
+pub fn write_ops(b: &[u8], ops: &[Op], edits: &[ByteEdit]) -> Result<Vec<u8>, &'static str> {
+    if !edits.is_empty() {
+        return splice(b, edits);
+    }
+    let mut parts: Vec<&[u8]> = Vec::with_capacity(ops.len().saturating_mul(2).saturating_add(1));
+    let mut at = 0usize;
+    for o in ops {
+        if o.s < at || o.e < o.s || o.e > b.len() {
+            return Err("overlapping operations");
+        }
+        parts.push(b.get(at..o.s).ok_or("overlapping operations")?);
+        parts.push(b.get(o.s..o.e).ok_or("overlapping operations")?);
+        at = o.e;
+    }
+    parts.push(b.get(at..).ok_or("overlapping operations")?);
+    Ok(concat(&parts))
+}
+
+/// JS `String(number)` (ECMAScript `Number::toString`, base 10): the shortest round-trip digits with JS's exponent
+/// thresholds (plain up to 1e21 and down to 1e-6, else `d.ddde+e`).
+fn js_num_str(v: f64) -> String {
+    if v.is_nan() {
+        return "NaN".into();
+    }
+    if v.is_infinite() {
+        return if v < 0.0 { "-Infinity".into() } else { "Infinity".into() };
+    }
+    if v == 0.0 {
+        return "0".into();
+    }
+    let sign = if v < 0.0 { "-" } else { "" };
+    // `{:e}` gives the shortest round-trip digits, e.g. `1.25e3` or `5e-7`.
+    let e = format!("{:e}", v.abs());
+    let (mant, exp) = e.split_once('e').unwrap_or((e.as_str(), "0"));
+    let exp: i32 = exp.parse().unwrap_or(0);
+    let digits: String = mant.chars().filter(|c| *c != '.').collect();
+    let k = i32::try_from(digits.len()).unwrap_or(i32::MAX);
+    let n = exp.saturating_add(1);
+    let out = if k <= n && n <= 21 {
+        format!("{digits}{}", "0".repeat(usize::try_from(n.saturating_sub(k)).unwrap_or(0)))
+    } else if 0 < n && n <= 21 {
+        let n = usize::try_from(n).unwrap_or(0);
+        format!("{}.{}", digits.get(..n).unwrap_or(&digits), digits.get(n..).unwrap_or(""))
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digits}", "0".repeat(usize::try_from(-n).unwrap_or(0)))
+    } else {
+        let e = n.saturating_sub(1);
+        let mant =
+            if digits.len() > 1 { format!("{}.{}", digits.get(..1).unwrap_or(""), digits.get(1..).unwrap_or("")) } else { digits.clone() };
+        format!("{mant}e{}{}", if e >= 0 { "+" } else { "-" }, e.unsigned_abs())
+    };
+    format!("{sign}{out}")
+}
+
+/// The property key JS makes of a dict's key token (`items[k].v`): names, operators and keywords are their own text;
+/// bool and null their JS spelling; a number its JS `String(number)`; a string or hex string its `Uint8Array`
+/// `toString` (bytes joined by commas); an array, dict or bracket token has no `v` at all — `undefined`.
+fn prop_key(t: &Token) -> String {
+    match &t.kind {
+        Kind::Name(v) | Kind::Op(v) | Kind::Kw(v) => v.clone(),
+        Kind::Bool(v) => v.to_string(),
+        Kind::Null => "null".into(),
+        Kind::Num(v) => js_num_str(*v),
+        Kind::Str(b) | Kind::Hex(b) => b.iter().map(u8::to_string).collect::<Vec<String>>().join(","),
+        Kind::Arr(_) | Kind::Dict(_) | Kind::LBracket | Kind::RBracket | Kind::LDict | Kind::RDict | Kind::LBrace | Kind::RBrace => {
+            "undefined".into()
+        }
+    }
+}
+
+/// `tokenValue(tk)`: a token's value for comparisons, as JSON data: numbers, names and keywords as themselves,
+/// strings and hex strings as arrays of bytes, arrays as arrays of values and dicts as objects keyed by their keys
+/// (`None` is the JS `undefined`: a stray `]`, `>>` or `}`, or a bracket token, has no `v`). As `JSON.stringify`
+/// does, an undefined array element becomes `null` and a dict entry whose value is undefined is left out (a later
+/// pair with the same key overrides an earlier one, undefined included). A non-finite number becomes `null`.
+pub fn token_value(tk: &Token) -> Option<Value> {
+    Some(match &tk.kind {
+        Kind::Num(v) => serde_json::Number::from_f64(*v).map_or(Value::Null, Value::Number),
+        Kind::Name(v) | Kind::Op(v) | Kind::Kw(v) => Value::String(v.clone()),
+        Kind::Str(b) | Kind::Hex(b) => Value::Array(b.iter().map(|c| Value::from(*c)).collect()),
+        Kind::Bool(v) => Value::Bool(*v),
+        Kind::Null => Value::Null,
+        Kind::Arr(items) => Value::Array(items.iter().map(|t| token_value(t).unwrap_or(Value::Null)).collect()),
+        Kind::Dict(items) => {
+            let mut m = Map::new();
+            let mut k = 0usize;
+            while k + 1 < items.len() {
+                let key = prop_key(&items[k]);
+                match token_value(&items[k + 1]) {
+                    Some(v) => {
+                        m.insert(key, v);
+                    }
+                    None => {
+                        m.remove(&key);
+                    }
+                }
+                k += 2;
+            }
+            Value::Object(m)
+        }
+        Kind::LBracket | Kind::RBracket | Kind::LDict | Kind::RDict | Kind::LBrace | Kind::RBrace => return None,
+    })
 }

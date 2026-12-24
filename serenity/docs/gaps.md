@@ -81,9 +81,15 @@ What landed, and what each item leaves open:
   node with pdf-lib (`tests/data/base-edit-oracle.json`): state cleaning and every `with*`, pasted PDFs,
   flattening/geometry/point editing, `shown` with hit/marquee/box/outline, `page_edits`, and `build_working` on
   the `base-*.pdf` fixtures (move/recolor/delete/nodes, text with the Helvetica fallback, PNG/JPEG replacements,
-  pasted plain/rich/shared pages and a bad paste, refusals, blocked files, page skipping) plus the caps. Still
-  open: `base_lex` lacks `write_ops`/`token_value` (MRK-007); the egui Content tool UI (MRK-003/004) and
-  `content-clip`'s `copyContent`/`isolateState` are not built. Spec gaps: content
+  pasted plain/rich/shared pages and a bad paste, refusals, blocked files, page skipping) plus the caps. MRK-007
+  finished `base_lex`: `write_ops` (with no edits the streams come back byte for byte, with edits it is `splice`;
+  `num` now keeps JS's `toFixed(4)` spelling at 1e21 and above) and `token_value` (numbers, names and keywords as
+  themselves, strings and hex strings as byte arrays, arrays as arrays, dicts as objects keyed by their keys, a
+  bracket token as `undefined`; dict keys follow JS property-key spelling). Tests: `tests/base_lex_writer.rs`, 7
+  tests whose expected JSON comes from the 0.16.0 `base-lex.js` run under node (`tests/data/base-lex-oracle.json`:
+  23 streams covering every token kind, escapes, nesting, inline images and damaged streams; 54 edit cases,
+  `num`/`stringToken`/`ascii` cases, and synthetic `tokenValue` tokens). Still open: the egui Content tool UI
+  (MRK-003/004) and `content-clip`'s `copyContent`/`isolateState` are not built. Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -91,7 +97,9 @@ What landed, and what each item leaves open:
   `build_working` refuses a replacement picture or pasted page whose bytes this crate's PNG decoder or stream
   decoder cannot read (`picture`/`paste`) where pdf-lib would throw or decode LZW/ASCIIHex/ASCII85/RunLength and
   interlaced PNGs; the pasted page copy caps recursion depth (64) and copied objects (500,000) for hostile input;
-  an inherited direct `/Resources` dictionary is copied rather than shared with the other page.
+  an inherited direct `/Resources` dictionary is copied rather than shared with the other page. `base_lex`
+  `write_ops` refuses an operation list whose byte ranges overlap or run past the stream (the JS `subarray` would
+  silently duplicate bytes), and `token_value` turns a non-finite number into null (JSON has no Infinity or NaN).
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
