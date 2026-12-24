@@ -60,6 +60,47 @@ pub fn order_insert(n: f64, at: f64, count: f64) -> Vec<Option<f64>> {
     out
 }
 
+/// `orderReplace(n, at, count, added)`: one run of `count` old pages from `at` replaced by `added` new ones. As many
+/// in as out: each new page takes its old page's place (and label); else the first new page takes the first old
+/// page's place and the others follow as inserted (`None`).
+pub fn order_replace(n: f64, at: f64, count: f64, added: f64) -> Vec<Option<f64>> {
+    let lim = |x: f64| if x.is_nan() { 0.0 } else { crate::js::max(0.0, x.min(MAX_ORDER)) };
+    let a = crate::js::max(0.0, crate::js::min(n - 1.0, at));
+    let c = crate::js::max(1.0, crate::js::min(n - a, count));
+    let mid: Vec<Option<f64>> = if added == c {
+        range(0.0, lim(c)).map(|k| Some(a + k)).collect()
+    } else {
+        let mut v = vec![Some(a)];
+        v.extend(range(0.0, lim(crate::js::max(0.0, added - 1.0))).map(|_| None));
+        v
+    };
+    let mut out: Vec<Option<f64>> = range(0.0, lim(a)).map(Some).collect();
+    out.extend(mid);
+    out.extend(range(0.0, lim(n - a - c)).map(|i| Some(i + a + c)));
+    out
+}
+
+/// A page's visible box in points, its turn and its UserUnit (what "the same size" means: markups sit in exactly
+/// these coordinates). `frameOf` in pages.js fills it from the PDF; `sameFrame` compares two.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Frame {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub rot: f64,
+    pub uu: f64,
+}
+
+/// `sameFrame(a, b, tol = 0.5)`: both pages present, the same turn and UserUnit, and every box edge within `tol`
+/// points.
+pub fn same_frame(a: Option<&Frame>, b: Option<&Frame>, tol: f64) -> bool {
+    let (Some(a), Some(b)) = (a, b) else { return false };
+    a.rot == b.rot
+        && (a.uu - b.uu).abs() < 1e-6
+        && [a.x, a.y, a.w, a.h].iter().zip([b.x, b.y, b.w, b.h].iter()).all(|(x, y)| (x - y).abs() <= tol)
+}
+
 /// `parsePageList(text, n)` → 0-based indices, or the error text.
 pub fn parse_page_list(text: &str, n: f64) -> Result<Vec<f64>, String> {
     let s = trim(text);

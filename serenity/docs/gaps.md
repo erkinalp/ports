@@ -88,8 +88,26 @@ What landed, and what each item leaves open:
   bracket token as `undefined`; dict keys follow JS property-key spelling). Tests: `tests/base_lex_writer.rs`, 7
   tests whose expected JSON comes from the 0.16.0 `base-lex.js` run under node (`tests/data/base-lex-oracle.json`:
   23 streams covering every token kind, escapes, nesting, inline images and damaged streams; 54 edit cases,
-  `num`/`stringToken`/`ascii` cases, and synthetic `tokenValue` tokens). Still open: the egui Content tool UI
-  (MRK-003/004) and `content-clip`'s `copyContent`/`isolateState` are not built. Spec gaps: content
+  `num`/`stringToken`/`ascii` cases, and synthetic `tokenValue` tokens). MRK-010 finished the Replace pages
+  family (`pages.js`, FX.848): `cc_io_markup::pages` gains `replace_pages` (the run of `count` pages from `at`
+  replaced by another PDF's pages, page for page or first for first; the old first page's `/MarkupCraftSheet`
+  carried over, `/VP` + `/MarkupCraftCal` when `sameFrame`, `keep_markups` transferring the markup annotations and
+  their pop-ups with `/P` moved to the new page, the labels rewritten by `orderReplace`, then unreachable old
+  objects let go; returns bytes, `count`, `kept`, `same_frame` and `freed`), `retarget` (rewrites `/Outlines`,
+  `/Names`, `/Dests`, `/OpenAction`, `/AA` and link actions from old page references to new, never climbing into
+  pages), `drop_unreachable`, and `frame_of`/`page_frames` (inheritable `/CropBox` else inheritable `/MediaBox`,
+  inheritable `/Rotate`, the page's own `/UserUnit`); `cc_markup::pages` gains `order_replace` and
+  `Frame`/`same_frame`. Tests: `tests/pages_replace.rs`, 4 tests whose expected JSON comes from the 0.16.0
+  `pages.js` run under node with pdf-lib (`tests/data/pages-replace-oracle.json`, fixtures
+  `pages-replace-base.pdf`, `pages-replace-src.pdf`, `pages-replace-frames.pdf`, `pages-replace-empty.pdf`):
+  18 `orderReplace` cases, the page frames and 16 `sameFrame` cases, 18 `replacePages` cases (outlines, name-tree
+  and old-style `/Dests`, open action, catalog and page `/AA`, links, direct and indirect annotations, pop-ups,
+  `/CropBox`, inherited `/MediaBox` and `/Rotate`, `/UserUnit`, labels, kept/freed/sameFrame and a structural
+  read-back of the saved PDF) and 9 refusals, plus `retarget`/`drop_unreachable` directly on a clean file (8
+  destinations rewritten, nothing dropped). After MRK-010 the MarkupCraft 0.16.0 queue is UI-only: MRK-003/004
+  (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
+  touch pointer, Notes-tab tools, Save a clean copy, New blank set). Still open: the egui Content tool UI
+  (MRK-003/004), those UI slices and `content-clip`'s `copyContent`/`isolateState` are not built. Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -100,6 +118,11 @@ What landed, and what each item leaves open:
   an inherited direct `/Resources` dictionary is copied rather than shared with the other page. `base_lex`
   `write_ops` refuses an operation list whose byte ranges overlap or run past the stream (the JS `subarray` would
   silently duplicate bytes), and `token_value` turns a non-finite number into null (JSON has no Infinity or NaN).
+  `pages.rs` `frame_of` gives its own error text where a page has no usable `/MediaBox` or a box entry is not a
+  number (pdf-lib throws there), an annotation whose `/Subtype` is not a name is ignored where the JS `asString`
+  call would throw, and `order_replace` clamps hostile non-integer or negative array lengths (JS `Array(...)`
+  throws `RangeError`); `retarget` and `drop_unreachable` are public helpers for tests and later wiring where the
+  JS keeps them module-private, and the replace-pages UI dialog itself is not built (UI slice; worklist pages-ui).
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).

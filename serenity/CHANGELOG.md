@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — MarkupCraft 0.16.0: replace pages (MRK-010)
+
+- `MRK-010`: **Replace pages** (`pages.js` 1/1 of MarkupCraft 0.16.0, FX.848): `cc_io_markup::pages` gains
+  `replace_pages` (the run of `count` pages from `at` taken out and another PDF's chosen pages put in their place:
+  page for page or first for first; the old first page's `/MarkupCraftSheet` carried over, `/VP` and
+  `/MarkupCraftCal` when the frames match, `keep_markups` carrying the markup annotations and their pop-ups with
+  `/P` moved to the new page, `orderReplace` relabelling, then unreachable old objects let go; returns the bytes,
+  `count`, `kept`, `same_frame` and `freed`), `retarget` (rewrites `/Outlines`, `/Names`, `/Dests`, `/OpenAction`,
+  `/AA` and link actions from old page references to new, never climbing into pages), `drop_unreachable`, and
+  `frame_of`/`page_frames` (inheritable `/CropBox` else inheritable `/MediaBox`, inheritable `/Rotate`, the page's
+  own `/UserUnit`). `cc_markup::pages` gains `order_replace`, `Frame` and `same_frame`. 4 node-oracle tests in
+  `tests/pages_replace.rs` (`tests/data/pages-replace-oracle.json`, the 0.16.0 `pages.js` under node with pdf-lib;
+  fixtures `pages-replace-base.pdf`, `pages-replace-src.pdf`, `pages-replace-frames.pdf`,
+  `pages-replace-empty.pdf`): 18 `orderReplace` cases, page frames and 16 `sameFrame` cases, 18 `replacePages`
+  cases (outlines, named destinations, old-style `/Dests`, open action, catalog and page `/AA`, links, direct and
+  indirect annotations, pop-ups, `/CropBox`, inherited `/MediaBox` and `/Rotate`, `/UserUnit`, labels, refuse
+  cases) whose saved PDFs are read back and compared field by field, plus `retarget`/`drop_unreachable` on a clean
+  file. After this slice MarkupCraft's 0.16.0 queue is UI-only: MRK-003/004 and MRK-006/008/011/012/013/014/015.
+  Spec gaps in `docs/gaps.md` (`frame_of` error text, non-name `/Subtype` annotations ignored, hostile array
+  lengths clamped in `order_replace`; the replace-pages UI dialog itself remains unbuilt).
+
 ## 2026-12-24 — MarkupCraft 0.16.0: content-stream writer and token values (MRK-007)
 
 - `MRK-007`: **Content-stream writer and token values** (`base-lex.js` 1/1 of MarkupCraft 0.16.0): `cc_io_markup::base_lex`

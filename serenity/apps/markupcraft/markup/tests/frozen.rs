@@ -13,8 +13,8 @@ use cc_markup::font::{text_width, win_ansi_hex, wrap_text};
 use cc_markup::geom::{apply, apply_grip, grips, inv, move_by, pick, pick_window, similarity, simplify};
 use cc_markup::model::{Env, Markup, Store, geometry_ok, make_markup, stamp_color};
 use cc_markup::pages::{
-    blank_info, clean_blank, clean_bookmarks, count_bookmarks, from_sheets, grid_content, order_delete, order_insert, order_move, papers,
-    parse_page_list, untitled_name,
+    Frame, blank_info, clean_blank, clean_bookmarks, count_bookmarks, from_sheets, grid_content, order_delete, order_insert, order_move,
+    order_replace, papers, parse_page_list, same_frame, untitled_name,
 };
 use cc_markup::shapes::{Item, PathItem, ShapeEnv, TextItem, cloud_path, list_bounds, place_text, shapes};
 use cc_markup::slip::{SlipSheet, carry_markups, match_sheets, superseded_stamp};
@@ -473,6 +473,12 @@ fn page_orders_and_lists() {
     assert_eq!(order_delete(4.0, &[1.0, 3.0]), vec![0.0, 2.0]);
     assert_eq!(order_move(4.0, &[3.0], 1.0), vec![0.0, 3.0, 1.0, 2.0]);
     assert_eq!(order_insert(3.0, 1.0, 2.0), vec![Some(0.0), None, None, Some(1.0), Some(2.0)]);
+    assert_eq!(order_replace(4.0, 0.0, 2.0, 2.0), vec![Some(0.0), Some(1.0), Some(2.0), Some(3.0)], "as many in as out");
+    assert_eq!(order_replace(4.0, 0.0, 2.0, 1.0), vec![Some(0.0), Some(2.0), Some(3.0)], "first for first");
+    let frame = Frame { x: 0.0, y: 0.0, w: 612.0, h: 792.0, rot: 0.0, uu: 1.0 };
+    let off = Frame { x: 0.4, y: 0.0, w: 612.0, h: 792.0, rot: 0.0, uu: 1.0 };
+    assert!(same_frame(Some(&frame), Some(&frame), 0.5) && same_frame(Some(&frame), Some(&off), 0.5));
+    assert!(!same_frame(Some(&frame), Some(&off), 0.2) && !same_frame(None, Some(&frame), 0.5));
     assert_eq!(parse_page_list("1-2, 4 6-", 7.0).unwrap(), vec![0.0, 1.0, 3.0, 5.0, 6.0], "typed page lists: ranges, open ends");
     assert!(parse_page_list("9", 7.0).is_err() && parse_page_list("x", 7.0).is_err() && parse_page_list("", 7.0).is_err(), "refusals");
 }
