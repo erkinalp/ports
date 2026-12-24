@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-24 — MarkupCraft 0.16.0: page content editor and writer (MRK-002)
+
+- `MRK-002`: **Page content editor and writer** (`base-content.js` 2/2, `base-lex.js` writer helpers of MarkupCraft
+  0.16.0): `cc_io_markup::base_content` gains `object_range`, `transform_edits`, `recolor_edits`, `delete_edits`,
+  `run_advance`, `text_edits`, `object_edits` (with `ObjEdit`/`Recolor`), `text_run` (Helvetica/WinAnsi fallback for
+  letters the run's font lacks), `path_op_bytes`, `name_token`, `apply_edits` (each touched Content rewritten as a
+  new Flate stream through the crate's writer; untouched streams keep their bytes; a page stream shared with another
+  page is copied first; a form XObject drawn more than once is copied per edited use with a new `/XObject` name and
+  the `Do` renamed; across-streams/unknown-key refusals) and `append_content` (page streams wrapped in `q … Q` by a
+  stream before and after them). `base_lex` gains `splice` with `ByteEdit`, `num`, `ascii` and `string_token`. 7
+  node-oracle tests in `tests/base_content_writer.rs` (`tests/data/base-writer-oracle.json`, `base-shared.pdf`; 75
+  edit cases, 16 apply cases, 3 append cases; expected JSON from the 0.16.0 JS run under node with pdf-lib).
+  Open: `base_lex` `write_ops`/`token_value` (MRK-007); `apply_edits` refuses an unreferenced direct
+  form XObject (`direct-form`) and does not follow resources inherited through a direct parent dictionary.
+
 ## 2026-12-24 — MarkupCraft 0.16.0: page content reader (MRK-001)
 
 - `MRK-001`: **Page content reader** (`base-content.js`, `base-lex.js`, `base-fonts.js` of MarkupCraft 0.16.0): new

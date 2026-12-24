@@ -11,8 +11,10 @@
 //! `{op: "BI", dict, data: {s, e}, s, e}` (the dict's keys are names). Nothing throws on a damaged stream: oddities go
 //! in `problems` and the bytes stay as they were.
 //!
-//! Ported for MRK-001: `nextToken`, `compound`, `inlineEnd`, `parseOps` and `concat` (the reader's half). Still open
-//! for MRK-007: `writeOps`/`splice` round-trip writing, `num`/`ascii`/`stringToken`, `tokenValue` and `nameToken`.
+//! Ported for MRK-001: `nextToken`, `compound`, `inlineEnd`, `parseOps` and `concat` (the reader's half). MRK-002
+//! brought the pieces the edit writer needs: `splice`, `num`, `ascii` and `stringToken` (with [`ByteEdit`] the range
+//! replacement `splice` applies). Still open for MRK-007: `writeOps` round-trip writing and `tokenValue` (`nameToken`
+//! is `base_content::name_token`).
 //! Spec gap: a nested array/dict deeper than [`MAX_NEST`] is reported as a problem instead of recursing (the JS has
 //! no limit; a hostile stream would overflow the stack).
 
@@ -660,4 +662,77 @@ pub fn concat(parts: &[&[u8]]) -> Vec<u8> {
         out.extend_from_slice(p);
     }
     out
+}
+
+/// `num(v)`: a number as a content stream writes it (no exponent, at most 4 decimals; non-finite → "0").
+pub fn num(v: f64) -> String {
+    if !v.is_finite() {
+        return "0".into();
+    }
+    let x = if v.abs() < 5e-5 { 0.0 } else { v };
+    let mut s = format!("{x:.4}");
+    if s.contains('.') {
+        while s.ends_with('0') {
+            s.pop();
+        }
+        if s.ends_with('.') {
+            s.pop();
+        }
+    }
+    if s == "-0" { "0".into() } else { s }
+}
+
+/// Text → bytes (Latin-1; callers pass operator text only).
+pub fn ascii(s: &str) -> Vec<u8> {
+    s.chars().map(|ch| u8::try_from(u32::from(ch) & 0xff).unwrap_or(0)).collect()
+}
+
+/// Bytes as a PDF string token: literal when it is plain printable text, else hex.
+pub fn string_token(bytes: &[u8]) -> String {
+    let plain = bytes.iter().all(|c| (32..=126).contains(c));
+    if !plain {
+        let mut s = String::with_capacity(bytes.len().saturating_mul(2).saturating_add(2));
+        s.push('<');
+        for c in bytes {
+            s.push_str(&format!("{c:02x}"));
+        }
+        s.push('>');
+        return s;
+    }
+    let mut s = String::with_capacity(bytes.len().saturating_add(2));
+    s.push('(');
+    for c in bytes {
+        if *c == 0x28 || *c == 0x29 || *c == 0x5c {
+            s.push('\\');
+        }
+        s.push(char::from(*c));
+    }
+    s.push(')');
+    s
+}
+
+/// One byte-range replacement for [`splice`]: replace `s..e` of a stream with `bytes` (an insertion when `s == e`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ByteEdit {
+    pub s: usize,
+    pub e: usize,
+    pub bytes: Vec<u8>,
+}
+
+/// `splice(b, edits)`: apply non-overlapping byte-range replacements (sorted by `s`, then `e`); `Err` on overlap.
+pub fn splice(b: &[u8], edits: &[ByteEdit]) -> Result<Vec<u8>, &'static str> {
+    let mut list: Vec<&ByteEdit> = edits.iter().collect();
+    list.sort_by_key(|x| (x.s, x.e));
+    let mut parts: Vec<&[u8]> = Vec::with_capacity(list.len().saturating_mul(2).saturating_add(1));
+    let mut at = 0usize;
+    for ed in list {
+        if ed.s < at || ed.e < ed.s || ed.e > b.len() {
+            return Err("overlapping edits");
+        }
+        parts.push(b.get(at..ed.s).ok_or("overlapping edits")?);
+        parts.push(&ed.bytes);
+        at = ed.e;
+    }
+    parts.push(b.get(at..).ok_or("overlapping edits")?);
+    Ok(concat(&parts))
 }
