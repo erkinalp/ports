@@ -1,0 +1,34 @@
+{
+ "layers": [
+  {"name":"A","color":1,"linetype":"Continuous","lineweight":-3},
+  {"name":"B","color":5,"linetype":"Dashed","lineweight":0.5},
+  {"name":"C","color":3,"locked":true},
+  {"name":"D","color":2},
+  {"name":"ext|X","color":4}
+ ],
+ "entities": [
+  {"type":"line","layer":"A","x1":0,"y1":0,"x2":10,"y2":0,"color":3},
+  {"type":"line","layer":"A","x1":0,"y1":1,"x2":10,"y2":1,"lt":"Dashed","lw":0.5},
+  {"type":"line","layer":"B","x1":0,"y1":2,"x2":10,"y2":2},
+  {"type":"line","layer":"C","x1":0,"y1":3,"x2":10,"y2":3,"color":4,"lw":0.3},
+  {"type":"text","layer":"A","x":0,"y":0,"h":3,"text":"a","style":"Rom"},
+  {"type":"text","layer":"A","x":0,"y":5,"h":2.5,"text":"b"},
+  {"type":"text","layer":"B","x":0,"y":9,"h":7,"text":"c","style":"big"},
+  {"type":"insert","layer":"A","block":"B1","x":0,"y":0},
+  {"type":"line","layer":"D","x1":0,"y1":4,"x2":10,"y2":4},
+  {"type":"line","layer":"0","x1":0,"y1":5,"x2":10,"y2":5,"color":256},
+  {"type":"text","layer":"D","x":0,"y":9,"h":4.2,"text":"d"},
+  {"type":"line","layer":"D","x1":0,"y1":6,"x2":10,"y2":6,"color":"#ff0000","lt":"BYLAYER","lw":-1}
+ ],
+ "blocks": [
+  {"name":"B1","base":{"x":1,"y":2},"entities":[{"type":"line","layer":"D","x1":0,"y1":0,"x2":1.23456789012345,"y2":1},{"type":"circle","layer":"A","cx":0,"cy":0,"r":0.1,"color":0}],"attdefs":[{"tag":"T","layer":"D","x":0,"y":0}]},
+  {"name":"Unused","base":{"x":0,"y":0},"entities":[{"type":"line","layer":"0","x1":0,"y1":0,"x2":1,"y2":1}]},
+  {"name":"_priv","base":{"x":0,"y":0},"entities":[]},
+  {"name":"CADCRAFT_X","base":{"x":0,"y":0},"entities":[]},
+  {"name":"*U1","base":{"x":0,"y":0},"entities":[]}
+ ],
+ "textStyles": [["Rom",{"font":"Arial","h":2.5,"wf":1,"obl":0}],["Big",{"font":"C:\\fonts\\Courier New.ttf","h":0,"wf":1.2,"obl":0.1}],["lnk|Z",{"font":"","h":0,"wf":1,"obl":0}]],
+ "dimStyles": [["ISO",{"txt":3,"asz":2.5}],["iso2",{"txt":5}],["a10",{"txt":1}],["a2",{"txt":1}]],
+ "linetypes": [{"name":"Dashed","description":"d","pattern":[12,-6]},{"name":"Dot","description":"","pattern":[0,-3]},{"name":"Continuous","description":"","pattern":[]}],
+ "meta": {"units":"mm","lunits":2}
+}
