@@ -58,6 +58,8 @@ pub struct Surf {
     t1: f64,
     within: Option<Within>,
     span: Option<Span>,
+    /// `s.was`: the face names a Merge faces surface took in (0.15 ORS4.27).
+    pub was: Vec<String>,
 }
 
 impl Surf {
@@ -92,6 +94,7 @@ impl Surf {
                 d: p3(w.get("d")),
                 len: num(w.get("len")),
             }),
+            was: s.get("was").and_then(Value::as_array).map(|a| a.iter().map(|x| js::str_of(Some(x))).collect()).unwrap_or_default(),
         }
     }
 }
@@ -247,6 +250,10 @@ pub struct FaceRec {
     pub axis: Option<Axis>,
     pub r: Option<f64>,
     pub surf: Option<Value>,
+    /// `face.was`: the names the face took in (Merge faces); references to them find it.
+    pub was: Option<Vec<String>>,
+    /// `face.line`: the piece of a split face (lineage.js `setLines`); not filled until `setLines` is ported.
+    pub line: Option<String>,
 }
 impl FaceRec {
     pub fn to_json(&self) -> Value {
@@ -256,6 +263,9 @@ impl FaceRec {
             ("area", jv::num(self.area)),
             ("at", jv::pt3(self.at)),
         ]);
+        if let Some(w) = &self.was {
+            jv::set(&mut o, "was", jv::strs(w));
+        }
         if let Some(n) = self.n {
             jv::set(&mut o, "n", jv::pt3(n));
         }
@@ -271,6 +281,9 @@ impl FaceRec {
         if let Some(s) = &self.surf {
             jv::set(&mut o, "surf", s.clone());
         }
+        if let Some(line) = &self.line {
+            jv::set(&mut o, "line", line.clone().into());
+        }
         o
     }
 }
@@ -285,6 +298,10 @@ pub struct EdgeRec {
     pub len: f64,
     pub ty: &'static str,
     pub circ: Option<(V3, V3, f64)>,
+    /// `edge.lines`: one line per face, in the order of the sorted face names (lineage.js `edgeLines`).
+    pub lines: Option<[Option<String>; 2]>,
+    /// `edge.alt`: the keys the edge went by before a merge (0.15 ORS4.27).
+    pub alt: Option<Vec<String>>,
 }
 impl EdgeRec {
     pub fn to_json(&self) -> Value {
@@ -297,6 +314,13 @@ impl EdgeRec {
             ("len", jv::num(self.len)),
             ("type", self.ty.into()),
         ]);
+        if let Some(l) = &self.lines {
+            let one = |x: &Option<String>| x.as_deref().map_or(Value::Null, Into::into);
+            jv::set(&mut o, "lines", Value::Array(vec![one(&l[0]), one(&l[1])]));
+        }
+        if let Some(a) = &self.alt {
+            jv::set(&mut o, "alt", jv::strs(a));
+        }
         if let Some((c, n, r)) = self.circ {
             jv::set(&mut o, "circ", jv::obj(vec![("c", jv::pt3(c)), ("n", jv::pt3(n)), ("r", jv::num(r))]));
         }
@@ -550,10 +574,33 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
             let s = tool_surfs.get(f.s.0).and_then(|l| l.get(f.s.1));
             let at = if f.area > 0.0 { [f.cx / f.area, f.cy / f.area, f.cz / f.area] } else { [0.0; 3] };
             let Some(s) = s else {
-                return FaceRec { name: None, ty: String::new(), area: f.area, at, n: None, o: None, axis: None, r: None, surf: None };
+                return FaceRec {
+                    name: None,
+                    ty: String::new(),
+                    area: f.area,
+                    at,
+                    n: None,
+                    o: None,
+                    axis: None,
+                    r: None,
+                    surf: None,
+                    was: None,
+                    line: None,
+                };
             };
-            let mut rec =
-                FaceRec { name: s.name.clone(), ty: s.ty.clone(), area: f.area, at, n: None, o: None, axis: None, r: None, surf: None };
+            let mut rec = FaceRec {
+                name: s.name.clone(),
+                ty: s.ty.clone(),
+                area: f.area,
+                at,
+                n: None,
+                o: None,
+                axis: None,
+                r: None,
+                surf: None,
+                was: if s.was.is_empty() { None } else { Some(s.was.clone()) },
+                line: None,
+            };
             let ax = Some(s.axis);
             let axo = || jv::pt3(s.axis.o);
             let axd = || jv::pt3(s.axis.d);
@@ -692,7 +739,34 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
             }
             let p_first = pts.first().copied().unwrap_or([f64::NAN; 3]);
             let p_last = pts.last().copied().unwrap_or([f64::NAN; 3]);
-            let mut rec = EdgeRec { faces: names, at, a: p_first, b: p_last, len, ty: "curve", circ: None };
+            let a_name = fra.and_then(|f| f.name.as_deref());
+            let b_name = frb.and_then(|f| f.name.as_deref());
+            let a_line = fra.and_then(|f| f.line.as_deref());
+            let b_line = frb.and_then(|f| f.line.as_deref());
+            let lines = crate::lineage::edge_lines(a_name, a_line, b_name, b_line, &names);
+            let mut rec = EdgeRec { faces: names, at, a: p_first, b: p_last, len, ty: "curve", circ: None, lines, alt: None };
+            if fra.is_some_and(|f| f.was.is_some()) || frb.is_some_and(|f| f.was.is_some()) {
+                let known = |f: Option<&FaceRec>| -> Vec<String> {
+                    let mut v = vec![f.and_then(|x| x.name.clone()).unwrap_or_else(|| "?".into())];
+                    if let Some(w) = f.and_then(|x| x.was.as_ref()) {
+                        v.extend(w.iter().cloned());
+                    }
+                    v
+                };
+                let first = known(fra);
+                let second = known(frb);
+                let mut alt: Vec<String> = Vec::new();
+                for x in &first {
+                    for y in &second {
+                        let mut pair = [x.clone(), y.clone()];
+                        pair.sort_by(|a, b| js::cmp16(a, b));
+                        alt.push(pair.join("|"));
+                    }
+                }
+                let key = rec.faces.join("|");
+                alt.retain(|k| *k != key);
+                rec.alt = Some(alt);
+            }
             let dir = v::sub(p_last, p_first);
             let dl = hyp(dir);
             if dl > tol && pts.iter().all(|p| hyp(v::cross(sub(*p, p_first), v::mul(dir, 1.0 / dl))) <= tol * 10.0) {

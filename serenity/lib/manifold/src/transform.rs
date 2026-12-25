@@ -113,6 +113,49 @@ impl Box3 {
 }
 
 impl Impl {
+    /// `Impl::Warp`: the same topology with every vertex position moved by `warp_func` (the C++ `Manifold::Warp`: the
+    /// callback reads and writes the 64-bit vertex position, so a corner keeps its exact place before the 32-bit export;
+    /// relations and triangle references are kept, normals and tangents are dropped and recomputed on demand, the box and
+    /// collider are refitted). A non-finite position gives an empty Impl with `NonFiniteVertex`, as the C++ status.
+    pub(crate) fn warp(&self, warp_func: &dyn Fn(V3) -> V3) -> Impl {
+        if self.status != Status::NoError {
+            return Impl::with_status(self.status);
+        }
+        let mut r = Impl {
+            mesh_relation: self.mesh_relation.clone(),
+            epsilon: self.epsilon,
+            tolerance: self.tolerance,
+            num_prop: self.num_prop,
+            properties: self.properties.clone(),
+            bbox: self.bbox,
+            halfedge: self.halfedge.clone(),
+            ..Impl::default()
+        };
+        r.vert_pos = self.vert_pos.iter().map(|&p| warp_func(p)).collect();
+        if !r.vert_pos.iter().all(|v| v.is_finite()) {
+            let mut e = Impl::default();
+            e.make_empty(Status::NonFiniteVertex);
+            return e;
+        }
+        // the moved vertices need their normals, coplanar groups and epsilon again (the C++ Warp refits the mesh)
+        if r.set_normals_and_coplanar().is_err() {
+            return Impl::with_status(Status::Internal);
+        }
+        r.calculate_bbox();
+        r.epsilon = -1.0;
+        r.set_epsilon(-1.0, false);
+        if !r.is_empty() {
+            let fitted = r.face_box_morton().and_then(|(face_box, _)| {
+                r.collider = self.collider.clone();
+                r.collider.update_boxes(&face_box)
+            });
+            if let Err(f) = fitted {
+                return Impl::with_status(f.status());
+            }
+        }
+        r
+    }
+
     /// `Impl::Transform`: a transformed copy (relations, normals, tangents, flipped triangles when mirrored, epsilon
     /// scaled by the spectral norm, the collider moved or refitted). A failure inside gives an empty Impl with the
     /// status.

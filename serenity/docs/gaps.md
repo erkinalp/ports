@@ -192,6 +192,30 @@ What landed, and what each item leaves open:
   `upToLength`, `segmentPlan`, `segmentReliefs`, the remaining `readSheet` types), and wiring the features into
   `kernel.rs` (`build_feature`), `part.rs` `TYPES` and `readers.rs` (`is_sheet_type`, `read_sheet`).
 
+- **PartCraft sheet metal, slice PAR-008** (0.16 re-plan gap `sheet-mesh`, 2/5): the solid builders of `sheet-mesh.js`
+  in `cc_part::sheet_mesh` — `prism`, `sweep` (a section through whole-numbered stations, its vertices moved by
+  `Manifold.warp`), `miterSolid` (the mitred strip's solid and bounds), `attach` (one bend and its leg from a straight
+  edge, with `Edit::amend` for the JS's in-place `bend.shaped`), `outlineLeg` (the leg as a sketch's outline and
+  holes), `attachArc` (a bend and leg along a circular edge, a full circle in two halves), `relief`, `offsetRun`,
+  `needBody`, `miter_of` and `pickedEdge` with brep.js `findEdge` (lineage.js `lineScore`/`edgeScore`, the `alt` keys
+  from a Merge faces) and `describeName`. New `cc_part::lineage` ports `lineScore`, `edgeScore` and `edgeLines`;
+  `meshfaces` records carry `was` (from a surface's `was`), `line`, `lines` and `alt`, filled by `named_faces` as
+  meshfaces.js fills them (`line` stays empty until `setLines` lands). `cc-manifold` gains `Manifold::warp` (impl.cpp
+  `Impl::Warp`: the same topology with every vertex position mapped in 64-bit, normals and coplanar groups
+  recomputed, epsilon and the collider refitted; a non-finite position is `NonFiniteVertex`). That clears the warp
+  blocker recorded for `taperSolid`; the tapered extrude itself is still refused (its own slice). Checked against the
+  JS under Node by `tests/asm_sheet_mesh_solids_oracle.mjs` (13 FNV-1a hashes, run against manifold-3d 3.5.4; 1 test
+  in `tests/sheet_mesh_solids_oracle.rs`; 2 unit tests in `lineage.rs`; the slice 1 test still passes). Spec gaps: JS
+  `miterSolid(…, null)` throws a TypeError on `miter[k]` and is not reproduced (the Rust takes an optional mitre; the
+  callers only pass an array); an edge reference carrying `lines` matches only records whose lines are known (as in
+  the JS before `setLines` gives them); a JS `undefined` property dropped from a piece (a missing feature name) is left
+  out the same way. Open for slices 3/5..5/5: the thirteen installers of `installSheetMesh` (`sheetbase`,
+  `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`,
+  `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`), the rest of `sheetmetal.js` (`lineChain`, `bentProfile`,
+  `flangeLengthTo`, `upToLength`, `segmentPlan`, `segmentReliefs`, the remaining `readSheet` types), wiring the
+  features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and `readers.rs` (`is_sheet_type`, `read_sheet`), and
+  the rest of lineage.js (`setLines`/`orderOf`/`place` and the `order` argument of `namedFaces`).
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

@@ -4,6 +4,32 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-008
+
+- `PAR-008`: **The solid builders of the sheet metal mesh kernel** (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan
+  gap `sheet-mesh`, slice 2/5): `cc_part::sheet_mesh` adds `prism`, `sweep` (a section through whole-numbered stations
+  with `Manifold.warp`), `miterSolid` (the mitred strip with its square ends and bounds), `attach` (one bend and its
+  leg from a straight edge, with `Edit::amend` for the JS's in-place `bend.shaped`), `outlineLeg` (the leg as a
+  sketch's outline and holes), `attachArc` (a bend and leg along a circular edge, the full circle in two halves),
+  `relief`, `offsetRun`, `needBody`, `miter_of` and `pickedEdge` with brep.js `findEdge` (lineage.js
+  `lineScore`/`edgeScore`, the `alt` keys from a Merge faces) and `describeName`'s wording. New `cc_part::lineage` has
+  `lineScore`, `edgeScore` and `edgeLines` (the rest of lineage.js is open); `meshfaces` records now carry `was`
+  (from a surface's `was`), `line`, `lines` and `alt`, and `named_faces` fills `was`/`lines`/`alt` as meshfaces.js
+  does (no surface sets a line yet, so lines stay empty until `setLines` lands). `cc-manifold` gains
+  `Manifold::warp` (impl.cpp `Impl::Warp`: the same topology with every vertex position mapped in 64-bit, normals and
+  coplanar groups recomputed, epsilon and the collider refitted, a non-finite position `NonFiniteVertex`), which clears
+  the blocker recorded for `taperSolid` (still refused until its own slice). Checked against the JS under Node by
+  `tests/asm_sheet_mesh_solids_oracle.mjs` (13 FNV-1a hashes, run against manifold-3d 3.5.4; 1 test in
+  `tests/sheet_mesh_solids_oracle.rs`, 2 unit tests in `lineage.rs`; the slice 1 oracle test still passes). Spec gaps:
+  JS `miterSolid(…, null)` throws a TypeError on `miter[k]` and is not reproduced (the Rust takes an optional mitre; the
+  callers only pass an array); a stored edge reference carrying `lines` matches only records whose lines are known
+  (as in the JS before `setLines` gives them); a JS `undefined` property dropped from a piece (a missing feature name)
+  is left out the same way. Open for slices 3/5..5/5 (in `docs/gaps.md`): the thirteen installers of
+  `installSheetMesh`, the rest of `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`,
+  `segmentPlan`, `segmentReliefs`, the remaining `readSheet` types), and wiring the features into `kernel.rs`
+  (`build_feature`), `part.rs` `TYPES` and `readers.rs` (`is_sheet_type`, `read_sheet`); also open in lineage.js:
+  `setLines`/`orderOf`/`place` and the `order` argument of `namedFaces`.
+
 ## 2026-12-24 — PartCraft sheet metal re-plan: slice PAR-007
 
 - `PAR-007`: **The foundation of the sheet metal mesh kernel** (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan

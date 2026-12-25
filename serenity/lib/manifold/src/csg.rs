@@ -434,6 +434,15 @@ impl Manifold {
         a.min_gap(&b, search_length).unwrap_or(search_length)
     }
 
+    /// `Warp(warpFunc)`: the same topology with every vertex position moved by `warp_func` (the 64-bit vertex position
+    /// goes in and out, as the C++ callback sees `vertPos_`). A failed solid passes its status on.
+    pub fn warp(&self, warp_func: &dyn Fn([f64; 3]) -> [f64; 3]) -> Manifold {
+        Manifold::from_impl(self.leaf_impl().warp(&|p| {
+            let q = warp_func([p.x, p.y, p.z]);
+            v3(q[0], q[1], q[2])
+        }))
+    }
+
     /// `Cube(size, center)`.
     pub fn cube(size: [f64; 3], center: bool) -> Manifold {
         crate::constructors::cube(v3(size[0], size[1], size[2]), center)

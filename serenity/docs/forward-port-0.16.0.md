@@ -128,6 +128,7 @@ sheet builder; `installSheetMesh` installs the thirteen sheet features on the me
 | Task | What | 0.16.0 source |
 |---|---|---|
 | PAR-007 | the foundation of `sheet-mesh.js`: the flat maps (`panelLocal`, `panelPoint`, `panelFlat`, `flatOf`, `linOf`, `secOf`, `secDirs`, `bendFlat`, `faceARadius`), the small geometry (`signedArea`, `ccw`, `clipLoops`, `clipKeep`, `areaOfLoop`, `areaOf`, `nearLoops`, `rect`), the section polygons (`cutSection`, `sectionPoly`, `segCount`), the sheet state (`newState`, `stateFor`, `edit`, `store`, `allowance`) with the `sheetmetal.js` helpers (`sheetOf`, `ownBendOf`, `bendAllowance`, `outsideSetback`, `bendOf`), the edge finders (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`), `RMIN`/`DEG`/`minGap` | `sheet-mesh.js`, `sheetmetal.js` |
+| PAR-008 | the solid builders of `sheet-mesh.js` (`prism`, `sweep`, `miterSolid`, `attach`, `outlineLeg`, `attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and `describeName`), lineage.js `lineScore`/`edgeScore`/`edgeLines`, and `Manifold::warp` in `cc-manifold` | `sheet-mesh.js`, `lineage.js`, `brep.js`, `meshfaces.js` |
 
 PAR-007 lands `cc_part::sheet_mesh` with the maps, clipping, section polygons, the sheet state and the edge finders,
 checked against the JS under Node (`tests/asm_sheet_mesh_oracle.mjs`, 12 FNV-1a hashes; `tests/sheet_mesh_oracle.rs`,
@@ -138,6 +139,19 @@ thirteen installers of `installSheetMesh` (`sheetbase`, `sheetflange`, `sheetcon
 of `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`, `segmentPlan`, `segmentReliefs`, the
 remaining `readSheet` types), and wiring the features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and
 `readers.rs` (`is_sheet_type`, `read_sheet`); their state is in `docs/gaps.md`.
+
+PAR-008 lands the solid builders in `cc_part::sheet_mesh` (`prism`, `sweep`, `miterSolid`, `attach`, `outlineLeg`,
+`attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge`), `cc_part::lineage` (`lineScore`, `edgeScore`,
+`edgeLines`), the `was`/`line`/`lines`/`alt` fields of `meshfaces` records, and `Manifold::warp` in `cc-manifold`
+(which also clears the warp blocker noted for `taperSolid`), checked against the JS under Node
+(`tests/asm_sheet_mesh_solids_oracle.mjs`, 13 FNV-1a hashes, run against manifold-3d 3.5.4;
+`tests/sheet_mesh_solids_oracle.rs`, 1 test; 2 unit tests in `lineage.rs`). Slices 3/5..5/5 remain: the thirteen
+installers of `installSheetMesh` (`sheetbase`, `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`, `sheetjog`,
+`sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`), the rest of
+`sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`, `segmentPlan`, `segmentReliefs`, the
+remaining `readSheet` types), wiring the features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and
+`readers.rs` (`is_sheet_type`, `read_sheet`), and the rest of lineage.js (`setLines` and the `order` argument of
+`namedFaces`); their state is in `docs/gaps.md`.
 
 ## Left for later
 
