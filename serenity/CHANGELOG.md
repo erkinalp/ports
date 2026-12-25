@@ -4,6 +4,33 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft 3D site landscape (CIV-008)
+
+- `CIV-008` (CivilCraft `site3d-landscape`, slice 1/1): **the self-contained part of site3d-landscape.js (0.7.1 71.19,
+  0.7.1 71.22, 0.7.1 71.26, 0.8 LA.7, 0.10.1 #1977, 0.12 SU.1937c) ported** in new
+  `cc_civil::site3d_landscape`: `MAX_PLANTS_3D` (100000), `LANDSCAPE_COLORS` (17 physical colours), `Palette` /
+  `rgb_of` (`parseInt(…, 16) || 0`), the `Builder` / `LandscapeMesh` mesh builder (`meshBuilder()` semantics: f64 sums
+  until `done()`, f32 positions / normals / colours, owners and `tri_owner`), `road_mesh` (corridor sections from
+  `det` codes or the plain `[CL, EOP, SH, DL]` assembly: lanes / EOP asphalt, shoulders, FL / TOC / BOC / BC concrete,
+  STRIP, WALK, DL left to the ground; road-mouth openings as asphalt; standing curb faces; tie zones of two tied
+  sections skipped; junction `cornerFill` fans), `hard_mesh` (paving slabs with their falls, paths as strips, ramps
+  from `offset_line` and `ramp_profile` with landings and the ground callback, `el` prism / prisms bodies for walls,
+  kerbs and steps), `ramp_profile` / `RampLay` (`breaks`, `z_at` with the level landings between sloped runs),
+  `wall_mesh` (closed and open retaining walls, pads' and platforms'), the process-global `proto` cache and
+  `proto_shape` (sphere, dome, cone, cyl and the cone-like fallback), `own_proto` and `normalize_model` (from
+  landscape/symbols.js: flat-shaded unit-box model, 50 000-triangle cap), `plant_parts` (palm / conifer / columnar /
+  upright / round trees, grass, climber, perennial, shrub / hedge / groundcover, simple and own models),
+  `plant_instances` (FNV-1a over UTF-16 seeds for the size / colour variation, one set per shape, owner
+  de-duplication, `max` / `groundZ`, the `count` / `cut` fields), `expand_instances` (the instances as triangles with
+  the quaternion `rot` of railway sleepers; `scene.exag || 1`) and `pick_instances` (slab box test, nearest, t clamped
+  at 0). Tests: `apps/civilcraft/civil/tests/site3d_landscape.rs` (9 tests) against
+  `tests/fixtures/site3d_landscape/oracle.json` from the 0.16.0 JS module under Node. Open: `landscapeInput` (needs
+  landscape/planting.js `placed` / `speciesIndex` / `unitM`, plants.js `sizeOf` / `displayName`, hardscape.js
+  `pavingSurface` / `pathStrip` / `rampLayout` / `hardElements`, and the project's `state.landscape`, which the Rust
+  project model does not keep yet); the `site3d.rs` wiring (`SiteInput` with corridor sections and landscape,
+  `Scene.instances`, road / hardscape / wall meshes, `pickSite`'s plant branch, plant boxes in `bboxOf`,
+  `DEFAULT_COLORS` merging `LANDSCAPE_COLORS`) is the site3d slice; `site3d-rail`'s `boxProto` is not ported.
+
 ## 2026-12-24 — 0.16.0 re-plan: CivilCraft IFC export model gatherer (CIV-006)
 
 - `CIV-006` (CivilCraft `ifc-civil-model`, slice 1/1): **ifc-civil-model.js 0.7.1 71.24 ported** in new

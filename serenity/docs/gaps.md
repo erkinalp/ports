@@ -157,6 +157,43 @@ What landed, and what each item leaves open:
   stations (its update crashed this box's rustc, so only the gatherer's own `superEvents` — plain circular arcs match
   the oracle — is verified on that point). The IFC writer itself is the `ifc-civil` / `ifc-civil-corridors` /
   `ifc-native` slices.
+- **CivilCraft 3D site landscape (CIV-008, the 0.16.0 re-plan's CivilCraft `site3d-landscape` slice 1/1).** New
+  `cc_civil::site3d_landscape` ports the self-contained half of site3d-landscape.js (0.7.1 71.19 / 71.22 / 71.26,
+  0.8 LA.7, 0.10.1 #1977, 0.12 SU.1937c): `MAX_PLANTS_3D` (100000), `LANDSCAPE_COLORS` (17 colours), `Palette`,
+  `rgb_of`, the `Builder` / `LandscapeMesh` mesh builder (`meshBuilder()`: f64 sums to f32 typed arrays, owners,
+  `tri_owner`), `road_mesh` (the section point codes from corridor.js: LANE / EOP asphalt, SH shoulder, FL / TOC /
+  BOC / BC concrete, STRIP, WALK, DL left to the graded ground; the plain `[CL, EOP, SH, DL]` assembly; openings for
+  another road's mouth drawn as asphalt; standing curb faces; both sections tied skipped; junction `cornerFill` fans),
+  `hard_mesh` (paving with its falls and `th`, paths as strips with optional `zb`, ramps from `offset_line` and
+  `ramp_profile` with their landings and the ground callback, `el` `prism` / `prisms` bodies for walls, kerbs and
+  steps, the per-kind colours with the `paving` fallback), `ramp_profile` / `RampLay` (`breaks`, `z_at`, the linear
+  fallback when a run is not positive), `wall_mesh` (closed and open walls between the pad edge and the outer face,
+  owned by their pad / platform), the global `proto` cache and `proto_shape` (sphere / dome / cone / cyl; any other
+  shape a cone, as the JS fallback), `own_proto` and `normalize_model` (from landscape/symbols.js: flat-shaded
+  unit-box model, `too-big` / `empty` refusals, 50 000 triangles), `plant_parts` (palm, conifer, columnar, upright
+  and round trees; grass, climber, perennial, shrub / hedge / groundcover; simple and own models), `plant_instances`
+  (FNV-1a over the UTF-16 seed for the size / colour variation, one set per shape and colour token, owner
+  de-duplication, `at` / `size` / `colors` / `instOwner` / `count` / `cut`, `max` and `groundZ`), `expand_instances`
+  (the instances as triangles, normals through the scale, the quaternion `rot` path of the sleepers, `scene.exag || 1`)
+  and `pick_instances` (the box slab test over every instance, nearest `t` clamped at 0). Tests:
+  `apps/civilcraft/civil/tests/site3d_landscape.rs` (9 tests) against `tests/fixtures/site3d_landscape/oracle.json`,
+  generated from the 0.16.0 JS module run under Node with the English 0.16.0 catalog loaded (so the set name is
+  `Plants`): constants, the four unit protos and the cone fallback, `plantParts` for every form, `normalizeModel`
+  cases, a mixed road (det codes, plain assembly, openings, standing faces, tie zone, short corridor, corner fills,
+  unknown codes and a degenerate face), paving / bad paving / path, ramps under plane / no / partial ground, the
+  element bodies, `rampProfile` probes, walls, the plant sets (forms, the cap with `groundZ`, an unregistered own
+  model), their expanded meshes with view exaggeration 2.5 / 0 / 1.5, the synthetic rotated instances, and the plant
+  picks (hits, misses, an inside origin, a parallel ray, grazing and corner rays). Open: `landscapeInput(project,
+  { species, zAt })` needs the Landscape workspace modules — landscape/planting.js (`placed`, `speciesIndex`,
+  `unitM`, `offsetLine` — only `offsetLine` is ported here, in this module), landscape/plants.js (`sizeOf`,
+  `displayName`), landscape/hardscape.js (`pavingSurface`, `pathStrip`, `rampLayout`, `hardElements`) — and the
+  project's `state.landscape` (palette, plants, beds, hedges, areas, hardscape, assets), which `Project::from_json`
+  does not keep yet (the same gap CIV-006 records for the IFC model); the site3d scene wiring (`site3d.rs`: `SiteInput`
+  carrying corridor sections and `landscape`, `Scene.instances`, building the road / hardscape / wall meshes,
+  `pickSite`'s plant branch, plant boxes in `bboxOf`, `DEFAULT_COLORS` merging `LANDSCAPE_COLORS`) belongs to the
+  `site3d` slice; `site3d-rail.js` (`boxProto` / `rotateQ`) is not ported, so the sleeper instances are exercised in
+  `expandInstances` from a synthetic JS-shaped set; the `el` bodies come from the unported hardscape.js
+  `hardElements` and are exercised from JS-shaped prism / prisms lists.
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

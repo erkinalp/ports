@@ -53,3 +53,12 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   the water mains and utility networks when the project state holds them. The writer (`ifc-civil` /
   `ifc-civil-corridors` / `ifc-native`) is a later slice; the Landscape workspace, fences, the no-ground stand-in
   corridor, and the corridor's own `info.rail` stay open (see `docs/gaps.md`).
+- **3D site landscape (CIV-008, `site3d-landscape` 1/1)**: [`civil/src/site3d_landscape.rs`](civil/src/site3d_landscape.rs)
+  ports the self-contained half of site3d-landscape.js: the road body meshes from corridor sections (`road_mesh`:
+  lanes, shoulders, gutters, curbs, strips, walks, openings, tie zones, junction corner fills), the hardscape meshes
+  (`hard_mesh`: paving slabs, path strips, ramps with their landings and ground, walls / kerbs / steps bodies,
+  `ramp_profile`), the retaining walls (`wall_mesh`), the plant protos and parts (`proto`, `plant_parts`, `own_proto`,
+  `normalize_model`), the plant instance sets (`plant_instances`: one set per shape, seeded variation, owners, the
+  100 000 cap), the exporters' expanded triangles (`expand_instances`, with quaternion-rotated instances) and the pick
+  (`pick_instances`). `landscapeInput`, the Landscape workspace modules it reads, and the site3d scene wiring stay
+  open (see `docs/gaps.md`).

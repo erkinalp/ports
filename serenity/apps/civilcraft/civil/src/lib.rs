@@ -119,6 +119,7 @@ pub mod sewer;
 pub mod sides;
 pub mod sides_ui;
 pub mod site3d;
+pub mod site3d_landscape;
 pub mod solar;
 pub mod solar_run;
 pub mod solve_why;
