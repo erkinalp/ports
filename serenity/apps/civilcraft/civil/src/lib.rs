@@ -97,6 +97,7 @@ pub mod rain;
 pub mod ref_bundle;
 pub mod river;
 pub mod river_solve;
+pub mod river_structures;
 pub mod route;
 pub mod script;
 pub mod script_contour;

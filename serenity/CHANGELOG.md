@@ -4,6 +4,53 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft river-structures (CIV-010)
+
+- `CIV-010` (CivilCraft `river-structures`, slice 1/1): **river-structures.js 0.8 SU.957 ported** in new
+  `cc_civil::river_structures`: culverts, bridges and junctions in the 1D steady river model, reusing
+  `cc_civil::river` (structures data model, `ordered`, `flow_at`, `n_zones_for`, `unit_const`) and
+  `cc_civil::river_solve` (`geometry`, `hydraulics`, `critical_ws`, `brent`, `solve_profile`). Defaults:
+  `struct_defaults` (`STRUCT_DEFAULTS` for m and ft: culvert shape / rise / span / barrels / length / n / ke / cd /
+  cw / roadCw / roadLength, bridge cd / cw / cc / ce / deckWidth). Culvert: `culvert_headwater` ports
+  `culvertHeadwater` — the box / circle barrel geometry (flow area and top width at depth y, full-barrel hydraulic
+  radius), critical depth from `Q²T = gA³` (capped at the rise, `brent`), inlet control as the weir / orifice blend
+  `(1 − φ)·(Q/(Cw·B))^(2/3) + φ·(Q²/(Cd²·A²·2g) + D/2)` with φ clamped from `(HW/D − 1)/0.5`, outlet control
+  `(1 + Ke + Kf)·V²/2g + max(tw, (dc + D)/2) − L·S0` with `Kf = 2g·n²·L/(k²·R^(4/3))`, the larger as the control,
+  the road's weir share `Q = Cr·Lr·(HW − crest)^1.5` bisected with the barrels' flow so both sum to Q, and the
+  flags overtop / submerged / fast (`CulvertHeadwater`). Bridge: `opening_section` (`openingSection`: the
+  downstream section clipped to the abutments, endpoints interpolated, banks clamped, piers as ineffective areas
+  with null triggers, n zones shifted and clipped, id `-bridge`, levees and fixed α cleared) and `bridge_upstream`
+  (`bridgeUpstream`: energy through the opening with the tailwater's expansion `ce` and reach length `rsB − rsD`,
+  critical depth and `choked` when the opening cannot pass Q at the tailwater, then up to the upstream section with
+  the contraction `cc` and `rsU − rsB`, then above the low chord the pressure flow
+  `Cd·An·√(2g(EGL − (zb + Z/2)))` or drowned `Cd·An·√(2g(EGL − WSd))` plus the deck's weir flow
+  `Cw·L·(EGL − deck)^1.5`, with the upstream surface never lower than the energy answer, modes low / pressure /
+  weir and flags choked / noconv / pressure / overtop, `openingArea` at `min(WS, lowChord)`). A model with
+  structures: `solve_structures` (`solveStructures`: structures sorted by rs, `between` placement, one reach per
+  segment between cuts, a subcritical `solve_profile` per reach, the structure's headwater as the next reach's `ws`
+  boundary — `invUp + hw` for a culvert, `wsU` for a bridge — rows concatenated, flags counted, structure records
+  with q / tw / hwWse / control / qCulvert / qRoad / v / dc / flags) and the issue codes structsub, structplace,
+  structreach. Junctions: `solve_network` (`solveNetwork`: reaches as a map, joinmissing / oneoutlet / joincycle
+  checks, flows summed up the tree with `changes` cleared on a reach that others join, the head water surface of
+  the downstream reach as the downstream boundary of each reach that joins it, junctions with into / ups / profiles
+  { name, q, wse, parts }, the structure branch returning `structures` on each profile) and `network_of`
+  (`networkOf`: the `joinsTo` tree group in set insertion order, its reaches and `profilecount` issues, None when
+  the river is alone or unknown). Tests: `apps/civilcraft/civil/tests/river_structures.rs` (13 tests) against
+  `tests/fixtures/river_structures/scenario.json` + `oracle.json`, generated from the 0.16.0 JS module run under
+  Node: structDefaults (3: m, ft, default), culvertHeadwater (15: box / circle, barrels, inlet and outlet control,
+  road overtopping, submerged, fast, ft), openingSection (8: abutments inside / outside the section, piers in and
+  out, n zones, banks, levees / alpha cleared), bridgeUpstream (14: low, pressure drained and drowned, weir,
+  choked, finite and default weir length, piers, ft), solveStructures (18: culvert and bridge, both kinds sorted,
+  flow changes, super / mixed regime issue, no structures, placement and reach issues, ft, no profiles) and
+  solveNetwork / networkOf (8 / 9: Y junction, chain, multi-profile, structures, changes, two outlets, missing
+  join, cycle; groups from root / mid / leaf / reordered / isolated / missing / profile mismatch), plus
+  independent known answers: the culvert inlet / outlet formulas, flow split and flags by hand, box and circular
+  critical depth against `Q²T = gA³`, the opening's clipping and interpolation, the bridge's pressure / weir flow
+  formulas, choked critical depth and low-flow energy closure, the carried-up water surface and row counts through
+  structures, and the network's added flows / cleared changes / issue codes. Open: `river-extent`, `river-report`,
+  `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river`; the river cluster is
+  not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
+
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft river-solve (CIV-012)
 
 - `CIV-012` (CivilCraft `river-solve`, slice 1/1): **river-solve.js 0.8 SU.957 ported** in new
@@ -27,7 +74,7 @@ behaviour is the CadCraft JavaScript application this port derives from.
   solve (14 models: subcritical with changes and normal / critical / low boundaries, supercritical, mixed jump,
   ineffective areas and levees, ft, fixed α, blocking), `solveProfile` (6), plus independent known answers
   (rectangular critical depth, Manning normal depth by hand, energy balance closure, mixed jump, supercritical
-  Froude > 1). Open: `river-structures` (CIV-010), `river-extent`, `river-report`, the river UI modules,
+  Froude > 1). Open: `river-extent`, `river-report`, the river UI modules,
   `river-unsteady` and `problems-river`; no project-state or `cadcraft-cli civil` wiring yet.
 
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft river model (CIV-017)
@@ -56,9 +103,9 @@ behaviour is the CadCraft JavaScript application this port derives from.
   input, array / null inputs, list caps, joinsTo), cleanStructures (m and ft, barrels, invalid entries, duplicate and
   seen ids), newRiver, riverStation, sectionFromLine / sectionsAlong over the valley TIN and a two-patch TIN (gaps),
   ordered, setReachLengths (with lines, without, mixed, short / missing lines), flowAt, nZonesFor, ineffectiveOf and
-  check. Open: `river-solve` (standard-step solver, CIV-012), `river-structures` (culverts, bridges, network,
-  CIV-010), `river-extent`, `river-report`, `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady`
-  and `problems-river` are their own slices; no `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
+  check. Open: `river-solve` (standard-step solver, CIV-012), `river-extent`, `river-report`, `river-ui` /
+  `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices; no
+  `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
 
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft IFC corridor writer (CIV-009)
 

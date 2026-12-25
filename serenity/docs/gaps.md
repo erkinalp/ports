@@ -234,6 +234,43 @@ What landed, and what each item leaves open:
   (`ifc/align-write.js`) are supplied by the caller; `ifc-civil-site` and `ifc-civil-networks` are their own slices.
   The recording context's `is_cut` follows the schema fallback (`IfcEarthworksCut` is not in IFC4, so a cut is an
   `IfcCivilElement` there and never a subtraction), as `ifc-civil.js`'s `element` does.
+- **CivilCraft river structures (CIV-010, the 0.16.0 re-plan's CivilCraft `river-structures` slice 1/1).** New
+  `cc_civil::river_structures` ports river-structures.js (0.8 SU.957): culverts, bridges and junctions in the 1D
+  steady river model, reusing `cc_civil::river` and `cc_civil::river_solve`. Defaults: `struct_defaults`
+  (`STRUCT_DEFAULTS`, m / ft). Culvert: `culvert_headwater` (`culvertHeadwater`) with the box / circle barrel
+  geometry (area and top width at depth y, full-barrel hydraulic radius), critical depth from `Q²T = gA³` (capped
+  at the rise, Brent), inlet control as the weir / orifice blend `(1 − φ)·(Q/(Cw·B))^(2/3) + φ·(Q²/(Cd²·A²·2g) +
+  D/2)` with φ = clamp((HW/D − 1)/0.5, 0, 1), outlet control
+  `(1 + Ke + Kf)·V²/2g + max(tw, (dc + D)/2) − L·S0` with `Kf = 2g·n²·L/(k²·R^(4/3))` and the larger as the
+  control, the road weir share `Q = Cr·Lr·(HW − crest)^1.5` bisected with the barrels' flow (both sum to Q), and the
+  flags overtop / submerged / fast. Bridge: `opening_section` (`openingSection`: the downstream section clipped to
+  the abutments with interpolated endpoints, clamped banks, piers as ineffective areas with null triggers, n zones
+  shifted and clipped, id `-bridge`, levees and fixed α cleared), and `bridge_upstream` (`bridgeUpstream`: energy
+  through the opening with expansion `ce` over `rsB − rsD`, `choked` at critical depth when the opening cannot pass
+  Q at the tailwater, up to the upstream section with contraction `cc` over `rsU − rsB`, then above the low chord
+  pressure flow `Cd·An·√(2g(EGL − (zb + Z/2)))` or drowned `Cd·An·√(2g(EGL − WSd))` plus the deck weir
+  `Cw·L·(EGL − deck)^1.5`, the upstream surface never lower than the energy answer, modes low / pressure / weir,
+  flags choked / noconv / pressure / overtop, and `openingArea` at min(WS, lowChord)). `solve_structures`
+  (`solveStructures`) sorts the structures by rs, places each between the sections below and above it, solves one
+  subcritical profile per reach, carries the structure's headwater up as the next reach's `ws` boundary (`invUp + hw`
+  for a culvert, `wsU` for a bridge), concatenates the rows, counts the flags and records each structure (q, tw,
+  hwWse, control, qCulvert, qRoad, v, dc, flags); issues structsub, structplace, structreach. Junctions:
+  `solve_network` (`solveNetwork`: reaches as a map, joinmissing / oneoutlet / joincycle checks, flows summed up the
+  tree with `changes` cleared on a reach others join, the downstream reach's head water surface as the downstream
+  boundary of each joining reach, junctions with into / ups / profiles { name, q, wse, parts }, and the
+  `structures` key on profiles when the reach has structures) and `network_of` (`networkOf`: the `joinsTo` tree
+  group in set insertion order, its reaches and profilecount issues, None when alone or unknown). Tests:
+  `apps/civilcraft/civil/tests/river_structures.rs` (13 tests) against `tests/fixtures/river_structures/scenario.json`
+  + `oracle.json`, generated from the 0.16.0 JS module run under Node: structDefaults (3), culvertHeadwater (15: box
+  / circle, barrels, inlet / outlet control, road overtopping, submerged, fast, ft), openingSection (8), and
+  bridgeUpstream (14: low, pressure, weir, choked, weir length, piers, ft), solveStructures (18: culvert / bridge,
+  both kinds sorted, flow changes, super / mixed issue, no structures, placement / reach issues, ft, no profiles),
+  solveNetwork / networkOf (8 / 9); plus independent known answers for the culvert formulas and flags, box / circle
+  critical depth, the opening's clipping, bridge pressure / weir flows and choking, the carried-up water surface
+  through structures, and the network's added flows / cleared changes / issues. Open: `river-extent`, `river-report`,
+  `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices;
+  the river cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the
+  entry point).
 - **CivilCraft river-solve standard-step solver (CIV-012, the 0.16.0 re-plan's CivilCraft `river-solve` slice 1/1).**
   New `cc_civil::river_solve` ports river-solve.js (0.8 SU.957): the steady 1D water surface profiles by the standard
   step method. `geometry` prepares a section (zone, bank and ineffective boundaries inserted into the points; the
@@ -265,7 +302,7 @@ What landed, and what each item leaves open:
   areas + levees, ft units, fixed α, and blocking issues) and `solveProfile` (6 direct cases), plus independent
   known answers: rectangular critical depth `yc = (q²/(g·b²))^(1/3)` in m and ft, Manning normal depth by hand in
   m and ft, the energy balance closing on a subcritical run, the mixed jump flag, and a supercritical run holding
-  Froude > 1. Open: `river-structures` (culverts, bridges, network, CIV-010), `river-extent`, `river-report`,
+  Froude > 1. Open: `river-extent`, `river-report`,
   `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices;
   the river cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the
   entry point).
@@ -292,7 +329,7 @@ What landed, and what each item leaves open:
   model with structures, hostile input, array / null inputs, list caps, joinsTo), cleanStructures (m and ft,
   barrels, invalid entries, duplicate and seen ids), newRiver, riverStation, sectionFromLine / sectionsAlong over
   the valley TIN and a two-patch TIN (gaps), ordered, setReachLengths (with lines, without, mixed, short / missing
-  lines), flowAt, nZonesFor, ineffectiveOf and check. Open: `river-structures` (culverts, bridges, network, CIV-010), `river-extent`, `river-report`, `river-ui` /
+  lines), flowAt, nZonesFor, ineffectiveOf and check. Open: `river-extent`, `river-report`, `river-ui` /
   `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices; the river
   cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the entry
   point).

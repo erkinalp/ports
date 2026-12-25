@@ -81,8 +81,8 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   `sections_along` — cut lines turned left to right looking downstream, banks ± bank around the thalweg, gaps,
   rounded offsets), and the model queries (`ordered`, `set_reach_lengths`, `flow_at`, `n_zones_for`,
   `ineffective_of`, `check` with all 12 issue codes). Tests: `civil/tests/river.rs` (6 oracle tests against
-  `tests/fixtures/river/`, generated from the 0.16.0 JS module run under Node). `river-structures` (CIV-010),
-  `river-extent`, `river-report`, the river UI modules and `problems-river` are later slices (see `docs/gaps.md`).
+  `tests/fixtures/river/`, generated from the 0.16.0 JS module run under Node). `river-extent`, `river-report`, the
+  river UI modules and `problems-river` are later slices (see `docs/gaps.md`).
 - **River solver (CIV-012, `river-solve` 1/1)**: [`civil/src/river_solve.rs`](civil/src/river_solve.rs) is the Rust
   form of river-solve.js (0.8 SU.957): the steady 1D water surface profiles by the standard step method. `geometry`
   prepares a section (zone, bank and ineffective boundaries inserted; elements with their n and LOB / channel / ROB
@@ -98,3 +98,20 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   `civil/tests/river_solve.rs` (9 tests) against `tests/fixtures/river_solve/` (generated from the 0.16.0 JS module
   run under Node), plus independent views: rectangular critical depth, Manning normal depth by hand, the energy
   balance closing on a subcritical run, the mixed jump flag and a supercritical run at Froude > 1.
+- **River structures (CIV-010, `river-structures` 1/1)**: [`civil/src/river_structures.rs`](civil/src/river_structures.rs)
+  is the Rust form of river-structures.js (0.8 SU.957): culverts, bridges and junctions in the 1D steady river
+  model, on top of `river` and `river_solve`. `struct_defaults` (`STRUCT_DEFAULTS` m / ft); `culvert_headwater`
+  (box / circle barrel geometry, critical depth from `Q²T = gA³`, inlet control as the weir / orifice blend, outlet
+  control by the energy balance, road overtopping shared with the barrels, flags overtop / submerged / fast);
+  `opening_section` (the downstream section clipped to the abutments, piers as ineffective areas, n zones shifted,
+  levee and fixed α cleared); `bridge_upstream` (the energy method through the opening with expansion / contraction
+  losses, critical depth and `choked`, pressure and drowned sluice flow, deck weir flow, modes low / pressure /
+  weir, flags choked / noconv / pressure / overtop); `solve_structures` (a subcritical standard-step run per reach
+  between structures, the structure's headwater carried up as the next reach's downstream boundary, rows
+  concatenated, structure records and the structsub / structplace / structreach issues); and the junction network:
+  `solve_network` (tree to one outlet, flows added, changes cleared where reaches join, the downstream head water
+  surface carried up to the joining reaches, junctions, joinmissing / oneoutlet / joincycle) and `network_of` (the
+  `joinsTo` tree group in set insertion order and its profilecount issues). Tests: `civil/tests/river_structures.rs`
+  (13 tests) against `tests/fixtures/river_structures/` (generated from the 0.16.0 JS module run under Node), plus
+  independent known answers (culvert control formulas and flags by hand, box / circle critical depth, the opening's
+  clipping, bridge pressure / weir flows and choking, carried-up water surfaces, network flow addition).
