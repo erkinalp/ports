@@ -31,7 +31,7 @@ fn map_of(items: Vec<(String, Value)>) -> Value {
     Value::Object(m)
 }
 
-fn rebuilt_hash(part: &Value) -> String {
+fn rebuilt_hash(part: &Value, loose: bool) -> String {
     let r = kernel::regenerate(part, None);
     let mut results = Vec::new();
     for (k, v) in r.results.iter() {
@@ -44,20 +44,27 @@ fn rebuilt_hash(part: &Value) -> String {
     let mut fl: Vec<String> =
         jv::arr(r.faces.as_ref()).iter().map(|f| format!("{}|{}", js::str_of(f.get("name")), js::str_of(f.get("type")))).collect();
     fl.sort_by(|a, b| js::cmp16(a, b));
+    if loose {
+        fl.dedup();
+    }
     let faces = Value::Array(fl.into_iter().map(Value::String).collect());
     let r6 = |x: f64| jv::num(js::fixed_num(x, 6));
     let stats = match &r.stats {
         Some(s) => {
             let bb = s.get("bbox").cloned().unwrap_or(Value::Null);
             let axis = |a: Option<&Value>| Value::Array(jv::arr(a).iter().map(|x| r6(jv::as_num(Some(x)).unwrap_or(f64::NAN))).collect());
-            jv::obj(vec![
-                ("volume", r6(jv::n(s, "volume"))),
-                ("area", r6(jv::n(s, "area"))),
-                ("tris", s.get("tris").cloned().unwrap_or(Value::Null)),
-                ("bodies", s.get("bodies").cloned().unwrap_or(Value::Null)),
-                ("bbox", jv::obj(vec![("min", axis(bb.get("min"))), ("max", axis(bb.get("max")))])),
-                ("faces", s.get("faces").cloned().unwrap_or(Value::Null)),
-            ])
+            // a `loose` case unions two sweeps whose triangulation the two solid libraries cut differently (same volume,
+            // area, bbox and face names): its hash leaves the triangle count and the face-piece count out
+            let mut pairs = vec![("volume", r6(jv::n(s, "volume"))), ("area", r6(jv::n(s, "area")))];
+            if !loose {
+                pairs.push(("tris", s.get("tris").cloned().unwrap_or(Value::Null)));
+            }
+            pairs.push(("bodies", s.get("bodies").cloned().unwrap_or(Value::Null)));
+            pairs.push(("bbox", jv::obj(vec![("min", axis(bb.get("min"))), ("max", axis(bb.get("max")))])));
+            if !loose {
+                pairs.push(("faces", s.get("faces").cloned().unwrap_or(Value::Null)));
+            }
+            jv::obj(pairs)
         }
         None => Value::Null,
     };
@@ -65,7 +72,7 @@ fn rebuilt_hash(part: &Value) -> String {
     fnv(&jv::stringify(&o))
 }
 
-const WANT: [(&str, &str); 47] = [
+const WANT: [(&str, &str); 78] = [
     ("plate", "f5e2d17f13aacdfe"),
     ("plate_reverse", "94d7f7d0f3a0bd75"),
     ("plate_hole", "1cfc36e02e9887cf"),
@@ -113,6 +120,37 @@ const WANT: [(&str, &str); 47] = [
     ("miter_flip", "4d22549b9bef05bd"),
     ("miter_bent", "95c5be39792c182a"),
     ("hem_after_contour", "74877cf540d5027e"),
+    ("flange_straight", "730b601a88b36d99"),
+    ("flange_flip", "647a0123ed894629"),
+    ("flange_angle45", "bf5e70a553176168"),
+    ("flange_offset", "b7e8682f11a8c355"),
+    ("flange_offset_slit", "a1c24f5872988a14"),
+    ("flange_offset_none", "a1c24f5872988a14"),
+    ("flange_no_edge", "1a51b8a17593c981"),
+    ("flange_gone_edge", "16f4526ebcdf5eb9"),
+    ("flange_offsets_too_big", "ceb07983b2394b3a"),
+    ("flange_up_to", "62bce5b82de4260c"),
+    ("flange_up_to_offset", "62bce5b82de4260c"),
+    ("flange_up_to_behind", "aae01a89c1933af8"),
+    ("flange_up_to_lost", "4cfe4f934426201f"),
+    ("flange_up_to_point_gone", "2281cd5475fe0316"),
+    ("flange_up_to_sketch_pt", "a291297130810923"),
+    ("flange_profiled", "31049f9febf511db"),
+    ("flange_profiled_hole", "970328815877591f"),
+    ("flange_profiled_relief", "88833a722f7568dc"),
+    ("flange_profiled_segments_err", "9104f624c80407eb"),
+    ("flange_profiled_open_err", "647c7865b2fff4b3"),
+    ("flange_profiled_below_err", "a3c1f00609dc9562"),
+    ("flange_segmented", "0d28317911c0560f"),
+    ("flange_segmented_slit", "e0b45ab5eba806c9"),
+    ("flange_segmented_overlap_err", "3f8ed004228bec54"),
+    ("flange_segmented_angles_err", "17d5d31925f3fd7b"),
+    ("flange_bottom", "730b601a88b36d99"),
+    ("flange_arc", "86cd150ee41a9a24"),
+    ("flange_arc_offsets_err", "70d6e7ef7ec34ff3"),
+    ("flange_arc_profile_err", "2360002a56fb2504"),
+    ("flange_arc_segments_err", "87bac5b676742be0"),
+    ("flange_on_bent", "a71645e6ca4976dc"),
 ];
 
 #[test]
@@ -127,7 +165,7 @@ fn sheet_mesh_slice4_matches_the_js_under_node() {
     for c in cases {
         let name = jv::s(c, "name");
         let p = c.get("part").cloned().unwrap_or(Value::Null);
-        let got = rebuilt_hash(&p);
+        let got = rebuilt_hash(&p, jv::truthy(c.get("loose")));
         match want.get(name) {
             Some(w) if *w == got => seen += 1,
             Some(w) => bad.push(format!("{name}: {got} != {w}")),
@@ -141,9 +179,9 @@ fn sheet_mesh_slice4_matches_the_js_under_node() {
 }
 
 #[test]
-fn sheetflange_is_still_exact_only_and_the_other_sheet_types_are_not_built_yet() {
-    // PAR-010 interim wiring: sheetbase builds; sheetflange is still skipped as not built (exact_only) and the
-    // eleven other sheet types reach build_feature, where they answer build_failed.
+fn sheetflange_builds_and_the_other_sheet_types_are_not_built_yet() {
+    // PAR-010/PAR-011 wiring: sheetbase and sheetflange build; the ten other sheet types reach build_feature, where
+    // they answer build_failed.
     let p = serde_json::json!({
         "format": "partcraft", "version": 2, "name": "S", "resolution": 32,
         "features": [
@@ -161,13 +199,13 @@ fn sheetflange_is_still_exact_only_and_the_other_sheet_types_are_not_built_yet()
         ]
     });
     assert!(!part::exact_only("sheetbase"));
-    assert!(part::exact_only("sheetflange"));
+    assert!(!part::exact_only("sheetflange"));
     assert!(!part::exact_only("sheetjoin"));
     let r = kernel::regenerate(&p, None);
     let st = |id: &str| jv::s(r.results.get(id).unwrap_or(&Value::Null), "status").to_string();
     assert_eq!(st("f2"), "ok");
-    assert_eq!(st("f3"), "skipped");
-    assert!(jv::s(r.results.get("f3").unwrap_or(&Value::Null), "message").contains("not built"));
+    assert_eq!(st("f3"), "error");
+    assert!(jv::s(r.results.get("f3").unwrap_or(&Value::Null), "message").contains("Pick a straight edge"));
     assert_eq!(st("f4"), "error");
     assert!(jv::s(r.results.get("f4").unwrap_or(&Value::Null), "message").contains("FEATURES[f.type] is not a function"));
     assert!(r.sheetmetal.get("f2").is_some());

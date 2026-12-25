@@ -1,4 +1,4 @@
-//! sheet-mesh.js — the sheet metal features on the mesh kernel (0.12 ORS4.3; DOM-free): slices 1, 2 and 4 of 5.
+//! sheet-mesh.js — the sheet metal features on the mesh kernel (0.12 ORS4.3; DOM-free): slices 1, 2, 4 and 5 of 5.
 //!
 //! Slice 2 adds the solid builders the installers are made of: `prism` and `sweep` (a section through whole-numbered
 //! stations, `Manifold.warp` moving the straight solid's vertices), `miterSolid` (the mitred strip with its square ends
@@ -24,15 +24,22 @@
 //! A piece is a `panel`, a `bend`, or a `cleg` (the flat-free leg of a flange on a curved edge); the maps and the
 //! finders work on those values as the JS does. `fail` becomes `Err` with the JS's words.
 //!
-//! Open after slice PAR-010 (sheet-mesh.js 5/5): the nine other installers of `installSheetMesh` (`sheetflange` with
-//! `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js` `flangeOutline`, `sheetjoin`,
-//! `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with their helpers
-//! (`sheetsBefore`, `moveFlat`, `turnOver`, `slab`, `growWall`, `wallOf`, `hingeOn`, `bentFrom`, `seamRelief`,
-//! `gapFor`, `keepsOne`, `stateBefore`, `ripCorner`, `ripLine`, `formPlaces`, `formAcross`, `nearestBend`,
-//! `trimToBend`, `lineOnPanel`, `sheetLine`, `splitBend`, `solidFaces`, `convertSolid`, `collar`), `sheetflange`
-//! stays in `exact_only` (skipped as not built) until then and the eleven other sheet types answer `build_failed`.
-//! The rest of `sheetmetal.js` is [`crate::sheetmetal`], `readSheet` for all thirteen types is
-//! `crate::readers::read_sheet` and the `sheet-form.js` data checks are [`crate::sheet_form`].
+//! Slice 5/5 (partial) adds the edge flange (`sheet_flange`): the straight-edge path (offsets, `rect` reliefs,
+//! `up_point`/`leg_length`/`leg_at` with `up_to_length`'s warnings and the flange's `info`), the curved-edge path
+//! (`arc_edge` + `attach_arc`), `profiled` (the leg as a sketch's outline and holes, `crate::sheet_profile::flange_outline`),
+//! `segmented` (`segment_plan`/`segment_reliefs`), and the `st.flanges`/`bend.slitEnds` bookkeeping; `sheetflange` is
+//! out of `part.rs` `exact_only`.
+//!
+//! Open after slice PAR-011 (what remains of sheet-mesh.js): the eight other installers of `installSheetMesh`
+//! (`sheetjoin`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with
+//! their helpers (`sheetsBefore`, `moveFlat`, `turnOver`, `slab`, `growWall`, `wallOf`, `hingeOn`, `bentFrom`,
+//! `seamRelief`, `gapFor`, `keepsOne`, `stateBefore`, `ripCorner`, `ripLine`, `formPlaces`, `formAcross`,
+//! `nearestBend`, `trimToBend`, `lineOnPanel`, `sheetLine`, `splitBend`, `solidFaces`, `convertSolid`, `collar`) and
+//! `sheet-join.js`/`sheet-rebend.js`; they reach `build_feature` and answer `build_failed`. The shape geometry of
+//! `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`) and `sheet-profile.js`
+//! `outlineRectangle` are still open, and `splitBend`/`ripLine`/`leanSolid` wait on `cc-manifold`
+//! `CrossSection`/`Manifold` `offset`/`slice`. The rest of `sheetmetal.js` is [`crate::sheetmetal`], `readSheet` for
+//! all thirteen types is `crate::readers::read_sheet` and the `sheet-form.js` data checks are [`crate::sheet_form`].
 
 #[allow(unused_imports)]
 use crate::i18n::{F, t};
@@ -1766,6 +1773,273 @@ pub fn sheet_base(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
         warning,
         ..kernel::Out::default()
     })
+}
+
+// ---------------------------------------------------------------- the edge flange (straight, curved, profiled, segmented)
+
+/// `upPoint(ctx, ref)`: the picked point in part coordinates; a point that cannot be found fails with words.
+fn up_point(ctx: &Ctx, r: &Value) -> Result<V3, String> {
+    let kind = jv::s(r, "kind");
+    let src: Option<String> = if kind == "sketch" {
+        Some(js::str_of(r.get("sketch")))
+    } else if kind == "ref" {
+        Some(js::str_of(r.get("feature")))
+    } else {
+        None
+    };
+    if let Some(src) = &src {
+        let g = jv::arr(ctx.part.get("features")).iter().find(|x| jv::is_str(x.get("id"), src));
+        let Some(g) = g else {
+            return Err(t(if kind == "sketch" { "sheet.upto.why.sketch_gone" } else { "sheet.upto.why.feature_gone" }, &[]));
+        };
+        let ok = ctx.results.get(src).and_then(|x| x.get("status")).is_some_and(|s| jv::is_str(Some(s), "ok"));
+        if !ok {
+            return Err(t("sheet.upto.why.not_built", &[("name", F::S(js::str_of(g.get("name"))))]));
+        }
+        if kind == "sketch"
+            && !jv::is_str(r.get("entity"), "O")
+            && sketch::point_xy(g.get("sketch").unwrap_or(&Value::Null), jv::s(r, "entity")).is_none()
+        {
+            return Err(t("sheet.upto.why.point_gone", &[("name", F::S(js::str_of(g.get("name"))))]));
+        }
+    }
+    kernel::resolve_point(r, ctx)
+}
+
+/// `legLength(ctx, f, from)`: the leg length of `f`: typed, or worked out from its point. `from(point, ctx)` → the leg's
+/// start, its direction and the point, all in part coordinates.
+fn leg_length<Fm>(ctx: &Ctx, f: &Value, from: Fm) -> crate::sheetmetal::UpTo
+where
+    Fm: FnOnce(&Ctx, V3) -> ([f64; 3], [f64; 3], [f64; 3]),
+{
+    crate::sheetmetal::up_to_length(f, || {
+        let p = up_point(ctx, f.get("upTo").unwrap_or(&Value::Null))?;
+        let (start, dir, point) = from(ctx, p);
+        let off = if jv::truthy(f.get("upOffset")) { jv::n(f, "upOffset") } else { 0.0 };
+        Ok(crate::sheetmetal::flange_length_to(start, dir, point, off))
+    })
+}
+
+/// Where the leg starts (on the inner face at the end of the bend) and runs, in `(u, v)` of the bend's section.
+struct LegAt {
+    start: [f64; 2],
+    dir: [f64; 2],
+}
+
+fn leg_at(r3: f64, theta: f64) -> LegAt {
+    LegAt { start: [r3 * js::sin(theta), r3 - r3 * js::cos(theta)], dir: [js::cos(theta), js::sin(theta)] }
+}
+
+/// `st.flanges[f.id] = [bend ids]`: the walls of an edge flange, for the corner closure.
+fn set_flange(ed: &mut Edit, id: &str, bends: Vec<String>) {
+    let arr = Value::Array(bends.into_iter().map(Value::String).collect());
+    if let Some(fl) = ed.st.get_mut("flanges") {
+        jv::set(fl, id, arr);
+    }
+}
+
+/// The tool list of a flange: the reliefs first (cuts), then what adds metal; `None` entries (a relief too narrow to
+/// cut) are dropped as the JS filters them.
+fn push_tool(tools: &mut Vec<Tool>, t: Option<Tool>) {
+    if let Some(t) = t {
+        tools.push(t);
+    }
+}
+
+/// `profiled(ctx, f, st, ed, theta, warnings)`: an edge flange whose leg is a sketch's outline and holes
+/// (`sheet-profile.js`). The outline's side on `Y = 0` is the bend's run; the offsets, the length and Up to are not used.
+fn profiled(ctx: &mut Ctx, f: &Value, ed: &mut Edit, edg: &Value, theta: f64, mut warnings: Vec<String>) -> Result<kernel::Out, String> {
+    if jv::truthy(f.get("segments")) {
+        return Err(t("sheet.prof.err.segments", &[]));
+    }
+    let (_, sk, _) = kernel::sketch_of(ctx, jv::s(f, "profile"))?;
+    let mut e = v3(edg.get("e"));
+    let mut a_pt = v3(edg.get("A"));
+    if v::dot(v::cross(v3(edg.get("u")), v3(edg.get("v"))), e) < 0.0 {
+        e = v::mul(e, -1.0);
+        a_pt = v3(edg.get("B"));
+    }
+    let ed_len = jv::n(edg, "len");
+    let mut outline = crate::sheet_profile::flange_outline(&sk, ctx.resolution_or64(), ed_len)?;
+    jv::set(&mut outline, "sk", sk);
+    let x0 = jv::n(&outline, "x0");
+    let x1 = jv::n(&outline, "x1");
+    let eps = 1e-6 * js::max(1.0, ed_len);
+    let o0 = if x0 > eps { x0 } else { 0.0 };
+    let o1 = if ed_len - x1 > eps { ed_len - x1 } else { 0.0 };
+    let mut edge = edg.clone();
+    jv::set(&mut edge, "A", jv::pt3(a_pt));
+    jv::set(&mut edge, "e", jv::pt3(e));
+    let mut tools: Vec<Tool> = Vec::new();
+    let r = jv::n(&ed.st, "r");
+    if jv::is_str(f.get("relief"), "rect") {
+        let w = jv::n(f, "reliefWidth");
+        if o0 != 0.0 {
+            push_tool(&mut tools, relief(ctx, f, &ed.st, &edge, js::max(0.0, o0 - w), o0, r, 0));
+        }
+        if o1 != 0.0 {
+            push_tool(&mut tools, relief(ctx, f, &ed.st, &edge, ed_len - o1, js::min(ed_len, ed_len - o1 + w), r, 1));
+        }
+    }
+    let s0 = v::add(a_pt, v::mul(e, x0));
+    let mut run_edge = edge.clone();
+    jv::set(&mut run_edge, "S0", jv::pt3(s0));
+    jv::set(&mut run_edge, "run", jv::num(x1 - x0));
+    let opts = AttachOpts { theta, r, l: 0.0, miter: None, tag: "", name: None, outline: Some(&outline) };
+    let a = attach(ctx, f, ed, &run_edge, &opts, &mut warnings)?;
+    let bend_id = js::str_of(a.bend.get("id"));
+    set_flange(ed, jv::s(f, "id"), vec![bend_id.clone()]);
+    ed.amend(&bend_id, "slitEnds", Value::Array(vec![(o0 != 0.0).into(), (o1 != 0.0).into()]));
+    tools.push(a.tool);
+    if let Some(lt) = a.leg_tool {
+        tools.push(lt);
+    }
+    let info = jv::obj(vec![("edgeLen", jv::num(ed_len)), ("run", jv::num(x1 - x0)), ("lengthUsed", jv::num(jv::n(&outline, "height")))]);
+    let warning = store_ctx(ctx, f, ed, &warnings);
+    Ok(kernel::Out { tools: Some(tools), warning, info: Some(info), ..kernel::Out::default() })
+}
+
+/// `segmented(ctx, f, st, ed, warnings)`: an edge flange in segments, each with its own place, width, length and angle,
+/// reliefs between them.
+fn segmented(ctx: &mut Ctx, f: &Value, ed: &mut Edit, edg: &Value, mut warnings: Vec<String>) -> Result<kernel::Out, String> {
+    let ed_len = jv::n(edg, "len");
+    let segs = jv::arr(f.get("segments"));
+    let th = jv::n(&ed.st, "t");
+    let order = crate::sheetmetal::segment_plan(segs, ed_len, min_gap(th))?;
+    let first_angle = segs.first().map_or(f64::NAN, |s| jv::n(s, "angle"));
+    if jv::is_str(f.get("unfold"), "allowance") && segs.iter().any(|s| (jv::n(s, "angle") - first_angle).abs() > 1e-9) {
+        // one length cannot fit two angles
+        return Err(t("sheet.ownbend.err.angles", &[]));
+    }
+    let mut tools: Vec<Tool> = Vec::new();
+    let eps = 1e-6 * js::max(1.0, ed_len);
+    let r = jv::n(&ed.st, "r");
+    if jv::is_str(f.get("relief"), "rect") {
+        let rels = crate::sheetmetal::segment_reliefs(segs, &order, ed_len, jv::n(f, "reliefWidth"));
+        for (i, rel) in rels.iter().enumerate() {
+            push_tool(&mut tools, relief(ctx, f, &ed.st, edg, rel[0], rel[1], r, i));
+        }
+    }
+    let mut bends: Vec<String> = Vec::new();
+    for &i in &order {
+        let s = &segs[i];
+        let start = jv::n(s, "start");
+        let run = js::min(jv::n(s, "width"), ed_len - start);
+        let mut edge = edg.clone();
+        let s0 = v::add(v3(edg.get("A")), v::mul(v3(edg.get("e")), start));
+        jv::set(&mut edge, "S0", jv::pt3(s0));
+        jv::set(&mut edge, "run", jv::num(run));
+        let tag = if i != 0 { (i + 1).to_string() } else { String::new() };
+        let name = if order.len() > 1 { Some(format!("{} {}", js::string_of(f.get("name")), i + 1)) } else { None };
+        let opts = AttachOpts { theta: jv::n(s, "angle") * DEG, r, l: jv::n(s, "length"), miter: None, tag: &tag, name, outline: None };
+        let a = attach(ctx, f, ed, &edge, &opts, &mut warnings)?;
+        let bend_id = js::str_of(a.bend.get("id"));
+        ed.amend(&bend_id, "slitEnds", Value::Array(vec![(start > eps).into(), (ed_len - (start + run) > eps).into()]));
+        bends.push(bend_id);
+        tools.push(a.tool);
+    }
+    set_flange(ed, jv::s(f, "id"), bends);
+    let info = jv::obj(vec![("edgeLen", jv::num(ed_len))]);
+    let warning = store_ctx(ctx, f, ed, &warnings);
+    Ok(kernel::Out { tools: Some(tools), warning, info: Some(info), ..kernel::Out::default() })
+}
+
+/// `FEATURES.sheetflange`: an edge flange on a straight or curved edge: one bend and its leg (offsets and their
+/// rectangular reliefs, Up to), or a profiled leg (a sketch's outline and holes), or segments (each its own angle,
+/// length and place).
+pub fn sheet_flange(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let st = state_for_ctx(ctx, f)?;
+    let mut ed = edit(&st, f);
+    let b = need_body(ctx)?;
+    let er = picked_edge(ctx.part, &b.named.edges, f.get("edge"))?;
+    let bj = body_json(&b);
+    let mut warnings: Vec<String> = Vec::new();
+    let theta = jv::n(f, "angle") * DEG;
+    if er.ty == "circle" {
+        if jv::truthy(f.get("profile")) {
+            return Err(t("sheet.prof.err.curved", &[]));
+        }
+        if jv::truthy(f.get("segments")) {
+            return Err(t("sheet.seg.err.curved", &[]));
+        }
+        let offs = jv::arr(f.get("offsets"));
+        if num_js(offs.first().unwrap_or(&Value::Null)) > 1e-9 || num_js(offs.get(1).unwrap_or(&Value::Null)) > 1e-9 {
+            return Err(t("sheet.err.arc_offsets", &[]));
+        }
+        let flip = jv::truthy(f.get("flip"));
+        let edge = arc_edge(&ed.st, &er.to_json(), flip)?;
+        let th = jv::n(&ed.st, "t");
+        let sr = jv::n(&ed.st, "r");
+        let at = leg_at(js::max(sr, RMIN * th), theta);
+        // the section through the point: (out from the edge's circle, up from face v)
+        let up = leg_length(ctx, f, |_, p| {
+            let d = v::sub(p, v3(edge.get("c")));
+            let vv = v3(edge.get("v"));
+            let h = v::dot(d, vv);
+            let rho = v::len(v::sub(d, v::mul(vv, h)));
+            let sg = jv::n(&edge, "sg");
+            let big_r = jv::n(&edge, "R");
+            ([at.start[0], at.start[1], 0.0], [at.dir[0], at.dir[1], 0.0], [sg * (rho - big_r), h, 0.0])
+        });
+        if let Some(note) = &up.note {
+            warnings.push(note.clone());
+        }
+        let a = attach_arc(ctx, f, &mut ed, &edge, theta, sr, up.l, &mut warnings)?;
+        let warning = store_ctx(ctx, f, &ed, &warnings);
+        return Ok(kernel::Out { tools: Some(vec![a.tool]), warning, info: up.info, ..kernel::Out::default() });
+    }
+    if er.ty != "line" {
+        return Err(t("sheet.err.straight_or_arc", &[]));
+    }
+    let flip = jv::truthy(f.get("flip"));
+    let edg = straight_edge(&ed.st, &bj, &er.to_json(), flip)?;
+    if jv::truthy(f.get("profile")) {
+        return profiled(ctx, f, &mut ed, &edg, theta, warnings);
+    }
+    if jv::truthy(f.get("segments")) {
+        return segmented(ctx, f, &mut ed, &edg, warnings);
+    }
+    let ed_len = jv::n(&edg, "len");
+    let OffsetRun { o0, o1, run } = offset_run(f, ed_len)?;
+    let sr = jv::n(&ed.st, "r");
+    let mut tools: Vec<Tool> = Vec::new();
+    if jv::is_str(f.get("relief"), "rect") {
+        // 'slit' and 'none' cut nothing: a slit has no width (the flat draws it, sheet-unfold.js)
+        let w = jv::n(f, "reliefWidth");
+        if o0 > 1e-9 {
+            push_tool(&mut tools, relief(ctx, f, &ed.st, &edg, js::max(0.0, o0 - w), o0, sr, 0));
+        }
+        if o1 > 1e-9 {
+            push_tool(&mut tools, relief(ctx, f, &ed.st, &edg, ed_len - o1, js::min(ed_len, ed_len - o1 + w), sr, 1));
+        }
+    }
+    let s0 = v::add(v3(edg.get("A")), v::mul(v3(edg.get("e")), o0));
+    let at = leg_at(js::max(sr, RMIN * jv::n(&ed.st, "t")), theta);
+    let up = leg_length(ctx, f, |_, p| {
+        let uu = v3(edg.get("u"));
+        let vv = v3(edg.get("v"));
+        let w = |a: f64, b: f64| v::add(v::mul(uu, a), v::mul(vv, b));
+        (v::add(s0, w(at.start[0], at.start[1])), w(at.dir[0], at.dir[1]), p)
+    });
+    if let Some(note) = &up.note {
+        warnings.push(note.clone());
+    }
+    let mut edge = edg.clone();
+    jv::set(&mut edge, "S0", jv::pt3(s0));
+    jv::set(&mut edge, "run", jv::num(run));
+    let opts = AttachOpts { theta, r: sr, l: up.l, miter: None, tag: "", name: None, outline: None };
+    let a = attach(ctx, f, &mut ed, &edge, &opts, &mut warnings)?;
+    let bend_id = js::str_of(a.bend.get("id"));
+    set_flange(&mut ed, jv::s(f, "id"), vec![bend_id.clone()]);
+    ed.amend(&bend_id, "slitEnds", Value::Array(vec![(o0 > 1e-9).into(), (o1 > 1e-9).into()]));
+    tools.push(a.tool);
+    let mut info = match &up.info {
+        Some(Value::Object(m)) => m.clone(),
+        _ => serde_json::Map::new(),
+    };
+    info.insert("edgeLen".into(), jv::num(ed_len));
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    Ok(kernel::Out { tools: Some(tools), warning, info: Some(Value::Object(info)), ..kernel::Out::default() })
 }
 
 /// `FEATURES.sheethem`: a hem on a straight edge: closed under the sheet, open (a gap), teardrop (a radius and

@@ -134,9 +134,7 @@ pub fn exact_only(ty: &str) -> bool {
             | "movebody"
             | "scalebody"
             | "pathpattern"
-            // sheetbase is built on the mesh kernel since PAR-010; sheetflange stays exact-only (skipped as not built)
-            // until its installer is ported
-            | "sheetflange"
+            // sheetbase and sheetflange are built on the mesh kernel since PAR-010 and PAR-011
             | "rib"
     )
 }
@@ -610,6 +608,25 @@ pub fn depends_on(f: &Value) -> Vec<String> {
         add(&js::string_of(p.get("feature")));
     }
     d
+}
+
+/// `buildDeps(f)`: what a feature cannot be built without: `depends_on`, less the point a flange ends at (0.14 MW.137:
+/// with the point gone or not built, the flange keeps its last typed length and says so; the order rule, `can_move`,
+/// still counts it).
+pub fn build_deps(f: &Value) -> Vec<String> {
+    let ty = jv::s(f, "type");
+    if ty == "sheetflange" {
+        let up = f.get("upTo");
+        let stripped = up.is_some_and(|u| jv::is_str(u.get("kind"), "sketch") || jv::is_str(u.get("kind"), "ref"));
+        if stripped {
+            let mut g = f.clone();
+            if let Some(m) = g.as_object_mut() {
+                m.shift_remove("upTo");
+            }
+            return depends_on(&g);
+        }
+    }
+    depends_on(f)
 }
 
 /// `dependents(part, id)`.

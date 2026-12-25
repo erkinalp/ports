@@ -4,6 +4,38 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-011
+
+- `PAR-011`: **`sheet-mesh.js` 5/5 (partial): the edge flange on the mesh kernel, with `sheet-profile.js`
+  `flangeOutline`, the rest of lineage.js and the meshfaces surface merges** (`sheet-mesh.js`, `sheet-profile.js`,
+  `lineage.js`, `meshfaces.js` at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`, slice 5/5). `cc_part::sheet_mesh`
+  adds `sheet_flange`: its curved-edge path (`arc_edge` + `attach_arc`, `leg_at`, Up to a point measured in the bend's
+  section), its straight-edge path (offsets, `rect` reliefs and their tools, `up_point`/`leg_length`/`up_to_length`
+  with the Up to warnings, the flange's `info`), `profiled` (the leg as a sketch's outline and holes through
+  `cc_part::sheet_profile::flange_outline`), `segmented` (`segment_plan`/`segment_reliefs`, the allowance-angles
+  check, per-segment tag and name), `st.flanges` and `bend.slitEnds` in the sheet state, and `sheetflange` out of
+  `part.rs` `exact_only`. `cc_part::sheet_profile` ports `flangeOutline` (the outline and holes sorted by area, the
+  self-crossing, hole-touching/meeting, below-Y = 0, side-coverage, no-side and past-the-edge checks, the curves for
+  `outlineLeg`). Kernel: `Out.info` (the feature's `info` in its result as JS `results.get(id).info`),
+  `kernel::resolve_point` (`pointOf` for Up to), and `part::build_deps` (0.14 MW.137: a sheetflange's Up to point is
+  not a build dependency, so a lost sketch/point leaves the last typed length and its warning) used for the rebuild's
+  blocked check. lineage.js: `order_of`, `step_of`, `place`, `before` and `set_lines` in `cc_part::lineage`, the
+  `order` argument of `namedFaces`, and `meshfaces` `Surf` `join`/`split`/`noSpread` with the 0.15 ORS4.27 joined
+  surfaces (one face), the 0.15 MW.896 merge of same-name touching planes (the relief faces of a flange are one face),
+  the `noSpread` guard of the spread pass and `face.split`. Checked against the JS under Node by
+  `tests/asm_sheet_mesh_installers_oracle.mjs` (78 FNV-1a hashes over `tests/fixtures/sheet_mesh_installers.json`, 31
+  new cases: the flange on straight, bottom, bent and circular edges; flip and angles; offsets with rect, slit and none
+  reliefs; Up to a point, its offset, behind the bend, a lost sketch, a lost point and a sketch point; profiled with a
+  hole, a relief, segments, an open outline and a below outline; segmented with two angles, a slit and its errors; and
+  the edge's pick/offset/arcane errors) and `tests/sheet_mesh_installers_oracle.rs` (2 tests); 2 unit tests for
+  `flange_outline` and 1 for `set_lines`. One case (`flange_arc`) is compared loosely: its two-sweep union is
+  triangulated differently by manifold-3d and cc-manifold (same volume, area, bbox, faces and state), so its hash
+  leaves the triangle and face-piece counts out. Spec gaps and what stays open (`docs/gaps.md`): the eight remaining
+  installers (`sheetjoin`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`,
+  `sheetconvert`) with their helpers and `sheet-join.js`/`sheet-rebend.js`, the shape geometry of `sheet-form.js`
+  (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`), `sheet-profile.js` `outlineRectangle`,
+  the lineage stored-reference helpers, and `cc-manifold` `CrossSection`/`Manifold` `offset`/`slice`.
+
 ## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-010
 
 - `PAR-010`: **`sheet-mesh.js` 4/5: the sheetbase, sheethem, sheetcontour and sheetmiter installers on the mesh kernel**

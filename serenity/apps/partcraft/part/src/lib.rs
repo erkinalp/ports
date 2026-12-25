@@ -151,6 +151,7 @@ pub mod shapes_parts;
 pub mod sheet_form;
 pub mod sheet_limits;
 pub mod sheet_mesh;
+pub mod sheet_profile;
 pub mod sheetmetal;
 pub mod sketch;
 pub mod sketch_intersect;

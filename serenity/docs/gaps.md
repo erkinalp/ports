@@ -276,6 +276,40 @@ What landed, and what each item leaves open:
   (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of `namedFaces`) and the shape geometry of
   `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`).
 
+- **PartCraft sheet metal, slice PAR-011** (0.16 re-plan gap `sheet-mesh`, 5/5 — partial; what remains is listed
+  here): the edge flange on the mesh kernel and the lineage/meshface groundwork it showed up. `cc_part::sheet_mesh`:
+  `sheet_flange` with its curved-edge path (`arc_edge` + `attach_arc`, `leg_at`, Up to through a point), its
+  straight-edge path (offsets, `rect` bend reliefs and their tools, `up_point`/`leg_length`/`up_to_length`, `info` on
+  the result), `profiled` (the leg as `sheet-profile.js` `flangeOutline`: outline and holes, the side on the bend line,
+  side coverage, self-crossings, holes touching or meeting, below Y = 0 and past-the-edge checks, `curves` for
+  `outlineLeg`), `segmented` (`segment_plan`/`segment_reliefs`, the allowance-angles check, per-segment tag and name,
+  `slitEnds`), `st.flanges` and `bend.slitEnds` in the stored sheet state, `sheetflange` out of `part.rs` `exact_only`,
+  and `cc_part::sheet_profile` (`flange_outline`). Kernel: `Out.info` (a feature's `info` in its rebuild result, as JS
+  `results.get(id).info`), `kernel::resolve_point` (`pointOf`), and `part::build_deps` (0.14 MW.137: a flange's Up to
+  point is not a build dependency, so a missing sketch leaves the last typed length and its warning instead of a skip)
+  used for the rebuild's blocked check. lineage.js: `order_of`/`step_of`/`place`/`before`/`set_lines` in
+  `cc_part::lineage`, `order` passed to `namedFaces`, and `meshfaces` `Surf` `join`/`split`/`noSpread` with the
+  0.15 ORS4.27 joined surfaces, the 0.15 MW.896 same-name touching planes merged into one face, and `face.split`.
+  Checked against the JS under Node (`tests/asm_sheet_mesh_installers_oracle.mjs`, now 78 FNV-1a hashes over
+  `tests/fixtures/sheet_mesh_installers.json`; `tests/sheet_mesh_installers_oracle.rs`): 31 new cases for the edge
+  flange (straight, flip, 45°, offsets with rect/slit/none relief, too-large offsets, no/gone edge, Up to a point, its
+  offset and a point behind the bend, Up to a lost sketch/point and a sketch point, the bottom edge; profiled with a
+  hole, a relief, segments, an open/below outline and segments together; segmented with two angles, a slit and its
+  overlap/angles errors; the arc edge with its offsets/profile/segments errors; and a flange on a bent sheet). The
+  arc case (`flange_arc`) is a `loose` case: its two-sweep union is triangulated differently by manifold-3d and
+  cc-manifold (same volume, area, bbox, faces and state), so its hash compares those and the face-name set rather than
+  the triangle and face-piece counts. Spec gaps: JS `regenerate` defaults to batching (not ported); the flat's use of
+  a flange's `unfold` (`ownK`/`ownBa`) is sheet-unfold.js; a gone edge has no lineage `lost` entry; the lineage
+  stored-reference helpers (`restoreLines`/`checkRefs`/`walkRefs`/`isEdgeRef`/`isFaceRef`/`applyStamps`/`lostRefs`/
+  `rePicked`/`usesLineage`) are not ported yet. Open for a later slice: the eight remaining installers (`sheetjoin`,
+  `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert` — they reach
+  `build_feature` and answer `build_failed`), their helpers (`sheetsBefore`, `moveFlat`, `turnOver`, `slab`, `growWall`,
+  `wallOf`, `hingeOn`, `bentFrom`, `seamRelief`, `gapFor`, `keepsOne`, `stateBefore`, `ripCorner`, `ripLine`,
+  `formPlaces`, `formAcross`, `nearestBend`, `trimToBend`, `lineOnPanel`, `sheetLine`, `splitBend`, `solidFaces`,
+  `convertSolid`, `collar`) with `sheet-join.js` and `sheet-rebend.js`, the shape geometry of `sheet-form.js`
+  (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`), `sheet-profile.js` `outlineRectangle`,
+  and `cc-manifold` `CrossSection`/`Manifold` `offset`/`slice`, which `splitBend`, `ripLine` and `leanSolid` need.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

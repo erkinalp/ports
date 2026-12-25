@@ -42,14 +42,20 @@ for (const c of fixture.cases) {
   const r = K.regenerate(c.part, wasm, { batch: false });
   const results = Object.fromEntries([...r.results].map(([k, v]) => { const { lost, ...rest } = v; return [k, rest]; }));
   const r6 = (x) => +x.toFixed(6);
-  const st = r.stats ? {
+  // a `loose` case unions two sweeps whose triangulation the two solid libraries cut differently (same volume, area,
+  // bbox and face names): its hash leaves the triangle count and the face-piece count out and compares the face names as
+  // a set
+  const loose = !!c.loose;
+  const st = r.stats ? (loose ? {
+    volume: r6(r.stats.volume), area: r6(r.stats.area), bodies: r.stats.bodies,
+    bbox: { min: r.stats.bbox.min.map(r6), max: r.stats.bbox.max.map(r6) },
+  } : {
     volume: r6(r.stats.volume), area: r6(r.stats.area), tris: r.stats.tris, bodies: r.stats.bodies,
     bbox: { min: r.stats.bbox.min.map(r6), max: r.stats.bbox.max.map(r6) }, faces: r.stats.faces,
-  } : null;
-  const o = {
-    results, sheetmetal: Object.fromEntries(r.sheetmetal), stats: st,
-    faces: (r.faces || []).map((f) => f.name + '|' + f.type).sort(),
-  };
+  }) : null;
+  let faces = (r.faces || []).map((f) => f.name + '|' + f.type).sort();
+  if (loose) faces = [...new Set(faces)].sort();
+  const o = { results, sheetmetal: Object.fromEntries(r.sheetmetal), stats: st, faces };
   out[c.name] = fnv(JSON.stringify(o));
 }
 console.log(JSON.stringify(out, null, 1));

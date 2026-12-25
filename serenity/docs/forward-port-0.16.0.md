@@ -131,6 +131,7 @@ sheet builder; `installSheetMesh` installs the thirteen sheet features on the me
 | PAR-008 | the solid builders of `sheet-mesh.js` (`prism`, `sweep`, `miterSolid`, `attach`, `outlineLeg`, `attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and `describeName`), lineage.js `lineScore`/`edgeScore`/`edgeLines`, and `Manifold::warp` in `cc-manifold` | `sheet-mesh.js`, `lineage.js`, `brep.js`, `meshfaces.js` |
 | PAR-009 | the rest of `sheetmetal.js` (type tables and `SHEET_DEFAULTS`, `LIMITS`, the predicates, `segmentPlan`/`segmentReliefs`/`freeSegment`, `flangeLengthTo`/`upToLength`, bend order and `bendTableCsv`, bend tables, `lineChain`, `bentProfile`/`flatOfProfile`) in `cc_part::sheetmetal`, the data and reader checks of `sheet-form.js` in `cc_part::sheet_form`, `readSheet` and `sheetDeps` for all thirteen sheet types, and the `part.rs`/`params_part.rs` wiring of the thirteen types | `sheetmetal.js`, `sheet-form.js` |
 | PAR-010 | the first four installers of `sheet-mesh.js` (`sheetbase` with `openChain` and the plate and open-chain bent paths, `sheethem`, `sheetcontour`, `sheetmiter`), `openChain`/`state_for_ctx`, `Ctx::sheetmetal`/`Regen::sheetmetal`, their `kernel.rs` `build_feature` wiring and `sheetbase` out of `exact_only`, and `meshfaces` `EdgeRec` `pts` (curve edge chains) | `sheet-mesh.js`, `meshfaces.js` |
+| PAR-011 | the edge flange of `sheet-mesh.js` (`sheetflange` with `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js` `flangeOutline` in `cc_part::sheet_profile`), `Out.info`, `kernel::resolve_point`, `part::build_deps`, lineage.js `orderOf`/`stepOf`/`place`/`before`/`setLines` with the `order` argument of `namedFaces`, and `meshfaces` `Surf` `join`/`split`/`noSpread` with the 0.15 ORS4.27 joined surfaces and the 0.15 MW.896 same-name touching planes | `sheet-mesh.js`, `sheet-profile.js`, `lineage.js`, `meshfaces.js`, `part.js` |
 
 PAR-007 lands `cc_part::sheet_mesh` with the maps, clipping, section polygons, the sheet state and the edge finders,
 checked against the JS under Node (`tests/asm_sheet_mesh_oracle.mjs`, 12 FNV-1a hashes; `tests/sheet_mesh_oracle.rs`,
@@ -181,6 +182,21 @@ as not built and the nine other sheet types answer the default `build_failed`), 
 `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with their helpers, the rest of
 lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of `namedFaces`) and the shape
 geometry of `sheet-form.js`; their state is in `docs/gaps.md`.
+
+PAR-011 lands the edge flange on the mesh kernel (`sheetflange`: straight and curved edges, offsets with their
+rectangular reliefs, Up to a point, a profiled leg from a sketch through `sheet-profile.js` `flangeOutline`, and
+segments) in `cc_part::sheet_mesh` with `cc_part::sheet_profile`, `Out.info` (the feature's `info` in its result),
+`kernel::resolve_point` (`pointOf`), and `part::build_deps` (a flange's Up to point is not a build dependency, so a
+lost point or sketch leaves the typed length and its warning; the rebuild's blocked check uses it). It also lands the
+rest of lineage.js (`order_of`/`step_of`/`place`/`before`/`set_lines`), passes `order` to `namedFaces`, and gives
+`meshfaces` `Surf` `join`/`split`/`noSpread` with the 0.15 ORS4.27 joined surfaces and the 0.15 MW.896 merge of
+same-name touching planes (which the relief faces of an edge flange need). `sheetflange` is out of `exact_only`.
+Checked against the JS under Node (`tests/asm_sheet_mesh_installers_oracle.mjs`, 78 FNV-1a hashes over
+`tests/fixtures/sheet_mesh_installers.json`, 31 of them new; `tests/sheet_mesh_installers_oracle.rs`; unit tests for
+`flange_outline`, `set_lines`, `openChain`). Open for a later slice (in `docs/gaps.md`): the eight remaining installers
+(`sheetjoin`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with their
+helpers and `sheet-join.js`/`sheet-rebend.js`, the shape geometry of `sheet-form.js`, `sheet-profile.js`
+`outlineRectangle`, the lineage stored-reference helpers, and `cc-manifold`'s `CrossSection`/`Manifold` `offset`/`slice`.
 
 ## Left for later
 

@@ -3,6 +3,11 @@
 //! matched to a surface of the tool that made it, connected triangles on one surface become one face record, and
 //! mesh edges between two faces are chained into edge records (line / circle / curve) with brep.js's shapes.
 //! Map iteration follows JS insertion order; edge segments are stored as f32 (a Float32Array in the JS).
+//!
+//! Ported with PAR-011: `Surf` `join`/`split`/`noSpread`, the 0.15 ORS4.27 joined surfaces and the 0.15 MW.896 merge
+//! of same-name touching planes into one face (both in the union-find step), the `noSpread` guard of the spread pass,
+//! `face.split`, and the `order` argument of `namedFaces` (lineage.js `setLines`, giving each piece of a split face
+//! its `line`). The `triHint` path and the exact-surface `ellipsoid`/`revolved`/`extruded` matching stay out.
 
 #[allow(unused_imports)]
 use crate::faces::Mesh;
@@ -60,6 +65,12 @@ pub struct Surf {
     span: Option<Span>,
     /// `s.was`: the face names a Merge faces surface took in (0.15 ORS4.27).
     pub was: Vec<String>,
+    /// `s.join`: surfaces merged by Merge faces read as one (<-> the `join` key).
+    pub join: Option<String>,
+    /// `s.split`: one half of a Split face (0.15 MW.820).
+    pub split: bool,
+    /// `s.noSpread`: a tool surface that the fallback spread (1b) must not take (0.14 MW.144).
+    pub no_spread: bool,
 }
 
 impl Surf {
@@ -95,6 +106,9 @@ impl Surf {
                 len: num(w.get("len")),
             }),
             was: s.get("was").and_then(Value::as_array).map(|a| a.iter().map(|x| js::str_of(Some(x))).collect()).unwrap_or_default(),
+            join: s.get("join").filter(|x| jv::truthy(Some(x))).map(|x| js::string_of(Some(x))),
+            split: jv::truthy(s.get("split")),
+            no_spread: jv::truthy(s.get("noSpread")),
         }
     }
 }
@@ -252,7 +266,9 @@ pub struct FaceRec {
     pub surf: Option<Value>,
     /// `face.was`: the names the face took in (Merge faces); references to them find it.
     pub was: Option<Vec<String>>,
-    /// `face.line`: the piece of a split face (lineage.js `setLines`); not filled until `setLines` is ported.
+    /// `face.split`: one half of a Split face (0.15 MW.820).
+    pub split: bool,
+    /// `face.line`: the piece of a split face (lineage.js `setLines`).
     pub line: Option<String>,
 }
 impl FaceRec {
@@ -263,6 +279,9 @@ impl FaceRec {
             ("area", jv::num(self.area)),
             ("at", jv::pt3(self.at)),
         ]);
+        if self.split {
+            jv::set(&mut o, "split", true.into());
+        }
         if let Some(w) = &self.was {
             jv::set(&mut o, "was", jv::strs(w));
         }
@@ -415,7 +434,15 @@ fn find(parent: &mut [usize], mut x: usize) -> usize {
 }
 
 /// `namedFaces(mesh, triTool, toolSurfs, { segments })`.
-pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segments: f64) -> Named {
+/// The name of a plane surface that takes part in 0.15 MW.896's same-name merge (not one half of a Split face).
+fn plane_name_of(x: Option<&Surf>) -> Option<&str> {
+    match x {
+        Some(x) if x.ty == "plane" && !x.split => x.name.as_deref().filter(|n| !n.is_empty()),
+        _ => None,
+    }
+}
+
+pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segments: f64, order: Option<&crate::lineage::Order>) -> Named {
     let sag = 1.5 * (1.0 - js::cos(core::f64::consts::PI / js::max(8.0, segments)));
     let nt = m.tri_count();
     let pt = |i: usize| m.point(i);
@@ -497,7 +524,15 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
                         continue;
                     }
                     let sq = surf_of.get(q).copied().unwrap_or(-1);
-                    if sq >= 0 && sk_tool(sq, &surf_key).and_then(|x| i64::try_from(x).ok()) == Some(tool_at(t)) {
+                    if sq < 0 {
+                        continue;
+                    }
+                    let surf = usize::try_from(sq)
+                        .ok()
+                        .and_then(|g| surf_key.get(g))
+                        .and_then(|&(ti, k)| tool_surfs.get(ti).and_then(|l| l.get(k)));
+                    let spreads = surf.is_some_and(|s| !s.no_spread);
+                    if spreads && sk_tool(sq, &surf_key).and_then(|x| i64::try_from(x).ok()) == Some(tool_at(t)) {
                         found = Some(q);
                         break 'k;
                     }
@@ -520,7 +555,20 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
     for tris in &et.tris {
         if let [p, q] = tris.as_slice() {
             let sp = surf_of.get(*p).copied().unwrap_or(-1);
-            if sp >= 0 && sp == surf_of.get(*q).copied().unwrap_or(-2) {
+            let sq = surf_of.get(*q).copied().unwrap_or(-1);
+            if sp < 0 || sq < 0 {
+                continue;
+            }
+            // one surface, or two merged by a join, or two planes of one name that touch (0.15 MW.896: a bend rebuilt on
+            // a wall: the tool's piece of the wall and the wall's own are one face)
+            let surf_at = |g: i64| -> Option<&Surf> {
+                usize::try_from(g).ok().and_then(|i| surf_key.get(i)).and_then(|&(ti, k)| tool_surfs.get(ti).and_then(|l| l.get(k)))
+            };
+            let a = surf_at(sp);
+            let b = surf_at(sq);
+            let same_join = matches!((a.and_then(|x| x.join.as_deref()), b.and_then(|x| x.join.as_deref())), (Some(x), Some(y)) if x == y);
+            let same_plane = matches!((plane_name_of(a), plane_name_of(b)), (Some(x), Some(y)) if x == y);
+            if sp == sq || same_join || same_plane {
                 let rp = find(&mut parent, *p);
                 let rq = find(&mut parent, *q);
                 if rp != rq
@@ -574,7 +622,7 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
             f.nz += nn[2] * aa;
         }
     }
-    let face_recs: Vec<FaceRec> = faces
+    let mut face_recs: Vec<FaceRec> = faces
         .iter()
         .map(|f| {
             let s = tool_surfs.get(f.s.0).and_then(|l| l.get(f.s.1));
@@ -591,6 +639,7 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
                     r: None,
                     surf: None,
                     was: None,
+                    split: false,
                     line: None,
                 };
             };
@@ -605,6 +654,7 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
                 r: None,
                 surf: None,
                 was: if s.was.is_empty() { None } else { Some(s.was.clone()) },
+                split: s.split,
                 line: None,
             };
             let ax = Some(s.axis);
@@ -645,6 +695,29 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
             rec
         })
         .collect();
+    if let Some(order) = order {
+        // MW.946: which piece of a split face each one is
+        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); face_recs.len()];
+        for tris in &et.tris {
+            let [t0, t1] = tris.as_slice() else { continue };
+            let fa = tri_face.get(*t0).copied().unwrap_or(-1);
+            let fb = tri_face.get(*t1).copied().unwrap_or(-1);
+            if fa >= 0 && fb >= 0 && fa != fb {
+                let (a, b) = (fa as usize, fb as usize);
+                if let Some(l) = adj.get_mut(a)
+                    && !l.contains(&b)
+                {
+                    l.push(b);
+                }
+                if let Some(l) = adj.get_mut(b)
+                    && !l.contains(&a)
+                {
+                    l.push(a);
+                }
+            }
+        }
+        crate::lineage::set_lines(&mut face_recs, &adj, order);
+    }
     // 3. edges: mesh edges between two different faces, chained per face pair
     let mut pair_keys: Vec<(usize, usize)> = Vec::new();
     let mut pair_list: Vec<Vec<(usize, usize)>> = Vec::new();

@@ -1,8 +1,8 @@
 //! sheet-form.js — formed shapes in a sheet metal wall (DOM-free; mesh kernel): the shape data and the reader's number
 //! checks. Slice PAR-009 ports the top of the module that `sheetmetal.js` reads (`FORM_SHAPES`, `TURNS`, `OWN_POINTS`,
-//! `DRAW`, `slitWidth`, `LEAN`, `FORM_MAX`, `formDefaults`, `ownLoopsOk`, `formNumbersOk`); the shape geometry
-//! (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`) and the `sheetform` installer stay for
-//! the sheetform slice.
+//! `DRAW`, `slitWidth`, `LEAN`, `FORM_MAX`, `formDefaults`, `ownLoopsOk`, `formNumbersOk`). Still open after PAR-011:
+//! the shape geometry (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`, `circleSegs`,
+//! `slitRuns`, `leanSolid`) and the `sheetform` installer (see `docs/gaps.md`).
 
 use crate::js;
 use crate::jv;
