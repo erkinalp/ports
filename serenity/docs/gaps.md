@@ -249,6 +249,44 @@ What landed, and what each item leaves open:
   rather than a throw; the input is the typed `PhotoMatchInput` (no JS string-to-number coercion); NaN or
   infinite inputs are not in the oracle.
 
+- **ModelCraft scatter-copies (MOC-011; the ModelCraft 0.16.0 re-plan).** `cc_m3d::scatter_copies` ports
+  `app/scatter-copies.js` (0.13 MW.116; 0.16 MW.1146), where copies of an object stand over some faces or a ground
+  shape and how each one is turned and sized: `frameOf`/`frame_of` (two axes standing square to a normal, `u` level
+  with the ground), `areaOfFaces`/`area_of_faces` (the triangles above `1e-12` kept, their unit normals and areas,
+  the total, the area-weighted centre and normal, the frame; no kept triangle is `no-area`), `areaOfShape`/
+  `area_of_shape` (a circle as an inscribed 128-gon or a rect as two triangles about an origin; `bad-shape`),
+  `patternAt`/`pattern_at` (the smooth seeded value-noise pattern 0…1 with patches about `size`, stretched;
+  `bad-patch`), `countFor`/`count_for` (explicit `count`, else `perArea × total` rounded), `scatterRandom`/
+  `scatter_random` (seeded mulberry32 over the area-weighted triangles, `minDist` on a 3D cell grid with 30 tries,
+  `thick: {size, strength}` keeping a tried place with chance `1 - strength × (1 - pattern there)` from its own
+  stream with 500 tries, `unplaced`, `too-many` with the asked-for `count` and `max`), `scatterSunflower`/
+  `scatter_sunflower` (`k × GOLDEN_ANGLE`, `spacing × √k`, dropped onto the faces, each point carrying `k`;
+  `bad-spacing`), `scatterSpiral`/`scatter_spiral` (halving the straight distance `step` between neighbours, dropped
+  when `rise` is 0 and lifted along the normal otherwise, `bad-spiral`, `too-many` with the computed count),
+  `tufts` (each place becomes `tuft` copies, the first on the place and the others inside `radius` in its plane, its
+  own stream; `bad-tuft-radius`, `too-many`), `vary` (one 4 × 4 matrix per point with Z on its normal or up when
+  `upright`, turned about it, tilted, scaled, the `ramp` by distance from the centre, the `pattern` pulling each of
+  size/turn/tilt from its own stream after the four numbers per point are always drawn; `bad-size`, `bad-patch`)
+  and `pickWeighted`/`pick_weighted` (which thing each of `n` copies is by weights, its own stream; `bad-weights`,
+  `too-many`). JS-oracle test `scatter_copies` (Node v26, `modelcraft-v0.16.0` `scatter-copies.js`; cases in
+  `tests/data/scatter_copies_oracle.json`): 15 `frameOf` normals, 22 areas (13 valid: rect, circle, single and
+  paired tilted faces, an offset face, mixed degenerate triangles, cancelling normals; 9 refused: tiny circle and
+  rect, all-degenerate and empty faces, zero/negative radius, width and height), 170 `patternAt` values and
+  refusals, 18 `countFor` entries, 27 `scatterRandom` layouts (seeded, perArea, count override, `minDist` with
+  placed and unplaced, `thick` with the pattern, strength 0 ignored, bad patch size, too-many by count and perArea,
+  negative and fractional counts, tilted/two-face/circle areas), 16 `scatterSunflower` (dropped and unplaced,
+  count missing/negative/fractional, bad spacing, too-many before spacing), 19 `scatterSpiral` (drop and rise,
+  missing `r0`/`rise`, negative rise, every bad-spiral condition, too-many with the computed count), 21 `tufts`
+  (tuft 1 short-circuit before the radius check, fractional/negative/zero tufts, missing defaults, empty points,
+  too-many), 27 `vary` (defaults, sizes, turn, tilt, both ramp signs, upright, patterns, zero normals, single and
+  empty points, bad sizes and patches) and 17 `pickWeighted` (weights, zero/fractional/negative `n`, default
+  seed, bad weights ordered before too-many). Open: the scatter dialog (`scatter-copies-dialog.js`) is not ported;
+  the options are the typed `RandomOpts` / `SunflowerOpts` / `SpiralOpts` / `TuftsOpts` / `VaryOpts` /
+  `CountOpts` structs (no JS string-to-number coercion); the JS throws `ScatterError` where the port returns
+  `ScatterError { code, count, max }` in `Result`; a hand-built `Area` with empty or mismatched lists is `no-area`
+  and a non-finite drop probe is `None` (the JS would read `tris[lo]` or a cell and throw a TypeError); NaN or
+  infinite inputs are not in the oracle.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

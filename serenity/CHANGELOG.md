@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-011
+
+- `MOC-011`: **ModelCraft scatter-copies, slice 1/1** (`app/scatter-copies.js` at `modelcraft-v0.16.0`,
+  0.13 MW.116; 0.16 MW.1146): `cc_m3d::scatter_copies` adds where copies of an object stand over faces or a ground
+  shape and how each is turned and sized: `areaOfFaces`/`area_of_faces` (triangles above `1e-12`, normals, areas,
+  total, area-weighted centre and normal, frame; `no-area`), `areaOfShape`/`area_of_shape` (circle as an inscribed
+  128-gon, rect as two triangles about an origin; `bad-shape`), `frameOf`/`frame_of`, `patternAt`/`pattern_at` (the
+  stretched seeded value-noise pattern; `bad-patch`), `countFor`/`count_for`, `scatterRandom`/`scatter_random`
+  (seeded mulberry32, `minDist` on a 3D cell grid, `thick: {size, strength}` from its own stream, `unplaced`,
+  `too-many` with `count`/`max`), `scatterSunflower`/`scatter_sunflower` (`k × GOLDEN_ANGLE`, `spacing × √k`,
+  dropped, `k` kept; `bad-spacing`), `scatterSpiral`/`scatter_spiral` (halving `step` between neighbours, drop when
+  `rise` is 0 else lift along the normal; `bad-spiral`, `too-many`), `tufts` (each place becomes `tuft` copies in
+  its plane, its own stream; `bad-tuft-radius`, `too-many`), `vary` (one 4 × 4 matrix per point: Z on the normal
+  or up, turn, tilt, scale, `ramp`, `pattern`; `bad-size`, `bad-patch`) and `pickWeighted`/`pick_weighted`
+  (`bad-weights`, `too-many`). JS-oracle test `scatter_copies` (Node v26, `modelcraft-v0.16.0` `scatter-copies.js`,
+  cases in `tests/data/scatter_copies_oracle.json`): 15 `frameOf` normals, 22 areas (13 valid, 9 refused), 170
+  `patternAt` values and refusals, 18 `countFor` entries, 27 `scatterRandom` layouts (including `minDist` placed and
+  unplaced, `thick` patterns and both too-many paths), 16 `scatterSunflower`, 19 `scatterSpiral`, 21 `tufts`, 27
+  `vary` and 17 `pickWeighted` cases, plus the 20000/20001 boundary and malformed hand-built areas. Passing. Open:
+  the scatter dialog (`scatter-copies-dialog.js`) is not ported; the options are the typed option structs; a
+  hand-built `Area` with empty or mismatched lists is `no-area`; NaN/infinite inputs are not in the oracle.
+
 ## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-010
 
 - `MOC-010`: **ModelCraft photo-match, slice 1/1** (`app/photo-match.js` at `modelcraft-v0.16.0`, 0.13 MW.23):

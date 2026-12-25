@@ -21,6 +21,10 @@
 //! - [`lamp_solid`]: the lamp shade and the night light (0.15 MW.806) — `shadeSolid` (the wall plus a fitter ring on
 //!   spokes unioned), `nightSolids` (a base with a pocket and cable notch, and a closed shade), `bulbShape` and
 //!   `bulbGap` for the bulb clearance, on the vase's body and cross-section (`vase-solid.js`).
+//! - [`scatter_copies`]: scatter copies (0.13 MW.116; 0.16 MW.1146) — where copies stand over faces or a ground
+//!   shape (`scatterRandom` with a seeded mulberry, `minDist` and a `thick` pattern mask; `scatterSunflower`,
+//!   `scatterSpiral`, `tufts`), how each is sized and turned (`vary`), the pattern, `areaOfFaces`/`areaOfShape` and
+//!   `pickWeighted`.
 //! - [`script`]: the op-script runner behind `cadcraft-cli m3d` and the parity harness.
 //!
 //! Where the JS would throw a TypeError on input it does not expect, the port returns [`error::Error::Type`]; where
@@ -130,6 +134,7 @@ pub mod pt_tables;
 pub mod pt_volume;
 pub mod report;
 pub mod scale_factors;
+pub mod scatter_copies;
 pub mod script;
 pub mod shading_bake;
 pub mod shading_compile;
