@@ -81,6 +81,20 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   `sections_along` — cut lines turned left to right looking downstream, banks ± bank around the thalweg, gaps,
   rounded offsets), and the model queries (`ordered`, `set_reach_lengths`, `flow_at`, `n_zones_for`,
   `ineffective_of`, `check` with all 12 issue codes). Tests: `civil/tests/river.rs` (6 oracle tests against
-  `tests/fixtures/river/`, generated from the 0.16.0 JS module run under Node). `river-solve` (CIV-012),
-  `river-structures` (CIV-010), `river-extent`, `river-report`, the river UI modules and `problems-river` are later
-  slices (see `docs/gaps.md`).
+  `tests/fixtures/river/`, generated from the 0.16.0 JS module run under Node). `river-structures` (CIV-010),
+  `river-extent`, `river-report`, the river UI modules and `problems-river` are later slices (see `docs/gaps.md`).
+- **River solver (CIV-012, `river-solve` 1/1)**: [`civil/src/river_solve.rs`](civil/src/river_solve.rs) is the Rust
+  form of river-solve.js (0.8 SU.957): the steady 1D water surface profiles by the standard step method. `geometry`
+  prepares a section (zone, bank and ineffective boundaries inserted; elements with their n and LOB / channel / ROB
+  region; vertical walls bound to the piece whose bed they bound), `hydraulics` gives A, P, T, conveyance K by
+  subdivision (overbanks at each n change, one composite-n channel `(ΣPi·ni^1.5 / P)^(2/3)`), α from the conveyance
+  split (or the section's fixed α), `M1` = A·ȳ and the walls flag, with ineffective areas and levee cut-off ground
+  left out; `brent` is Brent's method on a bracket; `critical_ws` minimises specific energy (scan + golden section);
+  `normal_ws` solves Manning normal depth; `solve_profile` / `solve` run the subcritical (upstream from the
+  downstream boundary), supercritical (downstream from the upstream boundary) and mixed (larger specific force,
+  hydraulic jump flagged) profiles with the discharge-weighted reach length, average-conveyance friction slope,
+  contraction / expansion loss, boundary kinds `ws` / `critical` / `normal`, rows with every JS field and the six
+  flag codes (critical, walls, froude, kratio, noconv, jump), and the eight blocking issue codes. Tests:
+  `civil/tests/river_solve.rs` (9 tests) against `tests/fixtures/river_solve/` (generated from the 0.16.0 JS module
+  run under Node), plus independent views: rectangular critical depth, Manning normal depth by hand, the energy
+  balance closing on a subcritical run, the mixed jump flag and a supercritical run at Froude > 1.

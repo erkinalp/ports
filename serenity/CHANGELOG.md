@@ -4,6 +4,32 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft river-solve (CIV-012)
+
+- `CIV-012` (CivilCraft `river-solve`, slice 1/1): **river-solve.js 0.8 SU.957 ported** in new
+  `cc_civil::river_solve`: steady 1D water surface profiles by the standard step method. Section geometry
+  (`geometry`: banks, n zones and ineffective areas inserted as element boundaries, the elements' n and LOB /
+  channel / ROB region, each point piece bound to its element with a vertical wall assigned to the piece whose bed
+  it bounds); hydraulics (`hydraulics`: A, P, T per element, `M1`, end walls above the section ends flagged
+  `walls` unless cut, overbank conveyance at each n change and one composite-n channel
+  `(ΣPi·ni^1.5 / P)^(2/3)`, `K = Σ (k/n)·A·R^(2/3)`, α from the conveyance split or the fixed section α);
+  `brent` (bracket root finder, `{ x, ok, iter }`), the golden-section minimiser behind `critical_ws`
+  (specific-energy minimum: 200-point scan, walls by doubling, golden section), and `normal_ws` (Manning normal
+  depth, None for a non-positive slope). The standard step: `solve_profile` / `solve` run the `sub` (upstream
+  from the downstream boundary), `super` (downstream from the upstream boundary) and `mixed` (both runs, the
+  larger specific force kept, `jump` between super and sub) regimes with discharge-weighted reach lengths,
+  average-conveyance friction slope, contraction / expansion coefficients, flow changes, `ws` / `critical` /
+  `normal` boundaries, rows with every JS field, flag counts and all six flag codes (critical, walls, froude,
+  kratio, noconv, jump) and the eight blocking issue codes (nomodel, fewsections, noprofile, samers, banks,
+  nodown, noup, reach). Tests: `apps/civilcraft/civil/tests/river_solve.rs` (9 tests) against
+  `tests/fixtures/river_solve/scenario.json` + `oracle.json`, generated from the 0.16.0 JS module run under Node:
+  geometry (9 sections), hydraulics (48 cases, m and ft), Brent (9 cases), critical / normal depth (37 / 41),
+  solve (14 models: subcritical with changes and normal / critical / low boundaries, supercritical, mixed jump,
+  ineffective areas and levees, ft, fixed α, blocking), `solveProfile` (6), plus independent known answers
+  (rectangular critical depth, Manning normal depth by hand, energy balance closure, mixed jump, supercritical
+  Froude > 1). Open: `river-structures` (CIV-010), `river-extent`, `river-report`, the river UI modules,
+  `river-unsteady` and `problems-river`; no project-state or `cadcraft-cli civil` wiring yet.
+
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft river model (CIV-017)
 
 - `CIV-017` (CivilCraft `river`, slice 1/1): **river.js 0.8 SU.957 ported** in new `cc_civil::river`: the data model of

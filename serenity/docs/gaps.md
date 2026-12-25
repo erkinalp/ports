@@ -234,6 +234,41 @@ What landed, and what each item leaves open:
   (`ifc/align-write.js`) are supplied by the caller; `ifc-civil-site` and `ifc-civil-networks` are their own slices.
   The recording context's `is_cut` follows the schema fallback (`IfcEarthworksCut` is not in IFC4, so a cut is an
   `IfcCivilElement` there and never a subtraction), as `ifc-civil.js`'s `element` does.
+- **CivilCraft river-solve standard-step solver (CIV-012, the 0.16.0 re-plan's CivilCraft `river-solve` slice 1/1).**
+  New `cc_civil::river_solve` ports river-solve.js (0.8 SU.957): the steady 1D water surface profiles by the standard
+  step method. `geometry` prepares a section (zone, bank and ineffective boundaries inserted into the points; the
+  elements between them with their n and LOB / channel / ROB region; each point piece bound to its element, a
+  vertical wall going to the piece whose bed it bounds; `min_z` / `max_z` / `z_l` / `z_r`; the fixed α);
+  `hydraulics` is `hydraulics(geo, ws, units)` (wetted A, P, T per element, `M1` = A·ȳ, the end walls above `z_l` /
+  `z_r` flagged `walls` unless cut by an active ineffective area; conveyance by subdivision at every n change for
+  the overbanks and one composite-n channel `(ΣPi·ni^1.5 / P)^(2/3)`, `K = Σ (k/n)·A·R^(2/3)` with k = 1 SI / 1.486
+  US; α = `At²·Σ(Ki³/Ai²)/Kt³` clamped to ≥ 1 or the section's fixed α; inactive ineffective areas and levee
+  cut-off ground contribute nothing); `brent` (Brent's method on a sign-change bracket, 1e-6 default tolerance, 200
+  iterations, `{ x, ok, iter }`, NaN and `ok: false` without a bracket) and the golden-section refinement behind
+  `critical_ws` (minimum specific energy by a 200-point scan, doubling the upper bound up to 40 times for walls, then
+  golden-section to 1e-7); `normal_ws` (Manning normal depth where conveyance carries `q` at `slope`, by Brent on
+  `K − q/√S`, None for a non-positive slope); `solve_profile` / `solve` with the three regimes (`sub` upstream from
+  the downstream boundary; `super` downstream from the upstream boundary; `mixed` runs both and keeps the section
+  with the larger specific force, flagging a hydraulic jump) and the loss terms (discharge-weighted reach length
+  `L`, average conveyance `Sf = ((Q1+Q2)/(K1+K2))²`, contraction / expansion coefficient from the upstream section's
+  `cc` / `ce`) and boundary kinds (`ws`, `critical`, `normal`). Rows carry every field of the JS row (`wse`, `crit`,
+  `egl`, `minZ`, `depth`, `alpha`, `area`, `top`, `v`, `vch`, `froude`, `frCh`, `qLob`, `qCh`, `qRob`, `sf`, `k`,
+  `specificForce`, `length`, `hf`, `hce`, `regime`, `flags`) and the flag counts; all six flag codes (critical,
+  walls, froude, kratio, noconv, jump) and the eight blocking issue codes are ported. Tests:
+  `apps/civilcraft/civil/tests/river_solve.rs` (9 tests) against `tests/fixtures/river_solve/scenario.json` +
+  `oracle.json`, generated from the 0.16.0 JS module run under Node: geometry (9 sections incl. multiple n zones,
+  ineffective areas, levees, vertical walls, duplicate points, fixed α), hydraulics (48 cases in m and ft: dry,
+  mid, above the banks and above the section ends), Brent (9 cases incl. endpoint roots, no bracket, tight tolerance
+  and a short iteration cap), critical / normal depth (37 / 41 cases incl. non-positive slopes and a water surface
+  carried by the walls), solve (14 models: subcritical with flow changes and normal / critical / low downstream
+  boundaries, supercritical S2 / S3 / upstream ws / critical boundaries, mixed with a hydraulic jump, ineffective
+  areas + levees, ft units, fixed α, and blocking issues) and `solveProfile` (6 direct cases), plus independent
+  known answers: rectangular critical depth `yc = (q²/(g·b²))^(1/3)` in m and ft, Manning normal depth by hand in
+  m and ft, the energy balance closing on a subcritical run, the mixed jump flag, and a supercritical run holding
+  Froude > 1. Open: `river-structures` (culverts, bridges, network, CIV-010), `river-extent`, `river-report`,
+  `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices;
+  the river cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the
+  entry point).
 - **CivilCraft river model (CIV-017, the 0.16.0 re-plan's CivilCraft `river` slice 1/1).** New `cc_civil::river` ports
   river.js (0.8 SU.957): `unit_const` (`UNIT_CONST`: m `{1, 9.80665}`, ft `{1.486, 32.174}`), `river_defaults`,
   `MAX_SECTIONS` / `MAX_POINTS` / `MAX_PROFILES` / `MAX_CHANGES` / `BOUNDARY_TYPES`, and the typed records (`River`,
@@ -257,8 +292,7 @@ What landed, and what each item leaves open:
   model with structures, hostile input, array / null inputs, list caps, joinsTo), cleanStructures (m and ft,
   barrels, invalid entries, duplicate and seen ids), newRiver, riverStation, sectionFromLine / sectionsAlong over
   the valley TIN and a two-patch TIN (gaps), ordered, setReachLengths (with lines, without, mixed, short / missing
-  lines), flowAt, nZonesFor, ineffectiveOf and check. Open: `river-solve` (standard-step solver, CIV-012),
-  `river-structures` (culverts, bridges, network, CIV-010), `river-extent`, `river-report`, `river-ui` /
+  lines), flowAt, nZonesFor, ineffectiveOf and check. Open: `river-structures` (culverts, bridges, network, CIV-010), `river-extent`, `river-report`, `river-ui` /
   `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices; the river
   cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the entry
   point).
