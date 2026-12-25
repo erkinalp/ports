@@ -63,6 +63,8 @@ pub mod parity;
 pub mod pick;
 pub mod qrencode;
 pub mod snapcycle;
+pub mod standards;
+pub mod tables_cad;
 pub mod tcircle;
 pub mod tx;
 pub mod ucsicon;

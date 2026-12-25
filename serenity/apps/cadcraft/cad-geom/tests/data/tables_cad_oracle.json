@@ -1,0 +1,1831 @@
+{
+ "pieces": [
+  [
+   "CCT1:H:1:404:odrvxk",
+   "CCT1:0:1:{\"v\":1,\"cols\":[30,30,30],\"rows\":[6.555555555555556,5.166666666666667,5.166666666666667,5.166666666666667,5.166666666666667],\"kinds\":\"thddd\",\"cells\":[[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",",
+   "CCT1:0:2:\"\"]],\"merges\":[[0,0,0,2]],\"style\":{\"name\":\"Standard\",\"margin\":1,\"title\":{\"h\":3.3333333333333335,\"a\":\"MC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"data\":{\"h\":2.5,\"a\":\"ML\"},\"borders\":{\"outer\":true,\"h\":true,\"v\":tru",
+   "CCT1:0:3:e}}}"
+  ]
+ ],
+ "isTable": [
+  true,
+  false,
+  false,
+  true,
+  true,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  true,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false
+ ],
+ "add": {
+  "names": [
+   "*T2",
+   "*T4"
+  ],
+  "xd1": {
+   "CADCRAFT_TABLE": [
+    [
+     1000,
+     "CCT1:H:1:404:odrvxk"
+    ],
+    [
+     1000,
+     "CCT1:0:1:{\"v\":1,\"cols\":[30,30,30],\"rows\":[6.555555555555556,5.166666666666667,5.166666666666667,5.166666666666667,5.166666666666667],\"kinds\":\"thddd\",\"cells\":[[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\","
+    ],
+    [
+     1000,
+     "CCT1:0:2:\"\"]],\"merges\":[[0,0,0,2]],\"style\":{\"name\":\"Standard\",\"margin\":1,\"title\":{\"h\":3.3333333333333335,\"a\":\"MC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"data\":{\"h\":2.5,\"a\":\"ML\"},\"borders\":{\"outer\":true,\"h\":true,\"v\":tru"
+    ],
+    [
+     1000,
+     "CCT1:0:3:e}}}"
+    ]
+   ]
+  },
+  "xd2": {
+   "CADCRAFT_TABLE": [
+    [
+     1000,
+     "CCT1:H:1:404:odrvxk"
+    ],
+    [
+     1000,
+     "CCT1:0:1:{\"v\":1,\"cols\":[30,30,30],\"rows\":[6.555555555555556,5.166666666666667,5.166666666666667,5.166666666666667,5.166666666666667],\"kinds\":\"thddd\",\"cells\":[[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\","
+    ],
+    [
+     1000,
+     "CCT1:0:2:\"\"]],\"merges\":[[0,0,0,2]],\"style\":{\"name\":\"Standard\",\"margin\":1,\"title\":{\"h\":3.3333333333333335,\"a\":\"MC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"data\":{\"h\":2.5,\"a\":\"ML\"},\"borders\":{\"outer\":true,\"h\":true,\"v\":tru"
+    ],
+    [
+     1000,
+     "CCT1:0:3:e}}}"
+    ]
+   ]
+  },
+  "blocks": [
+   "*T1",
+   "*T3",
+   "*T2",
+   "*T4"
+  ]
+ },
+ "corners": {
+  "local": [
+   [
+    0,
+    -11.722222222222223
+   ],
+   [
+    30,
+    -11.722222222222223
+   ],
+   [
+    30,
+    -16.88888888888889
+   ],
+   [
+    0,
+    -16.88888888888889
+   ]
+  ],
+  "world": [
+   [
+    10.619932702527047,
+    -3.2872178088260373
+   ],
+   [
+    36.94740955923823,
+    11.095548349300053
+   ],
+   [
+    39.42444150869328,
+    6.561371779533127
+   ],
+   [
+    13.096964651982095,
+    -7.821394378592963
+   ]
+  ],
+  "insert": {
+   "x": 5,
+   "y": 7,
+   "rot": 0.5,
+   "sx": 1,
+   "sy": 1
+  },
+  "k": [
+   2,
+   0
+  ]
+ },
+ "corners2": {
+  "local": [
+   [
+    0,
+    -6.555555555555556
+   ],
+   [
+    30,
+    -6.555555555555556
+   ],
+   [
+    30,
+    -11.722222222222223
+   ],
+   [
+    0,
+    -11.722222222222223
+   ]
+  ],
+  "world": [
+   [
+    1,
+    -17.666666666666668
+   ],
+   [
+    61,
+    -17.666666666666668
+   ],
+   [
+    61,
+    -33.16666666666667
+   ],
+   [
+    1,
+    -33.16666666666667
+   ]
+  ],
+  "insert": {
+   "x": 1,
+   "y": 2,
+   "rot": 0,
+   "sx": 2,
+   "sy": 3
+  }
+ },
+ "piece0": {
+  "before": {
+   "xd": {
+    "OTHER": [
+     [
+      1000,
+      "q"
+     ]
+    ]
+   }
+  },
+  "after": {
+   "xd": {
+    "OTHER": [
+     [
+      1000,
+      "q"
+     ]
+    ],
+    "CADCRAFT_TABLE": [
+     [
+      1000,
+      "CCT1:H:1:404:odrvxk"
+     ],
+     [
+      1000,
+      "CCT1:0:1:{\"v\":1,\"cols\":[30,30,30],\"rows\":[6.555555555555556,5.166666666666667,5.166666666666667,5.166666666666667,5.166666666666667],\"kinds\":\"thddd\",\"cells\":[[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\",\"\"],[\"\",\"\","
+     ],
+     [
+      1000,
+      "CCT1:0:2:\"\"]],\"merges\":[[0,0,0,2]],\"style\":{\"name\":\"Standard\",\"margin\":1,\"title\":{\"h\":3.3333333333333335,\"a\":\"MC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"data\":{\"h\":2.5,\"a\":\"ML\"},\"borders\":{\"outer\":true,\"h\":true,\"v\":tru"
+     ],
+     [
+      1000,
+      "CCT1:0:3:e}}}"
+     ]
+    ]
+   },
+   "hasTbl": false,
+   "hasFile": false,
+   "hasDwg": false,
+   "block": "*T1"
+  }
+ },
+ "styleObject": {
+  "style": {
+   "name": "My",
+   "margin": 1.5,
+   "title": {
+    "h": 3.3333333333333335,
+    "a": "MC"
+   },
+   "header": {
+    "h": 2.5,
+    "a": "MC"
+   },
+   "data": {
+    "h": 2.5,
+    "a": "ML"
+   },
+   "borders": {
+    "outer": true,
+    "h": true,
+    "v": true
+   }
+  },
+  "object": {
+   "type": "TABLESTYLE",
+   "name": "My",
+   "description": "",
+   "flowDirection": 0,
+   "flags": 0,
+   "hMargin": 1.5,
+   "vMargin": 1.5,
+   "titleSuppressed": false,
+   "headerSuppressed": false,
+   "cellStyles": [
+    {
+     "id": 3,
+     "name": "_DATA",
+     "styleClass": 1,
+     "textStyle": "Standard",
+     "textHeight": 2.5,
+     "align": 4,
+     "color": {
+      "index": 0
+     },
+     "background": {
+      "index": 257
+     },
+     "backgroundEnabled": false
+    },
+    {
+     "id": 1,
+     "name": "_TITLE",
+     "styleClass": 2,
+     "textStyle": "Standard",
+     "textHeight": 3.3333333333333335,
+     "align": 5,
+     "color": {
+      "index": 0
+     },
+     "background": {
+      "index": 257
+     },
+     "backgroundEnabled": false
+    },
+    {
+     "id": 2,
+     "name": "_HEADER",
+     "styleClass": 2,
+     "textStyle": "Standard",
+     "textHeight": 2.5,
+     "align": 5,
+     "color": {
+      "index": 0
+     },
+     "background": {
+      "index": 257
+     },
+     "backgroundEnabled": false
+    }
+   ],
+   "handle": "CC7D000000"
+  },
+  "handle": "CC7D000000"
+ },
+ "styleObject2": {
+  "style": {
+   "name": "NoMargin",
+   "margin": 1,
+   "title": {
+    "h": 3.3333333333333335,
+    "a": "MC"
+   },
+   "header": {
+    "h": 2.5,
+    "a": "MC"
+   },
+   "data": {
+    "h": 2.5,
+    "a": "ML"
+   },
+   "borders": {
+    "outer": true,
+    "h": true,
+    "v": true
+   }
+  },
+  "object": {
+   "type": "TABLESTYLE",
+   "name": "NoMargin",
+   "description": "",
+   "flowDirection": 0,
+   "flags": 0,
+   "hMargin": 1,
+   "vMargin": 1,
+   "titleSuppressed": false,
+   "headerSuppressed": false,
+   "cellStyles": [
+    {
+     "id": 3,
+     "name": "_DATA",
+     "styleClass": 1,
+     "textStyle": "Standard",
+     "textHeight": 2.5,
+     "align": 4,
+     "color": {
+      "index": 0
+     },
+     "background": {
+      "index": 257
+     },
+     "backgroundEnabled": false
+    },
+    {
+     "id": 1,
+     "name": "_TITLE",
+     "styleClass": 2,
+     "textStyle": "Standard",
+     "textHeight": 3.3333333333333335,
+     "align": 5,
+     "color": {
+      "index": 0
+     },
+     "background": {
+      "index": 257
+     },
+     "backgroundEnabled": false
+    },
+    {
+     "id": 2,
+     "name": "_HEADER",
+     "styleClass": 2,
+     "textStyle": "Standard",
+     "textHeight": 2.5,
+     "align": 5,
+     "color": {
+      "index": 0
+     },
+     "background": {
+      "index": 257
+     },
+     "backgroundEnabled": false
+    }
+   ],
+   "handle": "CC7D000000"
+  }
+ },
+ "dwg": [
+  {
+   "f": {
+    "x": 1,
+    "y": 2,
+    "sx": 2,
+    "sy": 3,
+    "rot": 0.5
+   },
+   "styles": {
+    "data": {
+     "h": 2.5,
+     "a": "ML"
+    },
+    "title": {
+     "h": 3.3333333333333335,
+     "a": "TC"
+    },
+    "header": {
+     "h": 2.5,
+     "a": "MC"
+    },
+    "margin": 1.5
+   },
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": {
+      "type": "TABLESTYLE",
+      "name": "Nm",
+      "hMargin": 1.5,
+      "cellStyles": [
+       {
+        "id": 3,
+        "name": "_DATA",
+        "textHeight": 2.5,
+        "align": 4
+       },
+       {
+        "id": 1,
+        "name": "_TITLE",
+        "textHeight": 0,
+        "align": 2
+       },
+       {
+        "name": "_header",
+        "align": 99
+       }
+      ]
+     }
+    },
+    "sig": "1q4ny98"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"0A1\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":{\"data\":{\"h\":2.5,\"a\":\"ML\"},\"title\":{\"h\":3.3333333333333335,\"a\":\"TC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"margin\":1.5}}"
+  },
+  {
+   "f": {
+    "x": 1,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 3.141592653589793
+   },
+   "styles": {
+    "data": {
+     "h": 2.5,
+     "a": "ML"
+    },
+    "title": {
+     "h": 3.3333333333333335,
+     "a": "TC"
+    },
+    "header": {
+     "h": 2.5,
+     "a": "MC"
+    },
+    "margin": 1.5
+   },
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": {
+      "type": "TABLESTYLE",
+      "name": "Nm",
+      "hMargin": 1.5,
+      "cellStyles": [
+       {
+        "id": 3,
+        "name": "_DATA",
+        "textHeight": 2.5,
+        "align": 4
+       },
+       {
+        "id": 1,
+        "name": "_TITLE",
+        "textHeight": 0,
+        "align": 2
+       },
+       {
+        "name": "_header",
+        "align": 99
+       }
+      ]
+     }
+    },
+    "sig": "1q4ny98"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"0A1\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":{\"data\":{\"h\":2.5,\"a\":\"ML\"},\"title\":{\"h\":3.3333333333333335,\"a\":\"TC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"margin\":1.5}}"
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "styles": null,
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": null
+    },
+    "sig": "18mh3o6"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"0A1\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":null}"
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0.7168146928204138
+   },
+   "styles": {
+    "data": {
+     "h": 2.5,
+     "a": "ML"
+    },
+    "title": {
+     "h": 3.3333333333333335,
+     "a": "TC"
+    },
+    "header": {
+     "h": 2.5,
+     "a": "MC"
+    },
+    "margin": 1.5
+   },
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": {
+      "type": "TABLESTYLE",
+      "name": "Nm",
+      "hMargin": 1.5,
+      "cellStyles": [
+       {
+        "id": 3,
+        "name": "_DATA",
+        "textHeight": 2.5,
+        "align": 4
+       },
+       {
+        "id": 1,
+        "name": "_TITLE",
+        "textHeight": 0,
+        "align": 2
+       },
+       {
+        "name": "_header",
+        "align": 99
+       }
+      ]
+     }
+    },
+    "sig": "1v0749u"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":0,\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":{\"data\":{\"h\":2.5,\"a\":\"ML\"},\"title\":{\"h\":3.3333333333333335,\"a\":\"TC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"},\"margin\":1.5}}"
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 5.283185307179586
+   },
+   "styles": {
+    "data": {
+     "h": 2.5,
+     "a": "ML"
+    },
+    "title": {
+     "h": 3.3333333333333335,
+     "a": "TC"
+    },
+    "header": {
+     "h": 2.5,
+     "a": "MC"
+    }
+   },
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": null
+    },
+    "sig": "13bmhdu"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":{\"data\":{\"h\":2.5,\"a\":\"ML\"},\"title\":{\"h\":3.3333333333333335,\"a\":\"TC\"},\"header\":{\"h\":2.5,\"a\":\"MC\"}}}"
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "styles": null,
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": null
+    },
+    "sig": "18mh3o6"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"0A1\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":null}"
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "styles": null,
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": null
+    },
+    "sig": "18mh3o6"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"0A1\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":null}"
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "styles": null,
+   "hasRec": false,
+   "dwg": null,
+   "recJson": null
+  },
+  {
+   "f": {
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": "NaN"
+   },
+   "styles": null,
+   "hasRec": true,
+   "dwg": {
+    "src": {
+     "table": {
+      "rows": [
+       {
+        "height": 5
+       }
+      ],
+      "columns": [
+       {
+        "width": 10
+       }
+      ],
+      "cells": [
+       [
+        {
+         "type": "text",
+         "value": "x"
+        }
+       ]
+      ],
+      "merged": [],
+      "styleName": "Nm"
+     },
+     "style": {
+      "type": "TABLESTYLE",
+      "name": "Nm",
+      "hMargin": 1.5,
+      "cellStyles": "x"
+     }
+    },
+    "sig": "18mh3o6"
+   },
+   "recJson": "{\"t\":{\"rows\":[{\"height\":5}],\"columns\":[{\"width\":10}],\"cells\":[[{\"type\":\"text\",\"value\":\"x\",\"handle\":\"AB\"}]],\"merged\":[],\"style\":\"0A1\",\"styleName\":\"Nm\",\"handle\":\"ZZ\",\"raw\":1,\"_k\":2},\"styles\":null}"
+  }
+ ],
+ "hk": [
+  [
+   [
+    "0a1",
+    true
+   ],
+   [
+    "0A1",
+    true
+   ],
+   [
+    "a1",
+    true
+   ]
+  ],
+  [
+   [
+    0,
+    true
+   ],
+   [
+    "",
+    true
+   ],
+   [
+    "00",
+    true
+   ]
+  ],
+  [
+   [
+    null,
+    true
+   ],
+   [
+    null,
+    true
+   ],
+   [
+    "x",
+    true
+   ]
+  ],
+  [
+   [
+    10,
+    true
+   ],
+   [
+    "0x",
+    true
+   ]
+  ]
+ ],
+ "dxf": [
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ],
+    [
+     100,
+     "AcDbTable"
+    ],
+    [
+     91,
+     3
+    ],
+    [
+     92,
+     2
+    ],
+    [
+     141,
+     5
+    ],
+    [
+     141,
+     "6.5"
+    ],
+    [
+     141,
+     7
+    ],
+    [
+     142,
+     10
+    ],
+    [
+     142,
+     20
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     175,
+     2
+    ],
+    [
+     1,
+     "Title"
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     2,
+     "He"
+    ],
+    [
+     1,
+     "ad"
+    ],
+    [
+     170,
+     5
+    ],
+    [
+     140,
+     3.5
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     302,
+     "x"
+    ],
+    [
+     1,
+     "y"
+    ],
+    [
+     171,
+     2
+    ],
+    [
+     173,
+     1
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     140,
+     0.5
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     176,
+     2
+    ],
+    [
+     3,
+     "a"
+    ],
+    [
+     3,
+     "b"
+    ],
+    [
+     1,
+     "c"
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": {
+    "rows": [
+     {
+      "height": 5,
+      "style": "_TITLE"
+     },
+     {
+      "height": 6.5,
+      "style": "_HEADER"
+     },
+     {
+      "height": 7,
+      "style": "_DATA"
+     }
+    ],
+    "columns": [
+     {
+      "width": 10
+     },
+     {
+      "width": 20
+     }
+    ],
+    "merged": [
+     {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 1
+     }
+    ],
+    "cells": [
+     [
+      {
+       "type": "text",
+       "value": "Title"
+      },
+      {
+       "type": "text",
+       "value": "",
+       "covered": true
+      }
+     ],
+     [
+      {
+       "type": "text",
+       "value": "Head",
+       "overrides": {
+        "align": 5,
+        "textHeight": 3.5
+       }
+      },
+      {
+       "type": "text",
+       "value": "y"
+      }
+     ],
+     [
+      {
+       "type": "block",
+       "value": ""
+      },
+      {
+       "type": "text",
+       "value": "",
+       "overrides": {
+        "textHeight": 0.5
+       }
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     2,
+     ""
+    ],
+    [
+     10,
+     1
+    ]
+   ],
+   "f": null,
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     2,
+     "B"
+    ],
+    [
+     11,
+     -1
+    ],
+    [
+     21,
+     0.5
+    ]
+   ],
+   "f": {
+    "block": "B",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 2.677945044588988
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     2,
+     "B"
+    ],
+    [
+     11,
+     1
+    ],
+    [
+     21,
+     0
+    ],
+    [
+     50,
+     0
+    ]
+   ],
+   "f": {
+    "block": "B",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     2,
+     "B"
+    ],
+    [
+     11,
+     1e-20
+    ]
+   ],
+   "f": {
+    "block": "B",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     2,
+     "B"
+    ],
+    [
+     50,
+     "x"
+    ],
+    [
+     41,
+     "q"
+    ],
+    [
+     42,
+     "0"
+    ]
+   ],
+   "f": {
+    "block": "B",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     2,
+     "B"
+    ],
+    [
+     10,
+     "1e3x"
+    ],
+    [
+     20,
+     ".5"
+    ],
+    [
+     41,
+     "-1.5e1"
+    ]
+   ],
+   "f": {
+    "block": "B",
+    "x": 1000,
+    "y": 0.5,
+    "sx": -15,
+    "sy": 1,
+    "rot": 0
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ],
+    [
+     100,
+     "AcDbTable"
+    ],
+    [
+     91,
+     2
+    ],
+    [
+     92,
+     1
+    ],
+    [
+     141,
+     1
+    ],
+    [
+     141,
+     2
+    ],
+    [
+     142,
+     3
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     171,
+     1
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": {
+    "rows": [
+     {
+      "height": 1,
+      "style": "_DATA"
+     },
+     {
+      "height": 2,
+      "style": "_DATA"
+     }
+    ],
+    "columns": [
+     {
+      "width": 3
+     }
+    ],
+    "merged": [],
+    "cells": [
+     [
+      {
+       "type": "text",
+       "value": ""
+      }
+     ],
+     [
+      {
+       "type": "text",
+       "value": ""
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ],
+    [
+     100,
+     "AcDbTable"
+    ],
+    [
+     91,
+     1000000
+    ],
+    [
+     92,
+     1
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": null
+  },
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ],
+    [
+     100,
+     "AcDbTable"
+    ],
+    [
+     91,
+     1
+    ],
+    [
+     92,
+     1
+    ],
+    [
+     141,
+     4
+    ],
+    [
+     142,
+     6
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     171,
+     1
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": {
+    "rows": [
+     {
+      "height": 4,
+      "style": "_DATA"
+     }
+    ],
+    "columns": [
+     {
+      "width": 6
+     }
+    ],
+    "merged": [],
+    "cells": [
+     [
+      {
+       "type": "text",
+       "value": ""
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ],
+    [
+     100,
+     "AcDbTable"
+    ],
+    [
+     91,
+     "2x"
+    ],
+    [
+     92,
+     " 1"
+    ],
+    [
+     141,
+     4
+    ],
+    [
+     141,
+     4
+    ],
+    [
+     142,
+     6
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     175,
+     5
+    ],
+    [
+     176,
+     "-3"
+    ],
+    [
+     171,
+     1
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": {
+    "rows": [
+     {
+      "height": 4,
+      "style": "_DATA"
+     },
+     {
+      "height": 4,
+      "style": "_DATA"
+     }
+    ],
+    "columns": [
+     {
+      "width": 6
+     }
+    ],
+    "merged": [],
+    "cells": [
+     [
+      {
+       "type": "text",
+       "value": ""
+      }
+     ],
+     [
+      {
+       "type": "text",
+       "value": ""
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "groups": [
+    [
+     0,
+     "ACAD_TABLE"
+    ],
+    [
+     2,
+     " *T5 "
+    ],
+    [
+     10,
+     1.5
+    ],
+    [
+     20,
+     2.5
+    ],
+    [
+     41,
+     "2"
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     50,
+     90
+    ],
+    [
+     100,
+     "AcDbTable"
+    ],
+    [
+     91,
+     1
+    ],
+    [
+     92,
+     3
+    ],
+    [
+     141,
+     4
+    ],
+    [
+     142,
+     6
+    ],
+    [
+     142,
+     6
+    ],
+    [
+     142,
+     6
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     175,
+     3
+    ],
+    [
+     171,
+     1
+    ],
+    [
+     171,
+     1
+    ]
+   ],
+   "f": {
+    "block": "*T5",
+    "x": 1.5,
+    "y": 2.5,
+    "sx": 2,
+    "sy": 1,
+    "rot": 1.5707963267948966
+   },
+   "rec": {
+    "rows": [
+     {
+      "height": 4,
+      "style": "_TITLE"
+     }
+    ],
+    "columns": [
+     {
+      "width": 6
+     },
+     {
+      "width": 6
+     },
+     {
+      "width": 6
+     }
+    ],
+    "merged": [
+     {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 2
+     }
+    ],
+    "cells": [
+     [
+      {
+       "type": "text",
+       "value": ""
+      },
+      {
+       "type": "text",
+       "value": "",
+       "covered": true
+      },
+      {
+       "type": "text",
+       "value": "",
+       "covered": true
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "groups": "x",
+   "f": null,
+   "rec": null
+  },
+  {
+   "groups": null,
+   "f": null,
+   "rec": null
+  },
+  {
+   "groups": [
+    5,
+    [
+     1,
+     2
+    ]
+   ],
+   "f": "threw",
+   "rec": "threw"
+  }
+ ]
+}

@@ -1,0 +1,1887 @@
+{
+ "parse": {
+  "standards": {
+   "format": "cadcraft-standards",
+   "version": 1,
+   "name": "Office    std",
+   "units": {
+    "insunits": "inch",
+    "lunits": 4
+   },
+   "layers": [
+    {
+     "name": "0",
+     "color": 7,
+     "linetype": "Continuous",
+     "lineweight": -3,
+     "plot": true,
+     "description": ""
+    },
+    {
+     "name": "A",
+     "color": 2,
+     "linetype": "Dashed",
+     "lineweight": 0.35,
+     "plot": false,
+     "description": "walls"
+    },
+    {
+     "name": "B",
+     "color": 5,
+     "linetype": "Dashed",
+     "lineweight": 0.5,
+     "plot": true,
+     "description": ""
+    },
+    {
+     "name": "E",
+     "color": "#abcdef",
+     "linetype": "Hidden",
+     "lineweight": -3,
+     "plot": true,
+     "description": ""
+    },
+    {
+     "name": "Q",
+     "color": 7,
+     "linetype": "Continuous",
+     "lineweight": -3,
+     "plot": true,
+     "description": ""
+    }
+   ],
+   "textStyles": [
+    {
+     "name": "Rom",
+     "font": "Times New Roman",
+     "h": 3,
+     "wf": 1,
+     "obl": 0
+    },
+    {
+     "name": "Big",
+     "font": "courier new",
+     "h": 0,
+     "wf": 1.2,
+     "obl": 0.1
+    },
+    {
+     "name": "Standard",
+     "font": "",
+     "h": 0,
+     "wf": 1,
+     "obl": 0
+    },
+    {
+     "name": "nope",
+     "font": "x",
+     "h": 0,
+     "wf": 1,
+     "obl": 0
+    }
+   ],
+   "dimStyles": [
+    {
+     "name": "ISO",
+     "values": {
+      "txt": 3.5,
+      "asz": 2.5
+     }
+    },
+    {
+     "name": "Standard",
+     "values": {
+      "txt": 2.5
+     }
+    },
+    {
+     "name": "missing",
+     "values": {
+      "txt": 1
+     }
+    }
+   ],
+   "linetypes": [
+    {
+     "name": "Dashed",
+     "description": "",
+     "pattern": [
+      12,
+      -6
+     ]
+    },
+    {
+     "name": "Dot",
+     "description": "dot",
+     "pattern": [
+      0,
+      -4
+     ]
+    },
+    {
+     "name": "Hidden",
+     "description": "",
+     "pattern": [
+      6,
+      -3
+     ]
+    },
+    {
+     "name": "Custom",
+     "description": "",
+     "pattern": [
+      1,
+      -1
+     ]
+    }
+   ],
+   "blocks": [
+    {
+     "name": "B1",
+     "hash": "deadbeef"
+    },
+    {
+     "name": "Zed",
+     "hash": "x"
+    }
+   ],
+   "rules": {
+    "colorByLayer": true,
+    "linetypeByLayer": true,
+    "lineweightByLayer": true,
+    "textHeights": [
+     2.5,
+     5,
+     3.5
+    ]
+   },
+   "routines": [
+    {
+     "id": "audit",
+     "on": false
+    },
+    {
+     "id": "units",
+     "on": true
+    },
+    {
+     "id": "layers-extra",
+     "on": true
+    },
+    {
+     "id": "layers-diff",
+     "on": true
+    },
+    {
+     "id": "styles",
+     "on": true
+    },
+    {
+     "id": "linetypes",
+     "on": true
+    },
+    {
+     "id": "overrides",
+     "on": true
+    },
+    {
+     "id": "text-heights",
+     "on": true
+    },
+    {
+     "id": "blocks",
+     "on": true
+    },
+    {
+     "id": "unused-blocks",
+     "on": true
+    }
+   ]
+  }
+ },
+ "parseErrors": [
+  {
+   "error": "size"
+  },
+  {
+   "error": "json"
+  },
+  {
+   "error": "format"
+  },
+  {
+   "error": "format"
+  },
+  {
+   "error": "version"
+  },
+  {
+   "standards": {
+    "format": "cadcraft-standards",
+    "version": 1,
+    "name": "",
+    "units": {
+     "insunits": "",
+     "lunits": 0
+    },
+    "layers": [],
+    "textStyles": [],
+    "dimStyles": [],
+    "linetypes": [],
+    "blocks": [],
+    "rules": {
+     "colorByLayer": false,
+     "linetypeByLayer": false,
+     "lineweightByLayer": false,
+     "textHeights": []
+    },
+    "routines": [
+     {
+      "id": "layers-extra",
+      "on": true
+     },
+     {
+      "id": "layers-diff",
+      "on": true
+     },
+     {
+      "id": "styles",
+      "on": true
+     },
+     {
+      "id": "linetypes",
+      "on": true
+     },
+     {
+      "id": "overrides",
+      "on": true
+     },
+     {
+      "id": "text-heights",
+      "on": true
+     },
+     {
+      "id": "blocks",
+      "on": true
+     },
+     {
+      "id": "units",
+      "on": true
+     },
+     {
+      "id": "unused-blocks",
+      "on": true
+     },
+     {
+      "id": "audit",
+      "on": true
+     }
+    ]
+   }
+  }
+ ],
+ "write": "{\n \"format\": \"cadcraft-standards\",\n \"version\": 1,\n \"name\": \"Office    std\",\n \"units\": {\n  \"insunits\": \"inch\",\n  \"lunits\": 4\n },\n \"layers\": [\n  {\n   \"name\": \"0\",\n   \"color\": 7,\n   \"linetype\": \"Continuous\",\n   \"lineweight\": -3,\n   \"plot\": true,\n   \"description\": \"\"\n  },\n  {\n   \"name\": \"A\",\n   \"color\": 2,\n   \"linetype\": \"Dashed\",\n   \"lineweight\": 0.35,\n   \"plot\": false,\n   \"description\": \"walls\"\n  },\n  {\n   \"name\": \"B\",\n   \"color\": 5,\n   \"linetype\": \"Dashed\",\n   \"lineweight\": 0.5,\n   \"plot\": true,\n   \"description\": \"\"\n  },\n  {\n   \"name\": \"E\",\n   \"color\": \"#abcdef\",\n   \"linetype\": \"Hidden\",\n   \"lineweight\": -3,\n   \"plot\": true,\n   \"description\": \"\"\n  },\n  {\n   \"name\": \"Q\",\n   \"color\": 7,\n   \"linetype\": \"Continuous\",\n   \"lineweight\": -3,\n   \"plot\": true,\n   \"description\": \"\"\n  }\n ],\n \"textStyles\": [\n  {\n   \"name\": \"Rom\",\n   \"font\": \"Times New Roman\",\n   \"h\": 3,\n   \"wf\": 1,\n   \"obl\": 0\n  },\n  {\n   \"name\": \"Big\",\n   \"font\": \"courier new\",\n   \"h\": 0,\n   \"wf\": 1.2,\n   \"obl\": 0.1\n  },\n  {\n   \"name\": \"Standard\",\n   \"font\": \"\",\n   \"h\": 0,\n   \"wf\": 1,\n   \"obl\": 0\n  },\n  {\n   \"name\": \"nope\",\n   \"font\": \"x\",\n   \"h\": 0,\n   \"wf\": 1,\n   \"obl\": 0\n  }\n ],\n \"dimStyles\": [\n  {\n   \"name\": \"ISO\",\n   \"values\": {\n    \"txt\": 3.5,\n    \"asz\": 2.5\n   }\n  },\n  {\n   \"name\": \"Standard\",\n   \"values\": {\n    \"txt\": 2.5\n   }\n  },\n  {\n   \"name\": \"missing\",\n   \"values\": {\n    \"txt\": 1\n   }\n  }\n ],\n \"linetypes\": [\n  {\n   \"name\": \"Dashed\",\n   \"description\": \"\",\n   \"pattern\": [\n    12,\n    -6\n   ]\n  },\n  {\n   \"name\": \"Dot\",\n   \"description\": \"dot\",\n   \"pattern\": [\n    0,\n    -4\n   ]\n  },\n  {\n   \"name\": \"Hidden\",\n   \"description\": \"\",\n   \"pattern\": [\n    6,\n    -3\n   ]\n  },\n  {\n   \"name\": \"Custom\",\n   \"description\": \"\",\n   \"pattern\": [\n    1,\n    -1\n   ]\n  }\n ],\n \"blocks\": [\n  {\n   \"name\": \"B1\",\n   \"hash\": \"deadbeef\"\n  },\n  {\n   \"name\": \"Zed\",\n   \"hash\": \"x\"\n  }\n ],\n \"rules\": {\n  \"colorByLayer\": true,\n  \"linetypeByLayer\": true,\n  \"lineweightByLayer\": true,\n  \"textHeights\": [\n   2.5,\n   5,\n   3.5\n  ]\n },\n \"routines\": [\n  {\n   \"id\": \"audit\",\n   \"on\": false\n  },\n  {\n   \"id\": \"units\",\n   \"on\": true\n  },\n  {\n   \"id\": \"layers-extra\",\n   \"on\": true\n  },\n  {\n   \"id\": \"layers-diff\",\n   \"on\": true\n  },\n  {\n   \"id\": \"styles\",\n   \"on\": true\n  },\n  {\n   \"id\": \"linetypes\",\n   \"on\": true\n  },\n  {\n   \"id\": \"overrides\",\n   \"on\": true\n  },\n  {\n   \"id\": \"text-heights\",\n   \"on\": true\n  },\n  {\n   \"id\": \"blocks\",\n   \"on\": true\n  },\n  {\n   \"id\": \"unused-blocks\",\n   \"on\": true\n  }\n ]\n}\n",
+ "cleanEmpty": {
+  "format": "cadcraft-standards",
+  "version": 1,
+  "name": "",
+  "units": {
+   "insunits": "",
+   "lunits": 0
+  },
+  "layers": [],
+  "textStyles": [],
+  "dimStyles": [],
+  "linetypes": [],
+  "blocks": [],
+  "rules": {
+   "colorByLayer": false,
+   "linetypeByLayer": false,
+   "lineweightByLayer": false,
+   "textHeights": []
+  },
+  "routines": [
+   {
+    "id": "layers-extra",
+    "on": true
+   },
+   {
+    "id": "layers-diff",
+    "on": true
+   },
+   {
+    "id": "styles",
+    "on": true
+   },
+   {
+    "id": "linetypes",
+    "on": true
+   },
+   {
+    "id": "overrides",
+    "on": true
+   },
+   {
+    "id": "text-heights",
+    "on": true
+   },
+   {
+    "id": "blocks",
+    "on": true
+   },
+   {
+    "id": "units",
+    "on": true
+   },
+   {
+    "id": "unused-blocks",
+    "on": true
+   },
+   {
+    "id": "audit",
+    "on": true
+   }
+  ]
+ },
+ "routines": [
+  {
+   "id": "audit",
+   "on": false
+  },
+  {
+   "id": "units",
+   "on": true
+  },
+  {
+   "id": "layers-extra",
+   "on": true
+  },
+  {
+   "id": "layers-diff",
+   "on": true
+  },
+  {
+   "id": "styles",
+   "on": true
+  },
+  {
+   "id": "linetypes",
+   "on": true
+  },
+  {
+   "id": "overrides",
+   "on": true
+  },
+  {
+   "id": "text-heights",
+   "on": true
+  },
+  {
+   "id": "blocks",
+   "on": true
+  },
+  {
+   "id": "unused-blocks",
+   "on": true
+  }
+ ],
+ "merge": {
+  "format": "cadcraft-standards",
+  "version": 1,
+  "name": "Office    std, Two",
+  "units": {
+   "insunits": "inch",
+   "lunits": 4
+  },
+  "layers": [
+   {
+    "name": "0",
+    "color": 7,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "A",
+    "color": 2,
+    "linetype": "Dashed",
+    "lineweight": 0.35,
+    "plot": false,
+    "description": "walls"
+   },
+   {
+    "name": "B",
+    "color": 5,
+    "linetype": "Dashed",
+    "lineweight": 0.5,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "E",
+    "color": "#abcdef",
+    "linetype": "Hidden",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "Q",
+    "color": 7,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "New",
+    "color": 7,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   }
+  ],
+  "textStyles": [
+   {
+    "name": "Rom",
+    "font": "Times New Roman",
+    "h": 3,
+    "wf": 1,
+    "obl": 0
+   },
+   {
+    "name": "Big",
+    "font": "courier new",
+    "h": 0,
+    "wf": 1.2,
+    "obl": 0.1
+   },
+   {
+    "name": "Standard",
+    "font": "",
+    "h": 0,
+    "wf": 1,
+    "obl": 0
+   },
+   {
+    "name": "nope",
+    "font": "x",
+    "h": 0,
+    "wf": 1,
+    "obl": 0
+   },
+   {
+    "name": "Z",
+    "font": "",
+    "h": 0,
+    "wf": 1,
+    "obl": 0
+   }
+  ],
+  "dimStyles": [
+   {
+    "name": "ISO",
+    "values": {
+     "txt": 3.5,
+     "asz": 2.5
+    }
+   },
+   {
+    "name": "Standard",
+    "values": {
+     "txt": 2.5
+    }
+   },
+   {
+    "name": "missing",
+    "values": {
+     "txt": 1
+    }
+   }
+  ],
+  "linetypes": [
+   {
+    "name": "Dashed",
+    "description": "",
+    "pattern": [
+     12,
+     -6
+    ]
+   },
+   {
+    "name": "Dot",
+    "description": "dot",
+    "pattern": [
+     0,
+     -4
+    ]
+   },
+   {
+    "name": "Hidden",
+    "description": "",
+    "pattern": [
+     6,
+     -3
+    ]
+   },
+   {
+    "name": "Custom",
+    "description": "",
+    "pattern": [
+     1,
+     -1
+    ]
+   }
+  ],
+  "blocks": [
+   {
+    "name": "B1",
+    "hash": "deadbeef"
+   },
+   {
+    "name": "Zed",
+    "hash": "x"
+   },
+   {
+    "name": "B1",
+    "hash": "beef"
+   }
+  ],
+  "rules": {
+   "colorByLayer": true,
+   "linetypeByLayer": true,
+   "lineweightByLayer": true,
+   "textHeights": [
+    1,
+    2.5,
+    3.5,
+    5
+   ]
+  },
+  "routines": [
+   {
+    "id": "audit",
+    "on": false
+   },
+   {
+    "id": "units",
+    "on": true
+   },
+   {
+    "id": "layers-extra",
+    "on": true
+   },
+   {
+    "id": "layers-diff",
+    "on": true
+   },
+   {
+    "id": "styles",
+    "on": true
+   },
+   {
+    "id": "linetypes",
+    "on": true
+   },
+   {
+    "id": "overrides",
+    "on": true
+   },
+   {
+    "id": "text-heights",
+    "on": true
+   },
+   {
+    "id": "blocks",
+    "on": true
+   },
+   {
+    "id": "unused-blocks",
+    "on": true
+   }
+  ]
+ },
+ "hashes": [
+  [
+   "B1",
+   "d6e865b4fda85290"
+  ],
+  [
+   "Unused",
+   "b07875ceec021dfc"
+  ],
+  [
+   "_priv",
+   "d9807ec70600a00e"
+  ],
+  [
+   "CADCRAFT_X",
+   "d9807ec70600a00e"
+  ],
+  [
+   "*U1",
+   "d9807ec70600a00e"
+  ]
+ ],
+ "fromDoc": {
+  "format": "cadcraft-standards",
+  "version": 1,
+  "name": "From doc",
+  "units": {
+   "insunits": "mm",
+   "lunits": 2
+  },
+  "layers": [
+   {
+    "name": "0",
+    "color": 7,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "A",
+    "color": 1,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "B",
+    "color": 5,
+    "linetype": "Dashed",
+    "lineweight": 0.5,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "C",
+    "color": 3,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "D",
+    "color": 2,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   }
+  ],
+  "textStyles": [
+   {
+    "name": "Standard",
+    "font": "",
+    "h": 0,
+    "wf": 1,
+    "obl": 0
+   },
+   {
+    "name": "Big",
+    "font": "C:\\fonts\\Courier New.ttf",
+    "h": 0,
+    "wf": 1.2,
+    "obl": 0.1
+   },
+   {
+    "name": "Rom",
+    "font": "Arial",
+    "h": 2.5,
+    "wf": 1,
+    "obl": 0
+   }
+  ],
+  "dimStyles": [
+   {
+    "name": "Standard",
+    "values": {
+     "txt": 2.5,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "a2",
+    "values": {
+     "txt": 1,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "a10",
+    "values": {
+     "txt": 1,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "ISO",
+    "values": {
+     "txt": 3,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "iso2",
+    "values": {
+     "txt": 5,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   }
+  ],
+  "linetypes": [
+   {
+    "name": "Dashed",
+    "description": "d",
+    "pattern": [
+     12,
+     -6
+    ]
+   },
+   {
+    "name": "Dot",
+    "description": "",
+    "pattern": [
+     0,
+     -3
+    ]
+   }
+  ],
+  "blocks": [
+   {
+    "name": "B1",
+    "hash": "d6e865b4fda85290"
+   },
+   {
+    "name": "Unused",
+    "hash": "b07875ceec021dfc"
+   }
+  ],
+  "rules": {
+   "colorByLayer": true,
+   "linetypeByLayer": false,
+   "lineweightByLayer": false,
+   "textHeights": [
+    2.5
+   ]
+  },
+  "routines": [
+   {
+    "id": "layers-extra",
+    "on": true
+   },
+   {
+    "id": "layers-diff",
+    "on": true
+   },
+   {
+    "id": "styles",
+    "on": true
+   },
+   {
+    "id": "linetypes",
+    "on": true
+   },
+   {
+    "id": "overrides",
+    "on": true
+   },
+   {
+    "id": "text-heights",
+    "on": true
+   },
+   {
+    "id": "blocks",
+    "on": true
+   },
+   {
+    "id": "units",
+    "on": true
+   },
+   {
+    "id": "unused-blocks",
+    "on": true
+   },
+   {
+    "id": "audit",
+    "on": true
+   }
+  ]
+ },
+ "fromDocNoBlocks": {
+  "format": "cadcraft-standards",
+  "version": 1,
+  "name": "",
+  "units": {
+   "insunits": "mm",
+   "lunits": 2
+  },
+  "layers": [
+   {
+    "name": "0",
+    "color": 7,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "A",
+    "color": 1,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "B",
+    "color": 5,
+    "linetype": "Dashed",
+    "lineweight": 0.5,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "C",
+    "color": 3,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   },
+   {
+    "name": "D",
+    "color": 2,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true,
+    "description": ""
+   }
+  ],
+  "textStyles": [
+   {
+    "name": "Standard",
+    "font": "",
+    "h": 0,
+    "wf": 1,
+    "obl": 0
+   },
+   {
+    "name": "Big",
+    "font": "C:\\fonts\\Courier New.ttf",
+    "h": 0,
+    "wf": 1.2,
+    "obl": 0.1
+   },
+   {
+    "name": "Rom",
+    "font": "Arial",
+    "h": 2.5,
+    "wf": 1,
+    "obl": 0
+   }
+  ],
+  "dimStyles": [
+   {
+    "name": "Standard",
+    "values": {
+     "txt": 2.5,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "a2",
+    "values": {
+     "txt": 1,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "a10",
+    "values": {
+     "txt": 1,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "ISO",
+    "values": {
+     "txt": 3,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   },
+   {
+    "name": "iso2",
+    "values": {
+     "txt": 5,
+     "asz": 2.5,
+     "exe": 1.25,
+     "exo": 0.625,
+     "gap": 0.625,
+     "dli": 3.75,
+     "dec": 2,
+     "adec": 0,
+     "scale": 1,
+     "tad": 1,
+     "zin": 8
+    }
+   }
+  ],
+  "linetypes": [
+   {
+    "name": "Dashed",
+    "description": "d",
+    "pattern": [
+     12,
+     -6
+    ]
+   },
+   {
+    "name": "Dot",
+    "description": "",
+    "pattern": [
+     0,
+     -3
+    ]
+   }
+  ],
+  "blocks": [],
+  "rules": {
+   "colorByLayer": false,
+   "linetypeByLayer": false,
+   "lineweightByLayer": false,
+   "textHeights": []
+  },
+  "routines": [
+   {
+    "id": "layers-extra",
+    "on": true
+   },
+   {
+    "id": "layers-diff",
+    "on": true
+   },
+   {
+    "id": "styles",
+    "on": true
+   },
+   {
+    "id": "linetypes",
+    "on": true
+   },
+   {
+    "id": "overrides",
+    "on": true
+   },
+   {
+    "id": "text-heights",
+    "on": true
+   },
+   {
+    "id": "blocks",
+    "on": true
+   },
+   {
+    "id": "units",
+    "on": true
+   },
+   {
+    "id": "unused-blocks",
+    "on": true
+   },
+   {
+    "id": "audit",
+    "on": true
+   }
+  ]
+ },
+ "check": {
+  "findings": [
+   {
+    "key": "units-insunits:mm",
+    "routine": "units",
+    "code": "units-insunits",
+    "args": {
+     "have": "mm",
+     "want": "inch"
+    },
+    "ids": [],
+    "fix": null
+   },
+   {
+    "key": "units-lunits:2",
+    "routine": "units",
+    "code": "units-lunits",
+    "args": {
+     "have": 2,
+     "want": 4
+    },
+    "ids": [],
+    "fix": "set"
+   },
+   {
+    "key": "layer-extra:c",
+    "routine": "layers-extra",
+    "code": "layer-extra",
+    "args": {
+     "name": "C",
+     "n": 1,
+     "blocks": 0
+    },
+    "ids": [
+     4
+    ],
+    "fix": "move"
+   },
+   {
+    "key": "layer-extra:d",
+    "routine": "layers-extra",
+    "code": "layer-extra",
+    "args": {
+     "name": "D",
+     "n": 3,
+     "blocks": 1
+    },
+    "ids": [
+     9,
+     11,
+     12
+    ],
+    "fix": "move"
+   },
+   {
+    "key": "layer-diff:a:color+linetype+lineweight+plot",
+    "routine": "layers-diff",
+    "code": "layer-diff",
+    "args": {
+     "name": "A",
+     "props": "color,linetype,lineweight,plot",
+     "note": "walls"
+    },
+    "ids": [
+     1,
+     2,
+     5,
+     6,
+     8
+    ],
+    "fix": "set"
+   },
+   {
+    "key": "textstyle-diff:rom:font+h",
+    "routine": "styles",
+    "code": "textstyle-diff",
+    "args": {
+     "name": "Rom",
+     "props": "font,h"
+    },
+    "ids": [
+     5
+    ],
+    "fix": "set"
+   },
+   {
+    "key": "dimstyle-diff:iso:txt",
+    "routine": "styles",
+    "code": "dimstyle-diff",
+    "args": {
+     "name": "ISO",
+     "props": "txt"
+    },
+    "ids": [],
+    "fix": "set"
+   },
+   {
+    "key": "linetype-diff:dot",
+    "routine": "linetypes",
+    "code": "linetype-diff",
+    "args": {
+     "name": "Dot"
+    },
+    "ids": [],
+    "fix": "set"
+   },
+   {
+    "key": "linetype-missing:custom",
+    "routine": "linetypes",
+    "code": "linetype-missing",
+    "args": {
+     "name": "Custom"
+    },
+    "ids": [],
+    "fix": "add"
+   },
+   {
+    "key": "own-color:a",
+    "routine": "overrides",
+    "code": "own-color",
+    "args": {
+     "layer": "A",
+     "n": 1
+    },
+    "ids": [
+     1
+    ],
+    "fix": "bylayer"
+   },
+   {
+    "key": "own-color:c",
+    "routine": "overrides",
+    "code": "own-color",
+    "args": {
+     "layer": "C",
+     "n": 1
+    },
+    "ids": [
+     4
+    ],
+    "fix": "bylayer"
+   },
+   {
+    "key": "own-color:d",
+    "routine": "overrides",
+    "code": "own-color",
+    "args": {
+     "layer": "D",
+     "n": 1
+    },
+    "ids": [
+     12
+    ],
+    "fix": "bylayer"
+   },
+   {
+    "key": "own-linetype:a",
+    "routine": "overrides",
+    "code": "own-linetype",
+    "args": {
+     "layer": "A",
+     "n": 1
+    },
+    "ids": [
+     2
+    ],
+    "fix": "bylayer"
+   },
+   {
+    "key": "own-lineweight:a",
+    "routine": "overrides",
+    "code": "own-lineweight",
+    "args": {
+     "layer": "A",
+     "n": 1
+    },
+    "ids": [
+     2
+    ],
+    "fix": "bylayer"
+   },
+   {
+    "key": "own-lineweight:c",
+    "routine": "overrides",
+    "code": "own-lineweight",
+    "args": {
+     "layer": "C",
+     "n": 1
+    },
+    "ids": [
+     4
+    ],
+    "fix": "bylayer"
+   },
+   {
+    "key": "text-height:3",
+    "routine": "text-heights",
+    "code": "text-height",
+    "args": {
+     "h": 3,
+     "n": 1,
+     "to": 2.5
+    },
+    "ids": [
+     5
+    ],
+    "fix": "height"
+   },
+   {
+    "key": "text-height:7",
+    "routine": "text-heights",
+    "code": "text-height",
+    "args": {
+     "h": 7,
+     "n": 1,
+     "to": 5
+    },
+    "ids": [
+     7
+    ],
+    "fix": "height"
+   },
+   {
+    "key": "text-height:4.2",
+    "routine": "text-heights",
+    "code": "text-height",
+    "args": {
+     "h": 4.2,
+     "n": 1,
+     "to": 3.5
+    },
+    "ids": [
+     11
+    ],
+    "fix": "height"
+   },
+   {
+    "key": "block-changed:b1:d6e865b4fda85290",
+    "routine": "blocks",
+    "code": "block-changed",
+    "args": {
+     "name": "B1",
+     "n": 1
+    },
+    "ids": [
+     8
+    ],
+    "fix": null
+   },
+   {
+    "key": "block-unknown:unused",
+    "routine": "blocks",
+    "code": "block-unknown",
+    "args": {
+     "name": "Unused",
+     "n": 0
+    },
+    "ids": [],
+    "fix": null
+   },
+   {
+    "key": "block-unused:unused",
+    "routine": "unused-blocks",
+    "code": "block-unused",
+    "args": {
+     "name": "Unused"
+    },
+    "ids": [],
+    "fix": "purge"
+   }
+  ],
+  "ignored": []
+ },
+ "check2": [
+  {
+   "key": "units-insunits:mm",
+   "routine": "units",
+   "code": "units-insunits",
+   "args": {
+    "have": "mm",
+    "want": "inch"
+   },
+   "ids": [],
+   "fix": null
+  },
+  {
+   "key": "layer-extra:c",
+   "routine": "layers-extra",
+   "code": "layer-extra",
+   "args": {
+    "name": "C",
+    "n": 1,
+    "blocks": 0
+   },
+   "ids": [
+    4
+   ],
+   "fix": "move"
+  },
+  {
+   "key": "textstyle-diff:rom:font+h",
+   "routine": "styles",
+   "code": "textstyle-diff",
+   "args": {
+    "name": "Rom",
+    "props": "font,h"
+   },
+   "ids": [
+    5
+   ],
+   "fix": "set"
+  },
+  {
+   "key": "dimstyle-diff:iso:txt",
+   "routine": "styles",
+   "code": "dimstyle-diff",
+   "args": {
+    "name": "ISO",
+    "props": "txt"
+   },
+   "ids": [],
+   "fix": "set"
+  },
+  {
+   "key": "linetype-diff:dot",
+   "routine": "linetypes",
+   "code": "linetype-diff",
+   "args": {
+    "name": "Dot"
+   },
+   "ids": [],
+   "fix": "set"
+  },
+  {
+   "key": "linetype-missing:custom",
+   "routine": "linetypes",
+   "code": "linetype-missing",
+   "args": {
+    "name": "Custom"
+   },
+   "ids": [],
+   "fix": "add"
+  },
+  {
+   "key": "own-color:c",
+   "routine": "overrides",
+   "code": "own-color",
+   "args": {
+    "layer": "C",
+    "n": 1
+   },
+   "ids": [
+    4
+   ],
+   "fix": "bylayer"
+  },
+  {
+   "key": "own-color:a",
+   "routine": "overrides",
+   "code": "own-color",
+   "args": {
+    "layer": "A",
+    "n": 1
+   },
+   "ids": [
+    12
+   ],
+   "fix": "bylayer"
+  },
+  {
+   "key": "own-lineweight:c",
+   "routine": "overrides",
+   "code": "own-lineweight",
+   "args": {
+    "layer": "C",
+    "n": 1
+   },
+   "ids": [
+    4
+   ],
+   "fix": "bylayer"
+  },
+  {
+   "key": "block-changed:b1:23ea8f10dcd7221c",
+   "routine": "blocks",
+   "code": "block-changed",
+   "args": {
+    "name": "B1",
+    "n": 1
+   },
+   "ids": [
+    8
+   ],
+   "fix": null
+  }
+ ],
+ "log": [
+  {
+   "label": "fix own-color A",
+   "r": {
+    "ok": true,
+    "changed": 1,
+    "left": 0
+   }
+  },
+  {
+   "label": "fix own-color C (locked)",
+   "r": {
+    "ok": true,
+    "changed": 0,
+    "left": 1
+   }
+  },
+  {
+   "label": "fix-all own-linetype",
+   "r": {
+    "ok": true,
+    "fixed": 1,
+    "changed": 1,
+    "left": 0,
+    "errors": []
+   }
+  },
+  {
+   "label": "fix-all own-lineweight",
+   "r": {
+    "ok": true,
+    "fixed": 2,
+    "changed": 1,
+    "left": 1,
+    "errors": []
+   }
+  },
+  {
+   "label": "fix-all text-height",
+   "r": {
+    "ok": true,
+    "fixed": 3,
+    "changed": 3,
+    "left": 0,
+    "errors": []
+   }
+  },
+  {
+   "label": "fix units-lunits",
+   "r": {
+    "ok": true,
+    "changed": 1,
+    "left": 0
+   }
+  },
+  {
+   "label": "fix block-unused",
+   "r": {
+    "ok": true,
+    "changed": 1,
+    "left": 0
+   }
+  },
+  {
+   "label": "fix layer-diff A",
+   "r": {
+    "ok": true,
+    "changed": 1,
+    "left": 0
+   }
+  },
+  {
+   "label": "fix layer-extra D no target",
+   "r": {
+    "error": "target"
+   }
+  },
+  {
+   "label": "fix layer-extra D target A",
+   "r": {
+    "ok": true,
+    "changed": 5,
+    "left": 0
+   }
+  },
+  {
+   "label": "fix layer-extra D target bad",
+   "r": {
+    "error": "target"
+   }
+  },
+  {
+   "label": "fix layer-extra C locked",
+   "r": {
+    "error": "locked"
+   }
+  },
+  {
+   "label": "fix nofix",
+   "r": {
+    "error": "nofix"
+   }
+  },
+  {
+   "label": "fix block-changed",
+   "r": {
+    "error": "nofix"
+   }
+  },
+  {
+   "label": "ignore",
+   "r": {
+    "files": [],
+    "ignored": [
+     {
+      "key": "units-insunits:mm",
+      "code": "units-insunits",
+      "args": {
+       "have": "mm",
+       "want": "inch"
+      },
+      "user": "me ",
+      "date": "2026-01-01"
+     }
+    ]
+   }
+  },
+  {
+   "label": "check after ignore",
+   "r": {
+    "n": 9,
+    "ignored": 1
+   }
+  },
+  {
+   "label": "attach",
+   "r": {
+    "files": [
+     {
+      "name": "office.ccstandards"
+     },
+     {
+      "name": "Other"
+     }
+    ],
+    "ignored": [
+     {
+      "key": "units-insunits:mm",
+      "code": "units-insunits",
+      "args": {
+       "have": "mm",
+       "want": "inch"
+      },
+      "user": "me ",
+      "date": "2026-01-01"
+     }
+    ]
+   }
+  },
+  {
+   "label": "detach",
+   "r": {
+    "files": [
+     {
+      "name": "office.ccstandards"
+     }
+    ],
+    "ignored": [
+     {
+      "key": "units-insunits:mm",
+      "code": "units-insunits",
+      "args": {
+       "have": "mm",
+       "want": "inch"
+      },
+      "user": "me ",
+      "date": "2026-01-01"
+     }
+    ]
+   }
+  },
+  {
+   "label": "restore",
+   "r": {
+    "files": [
+     {
+      "name": "office.ccstandards"
+     }
+    ],
+    "ignored": []
+   }
+  },
+  {
+   "label": "restore none",
+   "r": {
+    "files": [],
+    "ignored": []
+   }
+  },
+  {
+   "label": "hostile record",
+   "r": {
+    "files": [
+     {
+      "name": "x",
+      "path": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+     }
+    ],
+    "ignored": [
+     {
+      "key": "k",
+      "code": "cccccccccccccccccccccccccccccccccccccccc",
+      "args": {
+       "a": 1,
+       "b": "x",
+       "f": 2,
+       "g": 3,
+       "h": 4
+      },
+      "user": "u",
+      "date": "5"
+     }
+    ]
+   }
+  },
+  {
+   "label": "empty record",
+   "r": {
+    "files": [],
+    "ignored": []
+   }
+  }
+ ],
+ "final": {
+  "entities": [
+   {
+    "id": 1,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": null
+   },
+   {
+    "id": 2,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": null
+   },
+   {
+    "id": 3,
+    "layer": "B",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": null
+   },
+   {
+    "id": 4,
+    "layer": "C",
+    "color": 4,
+    "lt": null,
+    "lw": 0.3,
+    "h": null
+   },
+   {
+    "id": 5,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": 2.5
+   },
+   {
+    "id": 6,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": 2.5
+   },
+   {
+    "id": 7,
+    "layer": "B",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": 5
+   },
+   {
+    "id": 8,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": null
+   },
+   {
+    "id": 9,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": null
+   },
+   {
+    "id": 10,
+    "layer": "0",
+    "color": 256,
+    "lt": null,
+    "lw": null,
+    "h": null
+   },
+   {
+    "id": 11,
+    "layer": "A",
+    "color": null,
+    "lt": null,
+    "lw": null,
+    "h": 3.5
+   },
+   {
+    "id": 12,
+    "layer": "A",
+    "color": "#ff0000",
+    "lt": "BYLAYER",
+    "lw": -1,
+    "h": null
+   }
+  ],
+  "layers": [
+   {
+    "name": "0",
+    "color": 7,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true
+   },
+   {
+    "name": "A",
+    "color": 2,
+    "linetype": "Dashed",
+    "lineweight": 0.35,
+    "plot": false
+   },
+   {
+    "name": "B",
+    "color": 5,
+    "linetype": "Dashed",
+    "lineweight": 0.5,
+    "plot": true
+   },
+   {
+    "name": "C",
+    "color": 3,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true
+   },
+   {
+    "name": "ext|X",
+    "color": 4,
+    "linetype": "Continuous",
+    "lineweight": -3,
+    "plot": true
+   }
+  ],
+  "current": "0",
+  "blocks": [
+   {
+    "name": "B1",
+    "layers": [
+     "A",
+     "A"
+    ],
+    "att": [
+     "A"
+    ]
+   },
+   {
+    "name": "_priv",
+    "layers": [],
+    "att": []
+   },
+   {
+    "name": "CADCRAFT_X",
+    "layers": [],
+    "att": []
+   },
+   {
+    "name": "*U1",
+    "layers": [],
+    "att": []
+   }
+  ],
+  "meta": {
+   "units": "mm",
+   "lunits": 4,
+   "standards": {
+    "files": [],
+    "ignored": []
+   }
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{"format":"cadcraft-standards","version":1,"name":"Office  \u202e std","units":{"insunits":"inch","lunits":4},
+ "layers":[
+  {"name":"0","color":7},{"name":"A","color":2,"linetype":"Dashed","lineweight":0.35,"plot":false,"description":"walls\u0001"},
+  {"name":"B","color":5,"linetype":"Dashed","lineweight":0.5},{"name":"b","color":9},{"name":"E","color":"#ABCDEF","linetype":"Hidden"},
+  {"name":"","color":1},{"name":"Q","color":300,"lineweight":"x"},5,null
+ ],
+ "textStyles":[{"name":"Rom","font":"Times New Roman","h":3,"wf":1,"obl":0},{"name":"Big","font":"courier new","h":0,"wf":1.2,"obl":0.1},{"name":"Standard","font":"","h":0,"wf":1,"obl":0},{"name":"nope","font":"x"}],
+ "dimStyles":[{"name":"ISO","values":{"txt":3.5,"asz":2.5,"bad key":1,"__proto__":2,"x":{"a":1}}},{"name":"Standard","values":{"txt":2.5}},{"name":"missing","values":{"txt":1}}],
+ "linetypes":[{"name":"Dashed","pattern":[12,-6]},{"name":"Dot","pattern":[0,-4],"description":"dot"},{"name":"Hidden","pattern":[6,-3]},{"name":"Custom","pattern":[1,-1]},{"name":"Bad","pattern":[1,"x"]}],
+ "blocks":[{"name":"B1","hash":"deadbeef"},{"name":"Zed","hash":"x"},{"hash":"noname"}],
+ "rules":{"colorByLayer":true,"linetypeByLayer":true,"lineweightByLayer":true,"textHeights":[2.5,5,-1,0,"x",3.5]},
+ "routines":[{"id":"audit","on":false},{"id":"units","on":true},{"id":"bogus"},{"id":"units"}]}

@@ -1,0 +1,1653 @@
+{
+ "cleanName": [
+  [
+   "Walls - Ext",
+   "Walls-Ext"
+  ],
+  [
+   "none",
+   "None"
+  ],
+  [
+   "NONE",
+   "None"
+  ],
+  [
+   " a  b - c ",
+   "a b-c"
+  ],
+  [
+   "a--b",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   null
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  [
+   "Ünï-çode",
+   "Ünï-çode"
+  ],
+  [
+   "a\u0001b",
+   "ab"
+  ],
+  [
+   5,
+   "5"
+  ],
+  [
+   "null",
+   null
+  ],
+  [
+   "{}",
+   null
+  ],
+  [
+   "A-",
+   null
+  ],
+  [
+   "-A",
+   null
+  ],
+  [
+   "a  b",
+   "a b"
+  ]
+ ],
+ "parent": [
+  [
+   "a-b-c",
+   "a-b",
+   2
+  ],
+  [
+   "a",
+   null,
+   0
+  ],
+  [
+   "-a",
+   null,
+   1
+  ],
+  [
+   "",
+   null,
+   0
+  ],
+  [
+   "a-b",
+   "a",
+   1
+  ]
+ ],
+ "isUnder": [
+  [
+   "A-B",
+   "a",
+   true
+  ],
+  [
+   "a",
+   "a",
+   true
+  ],
+  [
+   "ab",
+   "a",
+   false
+  ],
+  [
+   "A-b-c",
+   "a-B",
+   true
+  ],
+  [
+   "a",
+   "a-b",
+   false
+  ]
+ ],
+ "cleanClass": [
+  {
+   "name": "A",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "a",
+   "color": "#abcdef",
+   "lt": "Dashed",
+   "lw": 0.25,
+   "fill": 5,
+   "textStyle": "S",
+   "visible": false,
+   "auto": true
+  },
+  {
+   "name": "B",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "C",
+   "color": null,
+   "lt": "",
+   "lw": 0.01,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "D",
+   "color": null,
+   "lt": null,
+   "lw": 2.11,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "E",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  null,
+  null,
+  null,
+  {
+   "name": "F",
+   "color": 255,
+   "lt": null,
+   "lw": 0.13,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "G",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "h",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  }
+ ],
+ "cleanClasses": [
+  {
+   "name": "None",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "A",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "B",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "C",
+   "color": null,
+   "lt": "",
+   "lw": 0.01,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "D",
+   "color": null,
+   "lt": null,
+   "lw": 2.11,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "E",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "F",
+   "color": 255,
+   "lt": null,
+   "lw": 0.13,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "G",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  },
+  {
+   "name": "h",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  }
+ ],
+ "cleanClassesEmpty": [
+  {
+   "name": "None",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  }
+ ],
+ "cleanClassesNotArray": [
+  {
+   "name": "None",
+   "color": null,
+   "lt": null,
+   "lw": null,
+   "fill": null,
+   "textStyle": null,
+   "visible": true,
+   "auto": false
+  }
+ ],
+ "classOf": [
+  [
+   "None",
+   0
+  ],
+  [
+   "Walls-Ext",
+   3
+  ],
+  [
+   "None",
+   7
+  ],
+  [
+   "aéb",
+   3
+  ],
+  [
+   "None",
+   0
+  ],
+  [
+   "None",
+   0
+  ],
+  [
+   "5",
+   31
+  ],
+  [
+   "A",
+   1
+  ],
+  [
+   "A",
+   31
+  ]
+ ],
+ "withClass": [
+  {
+   "type": "line",
+   "id": 1,
+   "xd": {
+    "CADCRAFT_CLASS": [
+     [
+      1000,
+      "A"
+     ]
+    ]
+   }
+  },
+  {
+   "type": "line",
+   "id": 1
+  },
+  {
+   "type": "line",
+   "id": 1,
+   "xd": {
+    "OTHER": [
+     [
+      1000,
+      "q"
+     ]
+    ]
+   }
+  },
+  {
+   "type": "line",
+   "id": 1,
+   "xd": {
+    "CADCRAFT_CLASS": [
+     [
+      1000,
+      "B"
+     ],
+     [
+      1070,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "type": "line",
+   "id": 1
+  },
+  {
+   "type": "line",
+   "id": 1,
+   "xd": {
+    "CADCRAFT_CLASS": [
+     [
+      1000,
+      "None"
+     ],
+     [
+      1070,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "type": "line",
+   "xd": {
+    "OTHER": [
+     [
+      1000,
+      "q"
+     ]
+    ],
+    "CADCRAFT_CLASS": [
+     [
+      1000,
+      "x-y"
+     ],
+     [
+      1070,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "type": "line",
+   "xd": {
+    "CADCRAFT_CLASS": [
+     [
+      1000,
+      "None"
+     ],
+     [
+      1070,
+      1
+     ]
+    ]
+   }
+  }
+ ],
+ "resolve": [
+  {
+   "id": 1,
+   "ov": null,
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "ov": null,
+   "r": {
+    "cls": "Walls-Ext-Brick",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "ov": null,
+   "r": {
+    "cls": "Walls-Int",
+    "visible": true,
+    "color": 5,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "object",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "ov": null,
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "ov": null,
+   "r": {
+    "cls": "Fills",
+    "visible": true,
+    "color": 2,
+    "lt": "Hidden",
+    "lw": 0.35,
+    "fill": "#ff0000",
+    "textStyle": null,
+    "src": {
+     "color": "class",
+     "lt": "class",
+     "lw": "class",
+     "fill": "class"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "ov": null,
+   "r": {
+    "cls": "Walls-Ext",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 1,
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "r": {
+    "cls": "Walls-Ext-Brick",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "r": {
+    "cls": "Walls-Int",
+    "visible": true,
+    "color": 5,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "object",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "r": {
+    "cls": "Fills",
+    "visible": true,
+    "color": 6,
+    "lt": "Hidden",
+    "lw": 0.9,
+    "fill": "#0000FF",
+    "textStyle": null,
+    "src": {
+     "color": "override",
+     "lt": "class",
+     "lw": "override",
+     "fill": "override"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "r": {
+    "cls": "Walls-Ext",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 1,
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "r": {
+    "cls": "Walls-Ext-Brick",
+    "visible": false,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "r": {
+    "cls": "Walls-Int",
+    "visible": false,
+    "color": 5,
+    "lt": "Continuous",
+    "lw": 0.1,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "object",
+     "lt": "layer",
+     "lw": "override"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "r": {
+    "cls": "Fills",
+    "visible": true,
+    "color": 2,
+    "lt": "Hidden",
+    "lw": 0.35,
+    "fill": "#ff0000",
+    "textStyle": null,
+    "src": {
+     "color": "class",
+     "lt": "class",
+     "lw": "class",
+     "fill": "class"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "r": {
+    "cls": "Walls-Ext",
+    "visible": false,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 1,
+   "ov": {},
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "ov": {},
+   "r": {
+    "cls": "Walls-Ext-Brick",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "ov": {},
+   "r": {
+    "cls": "Walls-Int",
+    "visible": true,
+    "color": 5,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "object",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "ov": {},
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "ov": {},
+   "r": {
+    "cls": "Fills",
+    "visible": true,
+    "color": 2,
+    "lt": "Hidden",
+    "lw": 0.35,
+    "fill": "#ff0000",
+    "textStyle": null,
+    "src": {
+     "color": "class",
+     "lt": "class",
+     "lw": "class",
+     "fill": "class"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "ov": {},
+   "r": {
+    "cls": "Walls-Ext",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  },
+  {
+   "id": "parent",
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 3,
+    "lt": "Dashed",
+    "lw": 0.5,
+    "fill": null,
+    "textStyle": "Fancy",
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer",
+     "textStyle": "object"
+    }
+   }
+  },
+  {
+   "id": "byblock",
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 0,
+    "lt": "ByBlock",
+    "lw": -2,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "block",
+     "lt": "block",
+     "lw": "block"
+    }
+   }
+  },
+  {
+   "id": "lt",
+   "r": {
+    "cls": "None",
+    "visible": true,
+    "color": 7,
+    "lt": "Continuous",
+    "lw": -3,
+    "fill": null,
+    "textStyle": null,
+    "src": {
+     "color": "layer",
+     "lt": "layer",
+     "lw": "layer"
+    }
+   }
+  }
+ ],
+ "view": [
+  {
+   "ov": null,
+   "has": true,
+   "res": [
+    "same",
+    "same",
+    "same",
+    "same",
+    {
+     "color": "#ff0000",
+     "lt": "Hidden",
+     "lw": 0.35,
+     "style": null
+    },
+    "same"
+   ]
+  },
+  {
+   "ov": {
+    "Fills": {
+     "color": 6,
+     "lw": 0.9,
+     "fill": "#0000FF"
+    }
+   },
+   "has": true,
+   "res": [
+    "same",
+    "same",
+    "same",
+    "same",
+    {
+     "color": "#0000FF",
+     "lt": "Hidden",
+     "lw": 0.9,
+     "style": null
+    },
+    "same"
+   ]
+  },
+  {
+   "ov": {
+    "walls-int": {
+     "color": 1,
+     "lw": 0.1
+    },
+    "Walls": {
+     "hidden": true
+    }
+   },
+   "has": true,
+   "res": [
+    "same",
+    "hidden",
+    "hidden",
+    "same",
+    {
+     "color": "#ff0000",
+     "lt": "Hidden",
+     "lw": 0.35,
+     "style": null
+    },
+    "hidden"
+   ]
+  },
+  {
+   "ov": {},
+   "has": true,
+   "res": [
+    "same",
+    "same",
+    "same",
+    "same",
+    {
+     "color": "#ff0000",
+     "lt": "Hidden",
+     "lw": 0.35,
+     "style": null
+    },
+    "same"
+   ]
+  }
+ ],
+ "viewEmpty": true,
+ "log": [
+  {
+   "label": "ensureUsed",
+   "ok": [
+    {
+     "name": "None",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Fills",
+     "color": 2,
+     "lt": "Hidden",
+     "lw": 0.35,
+     "fill": "#ff0000",
+     "textStyle": "T1",
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls-Ext",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls-Ext-Brick",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls-Int",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    }
+   ]
+  },
+  {
+   "label": "classList",
+   "ok": [
+    {
+     "name": "None",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Fills",
+     "color": 2,
+     "lt": "Hidden",
+     "lw": 0.35,
+     "fill": "#ff0000",
+     "textStyle": "T1",
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls-Ext",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls-Ext-Brick",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    },
+    {
+     "name": "Walls-Int",
+     "color": null,
+     "lt": null,
+     "lw": null,
+     "fill": null,
+     "textStyle": null,
+     "visible": true,
+     "auto": false
+    }
+   ]
+  },
+  {
+   "label": "uses",
+   "ok": [
+    [
+     "None",
+     3
+    ],
+    [
+     "Walls-Ext-Brick",
+     2
+    ],
+    [
+     "Walls-Int",
+     1
+    ],
+    [
+     "Fills",
+     1
+    ],
+    [
+     "Walls-Ext",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "add Walls-Ext",
+   "err": "exists",
+   "name": "Walls-Ext"
+  },
+  {
+   "label": "add dup",
+   "err": "exists",
+   "name": "walls-ext"
+  },
+  {
+   "label": "add None",
+   "err": "name",
+   "name": "none"
+  },
+  {
+   "label": "add bad",
+   "err": "name",
+   "name": " - "
+  },
+  {
+   "label": "add Text",
+   "ok": {
+    "name": "Text-Notes",
+    "color": null,
+    "lt": "DASHED",
+    "lw": 0.7,
+    "fill": null,
+    "textStyle": "Bold",
+    "visible": true,
+    "auto": false
+   }
+  },
+  {
+   "label": "update Walls",
+   "ok": {
+    "name": "Walls",
+    "color": 4,
+    "lt": null,
+    "lw": 0.35,
+    "fill": null,
+    "textStyle": null,
+    "visible": true,
+    "auto": false
+   }
+  },
+  {
+   "label": "update missing",
+   "err": "missing",
+   "name": "zzz"
+  },
+  {
+   "label": "update None",
+   "ok": {
+    "name": "None",
+    "color": 9,
+    "lt": null,
+    "lw": null,
+    "fill": null,
+    "textStyle": null,
+    "visible": true,
+    "auto": false
+   }
+  },
+  {
+   "label": "visible Walls false",
+   "ok": {
+    "name": "Walls",
+    "color": 4,
+    "lt": null,
+    "lw": 0.35,
+    "fill": null,
+    "textStyle": null,
+    "visible": false,
+    "auto": false
+   }
+  },
+  {
+   "label": "isVisible",
+   "ok": [
+    [
+     "Walls",
+     false,
+     false,
+     false
+    ],
+    [
+     "Walls-Ext",
+     false,
+     false,
+     false
+    ],
+    [
+     "Walls-Ext-Brick",
+     false,
+     false,
+     false
+    ],
+    [
+     "Fills",
+     true,
+     false,
+     true
+    ],
+    [
+     "zzz",
+     true,
+     true,
+     true
+    ],
+    [
+     "None",
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "label": "shown",
+   "ok": [
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "label": "setVisible back",
+   "ok": {
+    "name": "Walls",
+    "color": 4,
+    "lt": null,
+    "lw": 0.35,
+    "fill": null,
+    "textStyle": null,
+    "visible": true,
+    "auto": false
+   }
+  },
+  {
+   "label": "setClassOf",
+   "ok": 2
+  },
+  {
+   "label": "setClassOf new",
+   "ok": 1
+  },
+  {
+   "label": "setClassOf none",
+   "ok": 1
+  },
+  {
+   "label": "setClassOf bad",
+   "err": "name",
+   "name": ""
+  },
+  {
+   "label": "setClassOf sheet",
+   "ok": 1
+  },
+  {
+   "label": "rename",
+   "ok": 3
+  },
+  {
+   "label": "rename exists",
+   "err": "exists",
+   "name": "wall-x"
+  },
+  {
+   "label": "rename under",
+   "err": "exists",
+   "name": "Wall-X-Y"
+  },
+  {
+   "label": "rename None",
+   "err": "missing",
+   "name": "None"
+  },
+  {
+   "label": "rename case",
+   "ok": 3
+  },
+  {
+   "label": "rename same",
+   "ok": 0
+  },
+  {
+   "label": "rename bad",
+   "err": "name",
+   "name": " - "
+  },
+  {
+   "label": "delete none",
+   "err": "none",
+   "name": "None"
+  },
+  {
+   "label": "delete missing",
+   "err": "missing",
+   "name": "qq"
+  },
+  {
+   "label": "delete to missing",
+   "err": "missing",
+   "name": "nope"
+  },
+  {
+   "label": "delete",
+   "ok": 3
+  },
+  {
+   "label": "delete2",
+   "ok": 4
+  },
+  {
+   "label": "uses2",
+   "ok": [
+    [
+     "new-Thing",
+     1
+    ],
+    [
+     "None",
+     7
+    ]
+   ]
+  },
+  {
+   "label": "final",
+   "snap": {
+    "meta": {
+     "classes": [
+      {
+       "name": "None",
+       "color": 9,
+       "lt": null,
+       "lw": null,
+       "fill": null,
+       "textStyle": null,
+       "visible": true,
+       "auto": false
+      },
+      {
+       "name": "new",
+       "color": null,
+       "lt": null,
+       "lw": null,
+       "fill": null,
+       "textStyle": null,
+       "visible": true,
+       "auto": false
+      },
+      {
+       "name": "new-Thing",
+       "color": null,
+       "lt": null,
+       "lw": null,
+       "fill": null,
+       "textStyle": null,
+       "visible": true,
+       "auto": false
+      },
+      {
+       "name": "Text",
+       "color": null,
+       "lt": null,
+       "lw": null,
+       "fill": null,
+       "textStyle": null,
+       "visible": true,
+       "auto": false
+      },
+      {
+       "name": "Text-Notes",
+       "color": null,
+       "lt": "DASHED",
+       "lw": 0.7,
+       "fill": null,
+       "textStyle": "Bold",
+       "visible": true,
+       "auto": false
+      },
+      {
+       "name": "Wall",
+       "color": null,
+       "lt": null,
+       "lw": null,
+       "fill": null,
+       "textStyle": null,
+       "visible": true,
+       "auto": false
+      }
+     ]
+    },
+    "model": [
+     {
+      "id": 1,
+      "cls": "new-Thing",
+      "by": 5,
+      "vpc": null,
+      "hasXd": true
+     },
+     {
+      "id": 2,
+      "cls": "None",
+      "by": 0,
+      "vpc": null,
+      "hasXd": false
+     },
+     {
+      "id": 3,
+      "cls": "None",
+      "by": 31,
+      "vpc": null,
+      "hasXd": true
+     },
+     {
+      "id": 4,
+      "cls": "None",
+      "by": 0,
+      "vpc": {
+       "Other": {
+        "lw": 0.5
+       }
+      },
+      "hasXd": false
+     },
+     {
+      "id": 5,
+      "cls": "None",
+      "by": 31,
+      "vpc": null,
+      "hasXd": true
+     }
+    ],
+    "sheet": [
+     {
+      "id": 6,
+      "cls": "None",
+      "by": 0,
+      "vpc": null,
+      "hasXd": false
+     }
+    ],
+    "blocks": [
+     [
+      {
+       "cls": "None",
+       "by": 0,
+       "vpc": null,
+       "hasXd": false
+      },
+      {
+       "cls": "None",
+       "by": 0,
+       "vpc": null,
+       "hasXd": false
+      }
+     ]
+    ],
+    "steps": 13
+   }
+  }
+ ]
+}
