@@ -1,10 +1,14 @@
 //! libitem.js — the "CadCraft library item", format 1 (docs/LIBRARY-SPEC.md §1), and the file adapters that need
-//! nothing but bytes or an already-parsed file (§2): one for one with the frozen 0.5 JS (the same file in BimCraft and
+//! nothing but bytes or an already-parsed file (§2): one for one with the 0.16.0 JS (the same file in BimCraft and
 //! CadCraft). Lengths in mm, angles in degrees, Z up, the item's front faces −Y.
 //!
-//! - [`validate_item`], [`item_hash`] (sha256 of the canonical JSON without `provenance`), [`plan_bounds`],
-//!   [`box_from_plan`], [`convex_hull`], [`params_from_attrs`], [`attrs_info`], [`suggest_category`],
-//!   [`parse_length`], [`clean_item`]
+//! - [`validate_item`] / [`validate_item_opts`] (the full 0.16 `validateItem`: the 15 kinds, 190 categories, the
+//!   `content` rules, the ports / variants / material / regulation / i18n / data / component / plant / template /
+//!   type / barrier / dynamic / kit records), [`check_data_block`], [`item_hash`] (sha256 of the canonical JSON
+//!   without `provenance`), [`plan_bounds`], [`box_from_plan`], [`convex_hull`], [`params_from_attrs`],
+//!   [`attrs_info`], [`suggest_category`], [`parse_length`], [`clean_item`]
+//! - [`view`]: the presentation half (variants as items, ports, type catalog, preview SVG, localization)
+//! - [`packver`]: packver.js — the version and changelog rule for kits (and every pack)
 //! - adapters, each → [`Read`] { items, notes }: [`items_from_csv`], [`mesh::item_from_mesh`] (glTF / GLB / OBJ /
 //!   STL), [`dwg::items_from_dwg`] / [`dwg::item_from_block`] (a drawing's blocks), [`rfa::item_from_rfa`] (a Revit
 //!   family's PartAtom), [`ifc::items_from_ifc`] (libitem-ifc.js: IFC types).
@@ -15,9 +19,12 @@
 pub mod dwg;
 pub mod ifc;
 pub mod mesh;
+pub mod packver;
 pub mod rfa;
+pub mod validate;
 pub mod view;
 
+pub use validate::check_data_block;
 pub use view::*;
 
 use serde_json::{Map, Value as J};
@@ -29,8 +36,8 @@ use crate::js::{len16, num_str, slice16};
 pub const FORMAT: &str = "cadcraft-library-item";
 pub const FORMAT_VERSION: f64 = 1.0;
 
-/// The taxonomy (core/classes/LibraryCatalog.php CATEGORIES), in its order.
-pub const CATEGORY_KEYS: [&str; 36] = [
+/// The taxonomy (core/classes/LibraryCatalog.php CATEGORIES), in its order (0.16.0: 190 entries).
+pub const CATEGORY_KEYS: [&str; 190] = [
     "foodservice/cooking",
     "foodservice/refrigeration",
     "foodservice/sinks",
@@ -53,27 +60,302 @@ pub const CATEGORY_KEYS: [&str; 36] = [
     "casework/base",
     "casework/wall",
     "casework/tall",
+    "openings/doors",
+    "openings/windows",
     "plumbing/fixtures",
     "plumbing/equipment",
     "electrical/fixtures",
     "electrical/equipment",
     "mechanical/equipment",
+    "mechanical/parts",
+    "structural/steel",
     "appliances/residential",
     "site/landscape",
     "site/vehicles",
     "people/entourage",
+    "medical/patientcare",
+    "medical/surgical",
+    "medical/imaging",
+    "medical/laboratory",
+    "medical/support",
+    "construction/equipment",
+    "construction/temporary",
+    "construction/formwork",
+    "construction/tools",
+    "earthmoving/excavators",
+    "earthmoving/loaders",
+    "earthmoving/haulage",
+    "earthmoving/compaction",
+    "earthmoving/attachments",
+    "mining/surface",
+    "mining/underground",
+    "mining/processing",
+    "mining/support",
+    "aviation/aircraft",
+    "aviation/groundsupport",
+    "aviation/airfield",
+    "aviation/hangar",
+    "aviation/rescue",
+    "printing/printers",
+    "printing/parts",
+    "printing/fixtures",
+    "printing/calibration",
+    "aerospace/launch",
+    "aerospace/spacecraft",
+    "aerospace/structures",
+    "aerospace/ground",
+    "agriculture/machinery",
+    "agriculture/buildings",
+    "agriculture/livestock",
+    "agriculture/irrigation",
+    "architecture/envelope",
+    "architecture/circulation",
+    "architecture/details",
+    "architecture/massing",
+    "automotive/vehicles",
+    "automotive/components",
+    "automotive/workshop",
+    "automotive/charging",
+    "computer/desktop",
+    "computer/peripherals",
+    "computer/servers",
+    "computer/network",
+    "educational/classroom",
+    "educational/laboratory",
+    "educational/models",
+    "educational/playground",
+    "energy/generation",
+    "energy/renewable",
+    "energy/distribution",
+    "energy/oilgas",
+    "fixtures/lighting",
+    "fixtures/bath",
+    "fixtures/hardware",
+    "fixtures/fittings",
+    "hobby/craft",
+    "hobby/models",
+    "hobby/collecting",
+    "hobby/outdoor",
+    "household/kitchenware",
+    "household/cleaning",
+    "household/storage",
+    "household/decor",
+    "industrial/products",
+    "industrial/handheld",
+    "industrial/packaging",
+    "industrial/enclosures",
+    "interior/lighting",
+    "interior/soft",
+    "interior/accessories",
+    "interior/finishes",
+    "jewellery/rings",
+    "jewellery/necklaces",
+    "jewellery/earrings",
+    "jewellery/settings",
+    "fun/characters",
+    "fun/novelty",
+    "fun/puzzles",
+    "fun/fantasy",
+    "machine/fasteners",
+    "machine/transmission",
+    "machine/frames",
+    "machine/mechanisms",
+    "marine/boats",
+    "marine/deck",
+    "marine/harbour",
+    "marine/offshore",
+    "military/vehicles",
+    "military/shelters",
+    "military/field",
+    "military/support",
+    "nature/rocks",
+    "nature/trees",
+    "nature/water",
+    "nature/wildlife",
+    "piping/fittings",
+    "piping/valves",
+    "piping/supports",
+    "piping/spools",
+    "robotics/arms",
+    "robotics/mobile",
+    "robotics/parts",
+    "robotics/cells",
+    "speedrun/setups",
+    "speedrun/gear",
+    "speedrun/tracks",
+    "speedrun/trophies",
+    "sport/courts",
+    "sport/equipment",
+    "sport/fitness",
+    "sport/venues",
+    "tech/gadgets",
+    "tech/audio",
+    "tech/iot",
+    "tech/wearables",
+    "tools/hand",
+    "tools/power",
+    "tools/machine",
+    "tools/storage",
+    "toys/blocks",
+    "toys/vehicles",
+    "toys/dolls",
+    "toys/games",
     "symbols/annotation",
     "symbols/electrical",
     "symbols/plumbing",
     "details/generic",
     "other/other",
+    "materials/brick",
+    "materials/wood",
+    "materials/stone",
+    "materials/tile",
+    "materials/concrete",
+    "materials/plaster",
+    "materials/metal",
+    "materials/roofing",
+    "materials/fabric",
+    "materials/ground",
+    "materials/other",
+    "regulations/building",
+    "components/process",
+    "components/electronic",
+    "plants/species",
+    "templates/specification",
+    "types/walls",
+    "types/floors",
+    "types/roofs",
+    "types/ceilings",
+    "kits/templates",
+    "kits/quick",
+    "types/barriers",
 ];
 /// A category's label in the page's language.
 pub fn category_label(k: &str) -> Option<String> {
     CATEGORY_KEYS.contains(&k).then(|| msg(&format!("libitem.cat.{}", k.replacen('/', ".", 1)), &[]))
 }
-pub const KINDS: [&str; 5] = ["equipment", "furniture", "fixture", "symbol", "detail"];
-pub const LICENSES: [&str; 6] = ["CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "CC-BY-SA-4.0", "MAKER-TERMS", "TEAM-ONLY"];
+/// The item kinds (0.16.0: 15).
+pub const KINDS: [&str; 15] = [
+    "equipment",
+    "furniture",
+    "fixture",
+    "door",
+    "window",
+    "symbol",
+    "detail",
+    "material",
+    "regulation",
+    "component",
+    "plant",
+    "template",
+    "type",
+    "kit",
+    "data",
+];
+/// BK.21: the three kinds of Library item people see (a class over the item kinds).
+pub const ITEM_CLASSES: [&str; 3] = ["symbol", "type", "asset"];
+/// `KIND_CLASS`: an item kind in one of [`ITEM_CLASSES`].
+pub const KIND_CLASS: [(&str, &str); 11] = [
+    ("symbol", "symbol"),
+    ("detail", "symbol"),
+    ("type", "type"),
+    ("door", "asset"),
+    ("window", "asset"),
+    ("furniture", "asset"),
+    ("fixture", "asset"),
+    ("equipment", "asset"),
+    ("component", "asset"),
+    ("plant", "asset"),
+    ("family", "asset"),
+];
+/// `classOfKind(kind)`: the item class of a kind, or "" (a kind in no class is data).
+pub fn class_of_kind(kind: &str) -> &'static str {
+    KIND_CLASS.iter().find(|(k, _)| *k == kind).map_or("", |(_, c)| *c)
+}
+/// `kindsOfClass(cls)`: the kinds of one item class, in `KIND_CLASS` order.
+pub fn kinds_of_class(cls: &str) -> Vec<&'static str> {
+    KIND_CLASS.iter().filter(|(_, c)| *c == cls).map(|(k, _)| *k).collect()
+}
+/// BK.18: the LOD scale, the classification systems, and which kinds must state a LOD or carry a code.
+pub const LOD_SCALE: [f64; 6] = [100.0, 200.0, 300.0, 350.0, 400.0, 500.0];
+/// `LOD_SCALE.join(', ')` as the messages print it.
+pub const LOD_SCALE_TEXT: &str = "100, 200, 300, 350, 400, 500";
+pub const CLASSIFICATION_SYSTEMS: [&str; 3] = ["uniclass", "omniclass", "uniformat"];
+pub const LOD_KINDS: [&str; 6] = ["equipment", "furniture", "fixture", "door", "window", "type"];
+pub const CLASSIFIED_KINDS: [&str; 9] = ["equipment", "furniture", "fixture", "door", "window", "symbol", "detail", "plant", "type"];
+/// BK.21: the elements a type describes.
+pub const TYPE_ELEMENTS: [&str; 5] = ["wall", "floor", "roof", "ceiling", "barrier"];
+/// BK.21: the IFC type classes a type names.
+pub const TYPE_IFC_CLASSES: [&str; 5] = ["IfcWallType", "IfcSlabType", "IfcRoofType", "IfcCoveringType", "IfcRailingType"];
+/// 0.11 su-finish-11 barriers: element, IfcRailingType and category go together, and only together.
+pub const BARRIER_CATEGORY: &str = "types/barriers";
+pub const BARRIER_IFC_CLASS: &str = "IfcRailingType";
+/// Barrier subtype → its IfcRailingTypeEnum value (IFC4X3_ADD2).
+pub const BARRIER_SUBTYPES: [(&str, &str); 5] =
+    [("guard", "GUARDRAIL"), ("handrail", "HANDRAIL"), ("balustrade", "BALUSTRADE"), ("fence", "FENCE"), ("guardrail", "GUARDRAIL")];
+/// The infill words a guard, balustrade or rail may use.
+pub const BARRIER_INFILL: [&str; 5] = ["balusters", "panel", "cable", "mesh", "rails"];
+/// BK.98: the two kinds of kit.
+pub const KIT_TYPES: [&str; 2] = ["project-template", "quick-kit"];
+pub const MAX_KIT_BYTES: usize = 4_194_304;
+/// BK.96: the kinds that are placed in a drawing or model; each must name its IFC class.
+pub const ELEMENT_KINDS: [&str; 8] = ["equipment", "furniture", "fixture", "door", "window", "symbol", "detail", "plant"];
+/// 0.8 IND.7: a component record's vocabulary (`COMPONENT`).
+pub const COMPONENT_CLASSES: [&str; 4] = ["substance", "equipment", "instrument", "other"];
+pub const COMPONENT_SOURCE_KINDS: [&str; 7] = ["textbook", "standard", "government-table", "paper", "manufacturer", "user", "community"];
+pub const COMPONENT_RATE_UNITS: [&str; 3] = ["per_hour", "per_demand", "per_year"];
+pub const COMPONENT_SUPPLIED_BY: [&str; 2] = ["user", "community"];
+pub const COMPONENT_REVIEW_STATES: [&str; 3] = ["unchecked", "draft", "reviewed"];
+/// 0.7 MT.3: a material item's map names and picture types.
+pub const MATERIAL_MAPS: [&str; 9] = ["color", "roughness", "gloss", "metalness", "normal", "height", "ao", "opacity", "emission"];
+pub const MATERIAL_MEDIA: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
+/// 0.7 W3.19: ports (connection points) and variants.
+pub const PORT_SYSTEMS: [&str; 15] =
+    ["cw", "hw", "hwr", "san", "vent", "storm", "chw", "hhw", "gas", "fire", "supply", "return", "exhaust", "outside", "other"];
+pub const PORT_DIRECTIONS: [&str; 3] = ["in", "out", "both"];
+pub const PORT_SHAPES: [&str; 3] = ["round", "rect", "oval"];
+pub const VARIANT_ROWS: usize = 200;
+pub const VARIANT_COLUMNS: usize = 24;
+pub const VARIANT_PORTS: usize = 32;
+/// 0.12 PB.1: a parametric block.
+pub const DYNAMIC_FORMAT: &str = "cadcraft-parametric-block";
+pub const DYNAMIC_LIMITS: [(&str, usize); 6] = [("params", 200), ("vis", 20), ("acts", 400), ("grips", 40), ("tables", 12), ("text", 2000)];
+pub const DYNAMIC_BYTES: usize = 262_144;
+pub const DYNAMIC_TEXT_HA: [&str; 3] = ["left", "center", "right"];
+pub const DYNAMIC_TEXT_VA: [&str; 4] = ["baseline", "bottom", "middle", "top"];
+pub const DYNAMIC_KINDS: [&str; 7] = ["equipment", "furniture", "fixture", "door", "window", "symbol", "detail"];
+/// 0.8 SU.889: a document template's tag kinds and text cap.
+pub const TEMPLATE_TAG_KINDS: [&str; 6] = ["text", "integer", "number", "length", "angle", "yesno"];
+pub const TEMPLATE_MAX_TEXT: usize = 65_536;
+/// 0.8 LD.1: a plant record's vocabulary (`PLANT`).
+pub const PLANT_TYPES: [&str; 7] = ["tree", "shrub", "hedge", "grass", "perennial", "groundcover", "climber"];
+pub const PLANT_FORMS: [&str; 16] = [
+    "broadleaf",
+    "conifer",
+    "columnar",
+    "palm",
+    "weeping",
+    "multistem",
+    "rounded",
+    "upright",
+    "spreading",
+    "mounded",
+    "clumping",
+    "turf",
+    "mat",
+    "vine",
+    "fern",
+    "succulent",
+];
+pub const PLANT_FOLIAGE: [&str; 3] = ["evergreen", "deciduous", "semi"];
+pub const PLANT_GROWTH: [&str; 3] = ["slow", "medium", "fast"];
+pub const PLANT_LIGHT: [&str; 3] = ["sun", "part", "shade"];
+pub const PLANT_WATER: [&str; 3] = ["low", "medium", "high"];
+pub const PLANT_SOILS: [&str; 13] =
+    ["any", "well-drained", "moist", "wet", "dry", "sandy", "loam", "clay", "chalk", "acid", "neutral", "alkaline", "saline"];
+pub const PLANT_REGIONS: [&str; 4] = ["temperate", "mediterranean", "subtropical", "coastal"];
+pub const PLANT_SYMBOLS: [&str; 9] = ["canopy", "canopy-scallop", "conifer", "palm", "shrub", "grass", "groundcover", "climber", "hedge"];
+/// PRIVATE (PO.1): a private object in My objects; the server sets it, nobody chooses it.
+pub const LICENSES: [&str; 7] = ["CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "CC-BY-SA-4.0", "MAKER-TERMS", "TEAM-ONLY", "PRIVATE"];
 pub const LIMIT_BYTES: usize = 8 * 1024 * 1024;
 pub const LIMIT_TRIANGLES: usize = 200_000;
 pub const LIMIT_ENTITIES: usize = 50_000;
@@ -204,7 +486,7 @@ fn entity_keys(t: &str) -> Option<&'static [&'static str]> {
         _ => return None,
     })
 }
-const TOP_KEYS: [&str; 18] = [
+const TOP_KEYS: [&str; 33] = [
     "format",
     "format_version",
     "uuid",
@@ -216,13 +498,28 @@ const TOP_KEYS: [&str; 18] = [
     "maker",
     "model",
     "ifc",
+    "lod",
+    "classification",
     "plan",
     "body",
     "clearances",
     "params",
+    "material",
+    "regulation",
+    "component",
+    "plant",
+    "template",
+    "type",
+    "kit",
     "source_attrs",
     "license",
     "provenance",
+    "i18n",
+    "ports",
+    "variants",
+    "dynamic",
+    "data",
+    "connectors",
 ];
 
 fn is_num(v: &J) -> Option<f64> {
@@ -238,6 +535,246 @@ fn is_uuid(s: &str) -> bool {
 /// `/^Ifc[A-Za-z]{2,60}$/`
 pub fn is_ifc_class(s: &str) -> bool {
     s.strip_prefix("Ifc").is_some_and(|r| (2..=60).contains(&r.len()) && r.bytes().all(|c| c.is_ascii_alphabetic()))
+}
+
+/// The own keys of an object in the order JavaScript's `Object.keys` gives them: integer indices ascending, then
+/// the rest in insertion order.
+pub(crate) fn own_keys(o: &Map<String, J>) -> Vec<&String> {
+    fn index_of(k: &str) -> Option<u32> {
+        let b = k.as_bytes();
+        if b.is_empty() || !b.iter().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        if b.len() > 1 && b.first() == Some(&b'0') {
+            return None;
+        }
+        if b.len() > 10 {
+            return None;
+        }
+        let n: u64 = k.parse().ok()?;
+        (n < 4_294_967_295).then_some(n as u32)
+    }
+    let mut idx: Vec<(u32, &String)> = Vec::new();
+    let mut rest: Vec<&String> = Vec::new();
+    for k in o.keys() {
+        match index_of(k) {
+            Some(n) => idx.push((n, k)),
+            None => rest.push(k),
+        }
+    }
+    idx.sort_by_key(|(n, _)| *n);
+    idx.into_iter().map(|(_, k)| k).chain(rest).collect()
+}
+
+/// JS `String(v)` for a JSON value (`undefined` for an absent member).
+pub(crate) fn js_str(v: Option<&J>) -> String {
+    match v {
+        None => "undefined".into(),
+        Some(J::Null) => "null".into(),
+        Some(J::Bool(b)) => b.to_string(),
+        Some(J::Number(x)) => num_str(x.as_f64().unwrap_or(f64::NAN)),
+        Some(J::String(t)) => t.clone(),
+        Some(J::Array(a)) => a.iter().map(|x| if x.is_null() { String::new() } else { js_str(Some(x)) }).collect::<Vec<_>>().join(","),
+        Some(J::Object(_)) => "[object Object]".into(),
+    }
+}
+
+/// `JSON.stringify(s)` as JS writes it: `"`, `\` and control characters escaped, the rest kept.
+fn json_quote(s: &str, out: &mut String) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+fn stringify_into(v: &J, out: &mut String, depth: u32) {
+    if depth > 512 {
+        out.push_str("null");
+        return;
+    }
+    match v {
+        J::Null => out.push_str("null"),
+        J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        J::Number(n) => {
+            let x = n.as_f64();
+            match x {
+                Some(f) if f.is_finite() => out.push_str(&num_str(f)),
+                _ => out.push_str("null"),
+            }
+        }
+        J::String(s) => json_quote(s, out),
+        J::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                stringify_into(x, out, depth.saturating_add(1));
+            }
+            out.push(']');
+        }
+        J::Object(o) => stringify_object(o, out, depth),
+    }
+}
+fn stringify_object(o: &Map<String, J>, out: &mut String, depth: u32) {
+    out.push('{');
+    for (i, k) in own_keys(o).into_iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        json_quote(k, out);
+        out.push(':');
+        if let Some(x) = o.get(k) {
+            stringify_into(x, out, depth.saturating_add(1));
+        }
+    }
+    out.push('}');
+}
+/// `JSON.stringify(v)` (insertion order, JS number and string forms).
+pub(crate) fn js_stringify(v: &J) -> String {
+    let mut out = String::new();
+    stringify_into(v, &mut out, 0);
+    out
+}
+/// `JSON.stringify(o)` for an object already at hand.
+pub(crate) fn js_stringify_map(o: &Map<String, J>) -> String {
+    let mut out = String::new();
+    stringify_object(o, &mut out, 0);
+    out
+}
+
+/// `/^[a-z][a-z0-9-]{2,59}$/` — a "Your data" format or add-on id.
+pub(crate) fn is_data_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    (3..=60).contains(&b.len())
+        && b.first().is_some_and(|c| c.is_ascii_lowercase())
+        && b.iter().skip(1).all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+/// `/^[a-z0-9][a-z0-9.-]{1,63}$/` — a component record id.
+pub(crate) fn is_lower_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    (2..=64).contains(&b.len())
+        && b.first().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && b.iter().skip(1).all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'.' || *c == b'-')
+}
+/// `/^[a-z0-9][a-z0-9-]{1,63}$/` — a template or plant key.
+pub(crate) fn is_lower_key(s: &str) -> bool {
+    let b = s.as_bytes();
+    (2..=64).contains(&b.len())
+        && b.first().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && b.iter().skip(1).all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+/// `/^[a-z0-9][a-z0-9-]{1,47}$/` — a building regulation pack id.
+pub(crate) fn is_reg_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    (2..=48).contains(&b.len())
+        && b.first().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && b.iter().skip(1).all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+/// `/^[a-z][a-z0-9-]{1,30}$/` — an app name in a kit.
+pub(crate) fn is_app(s: &str) -> bool {
+    let b = s.as_bytes();
+    (2..=31).contains(&b.len())
+        && b.first().is_some_and(|c| c.is_ascii_lowercase())
+        && b.iter().skip(1).all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+/// `/^[A-Za-z0-9._-]{1,32}$/` — a component source key.
+pub(crate) fn is_source_key(s: &str) -> bool {
+    let b = s.as_bytes();
+    (1..=32).contains(&b.len()) && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+}
+/// `/^[A-Za-z0-9][A-Za-z0-9 ._:\/-]{0,39}$/` — a classification code.
+pub(crate) fn is_class_code(s: &str) -> bool {
+    let b = s.as_bytes();
+    (1..=40).contains(&b.len())
+        && b.first().is_some_and(|c| c.is_ascii_alphanumeric())
+        && b.iter().skip(1).all(|c| c.is_ascii_alphanumeric() || matches!(c, b' ' | b'.' | b'_' | b':' | b'/' | b'-'))
+}
+/// `/^[0-9a-f]{64}$/` — a material picture's digest.
+pub(crate) fn is_sha256(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+/// `/^[A-Za-z0-9_.:-]{1,80}$/` — a parameter or label key.
+pub(crate) fn is_label_key(s: &str) -> bool {
+    let b = s.as_bytes();
+    (1..=80).contains(&b.len()) && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b':' | b'-'))
+}
+/// `/^[A-Za-z0-9_.-]{1,60}$/` — a variant id.
+pub(crate) fn is_variant_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    (1..=60).contains(&b.len()) && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'-'))
+}
+/// `/^[A-Z_]{1,60}$/` — an IFC enumeration value.
+pub(crate) fn is_predefined(s: &str) -> bool {
+    (1..=60).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_uppercase() || c == b'_')
+}
+/// `/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/`: es, es-MX, pt-BR, zh-Hant-TW, es-419.
+pub(crate) fn is_locale_tag(s: &str) -> bool {
+    fn region(r: &[u8]) -> bool {
+        (r.len() == 2 && r.iter().all(|c| c.is_ascii_uppercase())) || (r.len() == 3 && r.iter().all(|c| c.is_ascii_digit()))
+    }
+    let b = s.as_bytes();
+    let mut i = 0usize;
+    while i < b.len() && i < 3 && b.get(i).is_some_and(|c| c.is_ascii_lowercase()) {
+        i += 1;
+    }
+    if !(2..=3).contains(&i) {
+        return false;
+    }
+    let rest = b.get(i..).unwrap_or(&[]);
+    if rest.is_empty() {
+        return true;
+    }
+    if rest.first() != Some(&b'-') {
+        return false;
+    }
+    let tail = rest.get(1..).unwrap_or(&[]);
+    if region(tail) {
+        return true;
+    }
+    // script: [A-Z][a-z]{3} (four characters), then an optional region
+    if tail.len() >= 4
+        && tail.first().is_some_and(|c| c.is_ascii_uppercase())
+        && tail.get(1..4).is_some_and(|r| r.iter().all(|c| c.is_ascii_lowercase()))
+    {
+        let after = tail.get(4..).unwrap_or(&[]);
+        if after.is_empty() {
+            return true;
+        }
+        if after.first() == Some(&b'-') && region(after.get(1..).unwrap_or(&[])) {
+            return true;
+        }
+    }
+    false
+}
+/// `/<\s*(script|iframe|object|embed)/i`: markup a document template cannot carry.
+pub(crate) fn holds_markup(s: &str) -> bool {
+    const WORDS: [&str; 4] = ["script", "iframe", "object", "embed"];
+    let chars: Vec<char> = s.chars().collect();
+    for (i, c) in chars.iter().enumerate() {
+        if *c != '<' {
+            continue;
+        }
+        let mut j = i.saturating_add(1);
+        while chars.get(j).is_some_and(|c| cc_cad::js::is_ws(*c)) {
+            j = j.saturating_add(1);
+        }
+        let tail: String = chars.iter().skip(j).take(6).collect::<String>().to_ascii_lowercase();
+        if WORDS.iter().any(|w| tail.starts_with(w)) {
+            return true;
+        }
+    }
+    false
 }
 
 struct V {
@@ -314,11 +851,17 @@ impl V {
     }
 }
 
-/// `validateItem(obj, { partial })` → (ok, errors)
+/// `validateItem(obj, { partial })` → (ok, errors): the reference's `content` rules off.
 pub fn validate_item(obj: &J, partial: bool) -> (bool, Vec<String>) {
+    validate_item_opts(obj, partial, false)
+}
+
+/// `validateItem(obj, { partial, content })` → (ok, errors). `content` adds the BK.18 rules: a LOD on the kinds
+/// that need one, and a classification code unless the item is an IfcAnnotation.
+pub fn validate_item_opts(obj: &J, partial: bool, content: bool) -> (bool, Vec<String>) {
     let J::Object(o) = obj else { return (false, vec![format!("item: {}", msg("libitem.v.not_object", &[]))]) };
     let mut v = V { errors: Vec::new() };
-    let size = serde_json::to_string(obj).map(|x| x.len()).unwrap_or(0);
+    let size = js_stringify(obj).len();
     if size > LIMIT_BYTES {
         v.fail("item", msg("libitem.v.too_large", &[]));
     }
@@ -329,7 +872,9 @@ pub fn validate_item(obj: &J, partial: bool) -> (bool, Vec<String>) {
     }
     for k in required {
         if !o.contains_key(k) {
-            v.fail(k, msg("libitem.v.required", &[]));
+            // BK.155: a licence on every item, with its reason
+            let key = if k == "license" { "libitem.v.license_required" } else { "libitem.v.required" };
+            v.fail(k, msg(key, &[]));
         }
     }
     if o.contains_key("format") && o.get("format").and_then(J::as_str) != Some(FORMAT) {
@@ -358,20 +903,82 @@ pub fn validate_item(obj: &J, partial: bool) -> (bool, Vec<String>) {
             v.str(k, o.get(k), false);
         }
     }
-    if o.contains_key("ifc")
-        && let Some(ifc) = v.obj("ifc", o.get("ifc"))
-    {
-        v.keys("ifc", ifc, &["class", "predefined"]);
-        if !ifc.get("class").and_then(J::as_str).is_some_and(is_ifc_class) {
-            v.fail("ifc.class", msg("libitem.v.ifc_class", &[]));
+    if o.contains_key("ifc") {
+        if let Some(ifc) = v.obj("ifc", o.get("ifc")) {
+            v.keys("ifc", ifc, &["class", "predefined"]);
+            if !ifc.get("class").and_then(J::as_str).is_some_and(is_ifc_class) {
+                v.fail("ifc.class", msg("libitem.v.ifc_class", &[]));
+            }
+            if ifc.contains_key("predefined") && !ifc.get("predefined").and_then(J::as_str).is_some_and(is_predefined) {
+                v.fail("ifc.predefined", msg("libitem.v.enum", &[]));
+            }
+            let ok_class = ifc.get("class").and_then(J::as_str).is_some_and(is_ifc_class);
+            if ok_class && o.get("kind").and_then(J::as_str) == Some("door") && ifc.get("class").and_then(J::as_str) != Some("IfcDoor") {
+                v.fail("ifc.class", msg("libitem.v.ifc_door", &[]));
+            }
+            if ok_class && o.get("kind").and_then(J::as_str) == Some("window") && ifc.get("class").and_then(J::as_str) != Some("IfcWindow")
+            {
+                v.fail("ifc.class", msg("libitem.v.ifc_window", &[]));
+            }
         }
-        if ifc.contains_key("predefined")
-            && !ifc
-                .get("predefined")
-                .and_then(J::as_str)
-                .is_some_and(|p| (1..=60).contains(&p.len()) && p.bytes().all(|c| c.is_ascii_uppercase() || c == b'_'))
-        {
-            v.fail("ifc.predefined", msg("libitem.v.enum", &[]));
+    } else if o.get("kind").and_then(J::as_str).is_some_and(|k| ELEMENT_KINDS.contains(&k)) {
+        // BK.96: no class, no upload
+        v.fail("ifc", msg("libitem.v.ifc_required", &[]));
+    }
+
+    // BK.18: LOD and classification codes. Their shape is always checked; that they are there is a content rule.
+    let lod_now: Option<&J> = match o.get("type").and_then(|t| t.get("lod")) {
+        Some(l) if !l.is_null() => Some(l),
+        _ => o.get("lod").filter(|l| !l.is_null()),
+    };
+    if o.contains_key("lod") && !o.get("lod").and_then(J::as_f64).is_some_and(|l| LOD_SCALE.contains(&l)) {
+        v.fail("lod", msg("libitem.v.lod", &[("list", LOD_SCALE_TEXT.to_string())]));
+    }
+    let mut class_codes = 0usize;
+    if o.contains_key("classification") {
+        match o.get("classification") {
+            Some(J::Array(cs)) if cs.len() <= 12 => {
+                let mut seen_sys: std::collections::HashSet<String> = std::collections::HashSet::new();
+                for (i, c) in cs.iter().enumerate() {
+                    let q = format!("classification[{i}]");
+                    let Some(c) = c.as_object() else {
+                        v.fail(&q, msg("libitem.v.object", &[]));
+                        continue;
+                    };
+                    v.keys(&q, c, &["system", "code", "title"]);
+                    let sys = c.get("system").and_then(J::as_str);
+                    if !sys.is_some_and(|s| CLASSIFICATION_SYSTEMS.contains(&s)) {
+                        v.fail(&format!("{q}.system"), msg("libitem.v.one_of", &[("list", CLASSIFICATION_SYSTEMS.join(", "))]));
+                    } else if let Some(s) = sys {
+                        if seen_sys.contains(s) {
+                            v.fail(&format!("{q}.system"), msg("libitem.v.class_twice", &[]));
+                        } else {
+                            seen_sys.insert(s.to_string());
+                        }
+                    }
+                    if !c.get("code").and_then(J::as_str).is_some_and(is_class_code) {
+                        v.fail(&format!("{q}.code"), msg("libitem.v.class_code", &[]));
+                    } else {
+                        class_codes = class_codes.saturating_add(1);
+                    }
+                    if c.contains_key("title") {
+                        v.str(&format!("{q}.title"), c.get("title"), false);
+                    }
+                }
+            }
+            _ => v.fail("classification", msg("libitem.v.class_list", &[])),
+        }
+    }
+    if content && o.get("kind").is_some_and(J::is_string) {
+        let kind = o.get("kind").and_then(J::as_str).unwrap_or("");
+        if LOD_KINDS.contains(&kind) && lod_now.is_none() {
+            v.fail(if kind == "type" { "type.lod" } else { "lod" }, msg("libitem.v.lod_required", &[]));
+        }
+        let annot = o.get("ifc").and_then(|i| i.as_object()).and_then(|i| i.get("class")).and_then(J::as_str) == Some("IfcAnnotation");
+        let class_key_absent = !o.contains_key("classification");
+        let class_empty_array = matches!(o.get("classification"), Some(J::Array(a)) if a.is_empty());
+        if CLASSIFIED_KINDS.contains(&kind) && !annot && class_codes == 0 && (class_key_absent || class_empty_array) {
+            v.fail("classification", msg("libitem.v.class_required", &[]));
         }
     }
     if o.contains_key("plan")
@@ -383,47 +990,7 @@ pub fn validate_item(obj: &J, partial: bool) -> (bool, Vec<String>) {
         && !matches!(o.get("body"), Some(J::Null))
         && let Some(b) = v.obj("body", o.get("body"))
     {
-        match b.get("type").and_then(J::as_str) {
-            Some("box") => v.bx("body", b, false),
-            Some("mesh") => {
-                v.keys("body", b, &["type", "positions", "indices"]);
-                let pn: f64 = match b.get("positions") {
-                    Some(J::Array(p)) if p.len() >= 9 && p.len() % 3 == 0 => {
-                        for (i, x) in p.iter().enumerate() {
-                            if !is_num(x).is_some_and(|x| x.abs() <= LIMIT_COORD) {
-                                v.fail("body.positions", msg("libitem.v.bad_coord_at", &[("i", i.to_string())]));
-                                break;
-                            }
-                        }
-                        p.len() as f64 / 3.0
-                    }
-                    Some(J::Array(p)) => {
-                        v.fail("body.positions", msg("libitem.v.positions", &[]));
-                        p.len() as f64 / 3.0
-                    }
-                    _ => {
-                        v.fail("body.positions", msg("libitem.v.positions", &[]));
-                        0.0
-                    }
-                };
-                match b.get("indices") {
-                    Some(J::Array(ix)) if !ix.is_empty() && ix.len() % 3 == 0 => {
-                        if ix.len() / 3 > LIMIT_TRIANGLES {
-                            v.fail("body.indices", msg("libitem.v.too_many_triangles", &[("n", LIMIT_TRIANGLES.to_string())]));
-                        }
-                        for (i, x) in ix.iter().enumerate() {
-                            let k = x.as_f64().unwrap_or(f64::NAN);
-                            if !is_int(k) || k < 0.0 || k >= pn {
-                                v.fail("body.indices", msg("libitem.v.index_range", &[("i", i.to_string())]));
-                                break;
-                            }
-                        }
-                    }
-                    _ => v.fail("body.indices", msg("libitem.v.triangles", &[])),
-                }
-            }
-            _ => v.fail("body.type", msg("libitem.v.body_type", &[])),
-        }
+        body_check(&mut v, "body", b);
     }
     if o.contains_key("clearances") {
         match o.get("clearances") {
@@ -488,6 +1055,478 @@ pub fn validate_item(obj: &J, partial: bool) -> (bool, Vec<String>) {
             }
         }
     }
+    // 0.6 WL.7: the item in other languages — { "<tag>": { name, description, type, params: { "<param key>": label } } }
+    if o.contains_key("i18n")
+        && let Some(i18n) = v.obj("i18n", o.get("i18n"))
+    {
+        let tags = own_keys(i18n);
+        if tags.len() > I18N_MAX {
+            v.fail("i18n", msg("libitem.v.locales", &[]));
+        }
+        for tag in tags.into_iter().take(I18N_MAX) {
+            let p = format!("i18n.{}", slice16(tag, 20));
+            if !is_locale_tag(tag) {
+                v.fail(&p, msg("libitem.v.locale", &[]));
+                continue;
+            }
+            let Some(t) = v.obj(&p, i18n.get(tag)) else { continue };
+            v.keys(&p, t, &["name", "description", "type", "params"]);
+            for k in ["name", "description", "type"] {
+                if t.contains_key(k) {
+                    v.str(&format!("{p}.{k}"), t.get(k), false);
+                }
+            }
+            if t.contains_key("params")
+                && let Some(prm) = v.obj(&format!("{p}.params"), t.get("params"))
+            {
+                for k in own_keys(prm) {
+                    let Some(x) = prm.get(k) else { continue };
+                    if !is_label_key(k) {
+                        v.fail(&format!("{p}.params"), msg("libitem.v.label_key", &[]));
+                        continue;
+                    }
+                    v.str(&format!("{p}.params.{k}"), Some(x), false);
+                }
+            }
+        }
+    }
+    // 0.7 MT.3: a material item — {graph (JSON text of a cc-material graph), maps {role: {file, sha256, media, bytes, convention?}}, size [w, h] m}
+    let is_mat = o.get("kind").and_then(J::as_str) == Some("material");
+    if o.contains_key("material") {
+        if !is_mat {
+            v.fail("material", msg("libitem.v.material_kind", &[]));
+        } else if let Some(m) = v.obj("material", o.get("material")) {
+            v.keys("material", m, &["graph", "maps", "size"]);
+            let g = m.get("graph");
+            let g_ok = g.and_then(J::as_str).is_some_and(|s| !s.is_empty() && s.len() <= 524_288);
+            if !g_ok {
+                v.fail("material.graph", msg("libitem.v.material_graph", &[]));
+            } else if let Some(gs) = g.and_then(J::as_str) {
+                let parsed = serde_json::from_str::<J>(gs).ok();
+                match parsed {
+                    Some(j) if j.get("format").and_then(J::as_str) == Some("cc-material") && j.get("nodes").is_some_and(J::is_array) => {
+                        let nodes = j.get("nodes").and_then(J::as_array).map_or(0, Vec::len);
+                        let links = j.get("links").and_then(J::as_array).map_or(0, Vec::len);
+                        if nodes > 256 || links > 1024 {
+                            v.fail("material.graph", msg("libitem.v.material_graph_big", &[]));
+                        }
+                    }
+                    _ => v.fail("material.graph", msg("libitem.v.material_graph_bad", &[])),
+                }
+            }
+            if !m.contains_key("maps") {
+                v.fail("material.maps", msg("libitem.v.required", &[]));
+            } else if let Some(maps) = v.obj("material.maps", m.get("maps")) {
+                if maps.len() > MATERIAL_MAPS.len() {
+                    v.fail("material.maps", msg("libitem.v.material_maps_many", &[]));
+                }
+                for role in own_keys(maps) {
+                    let Some(f) = maps.get(role) else { continue };
+                    let p = format!("material.maps.{}", slice16(role, 20));
+                    if !MATERIAL_MAPS.contains(&role.as_str()) {
+                        v.fail(&p, msg("libitem.v.material_map_name", &[]));
+                        continue;
+                    }
+                    let Some(f) = v.obj(&p, Some(f)) else { continue };
+                    v.keys(&p, f, &["file", "sha256", "media", "bytes", "convention"]);
+                    v.str(&format!("{p}.file"), f.get("file"), true);
+                    if !f.get("sha256").and_then(J::as_str).is_some_and(is_sha256) {
+                        v.fail(&format!("{p}.sha256"), msg("libitem.v.sha256", &[]));
+                    }
+                    if !f.get("media").and_then(J::as_str).is_some_and(|x| MATERIAL_MEDIA.contains(&x)) {
+                        v.fail(&format!("{p}.media"), msg("libitem.v.media", &[]));
+                    }
+                    v.num(&format!("{p}.bytes"), f.get("bytes"), 1.0, 33_554_432.0, false, true);
+                    if let Some(conv) = f.get("convention")
+                        && conv.as_str() != Some("opengl")
+                        && conv.as_str() != Some("directx")
+                    {
+                        v.fail(&format!("{p}.convention"), msg("libitem.v.convention", &[]));
+                    }
+                }
+            }
+            match m.get("size") {
+                Some(J::Array(sz)) if sz.len() == 2 => {
+                    for (i, x) in sz.iter().enumerate() {
+                        v.num(&format!("material.size[{i}]"), Some(x), 0.001, 1000.0, false, false);
+                    }
+                }
+                _ => v.fail("material.size", msg("libitem.v.material_size", &[])),
+            }
+        }
+    } else if is_mat {
+        v.fail("material", msg("libitem.v.required", &[]));
+    }
+    if is_mat {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.material_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.material_plan", &[]));
+        }
+    }
+    // 0.8 REG.1a: a regulation item carries a building regulation pack (only its shape is checked here).
+    let is_reg = o.get("kind").and_then(J::as_str) == Some("regulation");
+    if o.contains_key("regulation") {
+        let g = o.get("regulation");
+        if !is_reg {
+            v.fail("regulation", msg("libitem.v.regulation_kind", &[]));
+        } else {
+            let ok = match g {
+                Some(J::Object(g)) => {
+                    g.get("format").and_then(J::as_str) == Some("cadcraft-regulation-pack")
+                        && g.get("version").and_then(J::as_f64) == Some(1.0)
+                        && g.get("id").and_then(J::as_str).is_some_and(is_reg_id)
+                        && g.get("rules").and_then(J::as_array).is_some_and(|r| r.len() <= 200)
+                }
+                _ => false,
+            };
+            if !ok {
+                v.fail("regulation", msg("libitem.v.regulation_pack", &[]));
+            } else if let Some(g) = g
+                && js_stringify(g).len() > 262_144
+            {
+                v.fail("regulation", msg("libitem.v.regulation_big", &[]));
+            }
+        }
+    } else if is_reg {
+        v.fail("regulation", msg("libitem.v.required", &[]));
+    }
+    // 0.8 IND.7 / 0.12 EC.23: a component record, and a "Your data" item (private only).
+    let is_data = o.get("kind").and_then(J::as_str) == Some("data");
+    if o.contains_key("data") {
+        if !is_data {
+            v.fail("data", msg("libitem.v.data_kind", &[]));
+        } else if let Some(d) = o.get("data") {
+            for m in check_data_block(d) {
+                v.fail("data", msg("libitem.v.data_bad", &[("what", m)]));
+            }
+        }
+    } else if is_data {
+        v.fail("data", msg("libitem.v.data_required", &[]));
+    }
+    if is_data {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.data_extra", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.data_extra", &[]));
+        }
+        if ["ifc", "ports", "variants", "lod", "classification"].iter().any(|k| o.contains_key(*k)) {
+            v.fail("item", msg("libitem.v.data_extra", &[]));
+        }
+    }
+    let is_comp = o.get("kind").and_then(J::as_str) == Some("component");
+    if o.contains_key("component") {
+        if !is_comp {
+            v.fail("component", msg("libitem.v.component_kind", &[]));
+        } else {
+            match o.get("component") {
+                Some(J::Object(c)) => validate::check_component(c, &mut v),
+                _ => v.fail("component", msg("libitem.v.object", &[])),
+            }
+        }
+    } else if is_comp {
+        v.fail("component", msg("libitem.v.component_required", &[]));
+    }
+    if is_comp {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.component_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.component_plan", &[]));
+        }
+        if o.contains_key("ports") || o.contains_key("variants") {
+            v.fail("item", msg("libitem.v.component_extra", &[]));
+        }
+    }
+    // 0.8 LD.1: a plant item carries a plant record.
+    let is_plant = o.get("kind").and_then(J::as_str) == Some("plant");
+    if o.contains_key("plant") {
+        if !is_plant {
+            v.fail("plant", msg("libitem.v.plant_kind", &[]));
+        } else {
+            match o.get("plant") {
+                Some(J::Object(p)) => validate::check_plant(p, &mut v),
+                _ => v.fail("plant", msg("libitem.v.object", &[])),
+            }
+        }
+    } else if is_plant {
+        v.fail("plant", msg("libitem.v.plant_required", &[]));
+    }
+    if is_plant {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.plant_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.plant_plan", &[]));
+        }
+        if o.contains_key("ports") || o.contains_key("variants") {
+            v.fail("item", msg("libitem.v.plant_extra", &[]));
+        }
+    }
+    // 0.8 SU.889: a template item carries a document template.
+    let is_tpl = o.get("kind").and_then(J::as_str) == Some("template");
+    if o.contains_key("template") {
+        if !is_tpl {
+            v.fail("template", msg("libitem.v.template_kind", &[]));
+        } else {
+            match o.get("template") {
+                Some(J::Object(t)) => validate::check_template(t, &mut v),
+                _ => v.fail("template", msg("libitem.v.object", &[])),
+            }
+        }
+    } else if is_tpl {
+        v.fail("template", msg("libitem.v.template_required", &[]));
+    }
+    if is_tpl {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.template_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.template_plan", &[]));
+        }
+        if o.contains_key("ports") || o.contains_key("variants") {
+            v.fail("item", msg("libitem.v.template_extra", &[]));
+        }
+    }
+    // BK.21: a type item (what an element is made of): the block, the class, no geometry.
+    let is_type = o.get("kind").and_then(J::as_str) == Some("type");
+    if o.contains_key("type") {
+        if !is_type {
+            v.fail("type", msg("libitem.v.type_kind", &[]));
+        } else if let Some(t) = v.obj("type", o.get("type")) {
+            validate::check_type_block(t, o, &mut v);
+        }
+    } else if is_type {
+        v.fail("type", msg("libitem.v.type_required", &[]));
+    }
+    if is_type {
+        if !matches!(o.get("ifc"), Some(J::Object(_))) {
+            v.fail("ifc", msg("libitem.v.type_ifc_required", &[("list", TYPE_IFC_CLASSES.join(", "))]));
+        } else if let Some(cls) = o.get("ifc").and_then(|i| i.get("class")).and_then(J::as_str)
+            && !TYPE_IFC_CLASSES.contains(&cls)
+        {
+            v.fail("ifc.class", msg("libitem.v.type_ifc_class", &[("list", TYPE_IFC_CLASSES.join(", "))]));
+        }
+        let el_now = o.get("type").filter(|t| t.is_object()).and_then(|t| t.get("element")).and_then(J::as_str);
+        let cls_now = o.get("ifc").filter(|i| i.is_object()).and_then(|i| i.get("class")).and_then(J::as_str);
+        if el_now == Some("barrier") {
+            if let Some(c) = cls_now
+                && TYPE_IFC_CLASSES.contains(&c)
+                && c != BARRIER_IFC_CLASS
+            {
+                v.fail("ifc.class", msg("libitem.v.barrier_ifc", &[]));
+            }
+            if o.get("category").and_then(J::as_str) != Some(BARRIER_CATEGORY) {
+                v.fail("category", msg("libitem.v.barrier_cat", &[]));
+            }
+        } else {
+            if cls_now == Some(BARRIER_IFC_CLASS) {
+                v.fail("ifc.class", msg("libitem.v.barrier_ifc_only", &[]));
+            }
+            if o.get("category").and_then(J::as_str) == Some(BARRIER_CATEGORY) {
+                v.fail("category", msg("libitem.v.barrier_cat_only", &[]));
+            }
+        }
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.type_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.type_plan", &[]));
+        }
+        if o.contains_key("ports") || o.contains_key("variants") {
+            v.fail("item", msg("libitem.v.type_extra", &[]));
+        }
+    }
+    // 0.12 PB.1: a parametric block (the plan is its default shape; `dynamic` says how it follows its parameters).
+    if o.contains_key("dynamic") {
+        if !o.get("kind").and_then(J::as_str).is_some_and(|k| DYNAMIC_KINDS.contains(&k)) {
+            v.fail("dynamic", msg("libitem.v.dyn_kind", &[]));
+        } else if let Some(d) = v.obj("dynamic", o.get("dynamic")) {
+            validate::check_dynamic(d, o, &mut v);
+        }
+    }
+    // BK.98: a kit item (a project template or a Quick Kit shared through the Library).
+    let is_kit = o.get("kind").and_then(J::as_str) == Some("kit");
+    if o.contains_key("kit") {
+        if !is_kit {
+            v.fail("kit", msg("libitem.v.kit_kind", &[]));
+        } else if let Some(k) = v.obj("kit", o.get("kit")) {
+            validate::check_kit(k, &mut v);
+        }
+    } else if is_kit {
+        v.fail("kit", msg("libitem.v.kit_required", &[]));
+    }
+    if is_kit {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.kit_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.kit_plan", &[]));
+        }
+        if o.contains_key("ports") || o.contains_key("variants") {
+            v.fail("item", msg("libitem.v.kit_extra", &[]));
+        }
+    }
+    if is_reg {
+        if o.contains_key("body") && !matches!(o.get("body"), Some(J::Null)) {
+            v.fail("body", msg("libitem.v.regulation_body", &[]));
+        }
+        if plan_entities_nonempty(o) {
+            v.fail("plan", msg("libitem.v.regulation_plan", &[]));
+        }
+        if o.contains_key("ports") || o.contains_key("variants") {
+            v.fail("item", msg("libitem.v.regulation_extra", &[]));
+        }
+    }
+    // 0.14 MW.447: connectors (a list; the maths reads what is sound and drops the rest).
+    if o.contains_key("connectors") {
+        let ok = matches!(o.get("connectors"), Some(J::Array(a)) if a.len() <= 24 && a.iter().all(|c| c.is_object()));
+        if !ok {
+            v.fail("connectors", msg("libitem.v.connectors", &[]));
+        }
+    }
+    // 0.7 W3.19: ports — where pipes, ducts and cables meet the item.
+    if o.contains_key("ports")
+        && let Some(p) = o.get("ports")
+    {
+        validate::check_ports("ports", p, &mut v);
+    }
+    // 0.7 W3.19: variants — one item in several sizes or options.
+    if o.contains_key("variants") {
+        if is_mat {
+            v.fail("variants", msg("libitem.v.variants_material", &[]));
+        } else if let Some(vv) = v.obj("variants", o.get("variants")) {
+            v.keys("variants", vv, &["columns", "rows", "default"]);
+            let mut cols: Vec<String> = Vec::new();
+            if !vv.contains_key("columns") {
+                v.fail("variants.columns", msg("libitem.v.required", &[]));
+            } else {
+                match vv.get("columns") {
+                    Some(J::Array(cs)) if !cs.is_empty() => {
+                        if cs.len() > VARIANT_COLUMNS {
+                            v.fail("variants.columns", msg("libitem.v.too_many_items", &[("n", VARIANT_COLUMNS.to_string())]));
+                        }
+                        for (i, c) in cs.iter().take(VARIANT_COLUMNS).enumerate() {
+                            let p = format!("variants.columns[{i}]");
+                            let Some(c) = c.as_object() else {
+                                v.fail(&p, msg("libitem.v.object", &[]));
+                                continue;
+                            };
+                            v.keys(&p, c, &["key", "label", "unit"]);
+                            if !c.contains_key("key") {
+                                v.fail(&format!("{p}.key"), msg("libitem.v.required", &[]));
+                            } else if !c.get("key").and_then(J::as_str).is_some_and(is_label_key) {
+                                v.fail(&format!("{p}.key"), msg("libitem.v.label_key", &[]));
+                            } else if let Some(k) = c.get("key").and_then(J::as_str) {
+                                if cols.iter().any(|x| x == k) {
+                                    v.fail(&format!("{p}.key"), msg("libitem.v.duplicate", &[]));
+                                } else {
+                                    cols.push(k.to_string());
+                                }
+                            }
+                            for k in ["label", "unit"] {
+                                if c.contains_key(k) {
+                                    v.str(&format!("{p}.{k}"), c.get(k), false);
+                                }
+                            }
+                        }
+                    }
+                    Some(J::Array(_)) => v.fail("variants.columns", msg("libitem.v.variant_columns", &[])),
+                    _ => v.fail("variants.columns", msg("libitem.v.list", &[])),
+                }
+            }
+            let mut ids: Vec<String> = Vec::new();
+            if !vv.contains_key("rows") {
+                v.fail("variants.rows", msg("libitem.v.required", &[]));
+            } else {
+                match vv.get("rows") {
+                    Some(J::Array(rs)) if !rs.is_empty() => {
+                        if rs.len() > VARIANT_ROWS {
+                            v.fail("variants.rows", msg("libitem.v.too_many_items", &[("n", VARIANT_ROWS.to_string())]));
+                        }
+                        for (i, r) in rs.iter().take(VARIANT_ROWS).enumerate() {
+                            let p = format!("variants.rows[{i}]");
+                            let Some(r) = r.as_object() else {
+                                v.fail(&p, msg("libitem.v.object", &[]));
+                                continue;
+                            };
+                            v.keys(&p, r, &["id", "name", "values", "body", "footprint", "ports"]);
+                            if !r.contains_key("id") {
+                                v.fail(&format!("{p}.id"), msg("libitem.v.required", &[]));
+                            } else if !r.get("id").and_then(J::as_str).is_some_and(is_variant_id) {
+                                v.fail(&format!("{p}.id"), msg("libitem.v.variant_id", &[]));
+                            } else if let Some(id) = r.get("id").and_then(J::as_str) {
+                                if ids.iter().any(|x| x == id) {
+                                    v.fail(&format!("{p}.id"), msg("libitem.v.duplicate", &[]));
+                                } else {
+                                    ids.push(id.to_string());
+                                }
+                            }
+                            if !r.contains_key("name") {
+                                v.fail(&format!("{p}.name"), msg("libitem.v.required", &[]));
+                            } else {
+                                v.str(&format!("{p}.name"), r.get("name"), true);
+                            }
+                            if !r.contains_key("values") {
+                                v.fail(&format!("{p}.values"), msg("libitem.v.required", &[]));
+                            } else if let Some(vals) = v.obj(&format!("{p}.values"), r.get("values")) {
+                                for k in own_keys(vals) {
+                                    let Some(x) = vals.get(k) else { continue };
+                                    if !cols.iter().any(|c| c == k) {
+                                        v.fail(&format!("{p}.values"), msg("libitem.v.variant_cell_extra", &[("key", slice16(k, 40))]));
+                                        continue;
+                                    }
+                                    if x.as_str().is_some() {
+                                        v.str(&format!("{p}.values.{k}"), Some(x), false);
+                                    } else if !x.as_f64().is_some_and(|n| n.is_finite() && n.abs() <= LIMIT_COORD) {
+                                        v.fail(&format!("{p}.values.{k}"), msg("libitem.v.variant_value", &[]));
+                                    }
+                                }
+                                for k in &cols {
+                                    if !vals.contains_key(k) {
+                                        v.fail(&format!("{p}.values"), msg("libitem.v.variant_cell_missing", &[("key", slice16(k, 40))]));
+                                    }
+                                }
+                            }
+                            if r.contains_key("body")
+                                && !matches!(r.get("body"), Some(J::Null))
+                                && let Some(b) = v.obj(&format!("{p}.body"), r.get("body"))
+                            {
+                                body_check(&mut v, &format!("{p}.body"), b);
+                            }
+                            if r.contains_key("footprint")
+                                && let Some(f) = v.obj(&format!("{p}.footprint"), r.get("footprint"))
+                            {
+                                v.keys(&format!("{p}.footprint"), f, &["x", "y", "w", "d"]);
+                                for (k, positive) in [("x", false), ("y", false), ("w", true), ("d", true)] {
+                                    let path = format!("{p}.footprint.{k}");
+                                    if !f.contains_key(k) {
+                                        v.fail(&path, msg("libitem.v.required", &[]));
+                                    } else {
+                                        v.num(&path, f.get(k), -LIMIT_COORD, LIMIT_COORD, positive, false);
+                                    }
+                                }
+                            }
+                            if r.contains_key("ports")
+                                && let Some(pp) = r.get("ports")
+                            {
+                                validate::check_ports(&format!("{p}.ports"), pp, &mut v);
+                            }
+                        }
+                    }
+                    Some(J::Array(_)) => v.fail("variants.rows", msg("libitem.v.variant_rows", &[])),
+                    _ => v.fail("variants.rows", msg("libitem.v.list", &[])),
+                }
+            }
+            if let Some(d) = vv.get("default")
+                && !d.as_str().is_some_and(|s| ids.iter().any(|x| x == s))
+            {
+                v.fail("variants.default", msg("libitem.v.variant_default", &[]));
+            }
+        }
+    }
     if o.contains_key("provenance")
         && let Some(pv) = v.obj("provenance", o.get("provenance"))
     {
@@ -502,6 +1541,55 @@ pub fn validate_item(obj: &J, partial: bool) -> (bool, Vec<String>) {
         }
     }
     (v.errors.is_empty(), v.errors)
+}
+
+fn plan_entities_nonempty(o: &Map<String, J>) -> bool {
+    o.get("plan").and_then(|p| p.get("entities")).and_then(J::as_array).is_some_and(|a| !a.is_empty())
+}
+
+/// A body (the item's, or a variant's): a box or a mesh.
+fn body_check(v: &mut V, p: &str, b: &Map<String, J>) {
+    match b.get("type").and_then(J::as_str) {
+        Some("box") => v.bx(p, b, false),
+        Some("mesh") => {
+            v.keys(p, b, &["type", "positions", "indices"]);
+            let pn: f64 = match b.get("positions") {
+                Some(J::Array(pos)) if pos.len() >= 9 && pos.len() % 3 == 0 => {
+                    for (i, x) in pos.iter().enumerate() {
+                        if !is_num(x).is_some_and(|x| x.abs() <= LIMIT_COORD) {
+                            v.fail(&format!("{p}.positions"), msg("libitem.v.bad_coord_at", &[("i", i.to_string())]));
+                            break;
+                        }
+                    }
+                    pos.len() as f64 / 3.0
+                }
+                Some(J::Array(pos)) => {
+                    v.fail(&format!("{p}.positions"), msg("libitem.v.positions", &[]));
+                    pos.len() as f64 / 3.0
+                }
+                _ => {
+                    v.fail(&format!("{p}.positions"), msg("libitem.v.positions", &[]));
+                    0.0
+                }
+            };
+            match b.get("indices") {
+                Some(J::Array(ix)) if !ix.is_empty() && ix.len() % 3 == 0 => {
+                    if ix.len() / 3 > LIMIT_TRIANGLES {
+                        v.fail(&format!("{p}.indices"), msg("libitem.v.too_many_triangles", &[("n", LIMIT_TRIANGLES.to_string())]));
+                    }
+                    for (i, x) in ix.iter().enumerate() {
+                        let k = x.as_f64().unwrap_or(f64::NAN);
+                        if !is_int(k) || k < 0.0 || k >= pn {
+                            v.fail(&format!("{p}.indices"), msg("libitem.v.index_range", &[("i", i.to_string())]));
+                            break;
+                        }
+                    }
+                }
+                _ => v.fail(&format!("{p}.indices"), msg("libitem.v.triangles", &[])),
+            }
+        }
+        _ => v.fail(&format!("{p}.type"), msg("libitem.v.body_type", &[])),
+    }
 }
 
 fn validate_plan(v: &mut V, plan: &Map<String, J>) {
@@ -1516,5 +2604,71 @@ mod tests {
         let _ = mesh::item_from_mesh(&[0u8; 84], "stl", None, None, "");
         let _ = rfa::read_revit_family(&[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
         assert!(convex_hull(&[[0.0, 0.0], [1.0, 0.0]]).len() <= 2);
+    }
+
+    fn oracle() -> J {
+        serde_json::from_str(include_str!("../libitem_validate_oracle.json")).unwrap_or(J::Null)
+    }
+    fn oracle_cases(key: &str) -> Vec<J> {
+        oracle().get(key).and_then(J::as_array).cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn validate_item_matches_the_js_oracle() {
+        let cases = oracle_cases("validate");
+        assert!(cases.len() > 100, "the fixture holds the validateItem cases");
+        for c in cases {
+            let label = c.get("label").and_then(J::as_str).unwrap_or("");
+            let partial = c.get("partial").and_then(J::as_bool).unwrap_or(false);
+            let content = c.get("content").and_then(J::as_bool).unwrap_or(false);
+            let (ok, errors) = validate_item_opts(c.get("item").unwrap_or(&J::Null), partial, content);
+            let want = c.get("out").cloned().unwrap_or(J::Null);
+            assert_eq!(J::Bool(ok), want.get("ok").cloned().unwrap_or(J::Null), "ok: {label}");
+            let got = J::Array(errors.into_iter().map(J::String).collect());
+            assert_eq!(got, want.get("errors").cloned().unwrap_or(J::Null), "errors: {label}");
+        }
+    }
+
+    #[test]
+    fn check_data_block_matches_the_js_oracle() {
+        let cases = oracle_cases("dataBlock");
+        assert!(!cases.is_empty());
+        for c in cases {
+            let label = c.get("label").and_then(J::as_str).unwrap_or("");
+            let got = J::Array(check_data_block(c.get("input").unwrap_or(&J::Null)).into_iter().map(J::String).collect());
+            assert_eq!(got, c.get("out").cloned().unwrap_or(J::Null), "checkDataBlock: {label}");
+        }
+    }
+
+    #[test]
+    fn hostile_items_with_records_do_not_panic() {
+        let bad = serde_json::json!({
+            "kind": "type",
+            "type": { "element": ["barrier"], "pack": { "types": [{ "recipe": { "layers": [null, 5, { "t": "x" }] } }] },
+                "barrier": { "subtype": "guard", "infill": 5 } },
+            "ifc": { "class": "IfcRailingType", "predefined": 5 },
+            "dynamic": { "format": "cadcraft-parametric-block", "version": 1, "params": [1], "acts": [{ "key": [1] }, 5],
+                "vis": [{ "objects": ["x"] }], "text": [{ "key": 1, "more": [null] }] },
+            "plan": { "entities": [{ "type": "text" }, 5] },
+            "ports": [null, { "name": 5, "axis": [1, "x", 2] }],
+            "variants": { "columns": [null, { "key": 5 }], "rows": [{ "id": 5, "values": { "a": [1] }, "ports": "x",
+                "body": { "type": "mesh", "positions": "x" } }], "default": 5 },
+            "i18n": { "es": { "params": { "x": [] } } },
+            "kit": { "type": "quick-kit", "members": [5, { "uuid": 5 }], "apps": [5],
+                "changelog": [5, { "version": 5, "date": 5, "added": [5] }] },
+            "material": { "graph": "5", "maps": { "color": 5 }, "size": ["x"] },
+            "regulation": { "format": "cadcraft-regulation-pack", "version": 1, "id": "ab", "rules": [5] },
+            "component": { "format": "cadcraft-component", "version": 1, "id": "ab", "class": "other", "sources": [5, { "key": 5 }],
+                "properties": [5, { "key": "k", "value": [], "src": 5 }], "failure_data": [5], "review": 5 },
+            "plant": { "format": "cadcraft-plant", "version": 1, "key": "ab", "names": { "es": 5 },
+                "size": { "mature": { "h": "x" } }, "zone": { "min": "x" }, "light": [5], "symbol": 5 },
+            "template": { "format": "cadcraft-doc-template", "version": 1, "key": "ab", "text": "<script>",
+                "tags": [5, { "name": 5, "values": [{}] }] },
+            "data": { "format": "x", "version": 1, "source": 5, "text": 5 },
+            "classification": [null, { "system": 5, "code": 5 }],
+        });
+        let _ = validate_item_opts(&bad, false, true);
+        let _ = validate_item_opts(&J::Null, true, true);
+        let _ = check_data_block(&bad.get("data").cloned().unwrap_or(J::Null));
     }
 }

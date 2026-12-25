@@ -16,6 +16,18 @@ use serde_json::Value;
 
 use crate::{ImportedFile, Params, UiApp};
 
+/// libpanel.js `problemOf(it)`: `validateItem` first (partial when the item has no uuid or no license), then
+/// `itemProblem`. A full item from a library or converter output is checked by `cc_bim::libitem`'s 0.16 rules.
+fn problem_of(it: &Value, lang: &cc_engine::Lang) -> Option<String> {
+    let truthy = |k: &str| cc_cad::js::truthy(it.get(k));
+    let partial = !(truthy("uuid") && truthy("license"));
+    let (ok, errors) = cc_bim::libitem::validate_item(it, partial);
+    if !ok {
+        return Some(errors.iter().take(2).cloned().collect::<Vec<_>>().join("; "));
+    }
+    item_problem(it, lang)
+}
+
 /// What a command asked the window to choose.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChooseReq {
@@ -147,7 +159,7 @@ pub fn read_item_file(app: &mut UiApp, f: ImportedFile) {
             let mut notes = Vec::new();
             let mut cards = Vec::new();
             for (k, it) in items.into_iter().enumerate() {
-                if let Some(why) = item_problem(&it, &lang) {
+                if let Some(why) = problem_of(&it, &lang) {
                     let named = it.get("name").filter(|n| cc_cad::js::truthy(Some(n))).map(cc_cad::js::to_js_string);
                     notes.push(match named {
                         Some(n) => format!("\"{}\": {why}", cc_cad::js::slice16(&n, 80)),

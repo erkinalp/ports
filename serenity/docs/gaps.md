@@ -44,8 +44,52 @@ What landed, and what each item leaves open:
   v26.15.1 (6 items through `variantList` / `variantOf` / `portsOf`, 8 `itemAsVariant`, 6 `bodyBox`, 6 type
   catalogs, layer names, 17 length labels, 9 full `previewSvg` strings compared byte for byte, 9 `previewMap`
   mappings, locale chains, 13 `localized` cases with `label` lookups and 13 `localizedItem` cases) checked by the
-  oracle tests in `libitem::view`, plus a hostile-input test. `validate_item` itself is still the 0.5 rule set: see
-  slice 2/2 below.
+  oracle tests in `libitem::view`, plus a hostile-input test.
+- **libitem (CAD-013 slice 2/2)** ports the validation half of `libitem.js` and `packver.js`: `validate_item` /
+  `validate_item_opts` (the reference's `content` flag) are 0.16 `validateItem` — 15 `KINDS`, 190 `CATEGORY_KEYS`,
+  the 33 `TOP_KEYS`, `LICENSES` with `PRIVATE`, and the constants the rules read (`ITEM_CLASSES` / `KIND_CLASS`, the
+  `class_of_kind` / `kinds_of_class` helpers, `LOD_SCALE`, `CLASSIFICATION_SYSTEMS`, `LOD_KINDS`,
+  `CLASSIFIED_KINDS`, `TYPE_ELEMENTS`, `TYPE_IFC_CLASSES`, `BARRIER_CATEGORY` / `BARRIER_IFC_CLASS` /
+  `BARRIER_SUBTYPES`, `KIT_TYPES`, `MAX_KIT_BYTES`, `ELEMENT_KINDS`, `COMPONENT_CLASSES` and the other component
+  vocabularies, `MATERIAL_MAPS` / `MATERIAL_MEDIA`, `PORT_SYSTEMS` / `PORT_DIRECTIONS` / `PORT_SHAPES`,
+  `VARIANT_ROWS` / `VARIANT_COLUMNS` / `VARIANT_PORTS`, `DYNAMIC_FORMAT` / `DYNAMIC_LIMITS` / `DYNAMIC_TEXT_HA` /
+  `DYNAMIC_TEXT_VA` / `DYNAMIC_KINDS`, `TEMPLATE_TAG_KINDS` / `TEMPLATE_MAX_TEXT`, the `PLANT_*` vocabularies, and
+  `DYNAMIC_FORMAT`). The rules added to `validate_item`: IFC required for every `ELEMENT_KINDS` item and the class
+  checks for doors (`IfcDoor`) and windows (`IfcWindow`); LOD / classification shape and the `content` rules (a LOD
+  on `LOD_KINDS`; a code on `CLASSIFIED_KINDS` unless `IfcAnnotation`); `i18n` (tags, texts, parameter label keys);
+  `material` (a `cc-material` graph of at most 256 nodes / 1024 links, maps with sha256 / media / 1..32 MB bytes /
+  convention, `[w, h]` size); `regulation` (a `cadcraft-regulation-pack`, version 1, id, at most 200 rules, 256 KB);
+  `data`, `component`, `plant`, `template` and their no-geometry / no-ports-or-variants rules; `type` (block, type
+  IFC class, the barrier element/`IfcRailingType`/`types/barriers` triple and its `predefined` value); `dynamic` on
+  the seven kinds and its `params` / `vis` / `acts` / `grips` / `tables` / `text` rules (indices into
+  `plan.entities`, multi-line text, `more` copies, alignment, `wf` / `ww` / `ls`); `kit` (project template vs Quick
+  Kit, app names, the 4 MB IFC text, members, and the version/adopted/changelog through `packver`); `connectors`;
+  `ports` and `variants` (columns, rows, values, per-variant body / footprint / ports, default); `provenance`. The
+  record validators are in `libitem::validate` (`check_data_block` is public as in the JS; `check_component`,
+  `check_template`, `check_plant`, `check_barrier`, `check_type_block`, `check_dynamic`, `check_kit`, `check_ports`
+  are module-private) and every error keeps the reference's order and its 50-error cap. `validate::check_component`
+  and friends are reached through `validate_item_opts`; `libitem::packver` is the whole of `packver.js`:
+  `is_version` / `parse_version` / `compare_versions` / `version_status` / `version_label`,
+  `changelog_newest_first`, `validate_pack_version` (the literal reference sentences, the 50-error cap, calendar
+  dates as `Date.UTC` reads them, `0.x` vs `1.0.0` adoption), `parse_changelog_markdown` and
+  `changelog_to_markdown`. Studio: `studio/ui-egui/src/libdlg.rs`'s CadCraft library panel now checks an item the
+  way libpanel.js `problemOf` does — `cc_bim::libitem::validate_item` (partial when the item has no uuid or no
+  license, the first two errors joined with `; `) before `libplace::item_problem`. The `libitem.v.aci` word in the
+  BimCraft catalog is the 0.16 "ACI color must be 0–256" (0.15 had "colour"); the `libitem.v.material_*` keys are
+  absent from the reference's own MESSAGES too, so both sides fall back to the key. Differences: item and record
+  sizes are measured with a JS-faithful `JSON.stringify` (`js_stringify`: insertion order with integer-like keys
+  first, JS number forms) rather than serde_json's, and the stringify depth is capped at 512 (the JS would recurse);
+  no semantic difference on JSON a client can parse. Tests: `apps/bimcraft/bim/src/libitem_validate_oracle.json`
+  generated from `app/libitem.js` and `app/packver.js` under Node v26.15.1 by
+  `apps/bimcraft/bim/tests/libitem_validate_oracle.mjs` — 416 `validateItem` cases (every kind and record
+  validator, the content rules, ports, variants, i18n, material, regulation, connectors, provenance, the 50-error
+  cap; errors compared byte for byte), 47 `checkDataBlock` cases, 47 `validatePackVersion` cases, the version
+  helpers, `changelogNewestFirst`, 7 `parseChangelogMarkdown` and 3 `changelogToMarkdown` cases — checked by the new
+  tests in `libitem::tests` and `libitem::packver`, plus hostile-input tests. Not ported: `kitItem` (it stamps
+  `new Date()` into the changelog; a kit builder needs the host date) and `itemWithShape` (only the website's
+  solid-shape adapter calls them; no CadCraft app does). Still open: `libpanel.js`'s own panel (cards, LibraryCraft
+  feeds, place / update, standard parts) beyond this validation hook, and the PHP twins (`LibraryCatalog`,
+  `LibraryItemFormat`, `PackVersioning`) that the server runs.
 - **CivilCraft LandXML alignment precision (CIV-001, the 0.16.0 re-plan's CivilCraft `landxml` slice 1/2).**
   `cc_io_civil::landxml_geom` ports landxml.js's coordinate-geometry reading for Line / Curve `CoordGeom`: the
   printed-number measures (`coordGeomMeasure`, `coordGeomStep`, `writtenCoordGeomMeasure`), join reconciliation

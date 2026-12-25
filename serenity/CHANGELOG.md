@@ -4,6 +4,38 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 gap pass (re-plan): CadCraft libitem slice 2/2
+
+- `CAD-013`: **libitem.js validation, record validators and packver.js**. `cc_bim::libitem` gains the 0.16
+  `validate_item` / `validate_item_opts` (the `content` flag): `KINDS` 15, `CATEGORY_KEYS` 190, the 33 `TOP_KEYS`,
+  `LICENSES` with `PRIVATE`, `ITEM_CLASSES` / `KIND_CLASS` / `class_of_kind` / `kinds_of_class`, and the constants
+  the rules read (`LOD_SCALE`, `CLASSIFICATION_SYSTEMS`, `LOD_KINDS`, `CLASSIFIED_KINDS`, `TYPE_ELEMENTS`,
+  `TYPE_IFC_CLASSES`, `BARRIER_SUBTYPES`, `KIT_TYPES`, `MAX_KIT_BYTES`, `ELEMENT_KINDS`, the `COMPONENT_*`
+  vocabularies, `MATERIAL_MAPS` / `MATERIAL_MEDIA`, `PORT_SYSTEMS` / `PORT_DIRECTIONS` / `PORT_SHAPES`,
+  `VARIANT_ROWS` / `VARIANT_COLUMNS` / `VARIANT_PORTS`, `DYNAMIC_FORMAT` / `DYNAMIC_LIMITS` / `DYNAMIC_TEXT_HA` /
+  `DYNAMIC_TEXT_VA` / `DYNAMIC_KINDS`, `TEMPLATE_TAG_KINDS` / `TEMPLATE_MAX_TEXT`, the `PLANT_*` vocabularies). The
+  rules: IFC class required for `ELEMENT_KINDS` and the door / window class checks; LOD and classification shape
+  plus the `content` rules; `i18n`; `material` (graph, maps, size); `regulation`; `data`, `component`, `plant`,
+  `template`, `type` / barrier and `dynamic` records; `kit` (project template vs Quick Kit, the 4 MB IFC text,
+  members, version / adopted / changelog); `connectors`; `ports`; `variants`; `provenance`; the reference's error
+  order and 50-error cap. `libitem::validate` holds `check_data_block` (public, as in the JS) and the record
+  validators `check_component` / `check_template` / `check_plant` / `check_barrier` / `check_type_block` /
+  `check_dynamic` / `check_kit` / `check_ports`. `libitem::packver` is all of `packver.js`: `is_version`,
+  `parse_version`, `compare_versions`, `version_status`, `version_label`, `changelog_newest_first`,
+  `validate_pack_version` (the literal reference sentences, the 50-error cap, `Date.UTC` calendar dates, `0.x` vs
+  `1.0.0` adoption), `parse_changelog_markdown` and `changelog_to_markdown`; kit validation feeds it the
+  version / adopted / changelog subset. Studio: `studio/ui-egui/src/libdlg.rs` checks a library panel item with
+  `cc_bim::libitem::validate_item` (partial when it has no uuid or no license; the first two errors joined with
+  `; `) before `item_problem`, as libpanel.js `problemOf`. The BimCraft catalog's `libitem.v.aci` now says "ACI
+  color must be 0–256" as 0.16 does. Untrusted input: no panic paths (all reads through `.get()`, counts bounded,
+  `JSON.stringify` depth capped at 512). Tests: `apps/bimcraft/bim/src/libitem_validate_oracle.json` from
+  `app/libitem.js` and `app/packver.js` under Node v26.15.1 via
+  `apps/bimcraft/bim/tests/libitem_validate_oracle.mjs` (416 `validateItem` cases, 47 `checkDataBlock`, 47
+  `validatePackVersion`, the version helpers, `changelogNewestFirst`, 7 `parseChangelogMarkdown`, 3
+  `changelogToMarkdown`), checked by the `libitem::tests` and `libitem::packver` oracle tests plus hostile-input
+  tests. Not ported: `kitItem` (stamps `new Date()` into the changelog) and `itemWithShape` (no CadCraft app calls
+  it); `libpanel.js`'s own panel beyond the validation hook; see `docs/gaps.md`.
+
 ## 2026-12-24 — 0.16.0 gap pass (re-plan): CadCraft libitem slice 1/2
 
 - `CAD-012`: **libitem.js variants, type catalog, preview and localization**. `cc_bim::libitem::view` (re-exported

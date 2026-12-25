@@ -2065,7 +2065,7 @@
   "libitem.v.empty": "is empty",
   "libitem.v.object": "must be an object",
   "libitem.v.unknown_key": "is not part of the format",
-  "libitem.v.aci": "ACI colour must be 0–256",
+  "libitem.v.aci": "ACI color must be 0–256",
   "libitem.v.color": "must be null, 0–256 or #rrggbb",
   "libitem.v.required": "is required",
   "libitem.v.must_be": "must be \"{value}\"",
