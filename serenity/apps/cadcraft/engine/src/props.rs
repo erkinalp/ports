@@ -21,7 +21,8 @@ use serde_json::{Map, Value};
 use crate::lang::Lang;
 
 /// Section keys in panel order (labels `props.sec.<key>`).
-pub const SECTIONS: [&str; 11] = ["general", "geometry", "custom", "text", "lines", "fit", "units", "alt", "tol", "pattern", "misc"];
+pub const SECTIONS: [&str; 12] =
+    ["general", "geometry", "custom", "text", "lines", "fit", "units", "alt", "tol", "pattern", "misc", "arrays-array"];
 
 /// A value as the panel shows it: what every object shares, or "varies".
 #[derive(Clone, Debug, PartialEq)]
@@ -1561,6 +1562,366 @@ fn dim_defs(c: &PCtx) -> Vec<Def> {
     v
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// the arrays section (arrays-cmd.js `installArrays` → propdefs.js `addSection`)
+
+fn put_val(m: &mut Obj, k: &str, v: Value) {
+    m.insert(k.to_string(), v);
+}
+
+fn arr_obj(e: &Obj) -> Option<cc_cad_geom::arrays::ArrayData> {
+    cc_cad_geom::arrays::array_of_obj(e)
+}
+
+/// `setA(patch)`: the entity with the patched numbers, cleaned and re-written (`withArray`); the entity itself when
+/// the numbers are refused or there would be too many items.
+fn array_patch(e: &Obj, patch: impl FnOnce(&mut Obj, &cc_cad_geom::arrays::ArrayData)) -> Obj {
+    let Some(a) = arr_obj(e) else { return e.clone() };
+    let mut m = a.to_obj();
+    patch(&mut m, &a);
+    let Some(n) = cc_cad_geom::arrays::clean_array(&Value::Object(m)) else { return e.clone() };
+    if cc_cad_geom::arrays::item_count(&n) > cc_cad_geom::arrays::MAX_ITEMS as f64 {
+        return e.clone();
+    }
+    cc_cad_geom::arrays::with_array(&ent_of(e), Some(&n)).to_obj()
+}
+
+/// `defaultDr(a)`: the distance the rows get when a row count is first typed.
+fn default_dr(a: &cc_cad_geom::arrays::ArrayData) -> f64 {
+    use cc_cad_geom::arrays::Kind;
+    if a.dr != 0.0 && !a.dr.is_nan() {
+        return a.dr;
+    }
+    match &a.kind {
+        Kind::Polar { cx, cy, .. } => js::max(js::hypot(a.bx - cx, a.by - cy) * 0.25, 1.0),
+        Kind::Path { path, rev, .. } => js::max(cc_cad_geom::arrays::path_sampler(path, *rev).map_or(1.0, |s| s.length) * 0.05, 1e-6),
+        Kind::Rect { .. } => 0.0,
+    }
+}
+
+fn rows_rows(l: &Lang) -> Vec<Def> {
+    use cc_cad_geom::arrays::{Kind, MAX_ITEMS, rows_of};
+    let sec = "arrays-array";
+    let rows_lab = l.s("arrays.prop.rows");
+    let dr_lab = l.s("arrays.prop.dr");
+    let mut rows: Vec<Def> = Vec::new();
+    let mut d = Def::new(
+        "rows",
+        sec,
+        "int",
+        Box::new(|e, _| {
+            let r = arr_obj(e).map_or(1.0, |a| rows_of(&a));
+            nv(r)
+        }),
+    )
+    .min(1.0)
+    .max(MAX_ITEMS as f64)
+    .set(Box::new(|e, v, _| {
+        Ok(array_patch(e, |m, a| {
+            m.insert("rows".into(), num(js::round(val_num(v))));
+            m.insert("dr".into(), num(default_dr(a)));
+        }))
+    }));
+    d.label = Some(rows_lab);
+    rows.push(d);
+    let mut d = Def::new(
+        "dr",
+        sec,
+        "len",
+        Box::new(|e, _| {
+            let v = arr_obj(e).map_or(0.0, |a| if matches!(a.kind, Kind::Path { .. } | Kind::Polar { .. }) { a.dr } else { 0.0 });
+            nv(if v != 0.0 { v } else { 0.0 })
+        }),
+    )
+    .when(Box::new(|e, _| arr_obj(e).is_some_and(|a| rows_of(&a) > 1.0)))
+    .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "dr", num(val_num(v)))))));
+    d.label = Some(dr_lab);
+    rows.push(d);
+    rows
+}
+
+fn array_defs(c: &PCtx) -> Vec<Def> {
+    use cc_cad_geom::arrays::{Kind, Method, item_count};
+    let l = c.lang;
+    let objs: Vec<Obj> = c.ents.iter().map(Entity::to_obj).collect();
+    let as_: Vec<cc_cad_geom::arrays::ArrayData> = objs.iter().filter_map(|o| arr_obj(o)).collect();
+    if as_.len() != objs.len() || as_.is_empty() {
+        return Vec::new();
+    }
+    let Some(first) = as_.first() else { return Vec::new() };
+    let kind = first.kind_str();
+    if as_.iter().any(|a| a.kind_str() != kind) {
+        return Vec::new();
+    }
+    let sec = "arrays-array";
+    let lab = |k: &str| l.s(&format!("arrays.prop.{k}"));
+    let mut rows: Vec<Def> = Vec::new();
+    let mut d = Def::new(
+        "kind",
+        sec,
+        "ro",
+        Box::new(|e, cc| match arr_obj(e) {
+            Some(a) => PVal::V(Value::String(cc.lang.s(&format!("arrays.kind.{}", a.kind_str())))),
+            None => PVal::V(Value::Null),
+        }),
+    );
+    d.label = Some(lab("kind"));
+    rows.push(d);
+    let mut d = Def::new(
+        "count",
+        sec,
+        "ro",
+        Box::new(|e, _| {
+            let n = arr_obj(e).map_or(0.0, |a| item_count(&a));
+            PVal::V(Value::String(js::num_to_string(n)))
+        }),
+    );
+    d.label = Some(lab("count"));
+    rows.push(d);
+    if kind == "rect" {
+        let mut d = Def::new(
+            "cols",
+            sec,
+            "int",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Rect { cols, .. }) => cols,
+                    _ => 1.0,
+                })
+            }),
+        )
+        .min(1.0)
+        .max(cc_cad_geom::arrays::MAX_ITEMS as f64)
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "cols", num(js::round(val_num(v))))))));
+        d.label = Some(lab("cols"));
+        rows.push(d);
+        let mut d = Def::new(
+            "rows",
+            sec,
+            "int",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Rect { rows, .. }) => rows,
+                    _ => 1.0,
+                })
+            }),
+        )
+        .min(1.0)
+        .max(cc_cad_geom::arrays::MAX_ITEMS as f64)
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "rows", num(js::round(val_num(v))))))));
+        d.label = Some(lab("rows"));
+        rows.push(d);
+        let mut d = Def::new(
+            "dx",
+            sec,
+            "len",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Rect { dx, .. }) => dx,
+                    _ => 0.0,
+                })
+            }),
+        )
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "dx", num(val_num(v)))))));
+        d.label = Some(lab("dx"));
+        rows.push(d);
+        let mut d = Def::new(
+            "dy",
+            sec,
+            "len",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Rect { dy, .. }) => dy,
+                    _ => 0.0,
+                })
+            }),
+        )
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "dy", num(val_num(v)))))));
+        d.label = Some(lab("dy"));
+        rows.push(d);
+        let mut d = Def::new(
+            "ang",
+            sec,
+            "ang",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Rect { ang, .. }) => deg(ang),
+                    _ => 0.0,
+                })
+            }),
+        )
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "ang", num(rad(val_num(v))))))));
+        d.label = Some(lab("ang"));
+        rows.push(d);
+    } else if kind == "polar" {
+        let mut d = Def::new(
+            "items",
+            sec,
+            "int",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Polar { items, .. }) => items,
+                    _ => 1.0,
+                })
+            }),
+        )
+        .min(1.0)
+        .max(cc_cad_geom::arrays::MAX_ITEMS as f64)
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "items", num(js::round(val_num(v))))))));
+        d.label = Some(lab("items"));
+        rows.push(d);
+        let mut d = Def::new(
+            "fill",
+            sec,
+            "ang",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Polar { fill, .. }) => deg(fill),
+                    _ => 0.0,
+                })
+            }),
+        )
+        .set(Box::new(|e, v, _| {
+            Ok(array_patch(e, |m, _| {
+                let d = val_num(v);
+                if d != 0.0 && d.abs() <= 360.0 {
+                    let r = rad(d);
+                    m.insert("fill".into(), num(js::max(-TAU, js::min(TAU, r))));
+                }
+            }))
+        }));
+        d.label = Some(lab("fill"));
+        rows.push(d);
+        let mut d = Def::new(
+            "rot",
+            sec,
+            "bool",
+            Box::new(|e, _| {
+                let r = arr_obj(e).is_some_and(|a| matches!(a.kind, Kind::Polar { rot: true, .. }));
+                PVal::V(Value::Bool(r))
+            }),
+        )
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "rot", Value::Bool(js::truthy(Some(v))))))));
+        d.label = Some(lab("rot"));
+        rows.push(d);
+        rows.extend(rows_rows(l));
+    } else {
+        let mut d = Def::new(
+            "method",
+            sec,
+            "choice",
+            Box::new(|e, _| {
+                let m = match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Path { method, .. }) => method,
+                    _ => Method::Divide,
+                };
+                PVal::V(Value::String(if m == Method::Measure { "measure" } else { "divide" }.into()))
+            }),
+        )
+        .choices(Box::new(|cc| {
+            vec![
+                (Value::String("divide".into()), cc.lang.s("arrays.opt.divide")),
+                (Value::String("measure".into()), cc.lang.s("arrays.opt.measure")),
+            ]
+        }))
+        .set(Box::new(|e, v, _| {
+            Ok(array_patch(e, |m, a| {
+                if v.as_str() == Some("measure") {
+                    m.insert("method".into(), Value::String("measure".into()));
+                    m.insert("items".into(), num(0.0));
+                    let sp = match &a.kind {
+                        Kind::Path { sp, .. } if *sp > 0.0 => *sp,
+                        Kind::Path { path, rev, .. } => {
+                            let len = cc_cad_geom::arrays::path_sampler(path, *rev).map_or(1.0, |s| s.length);
+                            len / js::max(1.0, item_count(a) - 1.0)
+                        }
+                        _ => 1.0,
+                    };
+                    m.insert("sp".into(), num(sp));
+                } else {
+                    m.insert("method".into(), Value::String("divide".into()));
+                    m.insert("items".into(), num(js::max(2.0, item_count(a))));
+                }
+            }))
+        }));
+        d.label = Some(lab("method"));
+        rows.push(d);
+        let mut d = Def::new("items", sec, "int", Box::new(|e, _| nv(arr_obj(e).map_or(0.0, |a| item_count(&a)))))
+            .min(0.0)
+            .max(cc_cad_geom::arrays::MAX_ITEMS as f64)
+            .set(Box::new(|e, v, _| {
+                Ok(array_patch(e, |m, a| {
+                    let lo = match a.kind {
+                        Kind::Path { method: Method::Measure, .. } => 0.0,
+                        _ => 1.0,
+                    };
+                    m.insert("items".into(), num(js::max(lo, js::round(val_num(v)))));
+                }))
+            }));
+        d.label = Some(lab("items"));
+        rows.push(d);
+        let mut d = Def::new(
+            "sp",
+            sec,
+            "len",
+            Box::new(|e, _| {
+                nv(match arr_obj(e).map(|a| a.kind) {
+                    Some(Kind::Path { sp, .. }) => sp,
+                    _ => 0.0,
+                })
+            }),
+        )
+        .gt0()
+        .when(Box::new(|e, _| arr_obj(e).is_some_and(|a| matches!(a.kind, Kind::Path { method: Method::Measure, .. }))))
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "sp", num(val_num(v)))))));
+        d.label = Some(lab("sp"));
+        rows.push(d);
+        let mut d = Def::new(
+            "align",
+            sec,
+            "bool",
+            Box::new(|e, _| {
+                let al = arr_obj(e).is_some_and(|a| matches!(a.kind, Kind::Path { align: true, .. }));
+                PVal::V(Value::Bool(al))
+            }),
+        )
+        .set(Box::new(|e, v, _| Ok(array_patch(e, |m, _| put_val(m, "align", Value::Bool(js::truthy(Some(v))))))));
+        d.label = Some(lab("align"));
+        rows.push(d);
+        rows.extend(rows_rows(l));
+        let mut d = Def::new("follow", sec, "bool", Box::new(|e, _| PVal::V(Value::Bool(arr_obj(e).is_some_and(|a| a.link.is_some())))))
+            .set(Box::new(|e, v, _| {
+                let Some(a) = arr_obj(e) else { return Ok(e.clone()) };
+                // Yes needs a curve: ARRAYEDIT, Follow path
+                if js::truthy(Some(v)) || a.link.is_none() {
+                    return Ok(e.clone());
+                }
+                let mut m = a.to_obj();
+                m.remove("link");
+                let Some(n) = cc_cad_geom::arrays::clean_array(&Value::Object(m)) else { return Ok(e.clone()) };
+                Ok(cc_cad_geom::arrays::with_array(&ent_of(e), Some(&n)).to_obj())
+            }));
+        d.label = Some(lab("follow"));
+        rows.push(d);
+    }
+    let mut d = Def::new(
+        "rep",
+        sec,
+        "ro",
+        Box::new(|e, _| {
+            let n = arr_obj(e).map_or(0, |a| a.rep.len());
+            PVal::V(Value::String(n.to_string()))
+        }),
+    );
+    d.label = Some(lab("rep"));
+    rows.push(d);
+    // addSection prefixes every row's key with its section (`arrays-array:<key>`): no key clashes with the insert's own
+    for d in &mut rows {
+        d.key = format!("{sec}:{}", d.key);
+    }
+    rows
+}
+
 /// The named dimension styles a drawing has, plus Standard and the names objects carry.
 pub fn dim_style_names(c: &PCtx) -> Vec<String> {
     let mut names = vec!["Standard".to_string()];
@@ -1661,6 +2022,11 @@ pub fn defs_for(key: &str, c: &PCtx) -> Vec<Def> {
     let mut list: Vec<Def> = general().into_iter().filter(|d| d.types.is_none_or(|ts| types.iter().all(|t| ts.contains(t)))).collect();
     if key != "all" && types.len() == 1 {
         list.extend(type_defs(key, c));
+    }
+    // the arrays section (arrays-cmd.js `installArrays` → propdefs.js `addSection`): only insert references, and only
+    // when every one of them carries an array of the same kind
+    if !c.ents.is_empty() && types.iter().all(|t| *t == "insert") {
+        list.extend(array_defs(c));
     }
     let objs: Vec<Obj> = c.ents.iter().map(Entity::to_obj).collect();
     list.retain(|d| (!d.one || c.ents.len() == 1) && d.when.as_ref().is_none_or(|w| objs.iter().all(|e| w(e, c))));

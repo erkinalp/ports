@@ -4,6 +4,47 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 gap pass (re-plan): CadCraft arrays slice 2/2
+
+- `CAD-015`: **arrays.js 2/2 and all of arrays-cmd.js — the edit hook, the curve link pass, item swapping, the grips
+  and the commands**. `cc_cad_geom::arrays` gains `array_copies` (the copies for every item but the first, `limit` →
+  `None`), `from_plain` (the prompt's numbers as the raw numbers object), `array_assoc_on` / `set_array_assoc` (over
+  the engine's own setting), `item_at` (its box wins, the nearest centre breaks a tie), `replace_items` (the
+  replacement block shifted to the array's base point, the objects removed, `rep` written and the block synced with
+  the old replacements excluded), `array_grips` / `array_grip_move` (`p`, `arr:dx` / `arr:dy` / `arr:cols` /
+  `arr:rows` / `arr:items` / `arr:fill` / `arr:sp`, `radial_unit`, `item_turn_point`), `array_hook` with `link_pass`
+  (a copied curve gets a token of its own and the array copied with it follows the copy; an arrived array is tied
+  only to a curve touched or copied in the same step; a moved curve's array follows it in the array's coordinates,
+  an erased curve unlinks the array, a curve that changed to a non-curve keeps the shape and notes
+  `arrays.follow.curve`; changed numbers rebuild the block, dropped replacement blocks no longer shown are removed,
+  an erased array removes its unnamed array block and the unnamed source blocks inside when nothing else uses
+  them), `install` (the op hook), `raw_of`, `is_anon_name`, `array_of_obj`. `cc_cad::doc` gains `EntOp` / `OpHook` /
+  `install_op_hook` and `Doc::get_in`; an op hook that fails is noted and the user's change stands, as doc.js
+  catches an add-on hook's error. The engine adds `cmd/arrays.rs`: ARRAYPATH (curve pick, reversed when its far end
+  is nearer, measure at 1.5 × the objects' size with a divide fallback, Follow, ASsociative, the curve's `LINK_APP`
+  token and `a0`, one editable array or plain copies), ARRAYEDIT (heal names, the numbers and replacements line,
+  the number options, Source opening the `*U` block with `arrays: true`, Follow path Yes / No / Pick, RESet, REPlace
+  with item picks through `item_at`, ARRAYASSOCIATIVITY's numbers), ARRAYCLOSE, ARRAYASSOCIATIVITY, `array_line` and
+  `ask_numbers`. ARRAY / ARRAYRECT / ARRAYPOLAR take `ASsociative` and polar `Rows` (distance along the radius,
+  validated through `fromPlain` + `cleanArray`), copy rows through `array_copies` and make one editable object when
+  associative; EXPLODE tries `explode_array` before a block reference. `tx::grips` / `tx::grip_move` hand an array
+  reference its own grips and fall through to the base point; `props.rs` adds the `arrays-array` section (rows
+  prefixed `arrays-array:`: kind, count, cols, rows, dx, dy, ang; items, fill, rot, rows, dr; method, items, sp,
+  align, rows, dr, follow; rep) for insert references that are all arrays of one kind, applying each change in one
+  PROPERTIES step. `assets/lang/cadcraft/0.16.0/en.json` gains the 97 `arrays.*` strings and `props.sec.arrays-array`.
+  Differences: the associative switch is on `State::array_assoc` (None = off), not `localStorage`; the general
+  `addSection` API (P.13) is not ported, the arrays section is built directly with the JS addedDefs key prefix;
+  ARRAYEDIT Source keeps the block's objects in the editor's loose space and does not call `host.onBlockEdit` (the
+  Rust editor reads `memo.block_edit`); `from_plain` returns raw numbers for the caller to clean. Tests:
+  `apps/cadcraft/cad-geom/tests/arrays2_oracle.json` from `app/arrays.js` + `app/doc.js` under Node v26.15.1 by
+  `apps/cadcraft/cad-geom/tests/arrays2_oracle.mjs` (8 `fromPlain`, 4 `arrayAssocOn` / `setArrayAssoc`, 10
+  `arrayCopies`, 6 `arrayGrips`, 16 `arrayGripMove`, 8 `itemAt`, 2 `replaceItems`, 9 `arrayHook` / `linkPass`
+  drawings), checked by `apps/cadcraft/cad-geom/tests/arrays2.rs` (oracle plus a copied curve + array getting a
+  token of its own and undo, and the grip hook through `tx`); `apps/cadcraft/engine/tests/arrays.rs` drives
+  ARRAYASSOCIATIVITY / ARRAY / EXPLODE, polar rows with ASsociative off, ARRAYPATH / ARRAYEDIT / EXPLODE,
+  ARRAYEDIT Source / ARRAYCLOSE, the Properties rows and a changed count, and ARRAYEDIT REPlace / RESet through the
+  command line. See `docs/gaps.md`.
+
 ## 2026-12-25 — 0.16.0 gap pass (re-plan): CadCraft arrays slice 1/2
 
 - `CAD-014`: **arrays.js associative arrays — the numbers, the item placement and the source / array blocks**.

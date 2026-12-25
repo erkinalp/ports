@@ -33,6 +33,8 @@ pub struct BlockEdit {
     pub note: Option<&'static str>,
     /// the block's parameters as BPARAMS has edited them (`be.bp`; None = not opened in this session)
     pub bp: Option<cc_cad::blockparams::BlockParams>,
+    /// the array's source objects are open (arrays-cmd.js ARRAYEDIT Source: `be.arrays`)
+    pub arrays: bool,
 }
 
 const BAD_CHARS: &[char] = &['<', '>', '/', '\\', '"', ':', ';', '?', '*', '|', '=', '`'];
@@ -768,7 +770,8 @@ pub async fn bedit(c: Ctx) -> R {
     if let Some(v) = &vis {
         c.print(&c.tv("cmd.bvstate.open", &[("state", v.cur.clone()), ("n", v.states.len().to_string())]));
     }
-    c.st().memo.block_edit = Some(BlockEdit { name: name.clone(), space, base: blk.base, mark, from, vis, note: None, bp: None });
+    c.st().memo.block_edit =
+        Some(BlockEdit { name: name.clone(), space, base: blk.base, mark, from, vis, note: None, bp: None, arrays: false });
     c.sh().host.borrow_mut().zoom_extents();
     c.print(&c.tv("cmd.bedit.open", &[("name", name)]));
     Ok(())

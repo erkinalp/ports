@@ -1,6 +1,7 @@
 //! The drafting commands (commands.js `def(...)`): the registry, lookup by name or alias.
 
 pub mod arrange;
+pub mod arrays;
 pub mod attio;
 pub mod bestfit;
 pub mod block;
@@ -427,6 +428,11 @@ pub static COMMANDS: &[CmdDef] = &[
     def("CBORENOTE", &["CBN"], |c| Box::pin(holenote::cborenote(c))),
     def("CSINKNOTE", &["CSN"], |c| Box::pin(holenote::csinknote(c))),
     def("UPDATENOTES", &["UNOTES"], |c| Box::pin(holenote::updatenotes(c))),
+    // CadCraft 0.16.0 (1.0 ORS.2): arrays that stay editable (arrays-cmd.js)
+    def("ARRAYPATH", &[], |c| Box::pin(arrays::arraypath(c))),
+    quiet(def("ARRAYEDIT", &[], |c| Box::pin(arrays::arrayedit(c)))),
+    CmdDef { no_repeat: true, ..def("ARRAYCLOSE", &[], |c| Box::pin(arrays::arrayclose(c))) },
+    quiet(def("ARRAYASSOCIATIVITY", &[], |c| Box::pin(arrays::arrayassociativity(c)))),
 ];
 
 /// A command by name or alias with the routines' commands and the person's aliases (lisp/install.js puts them in

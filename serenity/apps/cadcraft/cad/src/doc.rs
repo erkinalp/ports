@@ -448,6 +448,25 @@ pub fn install_key_hook(h: KeyHook) {
     let _ = KEY_HOOK.set(h);
 }
 
+/// One entity operation of a change, as an add-on's edit hook sees it (doc.js `op`): the space, the object's id, the
+/// object before the change (`None` = the change added it) and the object after it (`None` = the change removed it).
+#[derive(Clone, Debug)]
+pub struct EntOp {
+    pub space: SpaceId,
+    pub id: u64,
+    pub before: Option<Entity>,
+    pub after: Option<Entity>,
+}
+/// A pass `Doc::change` runs with the change's own entity operations (the reference's `Doc.editHooks`, e.g.
+/// arrays-cmd.js `Doc.editHooks.add(arrayHook)`: an array whose numbers changed is built again, a followed curve's
+/// array follows it, an erased array takes its unnamed blocks). Its edits go into the same step.
+pub type OpHook = fn(&mut Doc, &[EntOp]) -> Result<(), DocError>;
+static OP_HOOK: std::sync::OnceLock<OpHook> = std::sync::OnceLock::new();
+/// Install the entity-operations pass (once; later calls change nothing).
+pub fn install_op_hook(h: OpHook) {
+    let _ = OP_HOOK.set(h);
+}
+
 /// `{ vars: [], links: [] }`
 pub fn empty_params() -> Value {
     serde_json::json!({ "vars": [], "links": [] })
@@ -923,6 +942,10 @@ impl Doc {
     pub fn get(&self, id: u64) -> Option<&Entity> {
         self.spaces.get(&self.space)?.get(&id)
     }
+    /// One object of a named space (an edit hook's `map.get(id)`).
+    pub fn get_in(&self, space: SpaceId, id: u64) -> Option<&Entity> {
+        self.spaces.get(&space)?.get(&id)
+    }
     pub fn all(&self) -> Vec<Entity> {
         self.entities().cloned().collect()
     }
@@ -950,6 +973,14 @@ impl Doc {
             && let Err(e) = self.sel_set_copy_hook()
         {
             result = Err(e);
+        }
+        // add-ons' follow-up edits with the change's entity operations (doc.js `Doc.editHooks`): inside this step,
+        // before it is recorded; a hook that fails is noted and the user's own change stands (doc.js catches it)
+        if result.is_ok()
+            && !self.solving
+            && let Some(h) = OP_HOOK.get()
+        {
+            self.run_op_hook(*h);
         }
         // constrained geometry moved: the rest follows, or the whole change is refused (gcons.js afterEdit)
         if result.is_ok()
@@ -1124,6 +1155,26 @@ impl Doc {
     }
     fn must_be_in_change(&self) -> Result<(), DocError> {
         if self.pending.is_some() { Ok(()) } else { Err(DocError::NotInChange) }
+    }
+    /// Hand the change's entity operations to an add-on's pass (`Doc.editHooks`): the objects before the change and as
+    /// they are now in their spaces. The hook's own edits append to the same step.
+    fn run_op_hook(&mut self, h: OpHook) {
+        let ops: Vec<EntOp> = {
+            let Some(step) = self.pending.as_ref() else { return };
+            let mut out: Vec<EntOp> = Vec::new();
+            for op in &step.ops {
+                let Op::Ent { space, id, before, .. } = op else { continue };
+                let after = self.spaces.get(space).and_then(|m| m.get(id)).cloned();
+                out.push(EntOp { space: *space, id: *id, before: before.as_deref().cloned(), after });
+            }
+            out
+        };
+        if ops.is_empty() {
+            return;
+        }
+        if let Err(e) = h(self, &ops) {
+            self.note(&e.to_string());
+        }
     }
     fn push(&mut self, op: Op) -> Result<(), DocError> {
         self.pending.as_mut().ok_or(DocError::NotInChange)?.ops.push(op);

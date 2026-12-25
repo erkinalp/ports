@@ -671,6 +671,10 @@ pub struct State {
     /// Settings › CadCraft › Decimal comma (ORS2.7): a comma is the decimal mark of typed input. Off by default; the
     /// window sets it, and the command line reads it through [`Engine::set_decimal_comma`].
     pub decimal_comma: bool,
+    /// arrays-cmd.js `engine.arrayAssoc`: true = ARRAY, ARRAYRECT, ARRAYPOLAR and ARRAYPATH make an array that stays
+    /// editable; false (None, the start value) = plain copies. The reference keeps it in `localStorage`; a host that
+    /// wants it across runs saves this field.
+    pub array_assoc: Option<bool>,
 }
 
 /// What the engine and its commands share.
@@ -1002,6 +1006,8 @@ impl Engine {
         cc_cad_geom::chamfernote::install();
         // holenote-cmd.js `Doc.editHooks.add(…)`: a hole, thread, counterbore or countersink note follows its circle
         cc_cad_geom::holenote::install();
+        // arrays-cmd.js `Doc.editHooks.add(arrayHook)`: arrays whose numbers changed are built again, followed curves
+        cc_cad_geom::arrays::install();
         cc_cad::i18n::set_catalog(lang.cat());
         cc_gcons::finish_load(&mut doc);
         let sh = Rc::new(Shared {

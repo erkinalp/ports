@@ -466,7 +466,12 @@ pub async fn explode(c: Ctx) -> R {
                     Some(Entity { geo: Geo::Insert(i), .. }) => link_of(&c, &i.block),
                     _ => None,
                 };
-                let parts = if link.is_some() { None } else { e.and_then(|e| explode_entity(e, Some(&d.blocks))) };
+                // ORS.2: an array goes back to plain copies (arrays.js `explodeArray`) before a block reference
+                let parts = if link.is_some() {
+                    None
+                } else {
+                    e.and_then(|e| cc_cad_geom::arrays::explode_array(&d, e).or_else(|| explode_entity(e, Some(&d.blocks))))
+                };
                 (*id, link, parts)
             })
             .collect()

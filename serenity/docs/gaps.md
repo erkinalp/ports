@@ -21,6 +21,51 @@
 The plan is [forward-port-0.16.0.md](forward-port-0.16.0.md); its "Left for later" lists what was not brought over.
 What landed, and what each item leaves open:
 
+- **Arrays (CAD-015 slice 2/2)** finishes `arrays.js` and ports all of `arrays-cmd.js` on top of CAD-014:
+  `cc_cad_geom::arrays` gains `array_copies` (the plain copies for every item but the first, `limit` → `None`),
+  `from_plain` (ARRAY's own prompt numbers as the raw numbers object, before `clean_array`), `array_assoc_on` /
+  `set_array_assoc` (the switch over the engine's own setting), `item_at` (inside an item's box wins, the nearest
+  centre breaks a tie), `replace_items` (inside `doc.change`: the replacement block with the objects shifted from
+  their base point to the array's base point, the objects removed, the replaced indices written into `rep`,
+  `sync_array` with the old replacement names excluded), `array_grips` / `array_grip_move` (the base point and
+  `arr:dx` / `arr:dy` / `arr:cols` / `arr:rows` / `arr:items` / `arr:fill` / `arr:sp`, polar angles and rings,
+  path rows and spacing, with `radial_unit` and `item_turn_point`), `array_hook` with `link_pass` (a copied curve's
+  token is renamed for the copy; an arrived array is tied only to a curve touched or copied in that step; a moved
+  curve's array follows it in the array's own coordinates, a curve that changed to a non-curve leaves the array's
+  last shape and notes `arrays.follow.curve`, an erased curve unlinks the array; numbers changed rebuild the block,
+  dropped replacement blocks `*U<n>` no longer shown are removed, an erased array removes its anonymous array block
+  and the anonymous source blocks inside when nothing else uses them), `install` (the op hook), `raw_of`,
+  `is_anon_name`, `array_of_obj`, and `array_copies` for polar rows. `cc_cad::doc` gains `EntOp` / `OpHook` /
+  `install_op_hook` (the reference's `Doc.editHooks` with the change's entity operations) and `Doc::get_in`. The
+  engine (`cmd/arrays.rs`) ports ARRAYPATH (curve pick, reversed when its far end is nearer, measure with spacing
+  1.5 × the objects' size, divide fallback, Follow, ASsociative, the picked curve's `LINK_APP` token and `a0`, the
+  associative object or plain copies), ARRAYEDIT (heal names, print the numbers and replacements, number options,
+  Source opening `*U` as a block edit with `arrays: true`, Follow path on/off/pick, RESet, REPlace with item picks
+  through `item_at`, ASSOCIATIVE numbers), ARRAYCLOSE (Save or Discard), ARRAYASSOCIATIVITY (0 or 1), `array_line`
+  and `ask_numbers`. ARRAY / ARRAYRECT / ARRAYPOLAR take `ASsociative` and polar `Rows` (the distance along the
+  radius, validated through `fromPlain` + `cleanArray`), use `array_copies` for rows and make one editable object
+  when associative; EXPLODE tries `explode_array` before a block reference. Grips: `tx::grips` / `tx::grip_move`
+  hand an array reference its own grips (`array_grips` / `array_grip_move`) and fall through to the base point.
+  Properties (`props.rs`) gains the `arrays-array` section (rows prefixed `arrays-array:`: kind, count, cols, rows,
+  dx, dy, ang; items, fill, rot, rows, dr; method, items, sp, align, rows, dr, follow; rep) for insert references
+  that are all arrays of one kind, with one PROPERTIES undo step per change and the same `setA` refuse-to-write
+  rules. The 0.16.0 catalog gains the 97 `arrays.*` strings and `props.sec.arrays-array`. Differences: the
+  associative switch lives on the engine's state (`State::array_assoc`, None = off), not in `localStorage`, so a
+  host that wants it kept across runs saves it; the document's edit hook is the engine's op hook, and a hook error
+  is noted with the user's change standing (doc.js catches it too); the general add-on `addSection` API (P.13) is
+  not ported — the arrays section is built directly and its rows carry the `arrays-array:` prefix the JS addedDefs
+  gives them; ARRAYEDIT Source keeps the block's objects in the editor's loose space rather than a separate map and
+  does not call `host.onBlockEdit` (the Rust editor reads `memo.block_edit`); a dialog-free `from_plain` returns
+  raw numbers for the caller to clean. Tests: `apps/cadcraft/cad-geom/tests/arrays2_oracle.json` from `app/arrays.js`
+  and `app/doc.js` under Node v26.15.1 by `apps/cadcraft/cad-geom/tests/arrays2_oracle.mjs` — 8 `fromPlain`, 4
+  `arrayAssocOn` / `setArrayAssoc`, 10 `arrayCopies`, 6 `arrayGrips`, 16 `arrayGripMove`, 8 `itemAt`, 2
+  `replaceItems` and 9 `arrayHook` / `linkPass` drawings with every block and object after (numbers changed, array
+  erased, block still used, dropped replacement, array copied alone, curve moved / erased / changed to a circle or
+  text), checked by `apps/cadcraft/cad-geom/tests/arrays2.rs` (also a copied curve + array getting a token of its
+  own and one undo step taking it back, and the grip hook through `tx`) and `apps/cadcraft/engine/tests/arrays.rs`
+  (6 runs through the command line: ARRAYASSOCIATIVITY / ARRAY / EXPLODE, polar rows and ASsociative off, ARRAYPATH
+  following its curve with ARRAYEDIT and EXPLODE, ARRAYEDIT Source / ARRAYCLOSE, the Properties rows and a changed
+  count, ARRAYEDIT REPlace / RESet).
 - **Arrays (CAD-014 slice 1/2)** ports the data and block half of `arrays.js`: `cc_cad_geom::arrays` has the numbers
   (`ArrayData` with `Kind` Rect / Polar / Path, `Method`, `ARRAY_APP`, `LINK_APP`, `MAX_ITEMS`, `PATH_TYPES`;
   `clean_array` with `clean_rows` and `clean_rep`, `rows_of`, `array_of` / `is_array` / `with_array` — the numbers as
@@ -48,12 +93,9 @@ What landed, and what each item leaves open:
   `itemMatrices`, 8 `anonName`, 7 `boundsOf`, 4 `refMatrix`, 9 `linkToken`, 4 `withLinkToken`, 3 `pathShape`, 15
   `makeArray` drawings with every block and object after, 9 `syncArray` / `healArray` (numbers changed, shared block,
   missing source, healed names and rep, exclude, same numbers) and 6 `explodeArray` — checked by the oracle tests in
-  `arrays::tests`, plus hostile-input, surrogate-chunk, link-token and absurd-block-name tests. Still open (slice
-  2/2): `arrayHook` and the curve link pass (`linkPass`), `itemAt` / `replaceItems` (ARRAYEDIT Replace), `arrayGrips`
-  / `arrayGripMove`, the `ARRAYASSOCIATIVITY` default (`arrayAssocOn` / `setArrayAssoc`), `arrayCopies` / `fromPlain`,
-  the `arrays-cmd.js` commands (ARRAYPATH, ARRAYEDIT, ARRAYCLOSE, ARRAYASSOCIATIVITY), the install of the edit hook,
-  grips and Properties rows, the ARRAY / ARRAYRECT / ARRAYPOLAR associative option and the EXPLODE hook, and the
-  language strings those print.
+  `arrays::tests`, plus hostile-input, surrogate-chunk, link-token and absurd-block-name tests. Slice 2/2 is
+  CAD-015 above (the hook, the curve link pass, item swapping, grips, the associative switch, the commands, the
+  ARRAY / EXPLODE wiring, the Properties section and the language strings).
 - **libitem (CAD-012 slice 1/2)** ports the presentation half of `libitem.js`: `cc_bim::libitem::view` (re-exported
   flat from `cc_bim::libitem`) has `variant_list` / `variant_of` / `ports_of` / `item_as_variant` (0.7 W3.19 — the
   default from `variants.default` when it names a row else the first, a variant's own body / ports / footprint, the

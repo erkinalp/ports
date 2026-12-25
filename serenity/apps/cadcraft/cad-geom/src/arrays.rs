@@ -61,7 +61,7 @@ use crate::jsmath::JsMath;
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::collections::BTreeSet;
 
-use cc_cad::doc::{Doc, DocError, SpaceId};
+use cc_cad::doc::{Doc, DocError, EntOp, SpaceId};
 use cc_cad::entity::{Color, Entity, Geo, Insert, Obj};
 use cc_cad::js;
 use cc_cad::{Block, num};
@@ -69,9 +69,9 @@ use cc_geom::P2;
 use serde_json::{Map, Value};
 
 use crate::edit::path_of;
-use crate::geom::{Blocks, Bounds, M, TAU, insert_matrix, js_keys, m_about, m_apply, m_mul, m_rotate, m_translate};
+use crate::geom::{Blocks, Bounds, M, TAU, insert_matrix, js_keys, m_about, m_apply, m_inverse, m_mul, m_rotate, m_translate};
 use crate::pick::{entity_bounds, valid_bounds};
-use crate::tx::tx_entity;
+use crate::tx::{Grip, tx_entity};
 use crate::walk::js_stringify;
 
 /// The extended-data key a block reference keeps its numbers under (`ARRAY_APP`).
@@ -382,7 +382,7 @@ fn second_of(v: &Value) -> Option<Value> {
 
 /// `rawOf(e)`: the objects' extended-data rows joined (`String(r?.[1] ?? '')`), or "" when the object is not an
 /// insert, carries no extended data or has no [`ARRAY_APP`] rows.
-fn raw_of(e: &Entity) -> String {
+pub fn raw_of(e: &Entity) -> String {
     if e.typ() != "insert" {
         return String::new();
     }
@@ -397,6 +397,31 @@ fn raw_of(e: &Entity) -> String {
         }
     }
     raw
+}
+
+/// `isAnon`: an unnamed block name (`*U<n>`, either case of the U).
+pub fn is_anon_name(name: &str) -> bool {
+    anon_rest(name).is_some()
+}
+
+/// `arrayOf` on an object form (`{ ...e }`, the Properties panel's closures work on one).
+pub fn array_of_obj(o: &Obj) -> Option<ArrayData> {
+    if o.get("type").and_then(Value::as_str) != Some("insert") {
+        return None;
+    }
+    let rows = o.get("xd")?.as_object()?.get(ARRAY_APP)?.as_array()?;
+    let mut raw = String::new();
+    for r in rows {
+        match second_of(r) {
+            None | Some(Value::Null) => {}
+            Some(v) => raw.push_str(&js::to_js_string(&v)),
+        }
+    }
+    if raw.is_empty() {
+        return None;
+    }
+    let v: Value = serde_json::from_str(&raw).ok()?;
+    clean_array(&v)
 }
 
 /// The array a block reference carries, or None (`arrayOf`).
@@ -1141,6 +1166,675 @@ pub fn explode_array(doc: &Doc, e: &Entity) -> Option<Vec<Entity>> {
         }
     }
     Some(out)
+}
+
+// ---------------------------------------------------------------------------
+// slice 2/2: the edit hook, the curve link pass, item swapping, the grips, the plain copies and the default
+
+/// `arrayCopies(ents, a, limit)`: plain copies of the objects for every item but the first (which is the objects
+/// themselves). None = more than `limit`.
+pub fn array_copies(ents: &[Entity], a: &ArrayData, limit: usize) -> Option<Vec<Entity>> {
+    let mut out: Vec<Entity> = Vec::new();
+    let ms = item_matrices(a);
+    for m in ms.iter().skip(1) {
+        for e in ents {
+            out.push(tx_entity(e, m));
+            if out.len() > limit {
+                return None;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// `fromPlain(q)`: the numbers ARRAY's own prompt keeps (`{ kind, cols, rows, dx, dy }` / `{ kind, center, items, fill,
+/// rotate, rows, dr }`) as array data (before `cleanArray`, which the callers call).
+pub fn from_plain(q: &Value) -> Value {
+    if q.get("kind").and_then(Value::as_str) == Some("rect") {
+        let mut m = Obj::new();
+        m.insert("kind".into(), Value::String("rect".into()));
+        for k in ["cols", "rows", "dx", "dy"] {
+            m.insert(k.into(), q.get(k).cloned().unwrap_or(Value::Null));
+        }
+        m.insert("ang".into(), Value::from(0));
+        return Value::Object(m);
+    }
+    let center = q.get("center");
+    let mut m = Obj::new();
+    m.insert("kind".into(), Value::String("polar".into()));
+    m.insert("cx".into(), center.and_then(|c| c.get("x")).cloned().unwrap_or(Value::Null));
+    m.insert("cy".into(), center.and_then(|c| c.get("y")).cloned().unwrap_or(Value::Null));
+    m.insert("items".into(), q.get("items").cloned().unwrap_or(Value::Null));
+    m.insert("fill".into(), q.get("fill").cloned().unwrap_or(Value::Null));
+    m.insert("rot".into(), Value::Bool(q.get("rotate") != Some(&Value::Bool(false))));
+    let rows = q.get("rows").filter(|v| js::truthy(Some(v))).cloned().unwrap_or_else(|| Value::from(1));
+    let dr = q.get("dr").filter(|v| js::truthy(Some(v))).cloned().unwrap_or_else(|| Value::from(0));
+    m.insert("rows".into(), rows);
+    m.insert("dr".into(), dr);
+    Value::Object(m)
+}
+
+/// `arrayAssocOn(engine)` over the engine's own switch (`engine.arrayAssoc`): false until set.
+pub fn array_assoc_on(setting: Option<bool>) -> bool {
+    setting.unwrap_or(false)
+}
+
+/// `setArrayAssoc(engine, on)` → the new switch. The reference also keeps it in `localStorage`; a host keeps it
+/// across runs if it saves the engine's setting.
+pub fn set_array_assoc(setting: &mut Option<bool>, on: bool) -> bool {
+    *setting = Some(on);
+    on
+}
+
+/// `itemAt(doc, e, pt)`: which item is at (or nearest) a point of the drawing → index, or -1.
+pub fn item_at(doc: &Doc, e: &Entity, pt: P2) -> isize {
+    let Some(a) = array_of(e) else { return -1 };
+    let Some(blk) = block_of(e).and_then(|b| doc.blocks.get(b)) else { return -1 };
+    let m = ref_matrix(e, &a);
+    let mut best: isize = -1;
+    let mut bd = f64::INFINITY;
+    for (i, it) in blk.entities.iter().enumerate() {
+        if it.typ() != "insert" {
+            continue;
+        }
+        let ins = insert_of(it);
+        let b = block_of(it).and_then(|b| doc.blocks.get(b)).map(|_| entity_bounds(&tx_entity(it, &m), Some(&doc.blocks)));
+        let at = m_apply(&m, P2::new(ins.x, ins.y));
+        let mut d = js::hypot(at.x - pt.x, at.y - pt.y);
+        if let Some(bb) = b.as_ref().filter(|bb| valid_bounds(bb)) {
+            let cx = js::max(bb.min_x, js::min(bb.max_x, pt.x));
+            let cy = js::max(bb.min_y, js::min(bb.max_y, pt.y));
+            let inside = js::hypot(cx - pt.x, cy - pt.y);
+            // inside its box wins; the nearest centre breaks a tie
+            d = if inside < 1e-12 {
+                js::hypot((bb.min_x + bb.max_x) / 2.0 - pt.x, (bb.min_y + bb.max_y) / 2.0 - pt.y) * 1e-6
+            } else {
+                inside
+            };
+        }
+        if d < bd {
+            bd = d;
+            best = isize::try_from(i).unwrap_or(-1);
+        }
+    }
+    best
+}
+
+/// Inside `doc.change`: the items at `indexes` show `ents` (objects of the open space, taken with `base` as their
+/// base point) instead of the source objects → the reference.
+pub fn replace_items(doc: &mut Doc, e: &Entity, indexes: &[isize], ents: &[Entity], base: P2, map: SpaceId) -> Result<Entity, DocError> {
+    let Some(a) = array_of(e) else { return Ok(e.clone()) };
+    let src: Vec<Entity> = ents.iter().filter(|x| x.typ() != "viewport" && x.id != e.id).cloned().collect();
+    if src.is_empty() || indexes.is_empty() {
+        return Ok(e.clone());
+    }
+    let name = anon_name(doc);
+    // the replacement is kept relative to its base point, placed on the array's base point
+    let shift = m_translate(a.bx - base.x, a.by - base.y);
+    let entities: Vec<Entity> = src
+        .iter()
+        .map(|x| {
+            let mut c = tx_entity(x, &shift);
+            c.id = None;
+            c.extra.remove("id");
+            c.extra.remove("key");
+            c.extra.remove("handle");
+            c
+        })
+        .collect();
+    doc.define_block(&Block::new(&name, P2::new(a.bx, a.by), entities))?;
+    for x in &src {
+        if let Some(id) = x.id
+            && doc.space_entities(map).any(|y| y.id == Some(id))
+        {
+            doc.remove_in(id, map)?;
+        }
+    }
+    let mut rep: Vec<(String, String)> = a.rep.clone();
+    let n = item_count(&a);
+    for i in indexes {
+        if *i >= 0 && (*i as f64) < n {
+            let key = i.to_string();
+            if let Some(x) = rep.iter_mut().find(|(k, _)| *k == key) {
+                x.1 = name.clone();
+            } else {
+                rep.push((key, name.clone()));
+            }
+        }
+    }
+    // Object.entries order: integer-like keys ascending (cleanArray sorts them again on the next read)
+    rep.sort_by(|a, b| {
+        let (x, y) = (js::str_to_number(&a.0), js::str_to_number(&b.0));
+        x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let exclude: BTreeSet<String> = a.rep.iter().map(|(_, v)| v.clone()).collect();
+    let mut next = a.clone();
+    next.rep = rep;
+    let updated = with_array(e, Some(&next));
+    let cur = match e.id {
+        Some(id) => doc.update_in(id, updated, map)?.unwrap_or_else(|| e.clone()),
+        None => e.clone(),
+    };
+    sync_array(doc, &cur, map, Some(&exclude))
+}
+
+// ---- grips: the base point (moves the array), a spacing grip at the second item, a count grip past the last one
+
+fn radial_unit(a: &ArrayData) -> P2 {
+    let Kind::Polar { cx, cy, .. } = &a.kind else { return P2::new(1.0, 0.0) };
+    let r = js::hypot(a.bx - cx, a.by - cy);
+    if r > 1e-12 { P2::new((a.bx - cx) / r, (a.by - cy) / r) } else { P2::new(1.0, 0.0) }
+}
+
+/// Where item i's base point sits round the center of a polar array (`itemTurnPoint`).
+fn item_turn_point(a: &ArrayData, i: f64) -> P2 {
+    let Kind::Polar { cx, cy, items, fill, .. } = &a.kind else { return P2::new(a.bx, a.by) };
+    let full = (fill.abs() - TAU).abs() < 1e-9;
+    let step = if full {
+        fill / items
+    } else if *items > 1.0 {
+        fill / (items - 1.0)
+    } else {
+        0.0
+    };
+    m_apply(&m_about(P2::new(*cx, *cy), &m_rotate(step * i)), P2::new(a.bx, a.by))
+}
+
+/// `arrayGrips(e)`: the grips of an array reference (None = not an array).
+pub fn array_grips(e: &Entity) -> Option<Vec<Grip>> {
+    let a = array_of(e)?;
+    let m = ref_matrix(e, &a);
+    let p = |x: f64, y: f64, key: &str| {
+        let q = m_apply(&m, P2::new(x, y));
+        Grip { x: q.x, y: q.y, key: key.to_string() }
+    };
+    let ins = insert_of(e);
+    let mut out = vec![Grip { x: ins.x, y: ins.y, key: "p".into() }];
+    match &a.kind {
+        Kind::Rect { cols, rows, dx, dy, ang } => {
+            let c = ang.jcos();
+            let s = ang.jsin();
+            let col = |k: f64| (a.bx + k * dx * c, a.by + k * dx * s);
+            let row = |r: f64| (a.bx - r * dy * s, a.by + r * dy * c);
+            if *cols > 1.0 {
+                let (x, y) = col(1.0);
+                out.push(p(x, y, "arr:dx"));
+            }
+            let (x, y) = col(cols - 0.5);
+            out.push(p(x, y, "arr:cols"));
+            if *rows > 1.0 {
+                let (x, y) = row(1.0);
+                out.push(p(x, y, "arr:dy"));
+            }
+            let (x, y) = row(rows - 0.5);
+            out.push(p(x, y, "arr:rows"));
+        }
+        Kind::Polar { items, fill, .. } => {
+            let full = (fill.abs() - TAU).abs() < 1e-9;
+            if *items > 1.0 {
+                let q = item_turn_point(&a, 1.0);
+                out.push(p(q.x, q.y, "arr:items"));
+            }
+            if !full && *items > 2.0 {
+                let q = item_turn_point(&a, items - 1.0);
+                out.push(p(q.x, q.y, "arr:fill"));
+            }
+            if a.dr != 0.0 {
+                let u = radial_unit(&a);
+                let at = |k: f64, key: &str| p(a.bx + u.x * k * a.dr, a.by + u.y * k * a.dr, key);
+                if rows_of(&a) > 1.0 {
+                    out.push(at(1.0, "arr:dy"));
+                }
+                out.push(at(rows_of(&a) - 0.5, "arr:rows"));
+            }
+        }
+        Kind::Path { path, rev, .. } => {
+            if let Some(s) = path_sampler(path, *rev) {
+                let st = path_stations(&a, &s);
+                if st.len() > 1
+                    && let Some(s1) = st.get(1)
+                {
+                    let q = s.at(*s1);
+                    out.push(p(q.x, q.y, "arr:sp"));
+                }
+                if a.dr != 0.0
+                    && let Some(m0) = item_matrices(&a).first().copied()
+                {
+                    let q = m_apply(&m0, P2::new(a.bx, a.by));
+                    let n = s.at(0.0);
+                    let at = |k: f64, key: &str| p(q.x - n.ang.jsin() * k * a.dr, q.y + n.ang.jcos() * k * a.dr, key);
+                    if rows_of(&a) > 1.0 {
+                        out.push(at(1.0, "arr:dy"));
+                    }
+                    out.push(at(rows_of(&a) - 0.5, "arr:rows"));
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+/// `arrayGripMove(e, key, to)`: the array with its grip `key` dragged to `to` (None = not an array, not a grip of it,
+/// or numbers that are refused).
+pub fn array_grip_move(e: &Entity, key: &str, to: P2) -> Option<Entity> {
+    let a = array_of(e)?;
+    if !key.starts_with("arr:") {
+        return None;
+    }
+    let inv = m_inverse(&ref_matrix(e, &a))?;
+    let q = m_apply(&inv, to);
+    let dx = q.x - a.bx;
+    let dy = q.y - a.by;
+    let mut next = a.clone();
+    match &a.kind {
+        Kind::Rect { dx: sdx, dy: sdy, ang, .. } => {
+            let c = ang.jcos();
+            let s = ang.jsin();
+            let u = dx * c + dy * s;
+            let v = -dx * s + dy * c;
+            if key == "arr:dx" && u.abs() > 1e-9 {
+                next.kind = Kind::Rect { cols: cols_of(&a), rows: rows_of_rect(&a), dx: u, dy: *sdy, ang: *ang };
+            } else if key == "arr:dy" && v.abs() > 1e-9 {
+                next.kind = Kind::Rect { cols: cols_of(&a), rows: rows_of_rect(&a), dx: *sdx, dy: v, ang: *ang };
+            } else if key == "arr:cols" && sdx.abs() > 1e-12 {
+                next.kind =
+                    Kind::Rect { cols: js::max(1.0, js::round(u / sdx + 0.5)), rows: rows_of_rect(&a), dx: *sdx, dy: *sdy, ang: *ang };
+            } else if key == "arr:rows" && sdy.abs() > 1e-12 {
+                next.kind = Kind::Rect { cols: cols_of(&a), rows: js::max(1.0, js::round(v / sdy + 0.5)), dx: *sdx, dy: *sdy, ang: *ang };
+            } else {
+                return None;
+            }
+        }
+        Kind::Polar { items, cx, cy, fill, rot } => {
+            if key == "arr:rows" || key == "arr:dy" {
+                // the distance along the radius
+                let u = radial_unit(&a);
+                let v = (q.x - a.bx) * u.x + (q.y - a.by) * u.y;
+                let dr = a.dr;
+                if key == "arr:dy" {
+                    if v.abs() < 1e-9 {
+                        return None;
+                    }
+                    next.dr = v;
+                } else if dr.abs() > 1e-12 {
+                    next.rows = Some(js::max(1.0, js::round(v / dr + 0.5)));
+                } else {
+                    return None;
+                }
+                let c = clean_array(&next.to_value())?;
+                return (item_count(&c) <= max_items()).then(|| with_array(e, Some(&c)));
+            }
+            let a0 = (a.by - cy).jatan2(a.bx - cx);
+            let a1 = (q.y - cy).jatan2(q.x - cx);
+            let dir = if *fill < 0.0 { -1.0 } else { 1.0 };
+            let mut sweep = (a1 - a0) * dir;
+            sweep = ((sweep % TAU) + TAU) % TAU;
+            if sweep < 1e-6 {
+                return None;
+            }
+            let full = (fill.abs() - TAU).abs() < 1e-9;
+            if key == "arr:fill" {
+                next.kind = Kind::Polar { items: *items, cx: *cx, cy: *cy, fill: dir * sweep, rot: *rot };
+            } else if key == "arr:items" {
+                let n = js::max(2.0, js::min(max_items(), if full { js::round(TAU / sweep) } else { js::round(fill.abs() / sweep) + 1.0 }));
+                next.kind = Kind::Polar { items: n, cx: *cx, cy: *cy, fill: *fill, rot: *rot };
+            } else {
+                return None;
+            }
+        }
+        Kind::Path { path, rev, method, align, items, sp } => {
+            if key == "arr:rows" || key == "arr:dy" {
+                // the distance to the left of the curve
+                let s = path_sampler(path, *rev)?;
+                let m0 = item_matrices(&a).first().copied()?;
+                let q0 = m_apply(&m0, P2::new(a.bx, a.by));
+                let n = s.at(0.0);
+                let v = (q.x - q0.x) * -n.ang.jsin() + (q.y - q0.y) * n.ang.jcos();
+                let dr = a.dr;
+                if key == "arr:dy" {
+                    if v.abs() < 1e-9 {
+                        return None;
+                    }
+                    next.dr = v;
+                } else if dr.abs() > 1e-12 {
+                    next.rows = Some(js::max(1.0, js::round(v / dr + 0.5)));
+                } else {
+                    return None;
+                }
+                let c = clean_array(&next.to_value())?;
+                return (item_count(&c) <= max_items()).then(|| with_array(e, Some(&c)));
+            }
+            if key != "arr:sp" {
+                return None;
+            }
+            let s = path_sampler(path, *rev)?;
+            let m0 = item_matrices(&a).first().copied()?;
+            let q0 = m_apply(&m0, P2::new(a.bx, a.by));
+            let d = js::hypot(q.x - q0.x, q.y - q0.y);
+            if d < 1e-9 {
+                return None;
+            }
+            if *method == Method::Measure {
+                next.kind = Kind::Path { path: path.clone(), rev: *rev, method: *method, align: *align, items: *items, sp: d };
+            } else {
+                let n = js::max(2.0, js::min(max_items(), js::round(s.length / d) + if s.closed { 0.0 } else { 1.0 }));
+                next.kind = Kind::Path { path: path.clone(), rev: *rev, method: *method, align: *align, items: n, sp: *sp };
+            }
+        }
+    }
+    let clean = clean_array(&next.to_value())?;
+    (item_count(&clean) <= max_items()).then(|| with_array(e, Some(&clean)))
+}
+
+// ---- the edit hook and the curve link pass
+
+/// `closeTo(a, b)`: numbers within a relative 1e-9, arrays and objects element-wise, everything else equal.
+fn close_to(x: &Value, y: &Value) -> bool {
+    match (x, y) {
+        (Value::Number(a), Value::Number(b)) => {
+            let (a, b) = (a.as_f64().unwrap_or(f64::NAN), b.as_f64().unwrap_or(f64::NAN));
+            (a - b).abs() <= 1e-9 * js::max(1.0, js::max(a.abs(), b.abs()))
+        }
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(p, q)| close_to(p, q)),
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| close_to(v, w))),
+        _ => x == y,
+    }
+}
+
+fn unlink(a: &ArrayData) -> ArrayData {
+    let mut n = a.clone();
+    n.link = None;
+    n
+}
+
+fn tok_of(e: &Option<Entity>) -> Option<String> {
+    e.as_ref().and_then(link_token)
+}
+
+fn arr_of(e: &Option<Entity>) -> Option<ArrayData> {
+    e.as_ref().and_then(array_of)
+}
+
+fn link_of(e: &Option<Entity>) -> Option<String> {
+    arr_of(e).and_then(|a| a.link)
+}
+
+/// One operation record as the link pass keeps it: the object from before the change and from after it.
+struct Rec {
+    before: Option<Entity>,
+    after: Option<Entity>,
+}
+
+fn rec_of<'a>(recs: &'a [(u64, Rec)], id: u64) -> Option<&'a Rec> {
+    recs.iter().find(|(i, _)| *i == id).map(|(_, r)| r)
+}
+
+fn todo_set(todo: &mut Vec<(u64, SpaceId)>, id: u64, space: SpaceId) {
+    if let Some(e) = todo.iter_mut().find(|(i, _)| *i == id) {
+        e.1 = space;
+    } else {
+        todo.push((id, space));
+    }
+}
+
+/// The array's message when its curve can no longer carry it (the catalog's `arrays.follow.curve`, else the
+/// reference's English default).
+fn curve_note() -> String {
+    let cat = cc_cad::i18n::catalog();
+    if cat.has("arrays.follow.curve") {
+        cat.t("arrays.follow.curve", &[])
+    } else {
+        "A curve an array follows can no longer carry it: the array keeps its last shape.".to_string()
+    }
+}
+
+/// The part of [`array_hook`] for curves: copies of a curve or an array, a curve changed or erased. `todo` gets the
+/// arrays to build again (`linkPass`).
+fn link_pass(doc: &mut Doc, ops: &[EntOp], todo: &mut Vec<(u64, SpaceId)>) -> Result<(), DocError> {
+    // map → id → { before (first seen), after (last seen) }, in first-seen order
+    let mut by_map: Vec<(SpaceId, Vec<(u64, Rec)>)> = Vec::new();
+    for op in ops {
+        let recs = if let Some((_, r)) = by_map.iter_mut().find(|(m, _)| *m == op.space) {
+            r
+        } else {
+            by_map.push((op.space, Vec::new()));
+            match by_map.last_mut() {
+                Some((_, r)) => r,
+                None => continue,
+            }
+        };
+        if let Some((_, r)) = recs.iter_mut().find(|(i, _)| *i == op.id) {
+            r.after = op.after.clone();
+        } else {
+            recs.push((op.id, Rec { before: op.before.clone(), after: op.after.clone() }));
+        }
+    }
+    let mut said = false;
+    for (map, recs) in by_map {
+        if !recs.iter().any(|(_, r)| {
+            tok_of(&r.before).is_some() || tok_of(&r.after).is_some() || link_of(&r.after).is_some() || link_of(&r.before).is_some()
+        }) {
+            continue;
+        }
+        // a curve copied (its token is then on two objects): the copy gets a token of its own
+        let mut renamed: Vec<(String, String)> = Vec::new();
+        for (id, r) in &recs {
+            let tk = match (&r.before, &r.after) {
+                (None, Some(after)) => link_token(after),
+                _ => None,
+            };
+            let Some(tk) = tk else { continue };
+            let other = doc.space_entities(map).any(|x| x.id != Some(*id) && link_token(x).as_deref() == Some(tk.as_str()));
+            if !other {
+                continue;
+            }
+            let nt = new_link_token();
+            if let Some(cur) = doc.get_in(map, *id).cloned() {
+                doc.update_in(*id, with_link_token(&cur, &nt), map)?;
+            }
+            renamed.push((tk, nt));
+        }
+        // an array that arrived: tied only to a curve that was touched in this same step (the array's own making), or
+        // copied with it; else no link
+        for (id, r) in &recs {
+            let a = match (&r.before, &r.after) {
+                (None, Some(after)) => array_of(after),
+                _ => None,
+            };
+            let Some(a) = a else { continue };
+            let Some(link) = a.link.clone() else { continue };
+            let Some(e) = doc.get_in(map, *id).cloned() else { continue };
+            let mut tk: Option<String> = Some(link.clone());
+            if let Some((_, nt)) = renamed.iter().find(|(k, _)| *k == link) {
+                tk = Some(nt.clone());
+            } else {
+                let curve = doc.space_entities(map).find(|x| link_token(x).as_deref() == Some(link.as_str())).cloned();
+                let touched = curve.and_then(|c| rec_of(&recs, c.id.unwrap_or(0)).map(|rc| rc.after.is_some())).unwrap_or(false);
+                if !touched {
+                    tk = None; // the curve was not touched in this step: this is a copy of the array alone
+                }
+            }
+            if tk.as_deref() == Some(link.as_str()) {
+                continue;
+            }
+            let next_a = match tk {
+                Some(t) => {
+                    let mut x = a.clone();
+                    x.link = Some(t);
+                    x
+                }
+                None => unlink(&a),
+            };
+            doc.update_in(*id, with_array(&e, Some(&next_a)), map)?;
+            todo_set(todo, *id, map);
+        }
+        // curves changed or erased
+        for (_, r) in &recs {
+            let tk = match (&r.before, &r.after) {
+                (Some(before), _) => link_token(before).or_else(|| link_token(r.after.as_ref().unwrap_or(before))),
+                (None, _) => None,
+            };
+            let Some(tk) = tk else { continue };
+            if r.before.is_none() {
+                continue;
+            }
+            let followers: Vec<(u64, Entity)> = doc
+                .space_entities(map)
+                .filter(|x| array_of(x).and_then(|a| a.link).as_deref() == Some(tk.as_str()))
+                .filter_map(|x| x.id.map(|id| (id, x.clone())))
+                .collect();
+            for (xid, x) in followers {
+                let Some(a) = array_of(&x) else { continue };
+                let (a_rev, a_path) = match &a.kind {
+                    Kind::Path { rev, path, .. } => (*rev, path.clone()),
+                    _ => continue,
+                };
+                let Some(after) = r.after.as_ref() else {
+                    // erased: the array keeps its last shape
+                    doc.update_in(xid, with_array(&x, Some(&unlink(&a))), map)?;
+                    todo_set(todo, xid, map);
+                    continue;
+                };
+                if link_token(after).as_deref() != Some(tk.as_str()) {
+                    doc.update_in(xid, with_array(&x, Some(&unlink(&a))), map)?;
+                    todo_set(todo, xid, map);
+                    continue;
+                }
+                let inv = m_inverse(&ref_matrix(&x, &a));
+                let next: Option<Obj> = match (inv, PATH_TYPES.contains(&after.typ())) {
+                    (Some(inv), true) => Some(path_shape(&tx_entity(after, &inv))),
+                    _ => None,
+                };
+                let Some(next) = next else {
+                    if !said {
+                        said = true;
+                        doc.note(&curve_note());
+                    }
+                    continue;
+                };
+                if path_sampler(&next, a_rev).is_none() {
+                    if !said {
+                        said = true;
+                        doc.note(&curve_note());
+                    }
+                    continue;
+                }
+                if close_to(&Value::Object(next.clone()), &Value::Object(a_path)) {
+                    continue;
+                }
+                let mut m = a.to_obj();
+                m.insert("path".into(), Value::Object(next));
+                let Some(c) = clean_array(&Value::Object(m)) else {
+                    if !said {
+                        said = true;
+                        doc.note(&curve_note());
+                    }
+                    continue;
+                };
+                doc.update_in(xid, with_array(&x, Some(&c)), map)?;
+                todo_set(todo, xid, map);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The edit hook: a reference whose numbers changed gets its block built again; an array that was erased (or
+/// exploded) takes its unnamed blocks with it when nothing else uses them. All inside the change that caused it, so
+/// undo brings everything back (`arrayHook`).
+pub fn array_hook(doc: &mut Doc, ops: &[EntOp]) -> Result<(), DocError> {
+    let mut todo: Vec<(u64, SpaceId)> = Vec::new();
+    let mut gone: Vec<Entity> = Vec::new();
+    let mut dropped: BTreeSet<String> = BTreeSet::new();
+    let mut fresh: Vec<(u64, SpaceId)> = Vec::new();
+    link_pass(doc, ops, &mut todo)?;
+    for op in ops {
+        let rb = op.before.as_ref().map(raw_of).unwrap_or_default();
+        let ra = op.after.as_ref().map(raw_of).unwrap_or_default();
+        if !ra.is_empty()
+            && let Some(before) = &op.before
+            && rb != ra
+        {
+            todo_set(&mut todo, op.id, op.space);
+            if let Some(a) = array_of(before) {
+                for (_, n) in &a.rep {
+                    dropped.insert(n.clone());
+                }
+            }
+        }
+        if !rb.is_empty()
+            && op.after.is_none()
+            && let Some(b) = &op.before
+        {
+            gone.push(b.clone());
+        }
+        if !ra.is_empty() && op.before.is_none() {
+            fresh.push((op.id, op.space));
+        }
+    }
+    // an array that just arrived (a paste, a copy from another drawing): its numbers may name blocks by the names
+    // they had there
+    for (id, map) in fresh {
+        if todo.iter().any(|(i, _)| *i == id) {
+            continue;
+        }
+        if let Some(e) = doc.get_in(map, id).cloned()
+            && block_of(&e).is_some_and(|b| doc.blocks.contains_key(b))
+        {
+            let _ = heal_array(doc, &e, map)?;
+        }
+    }
+    for (id, map) in todo {
+        if let Some(e) = doc.get_in(map, id).cloned()
+            && array_of(&e).is_some()
+        {
+            let _ = sync_array(doc, &e, map, Some(&dropped))?;
+        }
+    }
+    // a replacement no item shows any more
+    for n in &dropped {
+        if is_anon_name(n) && doc.blocks.contains_key(n) && doc.block_uses(n) == 0 {
+            doc.remove_block(n)?;
+        }
+    }
+    for e in &gone {
+        let Some(b) = block_of(e) else { continue };
+        if !is_anon_name(b) || !doc.blocks.contains_key(b) || doc.block_uses(b) > 0 {
+            continue;
+        }
+        let inner: BTreeSet<String> = doc
+            .blocks
+            .get(b)
+            .map(|blk| blk.entities.iter().filter(|x| x.typ() == "insert").filter_map(|x| block_of(x).map(str::to_string)).collect())
+            .unwrap_or_default();
+        doc.remove_block(b)?;
+        for n in inner {
+            if is_anon_name(&n) && doc.blocks.contains_key(&n) && doc.block_uses(&n) == 0 {
+                doc.remove_block(&n)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Turn the pass on (`Doc.editHooks.add(arrayHook)` when arrays-cmd.js loads): after this, `Doc::change` runs
+/// [`array_hook`] with the change's operations inside the same step. The engine installs it once.
+pub fn install() {
+    cc_cad::doc::install_op_hook(array_hook);
+}
+
+fn cols_of(a: &ArrayData) -> f64 {
+    match &a.kind {
+        Kind::Rect { cols, .. } => *cols,
+        _ => 1.0,
+    }
+}
+
+fn rows_of_rect(a: &ArrayData) -> f64 {
+    match &a.kind {
+        Kind::Rect { rows, .. } => *rows,
+        _ => 1.0,
+    }
 }
 
 // ---------------------------------------------------------------------------

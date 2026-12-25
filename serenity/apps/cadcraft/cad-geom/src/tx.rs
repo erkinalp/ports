@@ -225,7 +225,11 @@ pub fn grips(e: &Entity) -> Vec<Grip> {
         Geo::Ellipse(el) => vec![Grip::new(p(el.cx, el.cy), "c")],
         Geo::Text(t) => vec![Grip::new(p(t.x, t.y), "p")],
         Geo::Point(t) => vec![Grip::new(p(t.x, t.y), "p")],
-        Geo::Insert(t) => vec![Grip::new(p(t.x, t.y), "p")],
+        // the array grip hook (arrays-cmd.js `gripHooks`): an array reference shows its own grips, base point first
+        Geo::Insert(t) => match crate::arrays::array_grips(e) {
+            Some(g) => g,
+            None => vec![Grip::new(p(t.x, t.y), "p")],
+        },
         Geo::Xline(t) | Geo::Ray(t) => vec![Grip::new(p(t.x, t.y), "p")],
         Geo::Dim(d) => {
             let rd = matches!(d.kind(), "radius" | "diameter");
@@ -265,6 +269,11 @@ fn key_index(key: &str) -> Option<usize> {
 
 /// e with grip `key` moved to `to`.
 pub fn grip_move(e: &Entity, key: &str, to: P2) -> Entity {
+    // the array grip hook (arrays-cmd.js `gripHooks`): an array's own grips change its numbers; anything it does not
+    // take falls through to the reference's base-point move, as the reference's hook chain does
+    if let Some(moved) = crate::arrays::array_grip_move(e, key, to) {
+        return moved;
+    }
     // the text grip: the text goes there, the lines and arcs stay whole (`dimtext-grip.js` `dimGripMove`)
     if key == "tp" && matches!(e.geo, Geo::Dim(_)) {
         let mut o = e.clone();

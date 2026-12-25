@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use cc_cad::entity::{Color, Entity, Geo};
 use cc_cad::js;
+use cc_cad_geom::arrays;
 use cc_cad_geom::edit::{break_entity, curve_length, join_entities, lengthen_entity, stretch_entity};
 use cc_cad_geom::geom::{
     Blocks, Bounds, PI, TAU, angle_of, deg, dist, m_about, m_apply, m_rotate, m_translate, norm_angle, polar, prim_point, prims, rad,
@@ -115,9 +116,11 @@ struct Arr {
     items: f64,
     fill: f64,
     rotate: bool,
+    dr: f64,
 }
 
-/// `arrayCopies`: the copies an array makes (not the originals), or None past `limit`.
+/// `arrayCopies` (commands.js): the copies an array makes (not the originals), or None past `limit`. Rows of a polar
+/// array go through the associative array's numbers (`fromPlain`, `cleanArray`, `itemMatrices`), as the command does.
 fn array_copies(src: &[Entity], a: &Arr, limit: usize) -> Option<Vec<Entity>> {
     let mut out = Vec::new();
     if a.rect {
@@ -147,6 +150,25 @@ fn array_copies(src: &[Entity], a: &Arr, limit: usize) -> Option<Vec<Entity>> {
         } else {
             a.center
         };
+        if a.rows > 1.0 {
+            // rows (ring by ring): the same numbers the array that stays editable uses
+            let mut q = arrays::from_plain(&plain_of(a));
+            if let Some(m) = q.as_object_mut() {
+                m.insert("bx".into(), Value::from(mid.x));
+                m.insert("by".into(), Value::from(mid.y));
+            }
+            let Some(d) = arrays::clean_array(&q) else { return Some(out) };
+            let ms = arrays::item_matrices(&d);
+            for m in ms.iter().skip(1) {
+                for e in src {
+                    out.push(tx_entity(e, m));
+                    if out.len() > limit {
+                        return None;
+                    }
+                }
+            }
+            return Some(out);
+        }
         let mut i = 1.0;
         while i < a.items {
             let turn = m_about(a.center, &m_rotate(step * i));
@@ -172,6 +194,24 @@ fn whole(q: f64) -> bool {
     q.fract() == 0.0 && (1.0..=10000.0).contains(&q)
 }
 
+/// The command's own numbers as `fromPlain` takes them (`{ kind, cols, rows, dx, dy }` / `{ kind, center, items, fill,
+/// rotate, rows, dr }`).
+fn plain_of(a: &Arr) -> Value {
+    if a.rect {
+        serde_json::json!({ "kind": "rect", "cols": a.cols, "rows": a.rows, "dx": a.dx, "dy": a.dy })
+    } else {
+        serde_json::json!({
+            "kind": "polar",
+            "center": { "x": a.center.x, "y": a.center.y },
+            "items": a.items,
+            "fill": a.fill,
+            "rotate": a.rotate,
+            "rows": a.rows,
+            "dr": a.dr,
+        })
+    }
+}
+
 pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
     let ids = c.select(None, false).await?;
     if ids.is_empty() {
@@ -192,11 +232,26 @@ pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
     let mut a = if rect {
         let b = union_bounds(&src, Some(&c.doc().blocks));
         let (w, h) = if valid_bounds(&b) { (js::max(b.max_x - b.min_x, 1e-6), js::max(b.max_y - b.min_y, 1e-6)) } else { (1.0, 1.0) };
-        Arr { rect: true, cols: 4.0, rows: 3.0, dx: w * 1.5, dy: h * 1.5, center: P2::new(0.0, 0.0), items: 0.0, fill: 0.0, rotate: false }
+        Arr {
+            rect: true,
+            cols: 4.0,
+            rows: 3.0,
+            dx: w * 1.5,
+            dy: h * 1.5,
+            center: P2::new(0.0, 0.0),
+            items: 0.0,
+            fill: 0.0,
+            rotate: false,
+            dr: 0.0,
+        }
     } else {
         let center = c.must_point(c.t("cmd.array.center"), Opts::default()).await?;
-        Arr { rect: false, cols: 0.0, rows: 0.0, dx: 0.0, dy: 0.0, center, items: 6.0, fill: TAU, rotate: true }
+        Arr { rect: false, cols: 0.0, rows: 1.0, dx: 0.0, dy: 0.0, center, items: 6.0, fill: TAU, rotate: true, dr: 0.0 }
     };
+    // the objects' middle and size: the base point and distance of polar rows
+    let bb = arrays::bounds_of(&src, Some(&c.doc().blocks));
+    let mid0 = bb.map_or(P2::new(0.0, 0.0), |b| P2::new((b.min_x + b.max_x) / 2.0, (b.min_y + b.max_y) / 2.0));
+    let size = bb.map_or(1.0, |b| js::max(js::max(b.max_x - b.min_x, b.max_y - b.min_y), 1e-6));
     // the preview reads the settings as they are now (a count changed while the next one is asked shows at once)
     let live = Rc::new(std::cell::RefCell::new(a.clone()));
     loop {
@@ -217,7 +272,15 @@ pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
             ));
         } else {
             let rot = c.t(if a.rotate { "opt.yes" } else { "opt.no" });
-            c.print(&c.tv("cmd.array.polar.now", &[("items", js::num_to_string(a.items)), ("fill", fmt(deg(a.fill))), ("rotate", rot)]));
+            let rows = if a.rows > 1.0 {
+                format!("  {}", c.tv("arrays.now.rows", &[("rows", js::num_to_string(a.rows)), ("dr", fmt(a.dr))]))
+            } else {
+                String::new()
+            };
+            c.print(&format!(
+                "{}{rows}",
+                c.tv("cmd.array.polar.now", &[("items", js::num_to_string(a.items)), ("fill", fmt(deg(a.fill))), ("rotate", rot)])
+            ));
         }
         let options = if a.rect {
             vec![
@@ -225,13 +288,16 @@ pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
                 c.opt("S", &c.t("opt.spacing")),
                 c.opt("COL", &c.t("opt.columns")),
                 c.opt("R", &c.t("opt.rows")),
+                c.opt("AS", &c.t("arrays.opt.assoc")),
                 c.opt("X", &c.t("opt.exit")),
             ]
         } else {
             vec![
                 c.opt("I", &c.t("opt.items")),
                 c.opt("F", &c.t("opt.fill")),
+                c.opt("R", &c.t("opt.rows")),
                 c.opt("ROT", &c.t("opt.rotateitems")),
+                c.opt("AS", &c.t("arrays.opt.assoc")),
                 c.opt("X", &c.t("opt.exit")),
             ]
         };
@@ -242,6 +308,12 @@ pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
         };
         if o == "X" || o.is_empty() {
             break;
+        }
+        if o == "AS" {
+            let cur = arrays::array_assoc_on(c.st().array_assoc);
+            let on = arrays::set_array_assoc(&mut c.st().array_assoc, !cur);
+            c.print(&c.t(if on { "arrays.assoc.on" } else { "arrays.assoc.off" }));
+            continue;
         }
         async fn ask(c: &Ctx, key: &str, def: f64, test: fn(f64) -> bool, msg: &str, length: bool) -> R<f64> {
             let v = c.number(c.t(key), Opts { default: Some(Def::Num(def)), length, ..Opts::default() }).await?;
@@ -258,15 +330,44 @@ pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
             a.cols = ask(&c, "cmd.array.cols", a.cols, whole, "cmd.array.whole", false).await?;
             *live.borrow_mut() = a.clone();
         }
-        if o == "COU" || o == "R" {
+        if a.rect && (o == "COU" || o == "R") {
             a.rows = ask(&c, "cmd.array.rows", a.rows, whole, "cmd.array.whole", false).await?;
             *live.borrow_mut() = a.clone();
+        }
+        if !a.rect && o == "R" {
+            // rows of rings: how many, then the distance along the radius
+            let rows = ask(&c, "cmd.array.rows", a.rows, whole, "cmd.array.whole", false).await?;
+            let dr = if rows > 1.0 {
+                ask(
+                    &c,
+                    "arrays.ask.dr.polar",
+                    if a.dr != 0.0 { a.dr } else { size * 1.5 },
+                    |v| v.is_finite() && v.abs() > 1e-12,
+                    "cmd.array.number",
+                    true,
+                )
+                .await?
+            } else {
+                a.dr
+            };
+            let mut probe = arrays::from_plain(&plain_of(&Arr { rows, dr, ..a.clone() }));
+            if let Some(m) = probe.as_object_mut() {
+                m.insert("bx".into(), Value::from(mid0.x));
+                m.insert("by".into(), Value::from(mid0.y));
+            }
+            if arrays::clean_array(&probe).is_some() {
+                a.rows = rows;
+                a.dr = dr;
+                *live.borrow_mut() = a.clone();
+            } else {
+                c.print(&c.t("arrays.rows.bad"));
+            }
         }
         if o == "S" || o == "COL" {
             a.dx = ask(&c, "cmd.array.dx", a.dx, finite, "cmd.array.number", true).await?;
             *live.borrow_mut() = a.clone();
         }
-        if o == "S" || o == "R" {
+        if a.rect && (o == "S" || o == "R") {
             a.dy = ask(&c, "cmd.array.dy", a.dy, finite, "cmd.array.number", true).await?;
             *live.borrow_mut() = a.clone();
         }
@@ -293,12 +394,29 @@ pub async fn array_cmd(c: Ctx, kind: Option<&'static str>) -> R {
         }
     }
     c.preview(None);
-    let count = if a.rect { a.cols * a.rows } else { a.items };
+    let count = |q: &Arr| if q.rect { q.cols * q.rows } else { q.items * js::max(1.0, q.rows) };
+    let count = count(&a);
     if count < 2.0 {
         c.print(&c.t("cmd.array.one"));
         return Ok(());
     }
-    let Some(copies) = array_copies(&src, &a, 20000) else {
+    if arrays::array_assoc_on(c.st().array_assoc) {
+        // ORS.2: one object that stays editable (arrays.js)
+        let plain = plain_of(&a);
+        let src = Rc::clone(&src);
+        let made = c.change("ARRAY", |d| {
+            let map = d.space;
+            arrays::make_array(d, &src, &plain, map)
+        })?;
+        if let Some(made) = made {
+            if let Some(id) = made.id {
+                c.set_selection(&[id]);
+            }
+            c.print(&c.tv("arrays.made", &[("n", js::num_to_string(count))]));
+            return Ok(());
+        }
+    }
+    let Some(copies) = array_copies(&src, &a, 200000) else {
         c.print(&c.t("cmd.array.toomany"));
         return Ok(());
     };
