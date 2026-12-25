@@ -318,7 +318,17 @@ Slice **BIM-005** (`drafting` 1/2) adds `cc_bim::drafting`, the 0.6 DC.117 draft
 IfcFillAreaStyleHatching per line family, an IfcColourRgb for Solid), as other programs read it. Tests: 2 Node-oracle
 tests against `apps/bimcraft/bim/src/drafting_oracle.json` (the pattern table, 8 clipSegment cases, 19 hatchSegments
 cases, 6 operation sequences verified for the read items, the written IFC structure and the shared style count).
-Still absent (slice 2/2): masking regions and what later masks cover (MW.236), arcs / circles / bulge edges (MW.562),
-insul / repeat paths (MW.657), splines (MW.660), pattern origin / angle (MW.706), detail pieces, cut / transform
-(MW.717, MW.612), `putDrafting`, the project's own `.pat` patterns (MW.658), upright elevation / section views
-(MW.689) and the drafting UI.
+Slice **BIM-006** (`drafting` 2/2) completes the `app/drafting.js` port and adds the leaf modules it imports:
+masking regions and what later masks cover (`maskStyle`, `Edge`, `outsideSegment`, `outsideMasks`, MW.236); arcs,
+circles and bulge edges (`arcPoints`, `arcThrough`, `arcFromRadius`, `bulgeThrough`, `cleanBulges`, `bulgePoints`,
+IfcTrimmedCurve / IfcCircle, MW.562); the `insul` / `repeat` paths (new `drafting_path`); splines and cutting
+(IfcBSplineCurveWithKnots / chords, `splineToPolyline`, `cutDrafting`, new `drafting_spline`, MW.660 / MW.717);
+pattern origin / angle (new `drafting_pattern`, MW.706); detail pieces with stretch (new `drafting_pieces`);
+`xformDraftingIn` / `setLinePointsIn` (MW.612); `putDrafting` / `TAG_PSET`; the project's own `.pat` patterns (new
+`hatch_patterns`: `readPatterns`, `writePatterns`, `fromPat`, `toPat`, `patSegments`, `patScale`, `swatchSvg`,
+MW.658); upright elevation / section views (`uprightPlace`, MW.689) and the whole `draftingItem`. Tests: 2 more
+Node-oracle tests against `apps/bimcraft/bim/src/drafting2_oracle.json` (paths, splines and cutting, pattern
+placement, bulges, `.pat` parse / clip / SVG, pure pieces, and 6 operation sequences for read, results, IFC summary,
+`draftingItem`, `outsideMasks`, `plainItems`, pieces and patterns). Still absent: `app/drafting-cut.js` (Trim / Break
+plan helpers) and the drafting UI (`drafting-ui`, `drafting-views-ui`, `drafting-break-ui`, `drafting-explode`,
+`hatch-patterns-ui`).

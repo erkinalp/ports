@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — BimCraft 0.16.0 re-plan: slice BIM-006
+
+- `BIM-006`: **drafting 2/2 — masks, arcs, paths, splines, pieces, patterns, transforms and upright views**: completes
+  the 0.16.0 `app/drafting.js` port in `cc_bim::drafting`. Masking regions (`maskStyle`, `Edge`, `outsideSegment`,
+  `outsideMasks`, MW.236); arcs / circles / bulge edges (`arcPoints`, `arcThrough`, `arcFromRadius`, `bulgeThrough`,
+  `cleanBulges`, `bulgePoints`, IfcCircle / IfcTrimmedCurve, MW.562); `insul` / `repeat` paths (MW.657); splines and
+  their cutting (`IfcBSplineCurveWithKnots` in IFC4 / chords in IFC2X3, `splineToPolyline`, `cutDrafting`, MW.660 /
+  MW.717); pattern origin / angle (MW.706); detail pieces with stretch (`readPieces`, `savePiece`, `placePiece`,
+  `explodePiece`, `setPieceLength`, `plainItems`, MW.562 lane 2); `xformDraftingIn` / `setLinePointsIn` (MW.612);
+  `putDrafting` / `TAG_PSET`; the project's own `.pat` patterns (`readPatterns`, `writePatterns`, `fromPat`, `toPat`,
+  `patSegments`, `patScale`, `swatchSvg`, MW.658); upright elevation / section views (`uprightPlace`, MW.689) and the
+  whole `draftingItem` (placed patterns, `arcEdge`, `spline`, `mask`, project pattern lines); new modules
+  `drafting_path`, `drafting_pattern`, `drafting_spline`, `drafting_pieces` and `hatch_patterns`. Node-oracle tests
+  (`apps/bimcraft/bim/src/drafting2_oracle.json`: paths, splines and cutting, pattern placement, bulges, `.pat`
+  parsing / clipping / SVG, pure pieces, and 6 operation sequences with read items, step results, written IFC summary,
+  `draftingItem`, `outsideMasks`, `plainItems`, pieces and patterns; 2 new tests, 286 `cc-bim` lib tests pass). Open:
+  `app/drafting-cut.js` (Trim / Break plan helpers) and the drafting UI (`drafting-ui`, `drafting-views-ui`,
+  `drafting-break-ui`, `drafting-explode`, `hatch-patterns-ui`).
+
 ## 2026-12-24 — BimCraft 0.16.0 re-plan: slice BIM-005
 
 - `BIM-005`: **drafting 1/2 — drafting lines and hatch regions** (0.6 DC.117): new `cc_bim::drafting` ports the

@@ -93,11 +93,24 @@ What landed, and what each item leaves open:
   CadCraft_Drafting rows); `changeDrafting` (pattern, scale, style), `orderDrafting`, `moveDrafting`, `removeDrafting`,
   `removeDraftingInViews`; `clipSegment`, `hatchSegments` (MAX_STROKES coarsening, concrete dots, insulation zigzags),
   `patternFamilies` and `draftingItem`. JS-oracle tests (`drafting_oracle.json`: patterns, 8 clip cases, 19 hatch
-  cases, 6 operation sequences with the written IFC summary; 2 new tests, 284 `cc-bim` lib tests pass). Still open
-  (slice 2/2): masks and `outsideMasks` (MW.236), arcs / circles / bulges (MW.562), insul / repeat paths (MW.657),
-  splines (MW.660), pattern placement (MW.706), detail pieces, cut / transform (MW.717 / MW.612), `putDrafting`,
-  project `.pat` patterns (MW.658), upright views (MW.689) and the drafting UI (`drafting-ui`, `drafting-views-ui`,
-  `drafting-break-ui`).
+  cases, 6 operation sequences with the written IFC summary; 2 new tests, 284 `cc-bim` lib tests pass). The rest of
+  the module landed in BIM-006 (below).
+- **BimCraft drafting, 2/2 (BIM-006, `drafting` complete)**: `cc_bim::drafting` completes the 0.16.0 `app/drafting.js`
+  port: masking regions (`maskStyle`, `Edge`, `outsideSegment` / `outsideMasks`, MW.236); arcs, circles and bulge edges
+  (`arcPoints`, `arcThrough`, `arcFromRadius`, `bulgeThrough`, `cleanBulges`, `bulgePoints`, IfcCircle /
+  IfcTrimmedCurve, MW.562); the `insul` / `repeat` paths (MW.657, new `drafting_path`); splines and cutting
+  (IfcBSplineCurveWithKnots in IFC4 / chords in IFC2X3, `splineToPolyline`, `cutDrafting`, MW.660 / MW.717, new
+  `drafting_spline`); pattern origin / angle (MW.706, new `drafting_pattern`); detail pieces with stretch
+  (`readPieces`, `savePiece`, `placePiece`, `explodePiece`, `setPieceLength`, `plainItems`, `pieceHook` shape, new
+  `drafting_pieces`); `xformDraftingIn` / `setLinePointsIn` (MW.612); `putDrafting` / `TAG_PSET`; the project's own
+  `.pat` patterns (`readPatterns`, `writePatterns`, `fromPat`, `toPat`, `patSegments`, `patScale`, `swatchSvg`, new
+  `hatch_patterns`, MW.658); upright elevation / section views (`uprightPlace`, MW.689) and the whole `draftingItem`
+  (placed patterns, `arcEdge`, `spline`, `mask` / `noEdge`, `<pat>` lines). JS-oracle tests
+  (`apps/bimcraft/bim/src/drafting2_oracle.json`: paths, splines and cutting, pattern placement, bulges, `.pat`
+  parsing / clipping / SVG, pure pieces, and 6 operation sequences with the read items, results, IFC summary,
+  `draftingItem`, `outsideMasks`, `plainItems`, pieces and patterns; 2 new tests, 286 `cc-bim` lib tests pass). Still
+  open: `app/drafting-cut.js` (the Trim / Break plan helpers the UI and model-trim call) and the drafting UI
+  (`drafting-ui`, `drafting-views-ui`, `drafting-break-ui`, `drafting-explode`, `hatch-patterns-ui`).
 
 ## Against 0.15.0
 
