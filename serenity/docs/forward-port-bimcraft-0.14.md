@@ -332,3 +332,17 @@ placement, bulges, `.pat` parse / clip / SVG, pure pieces, and 6 operation seque
 `draftingItem`, `outsideMasks`, `plainItems`, pieces and patterns). Still absent: `app/drafting-cut.js` (Trim / Break
 plan helpers) and the drafting UI (`drafting-ui`, `drafting-views-ui`, `drafting-break-ui`, `drafting-explode`,
 `hatch-patterns-ui`).
+Slice **BIM-007** (`family-ops` 1/2) adds `cc_bim::family_ops`, the reading and family-management half of the
+0.16.0 `app/family-ops.js`: `readFamilies` (project families, starter kinds with `legacy` sizes from pre-family
+elements, `guessFamily` for other programs' types — occurrence / type name before a colon or numbers taken out),
+`openingFamilies`, `unhostedFamilies`, `readFamilyElements`, `familyFile`; `newSize`, `renameSize`, `removeSizes`
+with `dropType`; `duplicateFamily`, `newFamily`, `blankRecipe`, `paperRecipe`, `applyCategoryKeepingHost`,
+`importFamily` / `importFamilies` / `importOne` / `ensureUses`, `adoptInto`, `importRecipeInto`, `nestedKeys`,
+`dependentsOf`, `removeFamily`, `freeKey`, `familyLibrary` and `readFamilyLibrary`. Tests: 4 Node-oracle tests
+against `apps/bimcraft/bim/src/family_ops_oracle.json` (pure recipes and libraries, the house sample's reads, a
+Node-built model with project families / a paper head / placed elements / three guess kinds / a broken family, and
+two operation sessions with results, refusal keys and post-state projections). Still absent (slice 2/2):
+`saveFamily` / `sizeChanges` / `regenFamily` / `reshape` / `setFamilyDetail`, the placement and element ops
+(`placeFamily` … `removeFamilyElements`), the connector → port writing (`elementPorts`, `writePorts`) and
+`importSizes` / `sizesCsv` (needs `family-csv.js`); `family-host.js` and the family UI (`family-ui`,
+`family-editor`) remain unported.

@@ -4,6 +4,30 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — BimCraft 0.16.0 re-plan: slice BIM-007
+
+- `BIM-007`: **family-ops 1/2 — reading families, sizes and whole-family ops**: new `cc_bim::family_ops` ports the
+  reading and family-management half of the 0.16.0 `app/family-ops.js` (0.6 DC.114). `readFamilies` (project
+  families from their IfcGroup + CadCraft_Family recipe, starter door / window kinds from pre-family elements with
+  `legacy` sizes, other programs' types grouped by `guessFamily`: occurrence name before a colon, type name before
+  a colon, else the numbers taken out), `guessFamily`, `openingFamilies`, `unhostedFamilies`, `readFamilyElements`
+  (placement, storey, rotation, values, instance values, category, host record) and `familyFile` (recipe + sizes +
+  recursive `uses`); the size ops `newSize`, `renameSize`, `removeSizes` (with `dropType`); and the whole-family
+  ops `duplicateFamily`, `newFamily`, `blankRecipe`, `paperRecipe` (annotation head / tag / symbol),
+  `applyCategoryKeepingHost`, `importFamily` / `importFamilies` / `importOne` / `ensureUses`, `adoptInto`,
+  `importRecipeInto`, `nestedKeys`, `dependentsOf`, `importFamilies`, `removeFamily`, `freeKey`, `familyLibrary`
+  and `readFamilyLibrary` (untrusted library: format / count / entry checks, `uses` de-duplication). Node-oracle
+  tests (`apps/bimcraft/bim/src/family_ops_oracle.json`, generated with Node v26 from the 0.16.0 app: 10
+  `blankRecipe` cases, 10 `readFamilyLibrary` cases, the house sample's reads, a Node-built model with project
+  families, a paper head, placed family elements and foreign types for all three guesses plus a broken family, and
+  two operation sessions with step results, refusal keys, post-state family projections and family library;
+  4 new tests, 290 `cc-bim` lib tests pass). Open (slice 2/2): `saveFamily` / `sizeChanges` / `regenFamily` /
+  `reshape` / `setFamilyDetail`, the element and placement ops (`placeFamily`, `placeFamilies`, `placeOne`,
+  `retypeElements`, `resizeFamilyElements`, `setFamilySize`, `setFamilyInstance`, `moveFamilyElement`,
+  `removeFamilyElements`), the connector → port writing (`elementPorts`, `writePorts`) and `importSizes` /
+  `sizesCsv` (needs `family-csv.js`); `family-host.js` and the family UI (`family-ui`, `family-editor`) remain
+  unported.
+
 ## 2026-12-25 — BimCraft 0.16.0 re-plan: slice BIM-006
 
 - `BIM-006`: **drafting 2/2 — masks, arcs, paths, splines, pieces, patterns, transforms and upright views**: completes

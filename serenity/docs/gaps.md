@@ -111,6 +111,25 @@ What landed, and what each item leaves open:
   `draftingItem`, `outsideMasks`, `plainItems`, pieces and patterns; 2 new tests, 286 `cc-bim` lib tests pass). Still
   open: `app/drafting-cut.js` (the Trim / Break plan helpers the UI and model-trim call) and the drafting UI
   (`drafting-ui`, `drafting-views-ui`, `drafting-break-ui`, `drafting-explode`, `hatch-patterns-ui`).
+- **BimCraft family model ops, 1/2 (BIM-007, `family-ops`)**: new `cc_bim::family_ops` ports the reading and
+  family-management half of the 0.16.0 `app/family-ops.js`: `readFamilies` (project families from their IfcGroup +
+  CadCraft_Family recipe, starter door / window kinds from pre-family elements with their `legacy` sizes,
+  other programs' types grouped by `guessFamily` — occurrence name before a colon, type name before a colon, or
+  numbers taken out), `openingFamilies` and `unhostedFamilies`, `readFamilyElements` (placement, storey, rotation,
+  size values, instance values, category, host record), `familyFile` (recipe + sizes + recursive `uses`);
+  `newSize` / `renameSize` / `removeSizes` (with `dropType`); `duplicateFamily`, `newFamily`, `blankRecipe`,
+  `paperRecipe` (annotation head / tag / symbol), `applyCategoryKeepingHost`, `importFamily` / `importFamilies` /
+  `importOne` / `ensureUses`, `adoptInto`, `importRecipeInto`, `nestedKeys`, `dependentsOf`, `removeFamily`,
+  `freeKey`, `familyLibrary` and `readFamilyLibrary` (validated untrusted library with `uses` de-duplication).
+  JS-oracle tests (`apps/bimcraft/bim/src/family_ops_oracle.json`: 10 `blankRecipe` cases, 10 `readFamilyLibrary`
+  cases, the fresh house sample's reads, a Node-built model with project families, a paper head, placed elements and
+  foreign types (3 guess kinds + a broken family), and two operation sessions with step results, refusal keys, the
+  post-state family projections and the family library; 4 new tests, 290 `cc-bim` lib tests pass). Still open
+  (slice 2/2): `saveFamily` / `sizeChanges` / `regenFamily` / `reshape` / `setFamilyDetail`, the element ops
+  (`placeFamily`, `placeFamilies`, `placeOne`, `retypeElements`, `resizeFamilyElements`, `setFamilySize`,
+  `setFamilyInstance`, `moveFamilyElement`, `removeFamilyElements`), the connector → port writing (`elementPorts`,
+  `writePorts`), and `importSizes` / `sizesCsv` (which need `family-csv.js`); `family-host.js` and the family UI
+  (`family-ui`, `family-editor`) remain unported.
 
 ## Against 0.15.0
 

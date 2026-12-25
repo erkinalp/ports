@@ -92,6 +92,7 @@ pub mod export_collada;
 pub mod family_categories;
 pub mod family_edit;
 pub mod family_model;
+pub mod family_ops;
 pub mod family_script;
 pub mod family_starters;
 pub mod family_symbol;
