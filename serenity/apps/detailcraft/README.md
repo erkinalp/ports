@@ -77,3 +77,11 @@ Node run of the reference (`detail/tests/data/prep_oracle.json`; the `prep_016_o
 (`prep-ui.js`), the drawings' preparation block (`prep-draw.js`), the model's read/save of `preps` and `hole.cone`
 (`cleanMemberPreps`) and the NC/DXF callers are not ported yet; see [`docs/gaps.md`](../../docs/gaps.md) under
 "Against 0.16.0".
+
+DetailCraft's IFC profile outline reader (`ifc-outline.js`, 0.16.0; FX.852) is in
+[`detail/src/ifc_outline.rs`](detail/src/ifc_outline.rs): `curveReader` over an abstract `OutlineSource` reads
+`IfcPolyline`, `IfcIndexedPolyCurve` (line and three-point arc segments), `IfcCircle`, `IfcTrimmedCurve` (line and
+circle bases) and `IfcCompositeCurve`, returning a closed loop of `[x, y, bulge?]` points, a circle, or none. Expected
+values are a Node run of the reference (`detail/tests/data/ifc_outline_oracle.json`; the `ifc_outline_016_oracle`
+test). The `IfcFile` adapter and the `ifc-import.js` callers (shaped plate profiles and voids) are not ported yet; see
+[`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".

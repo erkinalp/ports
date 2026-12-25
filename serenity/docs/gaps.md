@@ -198,6 +198,24 @@ What landed, and what each item leaves open:
   `cutfile.js` layer PREP) are not wired to this module yet; no engine command or assistant tool calls it; the NC
   preparation values are written from the standard's text and no machine has read them.
 
+- **DetailCraft's IFC profile outline reader (DET-018, 0.16.0 re-plan).** `cc_detail::ifc_outline` ports `ifc-outline.js`
+  (FX.852): `curveReader({ line, ref, val, clsName, angle })` → `(curveId)` → `{ loop }` (closed outline as
+  `[[x, y, bulge?]]` in the file's units, the repeated closing point dropped) | `{ circle: { c: [x, y], r } }` | null. It
+  reads `IfcPolyline`, `IfcIndexedPolyCurve` (line segments and three-point `IfcArcIndex` arcs through
+  `plate_shape::bulge_through`, an arc past half a turn split in two through its middle point), `IfcCircle`,
+  `IfcTrimmedCurve` on an `IfcLine` (its two points) or an `IfcCircle` (parameter or point trims, `SenseAgreement`, the
+  plane angle unit, the sweep split into arcs of at most half a turn) and `IfcCompositeCurve` of those segments
+  (`SameSense`, a gap refused); the ifc API is abstracted as `OutlineSource` (`line_class`, `attr`) with `OValue`
+  carrying the JS truthiness, `Number` and `ref` semantics (handles, typed values, derived values, lists, strings, null,
+  undefined), and `angle` comes through `CurveReader::with_angle`. Expected values are a Node run of the reference
+  (`apps/detailcraft/detail/tests/data/ifc_outline_oracle.json`; the `ifc_outline_016_oracle` test): 87 cases over 162
+  fake entities — polylines, indexed curves with line and arc segments, circles, trimmed lines and circles (degree,
+  radian and rotated placements, disagreeing sense), composite curves, unrecognised classes, missing references and the
+  three JS TypeErrors. **Open:** the `cc_io_ifc::IfcFile` → `OutlineSource` adapter is not written; the 0.16.0
+  `ifc-import.js` callers (`shapeProfile`/`readCurve` for arbitrary plate outlines and voids, `IfcCircleProfileDef`
+  discs and the closed-curve checks) are not ported either — `io-detail`'s `ifc_import` still reads only rectangular
+  `IfcPolyline`/`IfcIndexedPolyCurve` profiles; no engine command or assistant tool calls this module.
+
 
 ## Against 0.15.0
 

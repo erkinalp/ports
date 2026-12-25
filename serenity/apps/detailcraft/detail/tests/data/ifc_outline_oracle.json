@@ -1,0 +1,3180 @@
+{
+ "source": "detailcraft-v0.16.0 app/ifc-outline.js curveReader",
+ "entities": {
+  "1": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     0
+    ]
+   }
+  },
+  "2": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     10,
+     0
+    ]
+   }
+  },
+  "3": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     10,
+     5
+    ]
+   }
+  },
+  "4": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     5
+    ]
+   }
+  },
+  "5": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     0
+    ]
+   }
+  },
+  "101": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 1
+     },
+     {
+      "ref": 2
+     },
+     {
+      "ref": 3
+     },
+     {
+      "ref": 4
+     },
+     {
+      "ref": 5
+     }
+    ]
+   }
+  },
+  "102": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 1
+     },
+     {
+      "ref": 2
+     },
+     {
+      "ref": 3
+     }
+    ]
+   }
+  },
+  "103": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 1
+     }
+    ]
+   }
+  },
+  "104": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": []
+   }
+  },
+  "105": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 1
+     },
+     {
+      "ref": 9999
+     },
+     {
+      "ref": 3
+     }
+    ]
+   }
+  },
+  "106": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 1
+     },
+     {
+      "ref": 1
+     }
+    ]
+   }
+  },
+  "107": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 9999
+     }
+    ]
+   }
+  },
+  "200": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  "201": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 200
+    }
+   }
+  },
+  "202": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ]
+    ]
+   }
+  },
+  "203": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 202
+    },
+    "Segments": [
+     {
+      "typed": "IfcLineIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "204": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 200
+    },
+    "Segments": [
+     {
+      "typed": "IfcLineIndex",
+      "value": [
+       1,
+       2,
+       3,
+       4,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  "205": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  "206": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 205
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "207": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  "208": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 207
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "209": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  "210": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "typed": "IfcLineIndex",
+      "value": [
+       3,
+       4,
+       5,
+       6
+      ]
+     }
+    ]
+   }
+  },
+  "211": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       99
+      ]
+     }
+    ]
+   }
+  },
+  "212": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2
+      ]
+     }
+    ]
+   }
+  },
+  "213": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": [
+     {
+      "typed": "IfcLineIndex",
+      "value": [
+       1,
+       2,
+       99
+      ]
+     }
+    ]
+   }
+  },
+  "214": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": [
+     [
+      1,
+      2,
+      3
+     ]
+    ]
+   }
+  },
+  "215": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": []
+   }
+  },
+  "216": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": null
+   }
+  },
+  "217": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 209
+    },
+    "Segments": [
+     {
+      "typed": "IfcLineIndex",
+      "value": [
+       1,
+       1,
+       2
+      ]
+     }
+    ]
+   }
+  },
+  "218": {
+   "cls": "IfcCartesianPointList3D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0,
+      5
+     ],
+     [
+      10,
+      0,
+      7
+     ],
+     [
+      10,
+      10,
+      9
+     ]
+    ]
+   }
+  },
+  "219": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 218
+    }
+   }
+  },
+  "220": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      0
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  "221": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 220
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "222": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 205
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "223": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 200
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       3,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  "224": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 205
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       0,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "225": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 205
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1.5,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "226": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 200
+    },
+    "Segments": [
+     {
+      "typed": "IfcLineIndex",
+      "value": [
+       1,
+       2,
+       3,
+       4,
+       2,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  "300": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {
+    "Location": {
+     "ref": 301
+    },
+    "RefDirection": {
+     "ref": 302
+    }
+   }
+  },
+  "301": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     5,
+     7
+    ]
+   }
+  },
+  "302": {
+   "cls": "IfcDirection",
+   "attrs": {
+    "DirectionRatios": [
+     1,
+     0
+    ]
+   }
+  },
+  "303": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 300
+    },
+    "Radius": 2.5
+   }
+  },
+  "304": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 300
+    },
+    "Radius": 0
+   }
+  },
+  "305": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {
+    "Location": {
+     "ref": 306
+    }
+   }
+  },
+  "306": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     1,
+     2
+    ]
+   }
+  },
+  "307": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 305
+    },
+    "Radius": 1.25
+   }
+  },
+  "308": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Radius": 1
+   }
+  },
+  "310": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 9999
+    },
+    "Radius": 1
+   }
+  },
+  "311": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 312
+    },
+    "Radius": 1
+   }
+  },
+  "312": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {}
+  },
+  "313": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": 300,
+    "Radius": 1.5
+   }
+  },
+  "314": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     "2.5",
+     3
+    ]
+   }
+  },
+  "315": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {
+    "Location": {
+     "ref": 314
+    }
+   }
+  },
+  "316": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 315
+    },
+    "Radius": "4.5"
+   }
+  },
+  "400": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     0
+    ]
+   }
+  },
+  "401": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     10,
+     0
+    ]
+   }
+  },
+  "402": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     10,
+     5
+    ]
+   }
+  },
+  "403": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     5
+    ]
+   }
+  },
+  "410": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 400
+     },
+     {
+      "ref": 401
+     }
+    ]
+   }
+  },
+  "411": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 401
+     },
+     {
+      "ref": 402
+     }
+    ]
+   }
+  },
+  "412": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 402
+     },
+     {
+      "ref": 403
+     }
+    ]
+   }
+  },
+  "413": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 400
+     }
+    ]
+   }
+  },
+  "414": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 400
+     },
+     {
+      "ref": 401
+     },
+     {
+      "ref": 402
+     }
+    ]
+   }
+  },
+  "420": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 410
+    },
+    "SameSense": true
+   }
+  },
+  "421": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 411
+    },
+    "SameSense": true
+   }
+  },
+  "422": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 411
+    },
+    "SameSense": false
+   }
+  },
+  "423": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 411
+    },
+    "SameSense": "F"
+   }
+  },
+  "424": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 411
+    }
+   }
+  },
+  "425": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 411
+    },
+    "SameSense": true
+   }
+  },
+  "426": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 412
+    },
+    "SameSense": true
+   }
+  },
+  "427": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 413
+    },
+    "SameSense": true
+   }
+  },
+  "428": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "SameSense": true
+   }
+  },
+  "430": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 205
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "431": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 430
+    },
+    "SameSense": false
+   }
+  },
+  "432": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 430
+    },
+    "SameSense": true
+   }
+  },
+  "433": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 431
+     }
+    ]
+   }
+  },
+  "434": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 432
+     }
+    ]
+   }
+  },
+  "440": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 205
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  },
+  "441": {
+   "cls": "IfcCartesianPointList2D",
+   "attrs": {
+    "CoordList": [
+     [
+      10,
+      0
+     ],
+     [
+      20,
+      0
+     ],
+     [
+      15,
+      5
+     ]
+    ]
+   }
+  },
+  "442": {
+   "cls": "IfcIndexedPolyCurve",
+   "attrs": {
+    "Points": {
+     "ref": 441
+    },
+    "Segments": [
+     {
+      "typed": "IfcArcIndex",
+      "value": [
+       3,
+       1,
+       2
+      ]
+     }
+    ]
+   }
+  },
+  "443": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 403
+     },
+     {
+      "ref": 400
+     }
+    ]
+   }
+  },
+  "444": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 443
+    },
+    "SameSense": true
+   }
+  },
+  "445": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 440
+    },
+    "SameSense": true
+   }
+  },
+  "446": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 444
+     },
+     {
+      "ref": 445
+     }
+    ]
+   }
+  },
+  "450": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 420
+     },
+     {
+      "ref": 421
+     }
+    ]
+   }
+  },
+  "451": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 420
+     },
+     {
+      "ref": 426
+     }
+    ]
+   }
+  },
+  "452": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 422
+     }
+    ]
+   }
+  },
+  "453": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 423
+     }
+    ]
+   }
+  },
+  "454": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 424
+     }
+    ]
+   }
+  },
+  "455": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 425
+     }
+    ]
+   }
+  },
+  "456": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 427
+     }
+    ]
+   }
+  },
+  "457": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 428
+     }
+    ]
+   }
+  },
+  "458": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": []
+   }
+  },
+  "459": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     9999
+    ]
+   }
+  },
+  "460": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {}
+  },
+  "470": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 400
+     },
+     {
+      "ref": 401
+     }
+    ]
+   }
+  },
+  "471": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 470
+    },
+    "SameSense": true
+   }
+  },
+  "480": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 471
+     }
+    ]
+   }
+  },
+  "481": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 480
+    },
+    "SameSense": true
+   }
+  },
+  "482": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 481
+     }
+    ]
+   }
+  },
+  "483": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 482
+    },
+    "SameSense": true
+   }
+  },
+  "484": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 483
+     }
+    ]
+   }
+  },
+  "485": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 484
+    },
+    "SameSense": true
+   }
+  },
+  "486": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 485
+     }
+    ]
+   }
+  },
+  "487": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 486
+    },
+    "SameSense": true
+   }
+  },
+  "488": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 487
+     }
+    ]
+   }
+  },
+  "489": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 488
+    },
+    "SameSense": true
+   }
+  },
+  "490": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 489
+     }
+    ]
+   }
+  },
+  "491": {
+   "cls": "IfcCompositeCurveSegment",
+   "attrs": {
+    "ParentCurve": {
+     "ref": 430
+    },
+    "SameSense": false
+   }
+  },
+  "492": {
+   "cls": "IfcCompositeCurve",
+   "attrs": {
+    "Segments": [
+     {
+      "ref": 491
+     }
+    ]
+   }
+  },
+  "500": {
+   "cls": "IfcLine",
+   "attrs": {
+    "Pnt": {
+     "ref": 501
+    },
+    "Dir": {
+     "ref": 503
+    }
+   }
+  },
+  "501": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "502": {
+   "cls": "IfcDirection",
+   "attrs": {
+    "DirectionRatios": [
+     1,
+     0
+    ]
+   }
+  },
+  "503": {
+   "cls": "IfcVector",
+   "attrs": {
+    "Orientation": {
+     "ref": 502
+    },
+    "Magnitude": 1
+   }
+  },
+  "504": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 500
+    },
+    "Trim1": [
+     {
+      "ref": 510
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 511
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "505": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 500
+    },
+    "Trim1": [
+     {
+      "ref": 510
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 511
+     }
+    ],
+    "SenseAgreement": false
+   }
+  },
+  "506": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 500
+    },
+    "Trim1": [
+     0.25
+    ],
+    "Trim2": [
+     0.75
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "507": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 500
+    },
+    "Trim1": [
+     {
+      "ref": 510
+     }
+    ],
+    "Trim2": [
+     0.75
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "510": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     2,
+     0
+    ]
+   }
+  },
+  "511": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     8,
+     0
+    ]
+   }
+  },
+  "520": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 521
+    },
+    "Radius": 5
+   }
+  },
+  "521": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {
+    "Location": {
+     "ref": 522
+    },
+    "RefDirection": {
+     "ref": 523
+    }
+   }
+  },
+  "522": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     0
+    ]
+   }
+  },
+  "523": {
+   "cls": "IfcDirection",
+   "attrs": {
+    "DirectionRatios": [
+     1,
+     0
+    ]
+   }
+  },
+  "530": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     5,
+     0
+    ]
+   }
+  },
+  "531": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     0,
+     5
+    ]
+   }
+  },
+  "532": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     -5,
+     0
+    ]
+   }
+  },
+  "533": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "534": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 531
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 530
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "535": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": false
+   }
+  },
+  "536": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     0.5
+    ],
+    "Trim2": [
+     1
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "537": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     45
+    ],
+    "Trim2": [
+     135
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "538": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     },
+     2
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "539": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     null,
+     0.25
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "540": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "541": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 530
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "542": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 532
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "543": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": {
+     "typed": "IfcBoolean",
+     "value": false
+    }
+   }
+  },
+  "544": {
+   "cls": "IfcDirection",
+   "attrs": {
+    "DirectionRatios": [
+     0,
+     1
+    ]
+   }
+  },
+  "545": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {
+    "Location": {
+     "ref": 522
+    },
+    "RefDirection": {
+     "ref": 544
+    }
+   }
+  },
+  "546": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 545
+    },
+    "Radius": 3
+   }
+  },
+  "547": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 546
+    },
+    "Trim1": [
+     0
+    ],
+    "Trim2": [
+     1
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "548": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 546
+    },
+    "Trim1": [
+     0
+    ],
+    "Trim2": [
+     1
+    ],
+    "SenseAgreement": false
+   }
+  },
+  "549": {
+   "cls": "IfcAxis2Placement2D",
+   "attrs": {
+    "Location": {
+     "ref": 522
+    }
+   }
+  },
+  "550": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Position": {
+     "ref": 549
+    },
+    "Radius": 2
+   }
+  },
+  "551": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 550
+    },
+    "Trim1": [
+     0
+    ],
+    "Trim2": [
+     0.5
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "560": {
+   "cls": "IfcEllipse",
+   "attrs": {
+    "Position": {
+     "ref": 521
+    },
+    "SemiAxis1": 3,
+    "SemiAxis2": 2
+   }
+  },
+  "561": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 560
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "562": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 9999
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "563": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "564": {
+   "cls": "IfcCircle",
+   "attrs": {
+    "Radius": 2
+   }
+  },
+  "565": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 564
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 531
+     }
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "566": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     {
+      "ref": 530
+     }
+    ],
+    "Trim2": [
+     {
+      "ref": 530
+     }
+    ],
+    "SenseAgreement": false
+   }
+  },
+  "567": {
+   "cls": "IfcTrimmedCurve",
+   "attrs": {
+    "BasisCurve": {
+     "ref": 520
+    },
+    "Trim1": [
+     0
+    ],
+    "Trim2": [
+     7
+    ],
+    "SenseAgreement": true
+   }
+  },
+  "600": {
+   "cls": "IfcEllipse",
+   "attrs": {
+    "Position": {
+     "ref": 521
+    },
+    "SemiAxis1": 3,
+    "SemiAxis2": 2
+   }
+  },
+  "601": {
+   "cls": "IfcEntity",
+   "attrs": {}
+  },
+  "602": {
+   "cls": "IfcPolygon",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 1
+     },
+     {
+      "ref": 2
+     },
+     {
+      "ref": 3
+     }
+    ]
+   }
+  },
+  "610": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     "3.5",
+     "4.5"
+    ]
+   }
+  },
+  "611": {
+   "cls": "IfcCartesianPoint",
+   "attrs": {
+    "Coordinates": [
+     null,
+     "7"
+    ]
+   }
+  },
+  "612": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     610,
+     611
+    ]
+   }
+  },
+  "613": {
+   "cls": "IfcPolyline",
+   "attrs": {
+    "Points": [
+     {
+      "ref": 610
+     },
+     {
+      "ref": 611
+     }
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "id101",
+   "id": 101,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      5
+     ],
+     [
+      0,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id102",
+   "id": 102,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id103",
+   "id": 103,
+   "out": null
+  },
+  {
+   "name": "id104",
+   "id": 104,
+   "out": null
+  },
+  {
+   "name": "id105",
+   "id": 105,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id106",
+   "id": 106,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id107",
+   "id": 107,
+   "out": null
+  },
+  {
+   "name": "id612",
+   "id": 612,
+   "out": {
+    "loop": [
+     [
+      3.5,
+      4.5
+     ],
+     [
+      0,
+      7
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id613",
+   "id": 613,
+   "out": {
+    "loop": [
+     [
+      3.5,
+      4.5
+     ],
+     [
+      0,
+      7
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id201",
+   "id": 201,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id203",
+   "id": 203,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id204",
+   "id": 204,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id206",
+   "id": 206,
+   "out": {
+    "loop": [
+     [
+      0,
+      0,
+      -0.9999999999999999
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id208",
+   "id": 208,
+   "out": {
+    "loop": [
+     [
+      0,
+      0,
+      -0.6180339887498948
+     ],
+     [
+      5,
+      10,
+      -0.6180339887498948
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id210",
+   "id": 210,
+   "out": {
+    "loop": [
+     [
+      0,
+      0,
+      -0.9999999999999999
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id211",
+   "id": 211,
+   "out": null
+  },
+  {
+   "name": "id212",
+   "id": 212,
+   "out": null
+  },
+  {
+   "name": "id213",
+   "id": 213,
+   "out": null
+  },
+  {
+   "name": "id214",
+   "id": 214,
+   "out": null
+  },
+  {
+   "name": "id215",
+   "id": 215,
+   "out": null
+  },
+  {
+   "name": "id216",
+   "id": 216,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id217",
+   "id": 217,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id219",
+   "id": 219,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id221",
+   "id": 221,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id222",
+   "id": 222,
+   "out": {
+    "loop": [
+     [
+      0,
+      0,
+      -0.9999999999999999
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id223",
+   "id": 223,
+   "out": null
+  },
+  {
+   "name": "id224",
+   "id": 224,
+   "out": null
+  },
+  {
+   "name": "id225",
+   "id": 225,
+   "out": null
+  },
+  {
+   "name": "id226",
+   "id": 226,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      0,
+      10
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id303",
+   "id": 303,
+   "out": {
+    "circle": {
+     "c": [
+      5,
+      7
+     ],
+     "r": 2.5
+    }
+   }
+  },
+  {
+   "name": "id304",
+   "id": 304,
+   "out": {
+    "circle": {
+     "c": [
+      5,
+      7
+     ],
+     "r": 0
+    }
+   }
+  },
+  {
+   "name": "id307",
+   "id": 307,
+   "out": {
+    "circle": {
+     "c": [
+      1,
+      2
+     ],
+     "r": 1.25
+    }
+   }
+  },
+  {
+   "name": "id308",
+   "id": 308,
+   "throw": "TypeError: Cannot read properties of undefined (reading 'Location')"
+  },
+  {
+   "name": "id310",
+   "id": 310,
+   "throw": "TypeError: Cannot read properties of undefined (reading 'Location')"
+  },
+  {
+   "name": "id311",
+   "id": 311,
+   "out": {
+    "circle": {
+     "c": [
+      0,
+      0
+     ],
+     "r": 1
+    }
+   }
+  },
+  {
+   "name": "id313",
+   "id": 313,
+   "out": {
+    "circle": {
+     "c": [
+      5,
+      7
+     ],
+     "r": 1.5
+    }
+   }
+  },
+  {
+   "name": "id316",
+   "id": 316,
+   "out": {
+    "circle": {
+     "c": [
+      2.5,
+      3
+     ],
+     "r": 4.5
+    }
+   }
+  },
+  {
+   "name": "id450",
+   "id": 450,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id451",
+   "id": 451,
+   "out": null
+  },
+  {
+   "name": "id452",
+   "id": 452,
+   "out": {
+    "loop": [
+     [
+      10,
+      5
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id453",
+   "id": 453,
+   "out": {
+    "loop": [
+     [
+      10,
+      5
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id454",
+   "id": 454,
+   "out": {
+    "loop": [
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id455",
+   "id": 455,
+   "out": {
+    "loop": [
+     [
+      10,
+      0
+     ],
+     [
+      10,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id456",
+   "id": 456,
+   "out": null
+  },
+  {
+   "name": "id457",
+   "id": 457,
+   "out": null
+  },
+  {
+   "name": "id458",
+   "id": 458,
+   "out": null
+  },
+  {
+   "name": "id459",
+   "id": 459,
+   "out": null
+  },
+  {
+   "name": "id460",
+   "id": 460,
+   "out": null
+  },
+  {
+   "name": "id433",
+   "id": 433,
+   "out": {
+    "loop": [
+     [
+      10,
+      0,
+      0.9999999999999999
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id434",
+   "id": 434,
+   "out": {
+    "loop": [
+     [
+      0,
+      0,
+      -0.9999999999999999
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id446",
+   "id": 446,
+   "out": {
+    "loop": [
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      0,
+      -0.9999999999999999
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id486",
+   "id": 486,
+   "out": {
+    "loop": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id488",
+   "id": 488,
+   "out": null
+  },
+  {
+   "name": "id490",
+   "id": 490,
+   "out": null
+  },
+  {
+   "name": "id492",
+   "id": 492,
+   "out": {
+    "loop": [
+     [
+      10,
+      0,
+      0.9999999999999999
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id504",
+   "id": 504,
+   "out": {
+    "loop": [
+     [
+      2,
+      0
+     ],
+     [
+      8,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id505",
+   "id": 505,
+   "out": {
+    "loop": [
+     [
+      2,
+      0
+     ],
+     [
+      8,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id506",
+   "id": 506,
+   "out": null
+  },
+  {
+   "name": "id507",
+   "id": 507,
+   "out": null
+  },
+  {
+   "name": "id533",
+   "id": 533,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      0.41421356237309503
+     ],
+     [
+      3.061616997868383e-16,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id534",
+   "id": 534,
+   "out": {
+    "loop": [
+     [
+      3.061616997868383e-16,
+      5,
+      0.6681786379192989
+     ],
+     [
+      -3.5355339059327386,
+      -3.5355339059327373,
+      0.6681786379192989
+     ],
+     [
+      5,
+      -1.2246467991473533e-15
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id535",
+   "id": 535,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      -0.6681786379192989
+     ],
+     [
+      -3.5355339059327373,
+      -3.5355339059327378,
+      -0.6681786379192989
+     ],
+     [
+      -9.184850993605148e-16,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id536",
+   "id": 536,
+   "out": {
+    "loop": [
+     [
+      4.387912809451864,
+      2.397127693021015,
+      0.12565513657513097
+     ],
+     [
+      2.701511529340699,
+      4.207354924039483
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id538",
+   "id": 538,
+   "out": {
+    "loop": [
+     [
+      -2.080734182735712,
+      4.546487134128409,
+      0.8980698639203767
+     ],
+     [
+      1.0647920757964802,
+      -4.885306319497379,
+      0.8980698639203767
+     ],
+     [
+      1.5308084989341915e-15,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id539",
+   "id": 539,
+   "out": {
+    "loop": [
+     [
+      4.844562108553224,
+      1.2370197962726146,
+      0.3427473213197752
+     ],
+     [
+      3.061616997868383e-16,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id540",
+   "id": 540,
+   "out": null
+  },
+  {
+   "name": "id541",
+   "id": 541,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      0.9999999999999999
+     ],
+     [
+      -5,
+      6.123233995736766e-16,
+      0.9999999999999999
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id542",
+   "id": 542,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      0.9999999999999999
+     ],
+     [
+      -5,
+      6.123233995736766e-16
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id543",
+   "id": 543,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      -0.6681786379192989
+     ],
+     [
+      -3.5355339059327373,
+      -3.5355339059327378,
+      -0.6681786379192989
+     ],
+     [
+      -9.184850993605148e-16,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id547",
+   "id": 547,
+   "out": {
+    "loop": [
+     [
+      1.8369701987210297e-16,
+      3,
+      0.25534192122103627
+     ],
+     [
+      -2.5244129544236893,
+      1.6209069176044193
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id548",
+   "id": 548,
+   "out": {
+    "loop": [
+     [
+      1.8369701987210297e-16,
+      3,
+      -0.7767431027633493
+     ],
+     [
+      1.4382766158126092,
+      -2.632747685671118,
+      -0.7767431027633493
+     ],
+     [
+      -2.5244129544236897,
+      1.6209069176044186
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id551",
+   "id": 551,
+   "out": {
+    "loop": [
+     [
+      2,
+      0,
+      0.12565513657513097
+     ],
+     [
+      1.7551651237807455,
+      0.958851077208406
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id561",
+   "id": 561,
+   "out": null
+  },
+  {
+   "name": "id562",
+   "id": 562,
+   "out": null
+  },
+  {
+   "name": "id563",
+   "id": 563,
+   "out": null
+  },
+  {
+   "name": "id565",
+   "id": 565,
+   "throw": "TypeError: Cannot read properties of undefined (reading 'Location')"
+  },
+  {
+   "name": "id566",
+   "id": 566,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      -0.9999999999999999
+     ],
+     [
+      -5,
+      -6.123233995736766e-16,
+      -0.9999999999999999
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id567",
+   "id": 567,
+   "out": {
+    "loop": [
+     [
+      5,
+      0,
+      0.18114695257159816
+     ],
+     [
+      3.7695112717165227,
+      3.284932993593946
+     ]
+    ]
+   }
+  },
+  {
+   "name": "id600",
+   "id": 600,
+   "out": null
+  },
+  {
+   "name": "id601",
+   "id": 601,
+   "out": null
+  },
+  {
+   "name": "id602",
+   "id": 602,
+   "out": null
+  },
+  {
+   "name": "id9999",
+   "id": 9999,
+   "out": null
+  },
+  {
+   "name": "id_null",
+   "id": null,
+   "out": null
+  },
+  {
+   "name": "trim_degrees",
+   "id": 537,
+   "angle": 0.017453292519943295,
+   "out": {
+    "loop": [
+     [
+      3.5355339059327378,
+      3.5355339059327373,
+      0.41421356237309503
+     ],
+     [
+      -3.5355339059327373,
+      3.5355339059327378
+     ]
+    ]
+   }
+  },
+  {
+   "name": "trim_radians",
+   "id": 536,
+   "angle": 1,
+   "out": {
+    "loop": [
+     [
+      4.387912809451864,
+      2.397127693021015,
+      0.12565513657513097
+     ],
+     [
+      2.701511529340699,
+      4.207354924039483
+     ]
+    ]
+   }
+  },
+  {
+   "name": "trim_placement_radians",
+   "id": 547,
+   "angle": 1,
+   "out": {
+    "loop": [
+     [
+      1.8369701987210297e-16,
+      3,
+      0.25534192122103627
+     ],
+     [
+      -2.5244129544236893,
+      1.6209069176044193
+     ]
+    ]
+   }
+  },
+  {
+   "name": "trim_degrees_disagree",
+   "id": 548,
+   "angle": 0.017453292519943295,
+   "out": {
+    "loop": [
+     [
+      1.8369701987210297e-16,
+      3,
+      -0.9956461685491815
+     ],
+     [
+      0.026179606495121688,
+      -2.999885769192514,
+      -0.9956461685491815
+     ],
+     [
+      -0.05235721931185049,
+      2.999543085469174
+     ]
+    ]
+   }
+  }
+ ]
+}
