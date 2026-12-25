@@ -101,6 +101,7 @@ pub mod plate_mesh;
 pub mod plate_model;
 pub mod plate_shape;
 pub mod plate_solve;
+pub mod prep;
 pub mod profiles;
 pub mod rc;
 pub mod rc_design;

@@ -170,6 +170,34 @@ What landed, and what each item leaves open:
   and 11 apply/undo runs through the reference `Model`. **Open:** the Autopilot tab (`autopilot-ui.js`) is a deferred
   UI slice; no engine command or script op calls the module yet (the assistant tool does).
 
+- **DetailCraft's plate edge preparations and cone holes (DET-017, 0.16.0 re-plan).** `cc_detail::prep` ports `prep.js`
+  (FX.1153 / FX.1154): `cleanPrep` (edge 0..2000, the four type words `v` / `double-v` / `bevel` / `double-bevel`,
+  angle 5..75°, root face 0..1000 mm, root gap 0..40 mm, side `near`/`far`, numbers rounded to 3 decimals),
+  `cleanCone` (large diameter 0..500 mm, included angle 10..170° default 90°, side `near`/`far`), `coneDepth`
+  `(D − d) / 2 / tan(angle / 2)`, `coneWall` (a tube's wall is its thickness; anything else `faceThickness`),
+  `coneProblem` (`prep.err.cone-wide` / `prep.err.cone-deep`) and `prepProblem` (`prep.err.edge-gone` /
+  `prep.err.land`); the geometry `prepGeo` (root face clamped to the plate thickness, bevel depth per cut face, run,
+  remaining Y), `edgesOf` (a plate's own outline or the rectangle of its length and width, arcs and zero-length edges
+  included), `partPreps` (plates only, edges still there, sorted by edge, each with `n`, `a`, `b`, `len`, `tk` and
+  `geo`), `partCones` (holes with a truthy cone, numbered among the cone holes, with `depth`), `prepMark` (`-G<n>`)
+  and `coneMark` (`-C<n>`), `mirrorPreps` (edge i → n − 1 − i with an outline, n − 2 − i for a rectangle); the words
+  `sideText`, `typeText`, `prepText`, `coneText` from the 0.16.0 catalog; the list `COLUMNS`, `prepRows` (edge rows
+  then cone rows in part mark order, coordinates from the plate's lower left corner, assembly from `asmMark`/`asmOf`),
+  `cellText`, `prepCsv` and `prepJson` (fixed English keys, `''` in a numeric column as null, the model name kept or
+  absent); the DSTV NC values `ncPrepValues` (the flame cutting angle Phi and distance Y on the edge's first point,
+  `[phi, y]` for a single type and `[phi, y, −phi, y]` for a double, written from the standard's text and sketch) and
+  `ncNoteLines` (`PREP` lines and the `CSK` summary with at most three holes and `+n`, four lines of 50 characters);
+  and the DXF notes `dxfNotes` (edge middles and cone holes, y from the lower edge, `°` and `Ø` spelled). Expected
+  values are a Node run of the reference (`apps/detailcraft/detail/tests/data/prep_oracle.json`; the
+  `prep_016_oracle` test): 41 `cleanPrep`, 25 `cleanCone`, 12 `coneDepth`, 18 `coneWall`, 12 `coneProblem`,
+  13 `prepProblem`, 16 `prepGeo`, 6 `edgesOf`, 10 `partPreps`, 10 `partCones`, 8 + 8 marks, 4 `sideText`, 6 `typeText`,
+  10 `prepText`, 7 `coneText`, 9 `mirrorPreps`, 13 `prepRows`, 285 `cellText` cells, 2 `prepCsv`, 3 `prepJson`,
+  8 `ncPrepValues`, 11 `ncNoteLines` and 8 `dxfNotes` cases (with undefined-argument cases). **Open:** the Prep UI
+  (`prep-ui.js`, a deferred UI slice), the drawings' preparation block (`prep-draw.js`), the model's edit methods and
+  `readModel` cleaning (`cleanMemberPreps`, the model slice DET-022), and the NC/DXF callers (`nc1.js` VK/ST rows,
+  `cutfile.js` layer PREP) are not wired to this module yet; no engine command or assistant tool calls it; the NC
+  preparation values are written from the standard's text and no machine has read them.
+
 
 ## Against 0.15.0
 

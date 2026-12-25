@@ -66,3 +66,14 @@ the English fallbacks), and the sizing (`boltFor`, `boltShearKN`, `boltEnKN`, `s
 values are a Node run of the reference (`detail/tests/data/autopilot_oracle.json`; the `autopilot_016_oracle` test,
 including apply/undo through `Model`). The `connection_autopilot` assistant tool is wired to the module. The Autopilot
 tab (`autopilot-ui.js`) is a deferred UI slice; see [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+
+DetailCraft's plate edge preparations and cone holes (`prep.js`, 0.16.0; FX.1153 / FX.1154) are in
+[`detail/src/prep.rs`](detail/src/prep.rs): `cleanPrep`/`cleanCone`/`coneDepth`/`coneWall`/`coneProblem`/`prepProblem`
+(the stored edge preparation and countersink records, their ranges and the reasons they do not fit), `prepGeo`,
+`edgesOf`, `partPreps`, `partCones`, `prepMark`/`coneMark` and `mirrorPreps` (the edge geometry, marks and the
+mirrored outline's edges), `sideText`/`typeText`/`prepText`/`coneText`, the list (`COLUMNS`, `prepRows`, `cellText`,
+`prepCsv`, `prepJson`) and the DSTV NC and DXF texts (`ncPrepValues`, `ncNoteLines`, `dxfNotes`). Expected values are a
+Node run of the reference (`detail/tests/data/prep_oracle.json`; the `prep_016_oracle` test). The Prep UI
+(`prep-ui.js`), the drawings' preparation block (`prep-draw.js`), the model's read/save of `preps` and `hole.cone`
+(`cleanMemberPreps`) and the NC/DXF callers are not ported yet; see [`docs/gaps.md`](../../docs/gaps.md) under
+"Against 0.16.0".
