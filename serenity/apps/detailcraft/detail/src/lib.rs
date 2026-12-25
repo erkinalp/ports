@@ -89,6 +89,7 @@ pub mod marks;
 pub mod model;
 pub mod myobjects;
 pub mod nest;
+pub mod nest_splice;
 pub mod numtext;
 pub mod object_picture;
 pub mod paper;

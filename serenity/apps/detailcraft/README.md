@@ -85,3 +85,14 @@ circle bases) and `IfcCompositeCurve`, returning a closed loop of `[x, y, bulge?
 values are a Node run of the reference (`detail/tests/data/ifc_outline_oracle.json`; the `ifc_outline_016_oracle`
 test). The `IfcFile` adapter and the `ifc-import.js` callers (shaped plate profiles and voids) are not ported yet; see
 [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+
+DetailCraft's rebar shop splicing (`nest-splice.js`, 0.16.0) is in
+[`detail/src/nest_splice.rs`](detail/src/nest_splice.rs): `splice_zones` gives the safe zones along a mark's parts at
+least `clear` away from holes, copes and welded parts (their section boxes projected onto the member's frame), and
+`splice_bars` nests items longest first, cutting a piece longer than a bar in two or three inside its zones and giving
+up the emptiest bar first when its cuts fit in what the others leave over, with at most `per` splices for every bar
+saved; a spliced cut is `{ mark, length, of, seg, segs, at }` and items that cannot be cut are returned in `tooLong`.
+Expected values are a Node run of the reference (`detail/tests/data/nest_splice_oracle.json`; the
+`nest_splice_016_oracle` test). The `nest.js` callers (`nestBars`'s `splice` option, `piecesFromMarks`'s zones,
+`spliceList` and the cut-list splice rows) are not wired to the module yet; see [`docs/gaps.md`](../../docs/gaps.md)
+under "Against 0.16.0".

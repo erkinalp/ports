@@ -216,6 +216,33 @@ What landed, and what each item leaves open:
   discs and the closed-curve checks) are not ported either — `io-detail`'s `ifc_import` still reads only rectangular
   `IfcPolyline`/`IfcIndexedPolyCurve` profiles; no engine command or assistant tool calls this module.
 
+- **DetailCraft's rebar shop splicing (DET-019, 0.16.0 re-plan).** `cc_detail::nest_splice` ports `nest-splice.js`:
+  `splice_zones(built, ids, clear = 150)` → the safe zones `[[a, b]]` along parts of one mark, at least `clear` away from
+  every hole (`[x − d/2, x + d/2]`), cope (`cuts` with a positive length, from the end they name) and welded part
+  attached to one of the ids (its section box projected onto the member's frame through `toLocal`/`toWorld`, including
+  the attached part's `voff`); and `splice_bars(items, { max, room, min, per, long })` → `{ bars: [{ cuts }], tooLong }`:
+  items longest first, a piece longer than `max` cut in two or three from its start inside its zones (`cut_long`, from
+  the start only, so zones at the far end alone do not help it), a piece no longer than a bar spliced only when that
+  saves a bar, the emptiest bar first given up when its cuts fit in what the others leave over, at most `per` (default
+  2) splices for every bar saved, two splices only for a piece longer than `long` (default 6000) and at least `3·min`
+  long, the shortest piece of a spliced member `min` (default 1000); a cut of a spliced member is
+  `{ mark, length, of, seg, segs, at }`, an unsplit piece keeps its `zones` and `whole`; `spot` may take the piece from
+  either end (flip), absent zones are the whole length and an empty `zones` list is nowhere, and a piece already cut is
+  not cut again. `splice_zones` returns `Err` where the JS throws (a part id not in `built.byId`). Expected values are
+  a Node run of the reference (`apps/detailcraft/detail/tests/data/nest_splice_oracle.json`; the
+  `nest_splice_016_oracle` test): 16 zones cases — holes, copes, zero-length cuts, several marks bounded by the
+  shortest, attached plates along, across and perpendicular to a member with `voff`, a rotated member and attached
+  part, an attached part on another mark ignored, overlapping shut intervals, everything shut, clear 0 and clamping at
+  the start — and 29 bars cases — whole pieces only, a splice in two saving a bar, flip from the far end (with a near
+  zone too), whole and empty-zones pieces that stay whole while another splices, whole pieces and empty zones never
+  spliced, per 0/1/2, min filtering the leftovers, three splices saving a bar and the `long` / `per` / `3·min` gates, a
+  piece longer than a bar cut in two and three, zones constraining the long cut, too-long marks for whole, empty,
+  narrow and far-end-only zones, too-long not taking a bar, exactly `max`, kerf and trim accounted, a long cut and a
+  splice together — plus two unit tests (a missing part id is an error, not a panic; absent zones = the whole length,
+  empty zones = nowhere). **Open:** the 0.16.0 callers in `nest.js` — `nestBars`'s `splice` option, `piecesFromMarks`'s
+  zones and `whole` list, `spliceList` and the cut-list splice rows — are not wired to this module yet; `cc_detail::nest`
+  still has no `splice` option and no engine command or assistant tool calls it.
+
 
 ## Against 0.15.0
 
