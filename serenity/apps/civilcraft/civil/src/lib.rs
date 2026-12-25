@@ -54,6 +54,7 @@ pub mod ground_classify;
 pub mod ground_surface;
 pub mod hydro;
 pub mod i18n;
+pub mod ifc_civil_corridors;
 pub mod ifc_civil_model;
 pub mod inlet;
 pub mod intersection;

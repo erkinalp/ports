@@ -194,6 +194,46 @@ What landed, and what each item leaves open:
   `site3d` slice; `site3d-rail.js` (`boxProto` / `rotateQ`) is not ported, so the sleeper instances are exercised in
   `expandInstances` from a synthetic JS-shaped set; the `el` bodies come from the unported hardscape.js
   `hardElements` and are exercised from JS-shaped prism / prisms lists.
+- **CivilCraft IFC corridor writer (CIV-009, the 0.16.0 re-plan's CivilCraft `ifc-civil-corridors` slice 1/1).** New
+  `cc_civil::ifc_civil_corridors` ports ifc-civil-corridors.js (0.7.1 71.24, 71.26 B, 0.13 PERF.79) in full:
+  `write_ifc_corridors(ctx, model)` is `writeIfcCorridors` — one per-feature writer of `writeCivilIfc`, taking the
+  writer closures through the `CivilIfcCtx` trait (`X4`; `w.ent` / `w.pt` / `w.dir`; `root`, `pset`, `qto`, `element`,
+  `body`, `shape`, `place`, `isCut`; `lx` / `ly` / `lz`, `um`, `m2`, `meshArea`; `O3`, `ax2d0`, `cBody`; `site` /
+  `siteLP` / `siteKids.push`; `contain.set` and `put`; `designProps`, `alOut`, `MPS`; `counts` and `fin` / `R` / `E`).
+  Ported: the surfaces (existing ground, graded, extra TINs; typed `mesh` or legacy `pts` / `faces`, empty ones
+  skipped; `IfcGeographicElement` TERRAIN with `ObjectType` and `CadCraft_Surface`), the `PART` /
+  `SIDE` / `COURSE` / `RP_NAME` tables, the roads (`IfcRoad` > `IfcRoadPart` CARRIAGEWAY / SHOULDER / ROADSIDE /
+  SIDEWALK, `Pset_RoadDesignCriteriaCommon` with the design speed converted through `MPS`, `CadCraft_Corridor`, or an
+  `IfcGroup` in IFC4 / 2x3), the parts (`IfcPavement` / `IfcKerb` / `IfcGeographicElement`; `Qto_PavementBaseQuantities`
+  with width = area / length, `Qto_KerbBaseQuantities`, `CadCraft_CorridorPart`), the courses (`IfcCourse` PER course
+  kind mapped to `IfcCourseTypeEnum` with `USERDEFINED` for base / subbase / capping / other; the shared `IfcMaterial`
+  cache; `IfcRelAssociatesMaterial`, `Qto_CourseBaseQuantities`, `CadCraft_Course`, the part's `IfcMaterialLayerSet`
+  and its `IfcMaterialLayer`s top down, one code per set), the railways (`IfcRailway` > `IfcRailwayPart` TRACK /
+  SUBSTRUCTURE with `Pset_RailwayTrackStructurePart` / `CadCraft_Track`, or `IfcGroup`; `IfcRail` RAIL with
+  `Qto_RailBaseQuantities` Length / Weight and `CadCraft_Rail`; `IfcTrackElement` SLEEPER with one shared
+  `IfcRepresentationMap` box per `[length, width, depth]` key and each sleeper an `IfcMappedItem` of it (across × slope
+  axes, cross product, local origin), `Qto_SleeperBaseQuantities`, `CadCraft_Sleepers`; the ballast bed `IfcCourse`
+  BALLASTBED and the sub-ballast USERDEFINED with `Qto_CourseBaseQuantities` under the track quantities), the
+  earthworks helper (`IfcEarthworksCut` / `IfcEarthworksFill`, `Qto_EarthworksCutBaseQuantities` /
+  `FillBaseQuantities` UndisturbedVolume / CompactedVolume, `CadCraft_Earthworks` with the grid-method text; in 4.3 a
+  cut voids the existing ground, is skipped without it and is never contained), the pads (graded TERRAIN top,
+  `CadCraft_Pad`, earthworks, `IfcWall` RETAININGWALL with `Qto_WallBaseQuantities` and `CadCraft_RetainingWall`,
+  sides as 1-based indices), the `IfcRelReferencedInSpatialStructure` / `IfcRelPositions` / `IfcRelAssignsToGroup` /
+  `IfcRelAggregates` relations, the containment (`contain.set` of the 4.3 road parts and railway parts, `put` of the
+  rest), `siteKids.push` of the 4.3 road and railway, and the counts (surfaces, earthworks, courses, roadParts, roads,
+  railways, pads, walls). The token helpers are ported in the module (`step_string` the JS `stepString`,
+  `step_list`, `real` = `R(v, d)`, `enum_tok` = `E(v)`); `fin`, `Math.hypot`, `Math.max` and the JS string / number
+  conversions use the crate's `js` helpers. Tests: `apps/civilcraft/civil/tests/ifc_civil_corridors.rs` (3 oracle tests:
+  IFC4X3, IFC4, IFC4X3 without existing ground; 4 unit tests) against
+  `tests/fixtures/ifc_civil_corridors/oracle.json`, generated from the 0.16.0 JS `writeIfcCorridors` run under Node
+  with a recording context over the same `model` JSON: every call (root / `w.ent` class, tag and ordered attributes;
+  pset / qto rows; element spec; body mesh signature; shape; place; `isCut`; containment writes) and the final counts,
+  containment map and site children match. Open: the writer context — the `ifc-civil` slice — is not ported yet, so
+  the STEP writer (`ifc/writer.js` + the `ifc/schema.js` schema tables it orders attributes with), `writeCivilIfc`,
+  the `element` / `body` / `shape` / `place` / `pset` / `qto` / `root` closures and `designProps` / `alOut` / `MPS`
+  (`ifc/align-write.js`) are supplied by the caller; `ifc-civil-site` and `ifc-civil-networks` are their own slices.
+  The recording context's `is_cut` follows the schema fallback (`IfcEarthworksCut` is not in IFC4, so a cut is an
+  `IfcCivilElement` there and never a subtraction), as `ifc-civil.js`'s `element` does.
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

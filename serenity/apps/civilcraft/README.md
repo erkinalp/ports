@@ -62,3 +62,13 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   100 000 cap), the exporters' expanded triangles (`expand_instances`, with quaternion-rotated instances) and the pick
   (`pick_instances`). `landscapeInput`, the Landscape workspace modules it reads, and the site3d scene wiring stay
   open (see `docs/gaps.md`).
+- **IFC corridor writer (CIV-009, `ifc-civil-corridors` 1/1)**: [`civil/src/ifc_civil_corridors.rs`](civil/src/ifc_civil_corridors.rs)
+  ports `writeIfcCorridors` — the corridor half of the IFC export — in full as `write_ifc_corridors(ctx, model)` over the
+  `CivilIfcCtx` writer-context trait: the terrain surfaces (typed and legacy, empty ones skipped), the roads and their
+  parts (lane / shoulder / gutter / curb / planting strip / sidewalk), the pavement courses with their materials and
+  `IfcMaterialLayerSet`, the railways (rails, sleepers as mapped items of a shared box, ballast bed, sub-ballast), the
+  cut / fill earthworks (a 4.3 cut voids the existing ground), the pads, their earthworks and retaining walls, the
+  alignment references / `IfcRelPositions` and the 4.3-versus-group schema split. The Part 21 token helpers (`R`, `E`,
+  `stepString`, `stepList`) are included. The writer that implements the context — the schema-aware STEP writer,
+  `writeCivilIfc`, the element / body / pset helpers and the alignment wrapper — is the `ifc-civil` slice (see
+  `docs/gaps.md`).

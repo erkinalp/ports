@@ -4,6 +4,40 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft IFC corridor writer (CIV-009)
+
+- `CIV-009` (CivilCraft `ifc-civil-corridors`, slice 1/1): **ifc-civil-corridors.js 0.7.1 71.24 / 71.26 B / 0.13 PERF.79
+  ported** in new `cc_civil::ifc_civil_corridors`: `write_ifc_corridors(ctx, model)` — the whole per-feature writer as
+  one function, through the `CivilIfcCtx` writer context trait (the closures `writeCivilIfc` hands it): surfaces
+  (existing ground `eg`, graded `fg`, extra TINs; typed meshes and legacy `pts`/`faces`, empty ones skipped; `TERRAIN`
+  `IfcGeographicElement` with `CadCraft_Surface`), roads (`IfcRoad` > `IfcRoadPart` CARRIAGEWAY / SHOULDER / ROADSIDE /
+  SIDEWALK in 4.3, or one `IfcGroup` in IFC4 / 2x3; `Pset_RoadDesignCriteriaCommon` with the design speed in m/s,
+  `CadCraft_Corridor`; the `PART` table: lane / shoulder / gutter / curb / planting strip / sidewalk as
+  `IfcPavement` / `IfcKerb` / `IfcGeographicElement` with `Qto_PavementBaseQuantities` / `Qto_KerbBaseQuantities` and
+  `CadCraft_CorridorPart`; the `COURSE` table: `IfcCourse` solids per part with `Qto_CourseBaseQuantities`,
+  `CadCraft_Course`, `IfcRelAssociatesMaterial` + the shared `IfcMaterial` cache and the part's
+  `IfcMaterialLayerSet` top down, one code per set), railways (`IfcRailway` > TRACK / SUBSTRUCTURE with
+  `Pset_RailwayTrackStructurePart` and `CadCraft_Track`, or `IfcGroup`; rails `IfcRail` RAIL with
+  `Qto_RailBaseQuantities` length and weight and `CadCraft_Rail`; sleepers `IfcTrackElement` SLEEPER with one shared
+  `IfcRepresentationMap` box in `sleeperMaps` (dimensions key), each sleeper an `IfcMappedItem` over the section
+  across / slope / local origin axes, `Qto_SleeperBaseQuantities` and `CadCraft_Sleepers`; ballast `IfcCourse`
+  BALLASTBED and sub-ballast USERDEFINED with the track quantities), pads (graded `TERRAIN` top with `CadCraft_Pad`,
+  the retaining walls `IfcWall` RETAININGWALL with `Qto_WallBaseQuantities` and `CadCraft_RetainingWall`), the
+  earthworks helper (`cut` / `fill`: `IfcEarthworksCut` / `IfcEarthworksFill`, `Qto_EarthworksCutBaseQuantities` /
+  `FillBaseQuantities`, `CadCraft_Earthworks` with the grid-method `VolumeMethod`; in 4.3 a cut voids the existing
+  ground through `IfcRelVoidsElement`, needs it, and is never contained), the alignment reference and
+  `IfcRelPositions`, and the `counts` fields it bumps. The Part 21 token helpers it needs are ported here too
+  (`step_string`, `step_list`, `real` = `R`, `enum_tok` = `E`). Tests:
+  `apps/civilcraft/civil/tests/ifc_civil_corridors.rs` (3 oracle tests + 4 unit tests) against
+  `tests/fixtures/ifc_civil_corridors/oracle.json`, generated from the 0.16.0 JS `writeIfcCorridors` run under Node
+  with a recording writer context over the same `model` JSON (IFC4X3, IFC4, IFC4X3 without existing ground): every
+  root / `w.ent` class, tag and attribute, every pset / qto row, element spec, body mesh, shape, place, containment
+  write, `isCut`, the containment map, the site children and the final counts match. Open: the writer context itself —
+  the `ifc-civil` slice: the schema-aware STEP writer (`ifc/writer.js`, `ifc/schema.js` tables: attribute order,
+  derived `*`, required-attribute checks, USERDEFINED fallback), `writeCivilIfc` (`ifc-civil.js`), `element` /
+  `body` / `shape` / `place` / `pset` / `qto` / `root`, and `designProps` / `alOut` / `MPS` from `ifc/align-write.js`;
+  `ifc-civil-site` and `ifc-civil-networks` writers are their own slices.
+
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft 3D site landscape (CIV-008)
 
 - `CIV-008` (CivilCraft `site3d-landscape`, slice 1/1): **the self-contained part of site3d-landscape.js (0.7.1 71.19,
