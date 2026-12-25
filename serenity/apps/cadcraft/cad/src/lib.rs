@@ -31,6 +31,7 @@
 
 #[allow(unused_imports)]
 pub mod blockparams;
+pub mod classes;
 pub mod color;
 pub mod constraint;
 pub mod dimassoc;
