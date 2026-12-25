@@ -13,6 +13,10 @@ What the Rust port is missing from the CadCraft core, module by module. Source o
 
 Across the pure-logic modules, function-line match with the Rust is 54% at 0.10.0 and 45% at 0.16.0. The JavaScript logic grew by about 20,500 lines from 0.10.0 to 0.16.0; matched Rust logic grew by about 6,000.
 
+## Update 2026-12-25
+
+The nine modules marked MISSING below were ported as libraries on 2026-12-25 (FP17.101–123); see `docs/gaps.md` for what each still lacks. The table is the state before that pass.
+
 ## Hand-checked modules (the largest unmatched ones)
 
 | Module | Verdict | Evidence |

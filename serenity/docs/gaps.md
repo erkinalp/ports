@@ -6439,3 +6439,20 @@ Entries for every ModelCraft slice from .60 to .112 (the earlier entries above s
 - 2026-12-21 FP14.modelcraft.166: ModelCraft keep-copy.js createKeeper scheduler: cc_m3d::keep_copy Keeper (state/subscribe/unsubscribe/start/setWhen/noteSaved/noteChanged/writeNow/stop/forget/timer/fireTimer) with JS-oracle test keep_copy_keeper; page real-clock singleton and EXR writer, pt-wgsl, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation still open.
 - 2026-12-21 FP14.modelcraft.167: ModelCraft EXR writer (exr/exr.js writeExr + exr/piz.js pizEncode): cc_m3d::exr_write write_exr/piz_encode (none/rle/zips/zip/piz, half/float/uint, scanline/tiled, all writeAttr types, JS bad_image messages) with 37-case byte-exact JS-oracle test exr_write; HDR writer, pt_output exrBytes/writeRenderFile, pt-wgsl, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation still open.
 - 2026-12-21 FP14.modelcraft.168: ModelCraft HDR writer (exr/hdr.js isHdr + writeHdr): cc_m3d::exr_hdr is_hdr/write_hdr (RGBE conversion, flat and new-RLE rows, 3/4 channels, JS bad_image validation) with 16-case byte-exact JS-oracle test exr_hdr; readHdr, pt_output exrBytes/writeRenderFile, pt-wgsl, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation still open.
+
+## CadCraft core against 0.16.0: the nine modules with no Rust function (FP17.101–123)
+
+`classes.js`, `standards.js`, `hatch-gradient.js`, `diagram.js`, `pdf-vector.js`, `ole.js`, `metafile.js`, `hosted-client.js`
+and the stand-alone part of `tables-cad.js` now have Rust functions of the same names, tested against the 0.16.0 modules
+(`docs/port-worklist-0.16.md` has the list and how it was made). Still missing:
+- **classes**: the class commands and the active class (needs `Doc.current.cls` and edit hooks).
+- **standards**: the `audit` routine (`audit.js` is not in the tree), linetype-table edits as undo steps, the text and dimension style modify fixes, the review block of the record.
+- **tables-cad**: everything that stands on the table engine `tables.js` (not in the tree): record read and write, redraw, geometry, cell picking, CSV, the hook, file adoption.
+- **hatch-gradient**: `paintGradient` (canvas) and the GRADIENT command questions; the `Entity` has no extended-data field, so the functions work on the rows. The 41 `gradient.*` language keys are in no Rust catalog, so `gradient_line` prints the key text.
+- **diagram**: `drawDiagramInto`/`drawDiagramFrom` (they write into a `Doc`), and the P&ID and Electrical symbol shapes (they need the add-on registry).
+- **pdf-vector**: reading a PDF into the operators `extract_page` takes (content stream, fonts, image decoding).
+- **ole**: `ole_parts`, `ole_for_dxf`, `ole_frame` (map an OLE frame to and from a block entity).
+- **metafile**: `paint_metafile` (canvas).
+- **hosted-client**: the network and WebSocket side: the caller supplies `HostedHost` and `HostedSocket`.
+- Not touched in this pass: the partial modules `arrays.js` (editable arrays) and `dyn-eval.js` (dynamic block parameters and actions).
+

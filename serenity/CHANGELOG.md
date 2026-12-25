@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — CadCraft core: nine modules that had no Rust function (FP17.101–123)
+
+The modules the port-worklist found with no matching Rust function now have functions of the same names (snake_case),
+tested against the 0.16.0 JavaScript run under node. Library level only: no commands or dialogs were added.
+
+- **FP17.101 classes** (`cad/src/classes.rs`): the class table, object classes (CADCRAFT_CLASS data), ByClass styles, class edits.
+- **FP17.102 standards** (`cad-geom/src/standards.rs`): the `.ccstandards` file read, written and merged; a drawing checked against it (nine routines); fixes; ignored findings and the attached file.
+- **FP17.103 tables-cad** (`cad-geom/src/tables_cad.rs`): table reference detection, the table block rules, DWG and DXF table placement. The table engine (`tables.js`) is not ported.
+- **FP17.111 hatch-gradient** (`cad-geom/src/hatch_gradient.rs`): gradient fills (CADCRAFT_GRAD): record, nine gradient shapes, bands, colour at a point, DXF groups.
+- **FP17.112 diagram** (`cad/src/diagram.rs`): Mermaid, D2, PlantUML, CSV and draw.io text to a graph, layered and sequence layouts, the drawing's entities.
+- **FP17.113 pdf-vector** (`cad-geom/src/pdf_vector.rs`): the vector content of a PDF page from pdf.js-style operators (clipping, patterns, shadings, line families). Reading the PDF itself is not ported.
+- **FP17.121 ole** (`io-cad/src/ole.rs`): OLE compound files (MS-CFB) read and written, the cached picture and frame corners, a pasted picture's OLE object.
+- **FP17.122 metafile** (`io-cad/src/metafile.rs`): Windows metafiles (WMF, placeable WMF, EMF) read into poly, text, gradient and picture items.
+- **FP17.123 hosted-client** (`cad/src/hosted_client.rs`): the hosted connector's levels, tool groups, path scrubber and request handling, with the socket behind a trait.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu
