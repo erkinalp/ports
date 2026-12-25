@@ -1,5 +1,6 @@
 //! CadCraft L2: the drafting geometry kernel — the Rust form of the CadCraft app's (0.5) geom.js, dims.js,
-//! dimstyle.js, units.js, walk.js, font.js, leader.js, linetypes.js and hatch.js (patterns).
+//! dimstyle.js, units.js, walk.js, font.js, leader.js, linetypes.js and hatch.js (patterns), and arrays.js
+//! (associative arrays: the numbers, the item placement, the source and array blocks; CAD-014).
 //!
 //! Each function is ported one for one (same math, same order of floating-point operations, JS `Math.hypot` /
 //! `Math.round` / `toFixed` semantics from `cc_cad::js`) and checked against the frozen JS by
@@ -29,6 +30,7 @@
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
 #[allow(unused_imports)]
+pub mod arrays;
 pub mod bestfit;
 pub mod blockmatch;
 pub mod blockparams;

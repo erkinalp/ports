@@ -4,6 +4,37 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 gap pass (re-plan): CadCraft arrays slice 1/2
+
+- `CAD-014`: **arrays.js associative arrays — the numbers, the item placement and the source / array blocks**.
+  `cc_cad_geom::arrays` (new) gains `ArrayData` (`Kind` Rect / Polar / Path, `Method`, `rows` / `dr`, `link`, `a0`,
+  `rep`), `ARRAY_APP`, `LINK_APP`, `MAX_ITEMS`, `PATH_TYPES`, `clean_array` (with `clean_rows` and `clean_rep`),
+  `rows_of`, `array_of` / `is_array` / `with_array` (the numbers as JSON, `js_stringify` in `cleanArray`'s key
+  order, in 1000 rows of 200 units), `path_sampler` → `PathSampler::at` (lines, arcs, circles, ellipses,
+  polylines with bulges, reversed and closed), `item_count`, `item_matrices` (rect columns / rows with the angle;
+  polar turning or upright items and rows along the radius; path divide / measure stations, rows to the left of
+  the curve, `a0` linking the first item to the curve's start), `anon_name`, `heal_array` / `heal_names` (a source
+  or replacement block renamed by another program's save put right from the array block's own references),
+  `bounds_of`, `make_array` (the `*U<n>` source block, the `*U<m>` array block of item references, the base at
+  the middle of the objects or the curve's start, the first object's layer, replaced items, the objects removed in
+  the same change), `sync_array` (the array block rebuilt from the numbers, a shared block left to its other
+  references), `explode_array` (plain copies, layer / colour by block), `ref_matrix`, and the curve-link token data
+  `link_token` / `with_link_token` / `new_link_token` / `path_shape`. No panic paths; hostile extended data,
+  malformed curves and huge block names are refused or ignored. Differences: a spline path type is accepted by
+  `PATH_TYPES` but the port has no spline geometry yet, so numbers along a spline are refused; `new_link_token`
+  counts from the run's start time and a counter (12 characters) where the reference draws random numbers; a
+  200-unit chunk cut inside a surrogate pair moves the pair to the next chunk (the joined text is the same); a
+  number beyond a double's range in the numbers text reads as no array (`serde_json` refuses it where the
+  reference's `JSON.parse` gives `Infinity`). Tests: `apps/cadcraft/cad-geom/tests/arrays_oracle.json` from
+  `app/arrays.js` and `app/doc.js` under Node v26.15.1 by `apps/cadcraft/cad-geom/tests/arrays_oracle.mjs` (74
+  `cleanArray`, 12 `arrayOf`, 7 `withArray`, 18 `pathSampler`, 18 `itemCount`, 18 `itemMatrices`, 8 `anonName`, 7
+  `boundsOf`, 4 `refMatrix`, 9 `linkToken`, 4 `withLinkToken`, 3 `pathShape`, 15 `makeArray`, 9 `syncArray` /
+  `healArray`, 6 `explodeArray`), checked by the `arrays::tests` oracle tests plus hostile-input, surrogate-chunk,
+  link-token and absurd-block-name tests. Remaining slice 2/2: `arrayHook` and the curve link pass, `itemAt` /
+  `replaceItems`, the grips, `ARRAYASSOCIATIVITY`'s default, `arrayCopies` / `fromPlain`, the `arrays-cmd.js`
+  commands (ARRAYPATH, ARRAYEDIT, ARRAYCLOSE, ARRAYASSOCIATIVITY), the hook / grip / Properties install, the
+  ARRAY associative option and EXPLODE hook; see `docs/gaps.md`.
+
 ## 2026-12-25 — 0.16.0 gap pass (re-plan): CadCraft libitem slice 2/2
 
 - `CAD-013`: **libitem.js validation, record validators and packver.js**. `cc_bim::libitem` gains the 0.16

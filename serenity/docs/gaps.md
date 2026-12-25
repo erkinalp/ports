@@ -21,6 +21,39 @@
 The plan is [forward-port-0.16.0.md](forward-port-0.16.0.md); its "Left for later" lists what was not brought over.
 What landed, and what each item leaves open:
 
+- **Arrays (CAD-014 slice 1/2)** ports the data and block half of `arrays.js`: `cc_cad_geom::arrays` has the numbers
+  (`ArrayData` with `Kind` Rect / Polar / Path, `Method`, `ARRAY_APP`, `LINK_APP`, `MAX_ITEMS`, `PATH_TYPES`;
+  `clean_array` with `clean_rows` and `clean_rep`, `rows_of`, `array_of` / `is_array` / `with_array` — the numbers as
+  JSON in 1000 rows of 200 units, spelled by `js_stringify` in `cleanArray`'s key order), the placement
+  (`path_sampler` → `PathSampler` with `at`; `item_count`, `item_matrices` — rect columns / rows and angle, polar
+  turning or upright items and rows along the radius, path divide / measure stations, rows to the left of the curve
+  and the link's `a0` start direction), the blocks (`anon_name`, `heal_array` with `heal_names` for a source or
+  replacement renamed by another program's save, `make_array` — the source block `*U<n>` and the array block
+  `*U<m>`, the base at the middle of the objects or the curve's start, the first object's layer, a replaced item
+  falling back to the source, the objects removed in the same change — `sync_array` rebuilding the array block and
+  parting ways from a shared block, `explode_array`, `bounds_of`, `ref_matrix`) and the curve-link token data
+  (`link_token`, `with_link_token`, `new_link_token`, `path_shape`). Differences: a spline path is a type
+  `PATH_TYPES` accepts, but the port has no spline geometry yet, so `path_sampler` cannot walk one and `clean_array`
+  refuses numbers along a spline where the JS places the items; `new_link_token` counts from the run's start time (8
+  base-36 characters) and a counter (3) where the reference draws `Math.random()` and the clock, so the token never
+  repeats in a run and is 12 characters either way; a 200-unit cut inside a surrogate pair puts the pair in the next
+  chunk (a Rust string holds no half of one) — the joined text is the same; a number beyond a double's range in the
+  numbers text makes `serde_json` refuse it (no array), where the reference's `JSON.parse` gives `Infinity` and
+  `cleanArray` zeroes that field; `path_sampler` returns `None` where a malformed closed curve would make the
+  reference throw. Untrusted input: no panic paths, every read through `.get()`, counts bounded by `MAX_ITEMS`, the
+  extended-data rows capped by the numbers' own `MAX_ITEMS` checks. Tests:
+  `apps/cadcraft/cad-geom/tests/arrays_oracle.json`, generated from `app/arrays.js` and `app/doc.js` under Node
+  v26.15.1 by `apps/cadcraft/cad-geom/tests/arrays_oracle.mjs` — 74 `cleanArray` cases, 12 `arrayOf`, 7 `withArray`
+  (with the 200-unit chunks), 18 `pathSampler` curves (14 walked, with sampled points), 18 `itemCount` and 18
+  `itemMatrices`, 8 `anonName`, 7 `boundsOf`, 4 `refMatrix`, 9 `linkToken`, 4 `withLinkToken`, 3 `pathShape`, 15
+  `makeArray` drawings with every block and object after, 9 `syncArray` / `healArray` (numbers changed, shared block,
+  missing source, healed names and rep, exclude, same numbers) and 6 `explodeArray` — checked by the oracle tests in
+  `arrays::tests`, plus hostile-input, surrogate-chunk, link-token and absurd-block-name tests. Still open (slice
+  2/2): `arrayHook` and the curve link pass (`linkPass`), `itemAt` / `replaceItems` (ARRAYEDIT Replace), `arrayGrips`
+  / `arrayGripMove`, the `ARRAYASSOCIATIVITY` default (`arrayAssocOn` / `setArrayAssoc`), `arrayCopies` / `fromPlain`,
+  the `arrays-cmd.js` commands (ARRAYPATH, ARRAYEDIT, ARRAYCLOSE, ARRAYASSOCIATIVITY), the install of the edit hook,
+  grips and Properties rows, the ARRAY / ARRAYRECT / ARRAYPOLAR associative option and the EXPLODE hook, and the
+  language strings those print.
 - **libitem (CAD-012 slice 1/2)** ports the presentation half of `libitem.js`: `cc_bim::libitem::view` (re-exported
   flat from `cc_bim::libitem`) has `variant_list` / `variant_of` / `ports_of` / `item_as_variant` (0.7 W3.19 — the
   default from `variants.default` when it names a row else the first, a variant's own body / ports / footprint, the

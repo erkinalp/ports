@@ -1,0 +1,9469 @@
+{
+ "clean": [
+  {
+   "label": "rect",
+   "input": {
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 3,
+    "rows": 2,
+    "dx": 20,
+    "dy": 15,
+    "ang": 0
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 3,
+    "rows": 2,
+    "dx": 20,
+    "dy": 15,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rect: extra keys ignored",
+   "input": {
+    "kind": "rect",
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "junk": true,
+    "src": 7
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rect: ang missing is 0",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rect: ang string is 0",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "ang": "30"
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rect: bx non-finite-ish string is 0",
+   "input": {
+    "kind": "rect",
+    "bx": "7",
+    "by": null,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rect: cols 0",
+   "input": {
+    "kind": "rect",
+    "cols": 0,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": null
+  },
+  {
+   "label": "rect: cols 1.5",
+   "input": {
+    "kind": "rect",
+    "cols": 1.5,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": null
+  },
+  {
+   "label": "rect: cols string",
+   "input": {
+    "kind": "rect",
+    "cols": "2",
+    "rows": 1,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": null
+  },
+  {
+   "label": "rect: cols 10001",
+   "input": {
+    "kind": "rect",
+    "cols": 10001,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": null
+  },
+  {
+   "label": "rect: cols*rows over MAX",
+   "input": {
+    "kind": "rect",
+    "cols": 100,
+    "rows": 101,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": null
+  },
+  {
+   "label": "rect: cols*rows exactly MAX",
+   "input": {
+    "kind": "rect",
+    "cols": 100,
+    "rows": 100,
+    "dx": 1,
+    "dy": 2
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 100,
+    "rows": 100,
+    "dx": 1,
+    "dy": 2,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rect: dx missing",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dy": 2
+   },
+   "result": null
+  },
+  {
+   "label": "rect: dy null",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": null
+   },
+   "result": null
+  },
+  {
+   "label": "rect: rows extra rows/dr ignored",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "dr": 5
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 2,
+    "ang": 0
+   }
+  },
+  {
+   "label": "polar",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 6,
+    "fill": 6.283185307179586
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 6,
+    "cx": 0,
+    "cy": 0,
+    "fill": 6.283185307179586,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: rot false",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rot": false
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": false
+   }
+  },
+  {
+   "label": "polar: rot 0 is true",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rot": 0
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: rot null is true",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rot": null
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: fill 0",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 0
+   },
+   "result": null
+  },
+  {
+   "label": "polar: fill over TAU by 2e-9",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 6.283185309179586
+   },
+   "result": null
+  },
+  {
+   "label": "polar: fill over TAU by 1e-9 is clamped",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 6.283185308179586
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 6.283185307179586,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: fill -TAU",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 5,
+    "fill": -6.283185307179586
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 5,
+    "cx": 0,
+    "cy": 0,
+    "fill": -6.283185307179586,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: fill -TAU-1e-9 is clamped",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 5,
+    "fill": -6.283185308179586
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 5,
+    "cx": 0,
+    "cy": 0,
+    "fill": -6.283185307179586,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: items 0",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 0,
+    "fill": 6.283185307179586
+   },
+   "result": null
+  },
+  {
+   "label": "polar: cx missing",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 6.283185307179586
+   },
+   "result": null
+  },
+  {
+   "label": "polar: rows with dr",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 3,
+    "dr": 5
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true,
+    "rows": 3,
+    "dr": 5
+   }
+  },
+  {
+   "label": "polar: rows 1 and dr 5 keeps both",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 1,
+    "dr": 5
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true,
+    "rows": 1,
+    "dr": 5
+   }
+  },
+  {
+   "label": "polar: rows 1 and dr 0 drops both",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 1,
+    "dr": 0
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true
+   }
+  },
+  {
+   "label": "polar: rows 3 without dr",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 3
+   },
+   "result": null
+  },
+  {
+   "label": "polar: rows 0",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 0,
+    "dr": 5
+   },
+   "result": null
+  },
+  {
+   "label": "polar: a row passes the center",
+   "input": {
+    "kind": "polar",
+    "bx": 5,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 2,
+    "dr": -10
+   },
+   "result": null
+  },
+  {
+   "label": "polar: rows inward at the center refused",
+   "input": {
+    "kind": "polar",
+    "bx": 0,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 2,
+    "dr": -10
+   },
+   "result": null
+  },
+  {
+   "label": "polar: rows outward from the center allowed",
+   "input": {
+    "kind": "polar",
+    "bx": 0,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 4,
+    "fill": 3.141592653589793,
+    "rows": 2,
+    "dr": 10
+   },
+   "result": {
+    "v": 1,
+    "kind": "polar",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true,
+    "rows": 2,
+    "dr": 10
+   }
+  },
+  {
+   "label": "polar: rows*items over MAX",
+   "input": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 6000,
+    "fill": 6.283185307179586,
+    "rows": 2,
+    "dr": 5
+   },
+   "result": null
+  },
+  {
+   "label": "path: line divide",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 5,
+    "method": "divide"
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 5,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: line measure",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 0,
+    "sp": 20,
+    "method": "measure"
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 0,
+    "sp": 20
+   }
+  },
+  {
+   "label": "path: line measure without sp",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 0,
+    "method": "measure"
+   },
+   "result": null
+  },
+  {
+   "label": "path: line measure sp 0",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 0,
+    "sp": 0,
+    "method": "measure"
+   },
+   "result": null
+  },
+  {
+   "label": "path: line measure sp negative",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 0,
+    "sp": -5,
+    "method": "measure"
+   },
+   "result": null
+  },
+  {
+   "label": "path: divide items 0",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 0
+   },
+   "result": null
+  },
+  {
+   "label": "path: divide items 1",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 1
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 1,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: rev truthy number",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "rev": 1
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": true,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: rev 0 is false",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "rev": 0
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: align false",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "align": false
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": false,
+    "items": 3,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: align 0 is true",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "align": 0
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: method other is divide",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "method": "other",
+    "sp": 4
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 4
+   }
+  },
+  {
+   "label": "path: circle",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "items": 8,
+    "method": "divide"
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 8,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: arc",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "arc",
+     "cx": 0,
+     "cy": 0,
+     "r": 10,
+     "a0": 0,
+     "a1": 1.5707963267948966
+    },
+    "items": 3
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "arc",
+     "cx": 0,
+     "cy": 0,
+     "r": 10,
+     "a0": 0,
+     "a1": 1.5707963267948966
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: ellipse",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "ellipse",
+     "cx": 0,
+     "cy": 0,
+     "mx": 10,
+     "my": 0,
+     "ratio": 0.5,
+     "t0": 0,
+     "t1": 6.283185307179586
+    },
+    "items": 4
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "ellipse",
+     "cx": 0,
+     "cy": 0,
+     "mx": 10,
+     "my": 0,
+     "ratio": 0.5,
+     "t0": 0,
+     "t1": 6.283185307179586
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 4,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: poly",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "poly",
+     "closed": false,
+     "pts": [
+      {
+       "x": 0,
+       "y": 0,
+       "b": 0
+      },
+      {
+       "x": 10,
+       "y": 0,
+       "b": 0
+      }
+     ]
+    },
+    "items": 2
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "poly",
+     "closed": false,
+     "pts": [
+      {
+       "x": 0,
+       "y": 0,
+       "b": 0
+      },
+      {
+       "x": 10,
+       "y": 0,
+       "b": 0
+      }
+     ]
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: bad type",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "s": "x",
+     "h": 1
+    },
+    "items": 2
+   },
+   "result": null
+  },
+  {
+   "label": "path: path missing",
+   "input": {
+    "kind": "path",
+    "items": 2
+   },
+   "result": null
+  },
+  {
+   "label": "path: path array is not a curve",
+   "input": {
+    "kind": "path",
+    "path": [],
+    "items": 2
+   },
+   "result": null
+  },
+  {
+   "label": "path: link kept and sliced to 64",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 2,
+    "link": "kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0,
+    "link": "kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "label": "path: link empty dropped",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 2,
+    "link": ""
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: link number dropped",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 2,
+    "link": 5
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: a0 kept",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 2,
+    "a0": 1.25
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0,
+    "a0": 1.25
+   }
+  },
+  {
+   "label": "path: a0 null dropped",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 2,
+    "a0": null
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0
+   }
+  },
+  {
+   "label": "path: rows",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "rows": 2,
+    "dr": 4
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0,
+    "rows": 2,
+    "dr": 4
+   }
+  },
+  {
+   "label": "path: rows over MAX",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 10000,
+    "rows": 2,
+    "dr": 4
+   },
+   "result": null
+  },
+  {
+   "label": "path: circle measure items 0",
+   "input": {
+    "kind": "path",
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "items": 0,
+    "sp": 7,
+    "method": "measure"
+   },
+   "result": {
+    "v": 1,
+    "kind": "path",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 0,
+    "sp": 7
+   }
+  },
+  {
+   "label": "src sliced to 255",
+   "input": {
+    "kind": "rect",
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "src": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "bx": 0,
+    "by": 0,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rep kept",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "rep": {
+     "0": "A",
+     "1": "B"
+    }
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "A",
+     "1": "B"
+    }
+   }
+  },
+  {
+   "label": "rep filters keys and values",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "rep": {
+     "0": "A",
+     "1": "",
+     "2": "B",
+     "3": 5,
+     "123456": "R",
+     "00001": "Z",
+     "x": "Q"
+    }
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "A",
+     "2": "B",
+     "00001": "Z"
+    }
+   }
+  },
+  {
+   "label": "rep array is entries",
+   "input": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "rep": [
+     "A",
+     "B"
+    ]
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "A",
+     "1": "B"
+    }
+   }
+  },
+  {
+   "label": "rep value sliced to 255",
+   "input": {
+    "kind": "rect",
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "rep": {
+     "0": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    }
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    }
+   }
+  },
+  {
+   "label": "rep empty dropped",
+   "input": {
+    "kind": "rect",
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "rep": {}
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0
+   }
+  },
+  {
+   "label": "rep non-object dropped",
+   "input": {
+    "kind": "rect",
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "rep": "A"
+   },
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "",
+    "bx": 0,
+    "by": 0,
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0
+   }
+  },
+  {
+   "label": "non-object: null",
+   "input": null,
+   "result": null
+  },
+  {
+   "label": "non-object: array",
+   "input": [
+    1,
+    2
+   ],
+   "result": null
+  },
+  {
+   "label": "non-object: string",
+   "input": "rect",
+   "result": null
+  },
+  {
+   "label": "non-object: number",
+   "input": 5,
+   "result": null
+  },
+  {
+   "label": "kind missing",
+   "input": {
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1
+   },
+   "result": null
+  },
+  {
+   "label": "kind unknown",
+   "input": {
+    "kind": "circle",
+    "cols": 1,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1
+   },
+   "result": null
+  }
+ ],
+ "arrayOf": [
+  {
+   "label": "single chunk",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "x": 1,
+    "y": 2,
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}",
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   }
+  },
+  {
+   "label": "two chunks",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"b"
+      ],
+      [
+       1000,
+       "y\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"a"
+      ],
+      [
+       1000,
+       "ng\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}",
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   }
+  },
+  {
+   "label": "long data: many chunks",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":1,\"dy\":1,\"ang\":0,\"rep\":{\"0\":\"Block0\",\"1\":\"Block1\",\"2\":\"Block2\",\"3\":\"Block3\",\"4\":\"Block4\",\"5\":\"Block5\",\"6\":\"Block6\",\"7\":\"Block7\",\"8\":"
+      ],
+      [
+       1000,
+       "\"Block8\",\"9\":\"Block9\",\"10\":\"Block10\",\"11\":\"Block11\",\"12\":\"Block12\",\"13\":\"Block13\",\"14\":\"Block14\",\"15\":\"Block15\",\"16\":\"Block16\",\"17\":\"Block17\",\"18\":\"Block18\",\"19\":\"Block19\",\"20\":\"Block20\",\"21\":\"Block21"
+      ],
+      [
+       1000,
+       "\",\"22\":\"Block22\",\"23\":\"Block23\",\"24\":\"Block24\",\"25\":\"Block25\",\"26\":\"Block26\",\"27\":\"Block27\",\"28\":\"Block28\",\"29\":\"Block29\"}}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":1,\"dy\":1,\"ang\":0,\"rep\":{\"0\":\"Block0\",\"1\":\"Block1\",\"2\":\"Block2\",\"3\":\"Block3\",\"4\":\"Block4\",\"5\":\"Block5\",\"6\":\"Block6\",\"7\":\"Block7\",\"8\":\"Block8\",\"9\":\"Block9\",\"10\":\"Block10\",\"11\":\"Block11\",\"12\":\"Block12\",\"13\":\"Block13\",\"14\":\"Block14\",\"15\":\"Block15\",\"16\":\"Block16\",\"17\":\"Block17\",\"18\":\"Block18\",\"19\":\"Block19\",\"20\":\"Block20\",\"21\":\"Block21\",\"22\":\"Block22\",\"23\":\"Block23\",\"24\":\"Block24\",\"25\":\"Block25\",\"26\":\"Block26\",\"27\":\"Block27\",\"28\":\"Block28\",\"29\":\"Block29\"}}",
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "Block0",
+     "1": "Block1",
+     "2": "Block2",
+     "3": "Block3",
+     "4": "Block4",
+     "5": "Block5",
+     "6": "Block6",
+     "7": "Block7",
+     "8": "Block8",
+     "9": "Block9",
+     "10": "Block10",
+     "11": "Block11",
+     "12": "Block12",
+     "13": "Block13",
+     "14": "Block14",
+     "15": "Block15",
+     "16": "Block16",
+     "17": "Block17",
+     "18": "Block18",
+     "19": "Block19",
+     "20": "Block20",
+     "21": "Block21",
+     "22": "Block22",
+     "23": "Block23",
+     "24": "Block24",
+     "25": "Block25",
+     "26": "Block26",
+     "27": "Block27",
+     "28": "Block28",
+     "29": "Block29"
+    }
+   }
+  },
+  {
+   "label": "broken json",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,"
+      ],
+      [
+       1000,
+       "oops"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,oops",
+   "result": null
+  },
+  {
+   "label": "not an insert",
+   "entity": {
+    "type": "line",
+    "layer": "0",
+    "x1": 0,
+    "y1": 0,
+    "x2": 1,
+    "y2": 1,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}",
+   "result": null
+  },
+  {
+   "label": "no xd",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0
+   },
+   "raw": "",
+   "result": null
+  },
+  {
+   "label": "xd without the key",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "",
+   "result": null
+  },
+  {
+   "label": "xd key not an array",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+    }
+   },
+   "raw": "",
+   "result": null
+  },
+  {
+   "label": "row with a missing value joins nothing",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000
+      ],
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}",
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   }
+  },
+  {
+   "label": "row null",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      null,
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}",
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   }
+  },
+  {
+   "label": "row with another code still read",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1001,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}",
+   "result": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   }
+  },
+  {
+   "label": "data that is not an array",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"nope\"}"
+      ]
+     ]
+    }
+   },
+   "raw": "{\"v\":1,\"kind\":\"nope\"}",
+   "result": null
+  }
+ ],
+ "withArray": [
+  {
+   "label": "plain entity",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   },
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "keeps other xd",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   },
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ],
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":5,\"by\":6,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":4,\"ang\":0}"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "key keeps its place",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "old"
+      ]
+     ],
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "Block0",
+     "1": "Block1",
+     "2": "Block2",
+     "3": "Block3",
+     "4": "Block4",
+     "5": "Block5",
+     "6": "Block6",
+     "7": "Block7",
+     "8": "Block8",
+     "9": "Block9",
+     "10": "Block10",
+     "11": "Block11",
+     "12": "Block12",
+     "13": "Block13",
+     "14": "Block14",
+     "15": "Block15",
+     "16": "Block16",
+     "17": "Block17",
+     "18": "Block18",
+     "19": "Block19",
+     "20": "Block20",
+     "21": "Block21",
+     "22": "Block22",
+     "23": "Block23",
+     "24": "Block24",
+     "25": "Block25",
+     "26": "Block26",
+     "27": "Block27",
+     "28": "Block28",
+     "29": "Block29"
+    }
+   },
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":1,\"dy\":1,\"ang\":0,\"rep\":{\"0\":\"Block0\",\"1\":\"Block1\",\"2\":\"Block2\",\"3\":\"Block3\",\"4\":\"Block4\",\"5\":\"Block5\",\"6\":\"Block6\",\"7\":\"Block7\",\"8\":"
+      ],
+      [
+       1000,
+       "\"Block8\",\"9\":\"Block9\",\"10\":\"Block10\",\"11\":\"Block11\",\"12\":\"Block12\",\"13\":\"Block13\",\"14\":\"Block14\",\"15\":\"Block15\",\"16\":\"Block16\",\"17\":\"Block17\",\"18\":\"Block18\",\"19\":\"Block19\",\"20\":\"Block20\",\"21\":\"Block21"
+      ],
+      [
+       1000,
+       "\",\"22\":\"Block22\",\"23\":\"Block23\",\"24\":\"Block24\",\"25\":\"Block25\",\"26\":\"Block26\",\"27\":\"Block27\",\"28\":\"Block28\",\"29\":\"Block29\"}}"
+      ]
+     ],
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "removes the key, keeps other xd",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "old"
+      ]
+     ],
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   },
+   "data": null,
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "removes the empty xd",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "old"
+      ]
+     ]
+    }
+   },
+   "data": null,
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2
+   }
+  },
+  {
+   "label": "null on no xd leaves it alone",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2
+   },
+   "data": null,
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2
+   }
+  },
+  {
+   "label": "long data chunks at 200",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 1,
+    "dx": 1,
+    "dy": 1,
+    "ang": 0,
+    "rep": {
+     "0": "Block0",
+     "1": "Block1",
+     "2": "Block2",
+     "3": "Block3",
+     "4": "Block4",
+     "5": "Block5",
+     "6": "Block6",
+     "7": "Block7",
+     "8": "Block8",
+     "9": "Block9",
+     "10": "Block10",
+     "11": "Block11",
+     "12": "Block12",
+     "13": "Block13",
+     "14": "Block14",
+     "15": "Block15",
+     "16": "Block16",
+     "17": "Block17",
+     "18": "Block18",
+     "19": "Block19",
+     "20": "Block20",
+     "21": "Block21",
+     "22": "Block22",
+     "23": "Block23",
+     "24": "Block24",
+     "25": "Block25",
+     "26": "Block26",
+     "27": "Block27",
+     "28": "Block28",
+     "29": "Block29"
+    }
+   },
+   "result": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":1,\"dy\":1,\"ang\":0,\"rep\":{\"0\":\"Block0\",\"1\":\"Block1\",\"2\":\"Block2\",\"3\":\"Block3\",\"4\":\"Block4\",\"5\":\"Block5\",\"6\":\"Block6\",\"7\":\"Block7\",\"8\":"
+      ],
+      [
+       1000,
+       "\"Block8\",\"9\":\"Block9\",\"10\":\"Block10\",\"11\":\"Block11\",\"12\":\"Block12\",\"13\":\"Block13\",\"14\":\"Block14\",\"15\":\"Block15\",\"16\":\"Block16\",\"17\":\"Block17\",\"18\":\"Block18\",\"19\":\"Block19\",\"20\":\"Block20\",\"21\":\"Block21"
+      ],
+      [
+       1000,
+       "\",\"22\":\"Block22\",\"23\":\"Block23\",\"24\":\"Block24\",\"25\":\"Block25\",\"26\":\"Block26\",\"27\":\"Block27\",\"28\":\"Block28\",\"29\":\"Block29\"}}"
+      ]
+     ]
+    }
+   },
+   "chunks": [
+    "{\"v\":1,\"kind\":\"rect\",\"src\":\"S\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":1,\"dy\":1,\"ang\":0,\"rep\":{\"0\":\"Block0\",\"1\":\"Block1\",\"2\":\"Block2\",\"3\":\"Block3\",\"4\":\"Block4\",\"5\":\"Block5\",\"6\":\"Block6\",\"7\":\"Block7\",\"8\":",
+    "\"Block8\",\"9\":\"Block9\",\"10\":\"Block10\",\"11\":\"Block11\",\"12\":\"Block12\",\"13\":\"Block13\",\"14\":\"Block14\",\"15\":\"Block15\",\"16\":\"Block16\",\"17\":\"Block17\",\"18\":\"Block18\",\"19\":\"Block19\",\"20\":\"Block20\",\"21\":\"Block21",
+    "\",\"22\":\"Block22\",\"23\":\"Block23\",\"24\":\"Block24\",\"25\":\"Block25\",\"26\":\"Block26\",\"27\":\"Block27\",\"28\":\"Block28\",\"29\":\"Block29\"}}"
+   ]
+  }
+ ],
+ "pathSampler": [
+  {
+   "label": "line",
+   "path": {
+    "type": "line",
+    "x1": 0,
+    "y1": 0,
+    "x2": 10,
+    "y2": 0
+   },
+   "rev": false,
+   "result": {
+    "length": 10,
+    "closed": false,
+    "at": [
+     {
+      "s": -5,
+      "x": 0,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 0,
+      "x": 0,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 2.5,
+      "x": 2.5,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 10,
+      "x": 10,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 15,
+      "x": 10,
+      "y": 0,
+      "ang": 0
+     }
+    ]
+   }
+  },
+  {
+   "label": "line reversed",
+   "path": {
+    "type": "line",
+    "x1": 0,
+    "y1": 0,
+    "x2": 10,
+    "y2": 0
+   },
+   "rev": true,
+   "result": {
+    "length": 10,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 10,
+      "y": 0,
+      "ang": 3.141592653589793
+     },
+     {
+      "s": 2.5,
+      "x": 7.5,
+      "y": 0,
+      "ang": 3.141592653589793
+     },
+     {
+      "s": 10,
+      "x": 0,
+      "y": 0,
+      "ang": 3.141592653589793
+     }
+    ]
+   }
+  },
+  {
+   "label": "line at an angle",
+   "path": {
+    "type": "line",
+    "x1": 1,
+    "y1": 1,
+    "x2": 4,
+    "y2": 5
+   },
+   "rev": false,
+   "result": {
+    "length": 5,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 1,
+      "y": 1,
+      "ang": 0.9272952180016122
+     },
+     {
+      "s": 2.5,
+      "x": 2.5,
+      "y": 3,
+      "ang": 0.9272952180016122
+     },
+     {
+      "s": 5,
+      "x": 4,
+      "y": 5,
+      "ang": 0.9272952180016122
+     }
+    ]
+   }
+  },
+  {
+   "label": "zero-length line",
+   "path": {
+    "type": "line",
+    "x1": 0,
+    "y1": 0,
+    "x2": 0,
+    "y2": 0
+   },
+   "rev": false,
+   "result": null
+  },
+  {
+   "label": "circle",
+   "path": {
+    "type": "circle",
+    "cx": 10,
+    "cy": 10,
+    "r": 5
+   },
+   "rev": false,
+   "result": {
+    "length": 31.410319508905086,
+    "closed": true,
+    "at": [
+     {
+      "s": 0,
+      "x": 15,
+      "y": 10,
+      "ang": 1.6035212502697902
+     },
+     {
+      "s": 31.410319508905086,
+      "x": 15,
+      "y": 10,
+      "ang": 1.6035212502697902
+     },
+     {
+      "s": 4,
+      "x": 13.481735580330112,
+      "y": 13.585921536478432,
+      "ang": 2.3889194136672405
+     },
+     {
+      "s": 40,
+      "x": 9.265754931111342,
+      "y": 14.943749763139278,
+      "ang": -2.9779680362153225
+     },
+     {
+      "s": -3,
+      "x": 14.125147211418271,
+      "y": 7.1772126006374695,
+      "ang": 0.949022780771917
+     }
+    ]
+   }
+  },
+  {
+   "label": "circle reversed",
+   "path": {
+    "type": "circle",
+    "cx": 10,
+    "cy": 10,
+    "r": 5
+   },
+   "rev": true,
+   "result": {
+    "length": 31.41031950890508,
+    "closed": true,
+    "at": [
+     {
+      "s": 0,
+      "x": 15,
+      "y": 10,
+      "ang": -1.6035212502697902
+     },
+     {
+      "s": 4,
+      "x": 13.481735580330117,
+      "y": 6.414078463521571,
+      "ang": -2.3889194136672427
+     },
+     {
+      "s": 31.41031950890508,
+      "x": 15,
+      "y": 10,
+      "ang": -1.6035212502697902
+     }
+    ]
+   }
+  },
+  {
+   "label": "arc",
+   "path": {
+    "type": "arc",
+    "cx": 0,
+    "cy": 0,
+    "r": 10,
+    "a0": 0,
+    "a1": 1.5707963267948966
+   },
+   "rev": false,
+   "result": {
+    "length": 15.705159754452541,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 10,
+      "y": 0,
+      "ang": 1.6035212502697902
+     },
+     {
+      "s": 5,
+      "x": 8.77105737357437,
+      "y": 4.792701539261879,
+      "ang": 2.0616701789183
+     },
+     {
+      "s": 20,
+      "x": 6.661338147750939e-16,
+      "y": 10,
+      "ang": 3.1088677301148997
+     }
+    ]
+   }
+  },
+  {
+   "label": "arc reversed",
+   "path": {
+    "type": "arc",
+    "cx": 0,
+    "cy": 0,
+    "r": 10,
+    "a0": 0,
+    "a1": 1.5707963267948966
+   },
+   "rev": true,
+   "result": {
+    "length": 15.70515975445255,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 6.123233995736766e-16,
+      "y": 10,
+      "ang": -0.032724923474893475
+     },
+     {
+      "s": 5,
+      "x": 4.792701539261878,
+      "y": 8.77105737357437,
+      "ang": -0.4908738521234062
+     }
+    ]
+   }
+  },
+  {
+   "label": "ellipse full",
+   "path": {
+    "type": "ellipse",
+    "cx": 0,
+    "cy": 0,
+    "mx": 10,
+    "my": 0,
+    "ratio": 0.5,
+    "t0": 0,
+    "t1": 6.283185307179586
+   },
+   "rev": false,
+   "result": {
+    "length": 48.43839839458154,
+    "closed": true,
+    "at": [
+     {
+      "s": 0,
+      "x": 10,
+      "y": 0,
+      "ang": 1.61440880996342
+     },
+     {
+      "s": 5,
+      "x": 6.9155265595200675,
+      "y": 3.609983084157853,
+      "ang": 2.6951738195631942
+     },
+     {
+      "s": 48.43839839458154,
+      "x": 10,
+      "y": 0,
+      "ang": 1.61440880996342
+     }
+    ]
+   }
+  },
+  {
+   "label": "ellipse partial",
+   "path": {
+    "type": "ellipse",
+    "cx": 0,
+    "cy": 0,
+    "mx": 10,
+    "my": 3,
+    "ratio": 0.5,
+    "t0": 0.2,
+    "t1": 1.2
+   },
+   "rev": false,
+   "result": {
+    "length": 7.773299233363685,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 9.502661782219825,
+      "y": 3.9335463874990313,
+      "ang": 2.2858489709396643
+     },
+     {
+      "s": 2,
+      "x": 7.90106939689231,
+      "y": 5.100160224404995,
+      "ang": 2.722163460189901
+     },
+     {
+      "s": 7.773299233363685,
+      "x": 2.2255189158158966,
+      "y": 5.747268693266153,
+      "ang": -3.0542635277032164
+     }
+    ]
+   }
+  },
+  {
+   "label": "ellipse over a full turn",
+   "path": {
+    "type": "ellipse",
+    "cx": 0,
+    "cy": 0,
+    "mx": 10,
+    "my": 0,
+    "ratio": 0.5,
+    "t0": 1,
+    "t1": 7.783185307179586
+   },
+   "rev": false,
+   "result": {
+    "length": 48.43839839458154,
+    "closed": true,
+    "at": [
+     {
+      "s": 0,
+      "x": 10,
+      "y": 0,
+      "ang": 1.61440880996342
+     },
+     {
+      "s": 48.43839839458154,
+      "x": 10,
+      "y": 0,
+      "ang": 1.61440880996342
+     }
+    ]
+   }
+  },
+  {
+   "label": "poly open with a bulge",
+   "path": {
+    "type": "poly",
+    "closed": false,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 10,
+      "y": 0,
+      "b": 0.5
+     },
+     {
+      "x": 10,
+      "y": 10,
+      "b": 0
+     }
+    ]
+   },
+   "rev": false,
+   "result": {
+    "length": 21.589215099842406,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 0,
+      "y": 0,
+      "ang": -1.7763568394002508e-16
+     },
+     {
+      "s": 3,
+      "x": 3,
+      "y": -5.329070518200752e-16,
+      "ang": -1.7763568394002508e-16
+     },
+     {
+      "s": 21.589215099842406,
+      "x": 10,
+      "y": 10,
+      "ang": 2.466115847624039
+     }
+    ]
+   }
+  },
+  {
+   "label": "poly closed",
+   "path": {
+    "type": "poly",
+    "closed": true,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 10,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 10,
+      "y": 10,
+      "b": 0
+     }
+    ]
+   },
+   "rev": false,
+   "result": {
+    "length": 34.14213562373095,
+    "closed": true,
+    "at": [
+     {
+      "s": 0,
+      "x": 0,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 7,
+      "x": 7,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 34.14213562373095,
+      "x": 0,
+      "y": 0,
+      "ang": 0
+     }
+    ]
+   }
+  },
+  {
+   "label": "poly closed reversed",
+   "path": {
+    "type": "poly",
+    "closed": true,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 10,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 10,
+      "y": 10,
+      "b": 0
+     }
+    ]
+   },
+   "rev": true,
+   "result": {
+    "length": 34.14213562373095,
+    "closed": true,
+    "at": [
+     {
+      "s": 0,
+      "x": 0,
+      "y": 0,
+      "ang": 0.7853981633974483
+     },
+     {
+      "s": 7,
+      "x": 4.949747468305833,
+      "y": 4.949747468305833,
+      "ang": 0.7853981633974483
+     }
+    ]
+   }
+  },
+  {
+   "label": "poly with equal points",
+   "path": {
+    "type": "poly",
+    "closed": false,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 10,
+      "y": 0,
+      "b": 0
+     }
+    ]
+   },
+   "rev": false,
+   "result": {
+    "length": 10,
+    "closed": false,
+    "at": [
+     {
+      "s": 0,
+      "x": 0,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 5,
+      "x": 5,
+      "y": 0,
+      "ang": 0
+     },
+     {
+      "s": 10,
+      "x": 10,
+      "y": 0,
+      "ang": 0
+     }
+    ]
+   }
+  },
+  {
+   "label": "poly one point",
+   "path": {
+    "type": "poly",
+    "closed": false,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     }
+    ]
+   },
+   "rev": false,
+   "result": null
+  },
+  {
+   "label": "not a curve",
+   "path": {
+    "type": "text",
+    "x": 0,
+    "y": 0,
+    "s": "hi",
+    "h": 1
+   },
+   "rev": false,
+   "result": null
+  },
+  {
+   "label": "point",
+   "path": {
+    "type": "point",
+    "x": 1,
+    "y": 1
+   },
+   "rev": false,
+   "result": null
+  }
+ ],
+ "itemCount": [
+  {
+   "label": "rect",
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 3,
+    "rows": 2,
+    "dx": 20,
+    "dy": 15,
+    "ang": 0
+   },
+   "result": 6
+  },
+  {
+   "label": "rectAng",
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 2,
+    "dx": 10,
+    "dy": 5,
+    "ang": 0.5235987755982988
+   },
+   "result": 4
+  },
+  {
+   "label": "polar",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 6.283185307179586,
+    "rot": true
+   },
+   "result": 4
+  },
+  {
+   "label": "polarHalf",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 10,
+    "by": 0,
+    "items": 3,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": false
+   },
+   "result": 3
+  },
+  {
+   "label": "polarRows",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 10,
+    "by": 0,
+    "items": 3,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true,
+    "rows": 2,
+    "dr": 5
+   },
+   "result": 6
+  },
+  {
+   "label": "polarAtCenter",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 6.283185307179586,
+    "rot": true
+   },
+   "result": 4
+  },
+  {
+   "label": "pathLine",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 5,
+    "sp": 0
+   },
+   "result": 5
+  },
+  {
+   "label": "pathMeasure",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 0,
+    "sp": 30
+   },
+   "result": 4
+  },
+  {
+   "label": "pathMeasureLess",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 2,
+    "sp": 20
+   },
+   "result": 2
+  },
+  {
+   "label": "pathMeasureMore",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 9,
+    "sp": 20
+   },
+   "result": 6
+  },
+  {
+   "label": "pathCircle",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 0,
+    "sp": 7
+   },
+   "result": 9
+  },
+  {
+   "label": "pathCircle3",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 3,
+    "sp": 7
+   },
+   "result": 3
+  },
+  {
+   "label": "pathRows",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0,
+    "rows": 2,
+    "dr": 4
+   },
+   "result": 6
+  },
+  {
+   "label": "pathAlignOff",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": false,
+    "items": 2,
+    "sp": 0
+   },
+   "result": 2
+  },
+  {
+   "label": "pathRev",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": true,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0
+   },
+   "result": 2
+  },
+  {
+   "label": "pathA0",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 7,
+    "by": 3,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0,
+    "a0": 0.5
+   },
+   "result": 2
+  },
+  {
+   "label": "pathCircleDivide",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 4,
+    "sp": 0
+   },
+   "result": 4
+  },
+  {
+   "label": "pathPoly",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "poly",
+     "closed": false,
+     "pts": [
+      {
+       "x": 0,
+       "y": 0,
+       "b": 0
+      },
+      {
+       "x": 50,
+       "y": 0,
+       "b": 0
+      },
+      {
+       "x": 50,
+       "y": 50,
+       "b": 0
+      }
+     ]
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0
+   },
+   "result": 3
+  }
+ ],
+ "itemMatrices": [
+  {
+   "label": "rect",
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 3,
+    "rows": 2,
+    "dx": 20,
+    "dy": 15,
+    "ang": 0
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     20,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     40,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     15
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     20,
+     15
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     40,
+     15
+    ]
+   ]
+  },
+  {
+   "label": "rectAng",
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "cols": 2,
+    "rows": 2,
+    "dx": 10,
+    "dy": 5,
+    "ang": 0.5235987755982988
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     8.660254037844387,
+     4.999999999999999
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     -2.4999999999999996,
+     4.330127018922194
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     6.160254037844387,
+     9.330127018922193
+    ]
+   ]
+  },
+  {
+   "label": "polar",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 10,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 6.283185307179586,
+    "rot": true
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     6.123233995736766e-17,
+     1,
+     -1,
+     6.123233995736766e-17,
+     0,
+     0
+    ],
+    [
+     -1,
+     1.2246467991473532e-16,
+     -1.2246467991473532e-16,
+     -1,
+     0,
+     0
+    ],
+    [
+     -1.8369701987210297e-16,
+     -1,
+     1,
+     -1.8369701987210297e-16,
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "polarHalf",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 10,
+    "by": 0,
+    "items": 3,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": false
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     -10,
+     10
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     -20,
+     1.2246467991473533e-15
+    ]
+   ]
+  },
+  {
+   "label": "polarRows",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 10,
+    "by": 0,
+    "items": 3,
+    "cx": 0,
+    "cy": 0,
+    "fill": 3.141592653589793,
+    "rot": true,
+    "rows": 2,
+    "dr": 5
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     6.123233995736766e-17,
+     1,
+     -1,
+     6.123233995736766e-17,
+     0,
+     0
+    ],
+    [
+     -1,
+     1.2246467991473532e-16,
+     -1.2246467991473532e-16,
+     -1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     5,
+     0
+    ],
+    [
+     6.123233995736766e-17,
+     1,
+     -1,
+     6.123233995736766e-17,
+     3.061616997868383e-16,
+     5
+    ],
+    [
+     -1,
+     1.2246467991473532e-16,
+     -1.2246467991473532e-16,
+     -1,
+     -5,
+     6.123233995736766e-16
+    ]
+   ]
+  },
+  {
+   "label": "polarAtCenter",
+   "data": {
+    "v": 1,
+    "kind": "polar",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "items": 4,
+    "cx": 0,
+    "cy": 0,
+    "fill": 6.283185307179586,
+    "rot": true
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     6.123233995736766e-17,
+     1,
+     -1,
+     6.123233995736766e-17,
+     0,
+     0
+    ],
+    [
+     -1,
+     1.2246467991473532e-16,
+     -1.2246467991473532e-16,
+     -1,
+     0,
+     0
+    ],
+    [
+     -1.8369701987210297e-16,
+     -1,
+     1,
+     -1.8369701987210297e-16,
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathLine",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 5,
+    "sp": 0
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     25,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     50,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     75,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     100,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathMeasure",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 0,
+    "sp": 30
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     30,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     60,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     90,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathMeasureLess",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 2,
+    "sp": 20
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     20,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathMeasureMore",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 9,
+    "sp": 20
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     20,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     40,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     60,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     80,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     100,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathCircle",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 0,
+    "sp": 7
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0.7933533402912355,
+     0.6087614290087202,
+     -0.6087614290087202,
+     0.7933533402912355,
+     -0.28939970791974545,
+     0.35263456440434027
+    ],
+    [
+     0.19509032201612833,
+     0.9807852804032304,
+     -0.9807852804032304,
+     0.19509032201612833,
+     -0.25453939201220876,
+     0.04202462370245108
+    ],
+    [
+     -0.5000000000000012,
+     0.8660254037844379,
+     -0.8660254037844379,
+     -0.5000000000000012,
+     -0.050771245785433905,
+     -0.03157158945183092
+    ],
+    [
+     -0.9238795325112875,
+     0.382683432365088,
+     -0.382683432365088,
+     -0.9238795325112875,
+     -0.18175060859059045,
+     -0.48289978319526794
+    ],
+    [
+     -0.9469301294951054,
+     -0.3214394653031626,
+     0.3214394653031626,
+     -0.9469301294951054,
+     0.11193527581914964,
+     -0.2974048936844538
+    ],
+    [
+     -0.4999999999999971,
+     -0.8660254037844404,
+     0.8660254037844404,
+     -0.4999999999999971,
+     0.10545484279170125,
+     -0.056366787812104135
+    ],
+    [
+     0.1305261922200537,
+     -0.9914448613738102,
+     0.9914448613738102,
+     0.1305261922200537,
+     0.5680672230623127,
+     0.09378827810567536
+    ],
+    [
+     0.7518398074789774,
+     -0.6593458151000688,
+     0.6593458151000688,
+     0.7518398074789774,
+     0.23952102274504838,
+     0.29185721066727943
+    ]
+   ]
+  },
+  {
+   "label": "pathCircle3",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "measure",
+    "align": true,
+    "items": 3,
+    "sp": 7
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0.7933533402912355,
+     0.6087614290087202,
+     -0.6087614290087202,
+     0.7933533402912355,
+     -0.28939970791974545,
+     0.35263456440434027
+    ],
+    [
+     0.19509032201612833,
+     0.9807852804032304,
+     -0.9807852804032304,
+     0.19509032201612833,
+     -0.25453939201220876,
+     0.04202462370245108
+    ]
+   ]
+  },
+  {
+   "label": "pathRows",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0,
+    "rows": 2,
+    "dr": 4
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     50,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     100,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     4
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     50,
+     4
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     100,
+     4
+    ]
+   ]
+  },
+  {
+   "label": "pathAlignOff",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": false,
+    "items": 2,
+    "sp": 0
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     100,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathRev",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": true,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     -100,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "pathA0",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 7,
+    "by": 3,
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 2,
+    "sp": 0,
+    "a0": 0.5
+   },
+   "result": [
+    [
+     0.8775825618903728,
+     -0.479425538604203,
+     0.479425538604203,
+     0.8775825618903728,
+     -7.581354549045218,
+     0.7232310845583028
+    ],
+    [
+     0.8775825618903728,
+     -0.479425538604203,
+     0.479425538604203,
+     0.8775825618903728,
+     92.41864545095478,
+     0.7232310845583028
+    ]
+   ]
+  },
+  {
+   "label": "pathCircleDivide",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 10
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 4,
+    "sp": 0
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     -1.8369701987210297e-16,
+     1,
+     -1,
+     -1.8369701987210297e-16,
+     -8.881784197001252e-15,
+     0
+    ],
+    [
+     -1,
+     -1.2246467991473532e-16,
+     1.2246467991473532e-16,
+     -1,
+     0,
+     -1.1015179131092787e-15
+    ],
+    [
+     -0.06540312923014292,
+     -0.9978589232386035,
+     0.9978589232386035,
+     -0.06540312923014292,
+     0.6540312923014131,
+     -0.021410767613964765
+    ]
+   ]
+  },
+  {
+   "label": "pathPoly",
+   "data": {
+    "v": 1,
+    "kind": "path",
+    "src": "S",
+    "bx": 0,
+    "by": 0,
+    "path": {
+     "type": "poly",
+     "closed": false,
+     "pts": [
+      {
+       "x": 0,
+       "y": 0,
+       "b": 0
+      },
+      {
+       "x": 50,
+       "y": 0,
+       "b": 0
+      },
+      {
+       "x": 50,
+       "y": 50,
+       "b": 0
+      }
+     ]
+    },
+    "rev": false,
+    "method": "divide",
+    "align": true,
+    "items": 3,
+    "sp": 0
+   },
+   "result": [
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     6.123233995736766e-17,
+     1,
+     -1,
+     6.123233995736766e-17,
+     50,
+     0
+    ],
+    [
+     6.123233995736766e-17,
+     1,
+     -1,
+     6.123233995736766e-17,
+     50,
+     50
+    ]
+   ]
+  }
+ ],
+ "anonName": [
+  {
+   "label": "empty",
+   "names": [],
+   "result": "*U1"
+  },
+  {
+   "label": "one",
+   "names": [
+    "*U1"
+   ],
+   "result": "*U2"
+  },
+  {
+   "label": "follows the highest",
+   "names": [
+    "*U3",
+    "*U1",
+    "*U2"
+   ],
+   "result": "*U4"
+  },
+  {
+   "label": "lower-case u counts",
+   "names": [
+    "*u7"
+   ],
+   "result": "*U8"
+  },
+  {
+   "label": "gap after the highest is not used",
+   "names": [
+    "*U2",
+    "*U10",
+    "*U3"
+   ],
+   "result": "*U11"
+  },
+  {
+   "label": "non-matching names ignored",
+   "names": [
+    "foo",
+    "*U1a",
+    "*X5"
+   ],
+   "result": "*U1"
+  },
+  {
+   "label": "leading zeros count",
+   "names": [
+    "*U007"
+   ],
+   "result": "*U8"
+  },
+  {
+   "label": "other names do not matter",
+   "names": [
+    "Block",
+    "A",
+    "*U4"
+   ],
+   "result": "*U5"
+  }
+ ],
+ "boundsOf": [
+  {
+   "label": "two lines",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": -5,
+     "y1": 2,
+     "x2": 3,
+     "y2": 8
+    }
+   ],
+   "blocks": [],
+   "result": {
+    "minX": -5,
+    "minY": 0,
+    "maxX": 10,
+    "maxY": 8
+   }
+  },
+  {
+   "label": "circle",
+   "entities": [
+    {
+     "type": "circle",
+     "layer": "0",
+     "cx": 10,
+     "cy": 10,
+     "r": 5
+    }
+   ],
+   "blocks": [],
+   "result": {
+    "minX": 5,
+    "minY": 5,
+    "maxX": 15,
+    "maxY": 15
+   }
+  },
+  {
+   "label": "arc quarter",
+   "entities": [
+    {
+     "type": "arc",
+     "layer": "0",
+     "cx": 0,
+     "cy": 0,
+     "r": 10,
+     "a0": 0,
+     "a1": 1.5707963267948966
+    }
+   ],
+   "blocks": [],
+   "result": {
+    "minX": 6.123233995736766e-16,
+    "minY": 0,
+    "maxX": 10,
+    "maxY": 10
+   }
+  },
+  {
+   "label": "empty",
+   "entities": [],
+   "blocks": [],
+   "result": null
+  },
+  {
+   "label": "unknown object skipped",
+   "entities": [
+    {
+     "type": "nope",
+     "layer": "0",
+     "x": 1
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 1,
+     "y1": 2,
+     "x2": 3,
+     "y2": 4
+    }
+   ],
+   "blocks": [],
+   "result": {
+    "minX": 1,
+    "minY": 2,
+    "maxX": 3,
+    "maxY": 4
+   }
+  },
+  {
+   "label": "insert through its block",
+   "entities": [
+    {
+     "type": "insert",
+     "layer": "0",
+     "block": "B1",
+     "x": 10,
+     "y": 0,
+     "sx": 1,
+     "sy": 1,
+     "rot": 0
+    }
+   ],
+   "blocks": [
+    {
+     "name": "B1",
+     "base": {
+      "x": 0,
+      "y": 0
+     },
+     "entities": [
+      {
+       "type": "line",
+       "layer": "0",
+       "color": 0,
+       "x1": -2,
+       "y1": -3,
+       "x2": 4,
+       "y2": 5
+      }
+     ]
+    }
+   ],
+   "result": {
+    "minX": 8,
+    "minY": -3,
+    "maxX": 14,
+    "maxY": 5
+   }
+  },
+  {
+   "label": "insert with a missing block",
+   "entities": [
+    {
+     "type": "insert",
+     "layer": "0",
+     "block": "NOPE",
+     "x": 1,
+     "y": 1,
+     "sx": 1,
+     "sy": 1,
+     "rot": 0
+    }
+   ],
+   "blocks": [],
+   "result": {
+    "minX": 1,
+    "minY": 1,
+    "maxX": 1,
+    "maxY": 1
+   }
+  }
+ ],
+ "refMatrix": [
+  {
+   "label": "plain",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   },
+   "result": [
+    1,
+    0,
+    0,
+    1,
+    -5,
+    -6
+   ]
+  },
+  {
+   "label": "placed, scaled, turned",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 100,
+    "y": -20,
+    "sx": 2,
+    "sy": 3,
+    "rot": 0.5
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   },
+   "result": [
+    1.7551651237807455,
+    0.958851077208406,
+    -1.438276615812609,
+    2.6327476856711183,
+    99.85383407597193,
+    -40.59074150006874
+   ]
+  },
+  {
+   "label": "missing sx/sy/rot",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 1,
+    "y": 2
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   },
+   "result": [
+    1,
+    0,
+    0,
+    1,
+    -4,
+    -4
+   ]
+  },
+  {
+   "label": "negative scale",
+   "entity": {
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": -1,
+    "sy": 1,
+    "rot": 0.7853981633974483
+   },
+   "data": {
+    "v": 1,
+    "kind": "rect",
+    "src": "S",
+    "bx": 5,
+    "by": 6,
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 4,
+    "ang": 0
+   },
+   "result": [
+    -0.7071067811865476,
+    -0.7071067811865475,
+    -0.7071067811865475,
+    0.7071067811865476,
+    7.7781745930520225,
+    -0.7071067811865483
+   ]
+  }
+ ],
+ "linkToken": [
+  {
+   "label": "token",
+   "entity": {
+    "type": "line",
+    "x1": 0,
+    "y1": 0,
+    "x2": 1,
+    "y2": 1,
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "kabc"
+      ]
+     ]
+    }
+   },
+   "result": "kabc"
+  },
+  {
+   "label": "not an array",
+   "entity": {
+    "type": "line",
+    "xd": {
+     "CADCRAFT_ALINK": "kabc"
+    }
+   },
+   "result": null
+  },
+  {
+   "label": "empty array",
+   "entity": {
+    "type": "line",
+    "xd": {
+     "CADCRAFT_ALINK": []
+    }
+   },
+   "result": null
+  },
+  {
+   "label": "null first row",
+   "entity": {
+    "type": "line",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      null
+     ]
+    }
+   },
+   "result": null
+  },
+  {
+   "label": "empty string",
+   "entity": {
+    "type": "line",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       ""
+      ]
+     ]
+    }
+   },
+   "result": null
+  },
+  {
+   "label": "number token",
+   "entity": {
+    "type": "line",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       5
+      ]
+     ]
+    }
+   },
+   "result": "5"
+  },
+  {
+   "label": "row not an array",
+   "entity": {
+    "type": "line",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      "ab"
+     ]
+    }
+   },
+   "result": "b"
+  },
+  {
+   "label": "no xd",
+   "entity": {
+    "type": "line"
+   },
+   "result": null
+  },
+  {
+   "label": "otherwise",
+   "entity": {
+    "type": "circle",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "kz"
+      ]
+     ],
+     "OTHER": [
+      [
+       1000,
+       "y"
+      ]
+     ]
+    }
+   },
+   "result": "kz"
+  }
+ ],
+ "withLinkToken": [
+  {
+   "label": "no xd",
+   "entity": {
+    "type": "line",
+    "layer": "0",
+    "x1": 0,
+    "y1": 0,
+    "x2": 1,
+    "y2": 1
+   },
+   "token": "k1",
+   "result": {
+    "type": "line",
+    "layer": "0",
+    "x1": 0,
+    "y1": 0,
+    "x2": 1,
+    "y2": 1,
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "k1"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "keeps other xd",
+   "entity": {
+    "type": "line",
+    "layer": "0",
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   },
+   "token": "k2",
+   "result": {
+    "type": "line",
+    "layer": "0",
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ],
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "k2"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "replaces the token in place",
+   "entity": {
+    "type": "line",
+    "layer": "0",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "old"
+      ]
+     ],
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   },
+   "token": "k3",
+   "result": {
+    "type": "line",
+    "layer": "0",
+    "xd": {
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "k3"
+      ]
+     ],
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "appends after other xd",
+   "entity": {
+    "type": "line",
+    "layer": "0",
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    }
+   },
+   "token": "k4",
+   "result": {
+    "type": "line",
+    "layer": "0",
+    "xd": {
+     "OTHER": [
+      [
+       1000,
+       "x"
+      ]
+     ],
+     "CADCRAFT_ALINK": [
+      [
+       1000,
+       "k4"
+      ]
+     ]
+    }
+   }
+  }
+ ],
+ "pathShape": [
+  {
+   "label": "strips the styling and identity",
+   "entity": {
+    "type": "line",
+    "id": 7,
+    "key": "k",
+    "handle": "FF",
+    "layer": "W",
+    "color": "#ff0000",
+    "lt": "DASHED",
+    "lw": 0.5,
+    "tr": true,
+    "xd": {
+     "A": [
+      [
+       1000,
+       "x"
+      ]
+     ]
+    },
+    "x1": 0,
+    "y1": 0,
+    "x2": 10,
+    "y2": 0
+   },
+   "result": {
+    "type": "line",
+    "x1": 0,
+    "y1": 0,
+    "x2": 10,
+    "y2": 0
+   }
+  },
+  {
+   "label": "keeps the geometry keys",
+   "entity": {
+    "type": "circle",
+    "cx": 1,
+    "cy": 2,
+    "r": 3,
+    "layer": "0",
+    "xd": {
+     "B": [
+      [
+       1000,
+       "y"
+      ]
+     ]
+    }
+   },
+   "result": {
+    "type": "circle",
+    "cx": 1,
+    "cy": 2,
+    "r": 3
+   }
+  },
+  {
+   "label": "poly",
+   "entity": {
+    "type": "poly",
+    "closed": true,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "b": 0.2
+     }
+    ],
+    "layer": "0",
+    "lw": 2
+   },
+   "result": {
+    "type": "poly",
+    "closed": true,
+    "pts": [
+     {
+      "x": 0,
+      "y": 0,
+      "b": 0
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "b": 0.2
+     }
+    ]
+   }
+  }
+ ],
+ "makeArray": [
+  {
+   "label": "rect from the middle of the objects",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "cols": 3,
+    "rows": 2,
+    "dx": 20,
+    "dy": 15,
+    "ang": 0
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 5,
+    "y": 5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":5,\"cols\":3,\"rows\":2,\"dx\":20,\"dy\":15,\"ang\":0}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":5,\"cols\":3,\"rows\":2,\"dx\":20,\"dy\":15,\"ang\":0}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 25,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 45,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 20,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 25,
+        "y": 20,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 45,
+        "y": 20,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "rect with a base point, layer from the first object",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "WALLS",
+     "x1": 0,
+     "y1": 0,
+     "x2": 4,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "WALLS",
+     "x1": 0,
+     "y1": 2,
+     "x2": 4,
+     "y2": 2
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "bx": 2,
+    "by": 1,
+    "cols": 2,
+    "rows": 1,
+    "dx": 8,
+    "dy": 0,
+    "ang": 0
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "WALLS",
+    "block": "*U2",
+    "x": 2,
+    "y": 1,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":2,\"by\":1,\"cols\":2,\"rows\":1,\"dx\":8,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "WALLS",
+      "block": "*U2",
+      "x": 2,
+      "y": 1,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":2,\"by\":1,\"cols\":2,\"rows\":1,\"dx\":8,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 2,
+       "y": 1
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "WALLS",
+        "x1": 0,
+        "y1": 0,
+        "x2": 4,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "WALLS",
+        "x1": 0,
+        "y1": 2,
+        "x2": 4,
+        "y2": 2
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 2,
+       "y": 1
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 2,
+        "y": 1,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 1,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "rect with a handle key",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 1,
+     "y2": 1,
+     "handle": "FF",
+     "key": "kk"
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 3,
+    "dy": 0,
+    "ang": 0
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0.5,
+    "y": 0.5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0.5,\"by\":0.5,\"cols\":2,\"rows\":1,\"dx\":3,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    },
+    "id": 2
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0.5,
+      "y": 0.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0.5,\"by\":0.5,\"cols\":2,\"rows\":1,\"dx\":3,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      },
+      "id": 2
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 1,
+        "y2": 1
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0.5,
+        "y": 0.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 3.5,
+        "y": 0.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "polar with rows",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 3,
+    "fill": 3.141592653589793,
+    "rot": true,
+    "rows": 2,
+    "dr": 5
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 10,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"items\":3,\"cx\":0,\"cy\":0,\"fill\":3.141592653589793,\"rot\":true,\"rows\":2,\"dr\":5}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 10,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"items\":3,\"cx\":0,\"cy\":0,\"fill\":3.141592653589793,\"rot\":true,\"rows\":2,\"dr\":5}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 10,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 10,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 6.123233995736766e-16,
+        "y": 10,
+        "sx": 1,
+        "sy": 1,
+        "rot": 1.5707963267948966
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": -10,
+        "y": 1.2246467991473533e-15,
+        "sx": 1,
+        "sy": 1,
+        "rot": 3.141592653589793
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 9.18485099360515e-16,
+        "y": 15,
+        "sx": 1,
+        "sy": 1,
+        "rot": 1.5707963267948966
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": -15,
+        "y": 1.83697019872103e-15,
+        "sx": 1,
+        "sy": 1,
+        "rot": 3.141592653589793
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "polar without rot",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "polar",
+    "bx": 10,
+    "by": 0,
+    "cx": 0,
+    "cy": 0,
+    "items": 2,
+    "fill": 3.141592653589793,
+    "rot": false
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 10,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"items\":2,\"cx\":0,\"cy\":0,\"fill\":3.141592653589793,\"rot\":false}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 10,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"items\":2,\"cx\":0,\"cy\":0,\"fill\":3.141592653589793,\"rot\":false}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 10,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 10,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": -10,
+        "y": 1.2246467991473533e-15,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "path: base is the start of the curve",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 3,
+    "method": "divide"
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"path\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"path\":{\"type\":\"line\",\"x1\":0,\"y1\":0,\"x2\":100,\"y2\":0},\"rev\":false,\"method\":\"divide\",\"align\":true,\"items\":3,\"sp\":0}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"path\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"path\":{\"type\":\"line\",\"x1\":0,\"y1\":0,\"x2\":100,\"y2\":0},\"rev\":false,\"method\":\"divide\",\"align\":true,\"items\":3,\"sp\":0}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 50,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 100,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "path: measure",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 0,
+    "sp": 45,
+    "method": "measure"
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"path\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"path\":{\"type\":\"line\",\"x1\":0,\"y1\":0,\"x2\":100,\"y2\":0},\"rev\":false,\"method\":\"measure\",\"align\":true,\"items\":0,\"sp\":45}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"path\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"path\":{\"type\":\"line\",\"x1\":0,\"y1\":0,\"x2\":100,\"y2\":0},\"rev\":false,\"method\":\"measure\",\"align\":true,\"items\":0,\"sp\":45}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 45,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 90,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "path: link and a0 kept",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "path",
+    "path": {
+     "type": "line",
+     "x1": 0,
+     "y1": 0,
+     "x2": 100,
+     "y2": 0
+    },
+    "items": 2,
+    "method": "divide",
+    "link": "kkey",
+    "a0": 0.25,
+    "bx": 3,
+    "by": 4
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 3,
+    "y": 4,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"path\",\"src\":\"*U1\",\"bx\":3,\"by\":4,\"path\":{\"type\":\"line\",\"x1\":0,\"y1\":0,\"x2\":100,\"y2\":0},\"rev\":false,\"method\":\"divide\",\"align\":true,\"items\":2,\"sp\":0,\"link\":\"kkey\",\"a0\":0.25}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 3,
+      "y": 4,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"path\",\"src\":\"*U1\",\"bx\":3,\"by\":4,\"path\":{\"type\":\"line\",\"x1\":0,\"y1\":0,\"x2\":100,\"y2\":0},\"rev\":false,\"method\":\"divide\",\"align\":true,\"items\":2,\"sp\":0,\"link\":\"kkey\",\"a0\":0.25}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 3,
+       "y": 4
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 3,
+       "y": 4
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": -0.25
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 100,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": -0.25
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "replaced item",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [
+    {
+     "name": "B1",
+     "base": {
+      "x": 0,
+      "y": 0
+     },
+     "entities": [
+      {
+       "type": "circle",
+       "layer": "0",
+       "cx": 0,
+       "cy": 0,
+       "r": 3
+      }
+     ]
+    }
+   ],
+   "a": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 0,
+    "ang": 0,
+    "rep": {
+     "1": "B1"
+    }
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 5,
+    "y": 5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"B1\"}}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"B1\"}}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "B1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 3
+       }
+      ]
+     },
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "B1",
+        "x": 15,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "replaced item to a missing block falls back to the source",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 0,
+    "ang": 0,
+    "rep": {
+     "1": "GONE"
+    }
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 5,
+    "y": 5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"GONE\"}}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"GONE\"}}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 10,
+        "x2": 10,
+        "y2": 10
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "nothing to array",
+   "entities": [],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 10,
+    "dy": 0,
+    "ang": 0
+   },
+   "result": null,
+   "after": {
+    "entities": [],
+    "blocks": []
+   }
+  },
+  {
+   "label": "refused numbers",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "cols": 100,
+    "rows": 101,
+    "dx": 10,
+    "dy": 0,
+    "ang": 0
+   },
+   "result": null,
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 10,
+      "y2": 0,
+      "id": 1
+     },
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 10,
+      "x2": 10,
+      "y2": 10,
+      "id": 2
+     }
+    ],
+    "blocks": []
+   }
+  },
+  {
+   "label": "bad path",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "path",
+    "path": {
+     "type": "text",
+     "x": 0,
+     "y": 0
+    },
+    "items": 2,
+    "method": "divide"
+   },
+   "result": null,
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 10,
+      "y2": 0,
+      "id": 1
+     },
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 10,
+      "x2": 10,
+      "y2": 10,
+      "id": 2
+     }
+    ],
+    "blocks": []
+   }
+  },
+  {
+   "label": "a non-object leaves the numbers alone",
+   "entities": [
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "0",
+     "x1": 0,
+     "y1": 10,
+     "x2": 10,
+     "y2": 10
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "circle",
+    "cx": 1,
+    "cy": 1
+   },
+   "result": null,
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 10,
+      "y2": 0,
+      "id": 1
+     },
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 10,
+      "x2": 10,
+      "y2": 10,
+      "id": 2
+     }
+    ],
+    "blocks": []
+   }
+  },
+  {
+   "label": "entities without bounds use 0,0 as the base",
+   "entities": [
+    {
+     "type": "nope",
+     "layer": "0"
+    },
+    {
+     "type": "nope",
+     "layer": "0",
+     "x": 3
+    }
+   ],
+   "preset": [],
+   "a": {
+    "kind": "rect",
+    "cols": 2,
+    "rows": 1,
+    "dx": 5,
+    "dy": 0,
+    "ang": 0
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":5,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    },
+    "id": 3
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":5,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      },
+      "id": 3
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "nope",
+        "layer": "0"
+       },
+       {
+        "color": null,
+        "type": "nope",
+        "layer": "0",
+        "x": 3
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "syncArray": [
+  {
+   "label": "numbers changed: the block is built again",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 5,
+        "x2": 10,
+        "y2": 5
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "sync",
+    "target": 0,
+    "patch": {
+     "cols": 4
+    },
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 5,
+    "y": 2.5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":4,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":4,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 5,
+        "x2": 10,
+        "y2": 5
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 25,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 35,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "shared array block: the reference parts ways",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     },
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 5,
+        "x2": 10,
+        "y2": 5
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "sync",
+    "target": 0,
+    "patch": {
+     "cols": 3
+    },
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U3",
+    "x": 5,
+    "y": 2.5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":3,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U3",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":3,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     },
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 5,
+        "x2": 10,
+        "y2": 5
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     },
+     {
+      "name": "*U3",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 25,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "missing source block: the reference stays",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"cx\":0,\"cy\":0,\"items\":2,\"fill\":3.141592653589793,\"rot\":true}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "sync",
+    "target": 0,
+    "patch": null,
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"cx\":0,\"cy\":0,\"items\":2,\"fill\":3.141592653589793,\"rot\":true}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":10,\"by\":0,\"cx\":0,\"cy\":0,\"items\":2,\"fill\":3.141592653589793,\"rot\":true}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "block names healed: src and rep",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*Uold\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"*Ugone\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U5",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 7
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U5",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "sync",
+    "target": 0,
+    "patch": null,
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"*U5\"}}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"*U5\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U5",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 7
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U5",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "rep dropped when its item is the source and the block is gone",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"0\":\"*Ugone\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "sync",
+    "target": 0,
+    "patch": null,
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "exclude keeps a replacement mapped to its old name",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"*Uold\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U5",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 7
+       }
+      ]
+     },
+     {
+      "name": "*Uold",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 9
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U5",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "sync",
+    "target": 0,
+    "patch": null,
+    "exclude": [
+     "*U5"
+    ]
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"*Uold\"}}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"*Uold\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U5",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 7
+       }
+      ]
+     },
+     {
+      "name": "*Uold",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 9
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*Uold",
+        "x": 10,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "healArray: same numbers return the entity",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 5,
+        "x2": 10,
+        "y2": 5
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "heal",
+    "target": 0,
+    "patch": null,
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 5,
+    "y": 2.5,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 5,
+      "y": 2.5,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":2.5,\"cols\":2,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       },
+       {
+        "color": null,
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 5,
+        "x2": 10,
+        "y2": 5
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 2.5
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 15,
+        "y": 2.5,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "healArray: renamed blocks are put right",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"polar\",\"src\":\"*Unope\",\"bx\":5,\"by\":0,\"cx\":0,\"cy\":0,\"items\":2,\"fill\":3.141592653589793,\"rot\":true}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "op": {
+    "kind": "heal",
+    "target": 0,
+    "patch": null,
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "insert",
+    "layer": "0",
+    "block": "*U2",
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1,
+    "rot": 0,
+    "xd": {
+     "CADCRAFT_ARRAY": [
+      [
+       1000,
+       "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":5,\"by\":0,\"items\":2,\"cx\":0,\"cy\":0,\"fill\":3.141592653589793,\"rot\":true}"
+      ]
+     ]
+    }
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "*U2",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"polar\",\"src\":\"*U1\",\"bx\":5,\"by\":0,\"items\":2,\"cx\":0,\"cy\":0,\"fill\":3.141592653589793,\"rot\":true}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "circle",
+        "layer": "0",
+        "cx": 0,
+        "cy": 0,
+        "r": 2
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "healArray: not an array",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 1,
+      "y2": 1
+     }
+    ],
+    "blocks": []
+   },
+   "op": {
+    "kind": "heal",
+    "target": 0,
+    "patch": null,
+    "exclude": null
+   },
+   "result": {
+    "color": null,
+    "type": "line",
+    "layer": "0",
+    "x1": 0,
+    "y1": 0,
+    "x2": 1,
+    "y2": 1
+   },
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 1,
+      "y2": 1
+     }
+    ],
+    "blocks": []
+   }
+  }
+ ],
+ "explodeArray": [
+  {
+   "label": "rect of lines",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "W",
+      "block": "*U2",
+      "x": 5,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":0,\"cols\":3,\"rows\":1,\"dx\":20,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": 7,
+        "type": "line",
+        "layer": "W",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 25,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 45,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "target": 0,
+   "result": [
+    {
+     "color": 7,
+     "type": "line",
+     "layer": "W",
+     "x1": 0,
+     "y1": 0,
+     "x2": 10,
+     "y2": 0
+    },
+    {
+     "color": 7,
+     "type": "line",
+     "layer": "W",
+     "x1": 20,
+     "y1": 0,
+     "x2": 30,
+     "y2": 0
+    },
+    {
+     "color": 7,
+     "type": "line",
+     "layer": "W",
+     "x1": 40,
+     "y1": 0,
+     "x2": 50,
+     "y2": 0
+    }
+   ],
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "W",
+      "block": "*U2",
+      "x": 5,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"*U1\",\"bx\":5,\"by\":0,\"cols\":3,\"rows\":1,\"dx\":20,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "*U1",
+      "base": {
+       "x": 5,
+       "y": 0
+      },
+      "entities": [
+       {
+        "color": 7,
+        "type": "line",
+        "layer": "W",
+        "x1": 0,
+        "y1": 0,
+        "x2": 10,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "*U2",
+      "base": {
+       "x": 5,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 5,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 25,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "*U1",
+        "x": 45,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "layer 0 and color 0 take the reference layer and colour",
+   "setup": {
+    "entities": [
+     {
+      "color": 9,
+      "type": "insert",
+      "layer": "REF",
+      "block": "ARR",
+      "x": 1,
+      "y": 2,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":100,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "SRC",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 0,
+        "x1": 0,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+       },
+       {
+        "type": "line",
+        "layer": "A",
+        "color": 5,
+        "x1": 0,
+        "y1": 1,
+        "x2": 5,
+        "y2": 1
+       },
+       {
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 2,
+        "x2": 5,
+        "y2": 2
+       },
+       {
+        "type": "circle",
+        "layer": "0",
+        "color": null,
+        "cx": 0,
+        "cy": 0,
+        "r": 1
+       }
+      ]
+     },
+     {
+      "name": "ARR",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 100,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "MISSING",
+        "x": 50,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "circle",
+        "layer": "0",
+        "color": 0,
+        "cx": 7,
+        "cy": 8,
+        "r": 2
+       }
+      ]
+     }
+    ]
+   },
+   "target": 0,
+   "result": [
+    {
+     "type": "line",
+     "layer": "REF",
+     "color": 9,
+     "x1": 1,
+     "y1": 2,
+     "x2": 6,
+     "y2": 2
+    },
+    {
+     "type": "line",
+     "layer": "A",
+     "color": 5,
+     "x1": 1,
+     "y1": 3,
+     "x2": 6,
+     "y2": 3
+    },
+    {
+     "type": "line",
+     "layer": "REF",
+     "x1": 1,
+     "y1": 4,
+     "x2": 6,
+     "y2": 4
+    },
+    {
+     "type": "circle",
+     "layer": "REF",
+     "color": null,
+     "cx": 1,
+     "cy": 2,
+     "r": 1
+    },
+    {
+     "type": "line",
+     "layer": "REF",
+     "color": 9,
+     "x1": 101,
+     "y1": 2,
+     "x2": 106,
+     "y2": 2
+    },
+    {
+     "type": "line",
+     "layer": "A",
+     "color": 5,
+     "x1": 101,
+     "y1": 3,
+     "x2": 106,
+     "y2": 3
+    },
+    {
+     "type": "line",
+     "layer": "REF",
+     "x1": 101,
+     "y1": 4,
+     "x2": 106,
+     "y2": 4
+    },
+    {
+     "type": "circle",
+     "layer": "REF",
+     "color": null,
+     "cx": 101,
+     "cy": 2,
+     "r": 1
+    },
+    {
+     "type": "circle",
+     "layer": "0",
+     "color": 0,
+     "cx": 8,
+     "cy": 10,
+     "r": 2
+    }
+   ],
+   "after": {
+    "entities": [
+     {
+      "color": 9,
+      "type": "insert",
+      "layer": "REF",
+      "block": "ARR",
+      "x": 1,
+      "y": 2,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":100,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "SRC",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 0,
+        "x1": 0,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+       },
+       {
+        "type": "line",
+        "layer": "A",
+        "color": 5,
+        "x1": 0,
+        "y1": 1,
+        "x2": 5,
+        "y2": 1
+       },
+       {
+        "type": "line",
+        "layer": "0",
+        "x1": 0,
+        "y1": 2,
+        "x2": 5,
+        "y2": 2
+       },
+       {
+        "type": "circle",
+        "layer": "0",
+        "color": null,
+        "cx": 0,
+        "cy": 0,
+        "r": 1
+       }
+      ]
+     },
+     {
+      "name": "ARR",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 100,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "MISSING",
+        "x": 50,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "circle",
+        "layer": "0",
+        "color": 0,
+        "cx": 7,
+        "cy": 8,
+        "r": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "colour 0 takes the reference colour; a reference without one gives null",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "REF",
+      "block": "ARR",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":1,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "SRC",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 0,
+        "x1": 0,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "ARR",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "target": 0,
+   "result": [
+    {
+     "type": "line",
+     "layer": "REF",
+     "color": null,
+     "x1": 0,
+     "y1": 0,
+     "x2": 5,
+     "y2": 0
+    }
+   ],
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "REF",
+      "block": "ARR",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":1,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "SRC",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 0,
+        "x1": 0,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "ARR",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "not an array",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 1,
+      "y2": 1
+     }
+    ],
+    "blocks": []
+   },
+   "target": 0,
+   "result": null,
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "line",
+      "layer": "0",
+      "x1": 0,
+      "y1": 0,
+      "x2": 1,
+      "y2": 1
+     }
+    ],
+    "blocks": []
+   }
+  },
+  {
+   "label": "array block missing",
+   "setup": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "NOPE",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":1,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": []
+   },
+   "target": 0,
+   "result": null,
+   "after": {
+    "entities": [
+     {
+      "color": null,
+      "type": "insert",
+      "layer": "0",
+      "block": "NOPE",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":1,\"rows\":1,\"dx\":10,\"dy\":0,\"ang\":0}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": []
+   }
+  },
+  {
+   "label": "reversed sub-block points at its own block",
+   "setup": {
+    "entities": [
+     {
+      "color": 4,
+      "type": "insert",
+      "layer": "REF",
+      "block": "ARR",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":20,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"B1\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "SRC",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 0,
+        "x1": 0,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "B1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 3,
+        "x1": 0,
+        "y1": 0,
+        "x2": 2,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "ARR",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "B1",
+        "x": 20,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   },
+   "target": 0,
+   "result": [
+    {
+     "type": "line",
+     "layer": "REF",
+     "color": 4,
+     "x1": 0,
+     "y1": 0,
+     "x2": 5,
+     "y2": 0
+    },
+    {
+     "type": "line",
+     "layer": "REF",
+     "color": 3,
+     "x1": 20,
+     "y1": 0,
+     "x2": 22,
+     "y2": 0
+    }
+   ],
+   "after": {
+    "entities": [
+     {
+      "color": 4,
+      "type": "insert",
+      "layer": "REF",
+      "block": "ARR",
+      "x": 0,
+      "y": 0,
+      "sx": 1,
+      "sy": 1,
+      "rot": 0,
+      "xd": {
+       "CADCRAFT_ARRAY": [
+        [
+         1000,
+         "{\"v\":1,\"kind\":\"rect\",\"src\":\"SRC\",\"bx\":0,\"by\":0,\"cols\":2,\"rows\":1,\"dx\":20,\"dy\":0,\"ang\":0,\"rep\":{\"1\":\"B1\"}}"
+        ]
+       ]
+      }
+     }
+    ],
+    "blocks": [
+     {
+      "name": "SRC",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 0,
+        "x1": 0,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "B1",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "line",
+        "layer": "0",
+        "color": 3,
+        "x1": 0,
+        "y1": 0,
+        "x2": 2,
+        "y2": 0
+       }
+      ]
+     },
+     {
+      "name": "ARR",
+      "base": {
+       "x": 0,
+       "y": 0
+      },
+      "entities": [
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "SRC",
+        "x": 0,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       },
+       {
+        "type": "insert",
+        "layer": "0",
+        "color": 0,
+        "block": "B1",
+        "x": 20,
+        "y": 0,
+        "sx": 1,
+        "sy": 1,
+        "rot": 0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
