@@ -10,6 +10,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # ~500 test binaries with full debug info fill a runner's disk (the gate died with "No space left on device" while linking)
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 # The Rust workspace is in serenity/; every step runs there.
 defaults:
@@ -21,6 +24,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk (the runner's preinstalled SDKs are not used)
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Toolchain (pinned by rust-toolchain.toml) + nightly for fuzzing
         run: |
           rustup show
@@ -48,6 +56,7 @@ jobs:
       - run: cargo xtask fuzz --secs 900
   platforms:
     strategy:
+      fail-fast: false   # a red macOS must not hide the Windows result
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}

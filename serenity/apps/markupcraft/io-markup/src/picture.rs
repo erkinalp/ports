@@ -45,6 +45,14 @@ fn scaled(v: u32, k: f64) -> u32 {
     (f64::from(v) * k).round().clamp(1.0, f64::from(MAX_DIM)) as u32
 }
 
+/// `reader.decode()`, where a panic inside the decoder (the png crate 0.18.1 panics on a palette whose length is not a
+/// multiple of 3) is an error like any other bad picture
+fn guarded_decode<R: std::io::BufRead + std::io::Seek>(reader: ImageReader<R>) -> Result<::image::DynamicImage, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reader.decode()))
+        .map_err(|_| "the picture's decoder failed on it".to_string())?
+        .map_err(|e| e.to_string())
+}
+
 /// A picked file → a PNG or JPEG data URL for a stamp or a photo, or the reason it cannot be one.
 pub fn picture_from(bytes: &[u8]) -> Result<String, String> {
     if bytes.len() > MAX_FILE {
@@ -59,7 +67,7 @@ pub fn picture_from(bytes: &[u8]) -> Result<String, String> {
     }
     let mut reader = ImageReader::with_format(Cursor::new(bytes), fmt);
     reader.limits(limits());
-    let img = reader.decode().map_err(|e| e.to_string())?;
+    let img = guarded_decode(reader).map_err(|e| e.to_string())?;
     let mime = if fmt == ImageFormat::Jpeg { "image/jpeg" } else { "image/png" };
     if w.max(h) <= MAX_SIDE && bytes.len() <= MAX_IMAGE_BYTES {
         let url = clean_image(&format!("data:{mime};base64,{}", b64_encode(bytes)));
@@ -87,7 +95,7 @@ pub fn decode_rgba(src: &str) -> Option<(u32, u32, Vec<u8>)> {
     let fmt = format_of(&bytes)?;
     let mut reader = ImageReader::with_format(Cursor::new(&bytes), fmt);
     reader.limits(limits());
-    let img = reader.decode().ok()?.to_rgba8();
+    let img = guarded_decode(reader).ok()?.to_rgba8();
     let (w, h) = img.dimensions();
     Some((w, h, img.into_raw()))
 }
@@ -176,6 +184,21 @@ fn dist_seg(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// the png crate panics on a palette that is not whole colours (found by the cad_raster fuzz target): an error here
+    #[test]
+    fn a_palette_that_is_not_whole_colours_is_refused_not_a_panic() {
+        let png: &[u8] = &[
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00,
+            0x00, 0x00, 0x01, 0x08, 0x03, 0x00, 0x00, 0x00, 0x28, 0xcb, 0x34, 0xbb, 0x00, 0x00, 0x00, 0x08, 0x50, 0x4c, 0x54, 0x45, 0x00,
+            0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x52, 0x8e, 0xc0, 0xc7, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c,
+            0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0x48, 0xaf, 0xa4, 0x71, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+            0x42, 0x60, 0x82,
+        ];
+        let _ = picture_from(png);
+        let url = format!("data:image/png;base64,{}", b64_encode(png));
+        let _ = decode_rgba(&url);
+    }
 
     fn png(w: u32, h: u32) -> Vec<u8> {
         let img = ::image::RgbaImage::from_pixel(w, h, ::image::Rgba([10, 20, 30, 255]));

@@ -35,7 +35,11 @@ pub fn decode(bytes: &[u8], max_side: u32) -> Result<Rgba, String> {
     limits.max_alloc = Some(MAX_ALLOC);
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), fmt);
     reader.limits(limits);
-    let img = reader.decode().map_err(|e| e.to_string())?;
+    // the png crate (0.18.1, the newest) panics on a palette whose length is not a multiple of 3 (cad_raster fuzz target):
+    // a picture that does that is refused like any other bad one
+    let img = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reader.decode()))
+        .map_err(|_| "the picture's decoder failed on it".to_string())?
+        .map_err(|e| e.to_string())?;
     if f64::from(img.width()) * f64::from(img.height()) > cc_cad::pictures::MAX_PIXELS {
         return Err("more than 100 million pixels".into());
     }
@@ -48,6 +52,20 @@ pub fn decode(bytes: &[u8], max_side: u32) -> Result<Rgba, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// found by the cad_raster fuzz target: png 0.18.1 indexes past the end of a palette whose length is not a
+    /// multiple of 3 (here 8 bytes) and panics; the decoder must give an error (or pixels), never a panic
+    #[test]
+    fn a_palette_that_is_not_whole_colours_does_not_panic() {
+        let png: &[u8] = &[
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00,
+            0x00, 0x00, 0x01, 0x08, 0x03, 0x00, 0x00, 0x00, 0x28, 0xcb, 0x34, 0xbb, 0x00, 0x00, 0x00, 0x08, 0x50, 0x4c, 0x54, 0x45, 0x00,
+            0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x52, 0x8e, 0xc0, 0xc7, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c,
+            0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0x48, 0xaf, 0xa4, 0x71, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+            0x42, 0x60, 0x82,
+        ];
+        let _ = decode(png, 64);
+    }
 
     /// a 4 × 4 RGBA PNG
     const PNG4: &[u8] = &[

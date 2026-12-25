@@ -795,6 +795,29 @@ mod clean_tests {
         }
     }
 
+    /// numbers compare to 1e-9 (relative): a different maths library (macOS) gives the last digit of a sine or a root differently
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+                (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+                _ => x == y,
+            },
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+    macro_rules! assert_same {
+        ($a:expr, $b:expr) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "left: {a}\n right: {b}");
+        }};
+        ($a:expr, $b:expr, $($m:tt)+) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "{}\n left: {a}\n right: {b}", format!($($m)+));
+        }};
+    }
+
     #[test]
     fn clean_rc_oracle() {
         // oracle: node on app/rc-detail.js cleanRc (i18n not loaded there: the warnings are keys; here the catalog words)
@@ -824,7 +847,7 @@ mod clean_tests {
         );
         let mut rest = got.clone();
         rest["warnings"] = o["rc"]["warnings"].clone();
-        assert_eq!(norm(&rest), norm(&o["rc"]));
+        assert_same!(norm(&rest), norm(&o["rc"]));
         // the cleaned element and loose records keep their ids and phases: e1 phase 2, w1 phase 1 (0 → 1), r1 (empty id)
         let ids: Vec<Value> = got["elements"].as_array().into_iter().flatten().map(|e| e["id"].clone()).collect();
         assert_eq!(ids, vec![json!("e1"), json!("w1"), json!("r1")]);
@@ -832,8 +855,8 @@ mod clean_tests {
         assert_eq!(got["loose"][0]["bar"], json!("#4"));
         assert!(clean_rc(&Value::Null).is_null());
 
-        assert_eq!(norm(&clean_rc(&json!({}))), norm(&o["empty"]));
-        assert_eq!(norm(&clean_rc(&json!({ "settings": {} }))), norm(&o["onlySettings"]));
+        assert_same!(norm(&clean_rc(&json!({}))), norm(&o["empty"]));
+        assert_same!(norm(&clean_rc(&json!({ "settings": {} }))), norm(&o["onlySettings"]));
     }
 }
 
@@ -852,6 +875,29 @@ mod body_tests {
             Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
             _ => v.clone(),
         }
+    }
+
+    /// numbers compare to 1e-9 (relative): a different maths library (macOS) gives the last digit of a sine or a root differently
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+                (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+                _ => x == y,
+            },
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+    macro_rules! assert_same {
+        ($a:expr, $b:expr) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "left: {a}\n right: {b}");
+        }};
+        ($a:expr, $b:expr, $($m:tt)+) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "{}\n left: {a}\n right: {b}", format!($($m)+));
+        }};
     }
 
     #[test]
@@ -878,7 +924,7 @@ mod body_tests {
             let id = el["id"].as_str().unwrap_or("").to_string();
             bodies.insert(id, crate::rc::elements::body_of(el));
         }
-        assert_eq!(norm(&Value::Object(bodies)), norm(&o["bodies"]));
+        assert_same!(norm(&Value::Object(bodies)), norm(&o["bodies"]));
         let refs = [
             Some(json!({ "kind": "rcbar", "id": "x1" })),
             Some(json!({ "kind": "rcbar", "id": "x2" })),
@@ -898,7 +944,7 @@ mod body_tests {
         let mut got = anchors;
         got.push(rc_anchor(&no_rc, Some(&json!({ "kind": "rc", "id": "e1" }))));
         got.push(rc_anchor(&state, None));
-        assert_eq!(norm(&Value::Array(got)), norm(&o["anchors"]));
+        assert_same!(norm(&Value::Array(got)), norm(&o["anchors"]));
     }
 }
 
@@ -919,6 +965,29 @@ mod build_tests {
         }
     }
 
+    /// numbers compare to 1e-9 (relative): a different maths library (macOS) gives the last digit of a sine or a root differently
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+                (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+                _ => x == y,
+            },
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+    macro_rules! assert_same {
+        ($a:expr, $b:expr) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "left: {a}\n right: {b}");
+        }};
+        ($a:expr, $b:expr, $($m:tt)+) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "{}\n left: {a}\n right: {b}", format!($($m)+));
+        }};
+    }
+
     #[test]
     fn rc_build_oracle() {
         // oracle: node on app/rc-detail.js cleanRc + rcBuild (t returns keys there; the test closure does the same) for a
@@ -929,12 +998,12 @@ mod build_tests {
         let state = json!({ "rc": rc, "footings": [{ "id": "f1", "x": 0, "y": 0, "top": 0, "L": 300, "B": 300, "rotation": 0, "starters": { "on": true, "bar": "#8", "projection": 600 } }] });
         let t = |k: &str, _v: Option<&Value>| -> String { k.to_string() };
         let rb = rc_build(&state, &t);
-        assert_eq!(norm(&rb["items"]), norm(&o["items"]));
-        assert_eq!(norm(&rb["loose"]), norm(&o["loose"]));
-        assert_eq!(norm(&rb["schedule"]), norm(&o["schedule"]));
-        assert_eq!(norm(&rb["mesh"]), norm(&o["mesh"]));
-        assert_eq!(norm(&rb["settings"]), norm(&o["settings"]));
-        assert_eq!(norm(&rb["labels"]), norm(&o["labels"]));
+        assert_same!(norm(&rb["items"]), norm(&o["items"]));
+        assert_same!(norm(&rb["loose"]), norm(&o["loose"]));
+        assert_same!(norm(&rb["schedule"]), norm(&o["schedule"]));
+        assert_same!(norm(&rb["mesh"]), norm(&o["mesh"]));
+        assert_same!(norm(&rb["settings"]), norm(&o["settings"]));
+        assert_same!(norm(&rb["labels"]), norm(&o["labels"]));
         // the by-id map holds the same items under their element ids
         let keys: Vec<&str> = rb["byId"].as_object().into_iter().flatten().map(|(k, _)| k.as_str()).collect();
         assert_eq!(json!(keys), o["byIdKeys"]);

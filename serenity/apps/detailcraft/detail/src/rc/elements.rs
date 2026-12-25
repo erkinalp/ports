@@ -2295,12 +2295,35 @@ mod tests {
         }
     }
 
+    /// numbers compare to 1e-9 (relative): a different maths library (macOS) gives the last digit of a sine or a root differently
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+                (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+                _ => x == y,
+            },
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+    macro_rules! assert_same {
+        ($a:expr, $b:expr) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "left: {a}\n right: {b}");
+        }};
+        ($a:expr, $b:expr, $($m:tt)+) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "{}\n left: {a}\n right: {b}", format!($($m)+));
+        }};
+    }
+
     #[test]
     fn rc_elements_helpers_oracle() {
         // oracle: node on app/rc/elements.js cleanSettings/cleanElement/layout/stations/trueSpacing/pieces/codeOpts/frames/aciCover
         let o: Value = serde_json::from_str(include_str!("../../tests/data/rc_elements_oracle.json")).unwrap_or(Value::Null);
-        assert_eq!(norm(&settings_defaults()), norm(&o["settingsDefaults"]));
-        assert_eq!(norm(&defaults()), norm(&o["defaults"]));
+        assert_same!(norm(&settings_defaults()), norm(&o["settingsDefaults"]));
+        assert_same!(norm(&defaults()), norm(&o["defaults"]));
         let settings_in = [
             None,
             Some(json!(null)),
@@ -2312,7 +2335,7 @@ mod tests {
             ),
         ];
         let got_s: Vec<Value> = settings_in.iter().map(|s| clean_settings(s.as_ref())).collect();
-        assert_eq!(norm(&Value::Array(got_s)), norm(&o["settings"]));
+        assert_same!(norm(&Value::Array(got_s)), norm(&o["settings"]));
         let beam = json!({ "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [6000, 0, 3000], "w": 300, "h": 600, "cover": 40, "top": { "bar": "#6", "n": 2 }, "bot": { "bar": "#7", "n": 3 }, "skin": { "bar": "#4", "n": 2 }, "stir": { "bar": "#3", "hook": 90, "s": 250, "ends": { "len": 1200, "s": 125 }, "first": 50, "rule": { "k": "nAt", "n": 5 } }, "ends": { "top": "hook", "bot": "straight" }, "sup": [500, 500], "lap": { "top": 1200, "bot": 0 } });
         let col = json!({ "kind": "column", "name": "C1", "x": 100, "y": 200, "z0": 0, "z1": 3000, "w": 400, "d": 450, "rot": 30, "cover": 40, "long": { "bar": "#8", "nw": 3, "nd": 2 }, "ties": { "bar": "#3", "hook": 135, "s": 300, "ends": { "len": 600, "s": 150 }, "first": 50, "ends": { "rule": { "k": "fixed", "n": 4 } } }, "top": "hook", "lap": 1500 });
         let slab = json!({ "kind": "slab", "name": "S1", "x": 0, "y": 0, "z": 3200, "L": 6000, "B": 4500, "t": 200, "rot": 0, "cover": { "bot": 20, "top": 25 }, "bot": { "u": { "bar": "#4", "s": 200, "rule": { "k": "fixed", "n": 7 } }, "v": { "bar": "#4", "s": 250 } }, "top": { "on": true, "u": { "bar": "#4", "s": 300 }, "v": { "bar": "#5", "s": 300 } }, "edges": { "on": true, "bar": "#4", "s": 400 }, "open": [{ "x": 500, "y": -300, "w": 900, "h": 900 }], "trim": { "bar": "#5" }, "lap": 900, "lapPlan": { "mode": "stagger", "at": [1000, 2000], "free": [{ "s": 3000, "e": 4000 }], "draw": "stack" }, "mesh": { "bottom": [{ "name": "M1", "dL": 6, "dC": 6, "pL": 200, "pC": 200 }], "top": [] } });
@@ -2321,10 +2344,10 @@ mod tests {
         let cc = clean_element(&col, &has_bar);
         let cs = clean_element(&slab, &has_bar);
         let cw = clean_element(&wall, &has_bar);
-        assert_eq!(norm(&cb), norm(&o["cleaned"]["beam"]));
-        assert_eq!(norm(&cc), norm(&o["cleaned"]["col"]));
-        assert_eq!(norm(&cs), norm(&o["cleaned"]["slab"]));
-        assert_eq!(norm(&cw), norm(&o["cleaned"]["wall"]));
+        assert_same!(norm(&cb), norm(&o["cleaned"]["beam"]));
+        assert_same!(norm(&cc), norm(&o["cleaned"]["col"]));
+        assert_same!(norm(&cs), norm(&o["cleaned"]["slab"]));
+        assert_same!(norm(&cw), norm(&o["cleaned"]["wall"]));
         assert_eq!(
             norm(&clean_element(
                 &json!({ "kind": "beam", "name": "  Imp\u{0007}ort ", "a": [0, 0, 0], "b": [2000, 0, 0], "bars": "imported" }),
@@ -2359,17 +2382,17 @@ mod tests {
             ),
             clean_element(&json!({ "kind": "wall", "a": [0, 0], "b": [4000, 0], "z0": 0, "z1": 3000, "t": 50 }), &has_bar),
         ];
-        assert_eq!(norm(&Value::Array(refusals)), norm(&o["refusals"]));
+        assert_same!(norm(&Value::Array(refusals)), norm(&o["refusals"]));
         // layout
         let lays = vec![layout(300.0, 100.0), layout(1000.0, 300.0), layout(250.0, 400.0), layout(90.0, 1000.0)];
-        assert_eq!(norm(&Value::Array(lays)), norm(&o["layout"]));
+        assert_same!(norm(&Value::Array(lays)), norm(&o["layout"]));
         // stations: plain, short, exact, ruled, short with one rule, refused rules with issues
         let r2 = |v: &[f64]| Value::Array(v.iter().map(|x| json!(round(x * 100.0) / 100.0)).collect());
-        assert_eq!(norm(&r2(&stations(0.0, 6000.0, 1200.0, 125.0, 250.0, None, 0.0, None))), norm(&o["stations"]["plain"]));
-        assert_eq!(norm(&r2(&stations(0.0, 1500.0, 1200.0, 125.0, 250.0, None, 0.0, None))), norm(&o["stations"]["short"]));
-        assert_eq!(norm(&r2(&stations(0.0, 2400.0, 1200.0, 125.0, 250.0, None, 0.0, None))), norm(&o["stations"]["exact"]));
+        assert_same!(norm(&r2(&stations(0.0, 6000.0, 1200.0, 125.0, 250.0, None, 0.0, None))), norm(&o["stations"]["plain"]));
+        assert_same!(norm(&r2(&stations(0.0, 1500.0, 1200.0, 125.0, 250.0, None, 0.0, None))), norm(&o["stations"]["short"]));
+        assert_same!(norm(&r2(&stations(0.0, 2400.0, 1200.0, 125.0, 250.0, None, 0.0, None))), norm(&o["stations"]["exact"]));
         let rules = json!({ "ends": { "k": "fixed", "n": 4 }, "mid": { "k": "fixed", "n": 5 } });
-        assert_eq!(norm(&r2(&stations(0.0, 6400.0, 1200.0, 125.0, 250.0, Some(&rules), 0.0, None))), norm(&o["stations"]["ruled"]));
+        assert_same!(norm(&r2(&stations(0.0, 6400.0, 1200.0, 125.0, 250.0, Some(&rules), 0.0, None))), norm(&o["stations"]["ruled"]));
         let short_rule = json!({ "ends": { "k": "fixed", "n": 3 } });
         assert_eq!(
             norm(&r2(&stations(0.0, 1800.0, 1200.0, 125.0, 250.0, Some(&short_rule), 0.0, None))),
@@ -2378,7 +2401,7 @@ mod tests {
         let bad_rules = json!({ "ends": { "k": "fixed", "n": 1 }, "mid": { "k": "nAt", "n": 99 } });
         let mut issues: Vec<Value> = Vec::new();
         let xs_bad = stations(0.0, 6400.0, 1200.0, 125.0, 250.0, Some(&bad_rules), 20.0, Some(&mut issues));
-        assert_eq!(norm(&json!({ "xs": r2(&xs_bad), "issues": issues })), norm(&o["stations"]["badRule"]));
+        assert_same!(norm(&json!({ "xs": r2(&xs_bad), "issues": issues })), norm(&o["stations"]["badRule"]));
         // trueSpacing
         let xs_p = stations(0.0, 6000.0, 1200.0, 125.0, 250.0, None, 0.0, None);
         let ts = json!([
@@ -2386,21 +2409,21 @@ mod tests {
             true_spacing(&stations(0.0, 1500.0, 1200.0, 125.0, 250.0, None, 0.0, None), 0.0, 1500.0, 1200.0),
             true_spacing(&[5.0], 0.0, 100.0, 10.0)
         ]);
-        assert_eq!(norm(&ts), norm(&o["trueSpacing"]));
+        assert_same!(norm(&ts), norm(&o["trueSpacing"]));
         // pieces
         let ps = json!([
             pieces(0.0, 9000.0, 12000.0, 0.0, 0.0, 0.0),
             pieces(0.0, 15000.0, 12000.0, 700.0, 0.0, 0.0),
             pieces(0.0, 26000.0, 12000.0, 700.0, 300.0, 400.0)
         ]);
-        assert_eq!(norm(&ps), norm(&o["pieces"]));
+        assert_same!(norm(&ps), norm(&o["pieces"]));
         assert_eq!(
             norm(&code_opts(&clean_settings(Some(&json!({ "code": "ec2", "fc": 35 }))), Some(&json!({ "role": "top" })))),
             norm(&o["codeOpts"])
         );
         // frames and cover
         let frames = json!({ "beam": beam_frame(&cb["element"]), "col": column_frame(&cc["element"]), "slab": panel_frame(&cs["element"]), "wall": panel_frame(&cw["element"]) });
-        assert_eq!(norm(&frames), norm(&o["frames"]));
+        assert_same!(norm(&frames), norm(&o["frames"]));
         let cov: Vec<Value> = [
             ("slab", "interior", 20.0),
             ("slab", "interior", 40.0),
@@ -2412,7 +2435,7 @@ mod tests {
         .iter()
         .map(|(k, e, d)| json!(aci_cover(k, e, *d)))
         .collect();
-        assert_eq!(norm(&Value::Array(cov)), norm(&o["aciCover"]));
+        assert_same!(norm(&Value::Array(cov)), norm(&o["aciCover"]));
     }
 }
 
@@ -2431,6 +2454,29 @@ mod bars_tests {
             Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
             _ => v.clone(),
         }
+    }
+
+    /// numbers compare to 1e-9 (relative): a different maths library (macOS) gives the last digit of a sine or a root differently
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+                (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+                _ => x == y,
+            },
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+    macro_rules! assert_same {
+        ($a:expr, $b:expr) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "left: {a}\n right: {b}");
+        }};
+        ($a:expr, $b:expr, $($m:tt)+) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "{}\n left: {a}\n right: {b}", format!($($m)+));
+        }};
     }
 
     #[test]
@@ -2472,7 +2518,7 @@ mod bars_tests {
         }
         assert_eq!(out.len(), 8);
         for (id, got) in &out {
-            assert_eq!(norm(got), norm(&o["out"][id]), "element {id}");
+            assert_same!(norm(got), norm(&o["out"][id]), "element {id}");
         }
         // the beam b1 finds its two columns as supports; its layers carry bar groups, anchors and stations
         let b1 = &out["b1"];
@@ -2510,6 +2556,29 @@ mod check_tests {
             Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
             _ => v.clone(),
         }
+    }
+
+    /// numbers compare to 1e-9 (relative): a different maths library (macOS) gives the last digit of a sine or a root differently
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+                (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+                _ => x == y,
+            },
+            (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+    macro_rules! assert_same {
+        ($a:expr, $b:expr) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "left: {a}\n right: {b}");
+        }};
+        ($a:expr, $b:expr, $($m:tt)+) => {{
+            let (a, b) = (&$a, &$b);
+            assert!(same(a, b), "{}\n left: {a}\n right: {b}", format!($($m)+));
+        }};
     }
 
     fn scene() -> Vec<Value> {
@@ -2558,7 +2627,7 @@ mod check_tests {
                 let id = el["id"].as_str().unwrap_or("");
                 let res = element_bars(el, &ctx);
                 let checks = check_element(el, &res, &ctx);
-                assert_eq!(norm(&Value::Array(checks)), norm(&o[code][id]), "{code} {id}");
+                assert_same!(norm(&Value::Array(checks)), norm(&o[code][id]), "{code} {id}");
             }
         }
         let settings = clean_settings(Some(
@@ -2566,7 +2635,7 @@ mod check_tests {
         ));
         let ctx = Ctx { settings: &settings, elements: &elements, footings: &footings };
         let st = json!({ "c1": starters_below(&elements[0], &ctx), "c2": starters_below(&elements[1], &ctx), "c3": starters_below(&elements[4], &ctx) });
-        assert_eq!(norm(&st), norm(&o["starters"]));
+        assert_same!(norm(&st), norm(&o["starters"]));
         assert_eq!(st["c1"]["from"], json!("footing"));
         assert_eq!(st["c1"]["provided"], json!(600));
         assert!(st["c2"].is_null());
