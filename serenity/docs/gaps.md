@@ -78,9 +78,10 @@ What landed, and what each item leaves open:
   and 6 changed; 782 es-MX: 763 added and 19 changed), including the 80 `weld.*` strings, laid over 0.5/0.12.1/0.14.0;
   `plate_shape::tessellate_loop` exposes the outline loop tessellation. **Open:** `weld-ui.js` (the Welds tab, the weld
   blocks of Properties, the CSV file choose and its 5 MB check) is the UI slice DET-011; `model.js`'s edit methods
-  (`setWeldClass`, `setWeldTreatment`, `addSpotWelds`, `removeSpotWelds`) and `readModel` calling `cleanWeldQc` /
-  `cleanSpot` are DET-022, so no engine command stores a class, treatment or spot weld in `state` yet; the free
-  bolt/spot-weld tool is `free-ui` (DET-016). The rows and the snap read the model's cleaned state (spot `p` numbers,
+  (`setWeldClass`, `setWeldOverride`, `setWeldOverrides`, `setWeldTreatments`, `addSpotWelds`, `removeSpotWelds`) and
+  `readModel` calling `cleanWeldQc` / `cleanSpot` are in `cc_detail::model` since DET-022 (below), but no engine
+  command or assistant tool stores a class, treatment or spot weld in `state` yet; the free bolt/spot-weld tool is
+  `free-ui` (DET-016). The rows and the snap read the model's cleaned state (spot `p` numbers,
   `d` a number); an unclean `state.spotWelds` in a script is not coerced the way the JS's untyped fields would be.
 - **DetailCraft's foundation remainder (DET-008, 0.16.0 re-plan).** `cc_detail::foundation` now ports the rest of
   `foundation.js`: `checkWallFooting` (the strip footing under one wall load per metre: bearing, liftoff, settlement,
@@ -117,12 +118,11 @@ What landed, and what each item leaves open:
   unchanged. Expected values are a Node run of the reference (`apps/detailcraft/detail/tests/data/drawings_oracle.json`;
   the `drawings_016_oracle` test): six field connection kinds over two A3 pages (end plate twice, shear tab, bolted
   splice, mitre, knife-welded gusset, bolted gusset), three generator stairs (chequer welded, folded bolted with two
-  flights and a landing, grating) and the set's sheet order, numbers and content hashes. **Open:** generator stair
-  records are not yet read, saved or edited as such — `stair::clean_stair` (and so `model.read_model`, `add_stairs`,
-  `update_stairs`) still expects the straight stair's record and drops the `gen` fields; a generator stair reaches
-  `build` and the drawings only in a state that holds the record as stored (the model slice, DET-022). The stair
-  geometry helper itself (`stair::stair_geometry`) remains the straight stair's; the generator branch lives in
-  `build.rs`. The Drawings dialog already shows whatever sheets `drawing_set` returns.
+  flights and a landing, grating) and the set's sheet order, numbers and content hashes. Generator stair
+  records are read, saved and edited as such since DET-022: `stair::clean_stair_value` gives the steel stair
+  generator's cleaned record for a generator stair (`s.gen` truthy), which `model::read_model`, `add_stair` and
+  `update_stair` store. The stair geometry helper itself (`stair::stair_geometry`) remains the straight stair's; the
+  generator branch lives in `build.rs`. The Drawings dialog already shows whatever sheets `drawing_set` returns.
 
 - **DetailCraft's concrete corbel (DET-013, 0.16.0 re-plan).** `cc_detail::corbel` ports `corbel.js` (MW.1055):
   `cleanCorbel` / `cleanCorbels` (every number clamped to its range, `id` and `name` cleaned, `mainBar`/`tieBar` kept
@@ -137,10 +137,10 @@ What landed, and what each item leaves open:
   outline, plate, load arrows and texts, main bars with circles, ties, dimensions and labels; `d` and `Nuc` come from
   a check result when given, else from the corbel). Expected values are a Node run of the reference
   (`apps/detailcraft/detail/tests/data/corbel_oracle.json`; the `corbel_016_oracle` test): 27 `cleanCorbel` cases,
-  list cleaning with duplicates and the 50 cap, `bendingSteel`, 39 `checkCorbel` cases and 18 drawings. **Open:** the
-  Corbels tab (`corbel-ui.js`, a deferred UI slice) and `model.js`'s read/save of `state.corbels` through `cleanCorbels`
-  (the model slice DET-022) are not ported yet, so a saved corbel is not cleaned by the model and no engine command or
-  assistant tool calls the module yet. The checks and the drawing take the cleaned corbel's numbers; a raw JSON
+  list cleaning with duplicates and the 50 cap, `bendingSteel`, 39 `checkCorbel` cases and 18 drawings. The
+  Corbels tab (`corbel-ui.js`, a deferred UI slice) is not ported yet; `model.js`'s read/save of `state.corbels` through
+  `cleanCorbels` is in `cc_detail::model` since DET-022, but no engine command or assistant tool calls the module
+  yet. The checks and the drawing take the cleaned corbel's numbers; a raw JSON
   object with numeric strings keeps the JS's own coercions (`+` over strings aside).
 
 - **DetailCraft's connection autopilot (DET-014, 0.16.0 re-plan).** `cc_detail::autopilot` ports `autopilot.js`
@@ -193,10 +193,11 @@ What landed, and what each item leaves open:
   13 `prepProblem`, 16 `prepGeo`, 6 `edgesOf`, 10 `partPreps`, 10 `partCones`, 8 + 8 marks, 4 `sideText`, 6 `typeText`,
   10 `prepText`, 7 `coneText`, 9 `mirrorPreps`, 13 `prepRows`, 285 `cellText` cells, 2 `prepCsv`, 3 `prepJson`,
   8 `ncPrepValues`, 11 `ncNoteLines` and 8 `dxfNotes` cases (with undefined-argument cases). **Open:** the Prep UI
-  (`prep-ui.js`, a deferred UI slice), the drawings' preparation block (`prep-draw.js`), the model's edit methods and
-  `readModel` cleaning (`cleanMemberPreps`, the model slice DET-022), and the NC/DXF callers (`nc1.js` VK/ST rows,
-  `cutfile.js` layer PREP) are not wired to this module yet; no engine command or assistant tool calls it; the NC
-  preparation values are written from the standard's text and no machine has read them.
+  (`prep-ui.js`, a deferred UI slice), the drawings' preparation block (`prep-draw.js`) and the NC/DXF callers
+  (`nc1.js` VK/ST rows, `cutfile.js` layer PREP) are not wired to this module yet; the model's read cleaning
+  (`cleanMemberPreps`, `hole.cone`) and its edits (`addPrep`, `removePrep`, `setHoleCone`) are in `cc_detail::model`
+  since DET-022, but no engine command or assistant tool calls it; the NC preparation values are written from the
+  standard's text and no machine has read them.
 
 - **DetailCraft's IFC profile outline reader (DET-018, 0.16.0 re-plan).** `cc_detail::ifc_outline` ports `ifc-outline.js`
   (FX.852): `curveReader({ line, ref, val, clsName, angle })` → `(curveId)` → `{ loop }` (closed outline as
@@ -242,6 +243,65 @@ What landed, and what each item leaves open:
   empty zones = nowhere). **Open:** the 0.16.0 callers in `nest.js` — `nestBars`'s `splice` option, `piecesFromMarks`'s
   zones and `whole` list, `spliceList` and the cut-list splice rows — are not wired to this module yet; `cc_detail::nest`
   still has no `splice` option and no engine command or assistant tool calls it.
+
+- **DetailCraft's model additions: imports, the 0.14/0.16 records and their edits (DET-022, 0.16.0 re-plan).**
+  `cc_detail::model` now ports the rest of `model.js`'s genuine model work. `modelFromImport(got)` (0.12; a part an
+  add-on importer read as `{ name, members: [{ type, profile, fallback?, material, name, length, holes, cuts, outline?,
+  contourNote? }], notes }`) builds a model through one `change('import')` (the undo stack is cleared afterwards, as
+  `model.state = model.state` resets the JS history): members end to end along x a metre apart; a custom `fallback`
+  profile added through `addProfile` when the catalogue does not know the profile (an unknown profile with no fallback
+  throws `model.err.profile-unknown`); a plate with a true `outline` (`cleanOutline`/`fitOutline` succeeding) given the
+  outline's box (`fit.L`) and plate name (`plateName(t, w)`) with the holes shifted by the fit's `dx`/`dy` and its
+  `contourNote` kept out of the notes; holes on a face the profile does not have (an angle's legs are `web`/`bottom`
+  only, through `holeFaces`) refused and counted; each hole added through `addHole` (`{...h, x, y}`), a refused one
+  counted with `importLossCode('hole', h)` and one with a `slot`/`run` kept as a round hole and counted `hole-slot`;
+  copes added through `addCut` with a refusal counted by `importLossCode('cut', c)`; returning `{ model, dropped, notes,
+  losses }`. `importLossCode` (`cut-kind` / `cut-other`; `hole-face` / `hole-mark` when d is 0 / `hole-size`) and
+  `importLossText` (the `import.loss.*` words over `import.loss.lead`, the fill `n` passed only when present and not
+  null) are ported with them. `readModel` now cleans: a plate's edge preparations (`cleanMemberPreps`: only on plates,
+  `cleanPrep`, one per edge, ids `g<n>` through the shared `uid`, stored as `member.preps` after `phase`); a hole's
+  `cone` (`cleanCone`, kept only when `D > d`); the member `panel` (up to 40 characters), `gen` (up to 60, kept only
+  while `gen.split(':')[0]` is among the raw file's plant ids) and `noLift` (`true` only) fields; generator stair
+  records (`stair::clean_stair_value`: `steelstair::clean` for `s.gen` truthy, error `'stair'` when it refuses, so a
+  generator stair keeps its fields; `add_stair`/`update_stair` and the `stair.cleanStair` script op use it too); plant
+  steel records (`plant`: `plantsteel::clean(rec)`, `id 'w<n>'`, `kind`, `rec`, `phase`, `detached` when non-empty;
+  `model.warn.plant` for each refused record; plant phases in `withUsedPhases`); `state.corbels` through `cleanCorbels`;
+  `state.weldQc` through `cleanWeldQc`; `state.spotWelds` through `cleanSpot` with ids `q<n>`; and the optional state
+  keys are inserted in the JS order (`elevDepth`, `plant`, `rc`, `connTemplates`, `foundation`, `corbels`, `supply`,
+  `weldQc`, `spotWelds`). `addMember` stores `panel`/`gen`; `shapeFields` keeps `noLift`; `updateMember` cleans
+  `noLift` (`true` only, else removed) and drops it with the other clearing keys. The edits: `addPrep(memberId, g)`
+  (plate and `PL` profile else `prep.err.not-plate`; `cleanPrep` else `prep.err.values`; `prepProblem` over the
+  outline's points count or 4, `prep.err.edge-gone` / `prep.err.land`; replaces the preparation on that edge, at most
+  `MAX_PREPS`, id `g<n>`), `removePrep(memberId, prepId)` (drops `preps` when empty), `setHoleCone(memberId, holeId,
+  cone)` (a falsy cone deletes `hole.cone`; `cleanCone` else `prep.err.values`; `coneProblem(h.d, c, coneWall(profile,
+  h.face))` when the profile is known, `prep.err.cone-wide` / `prep.err.cone-deep`; `model.err.member-gone` for a
+  missing member or hole), `setWeldClass` (EXC1–EXC4 else cleared), `setWeldOverride(scope, id, patch)` (`scope 'asm'`
+  is the assembly map, anything else `conn`; `{...all[id], ...patch}`), `setWeldOverrides(list, patch)` (the same patch
+  on many in one pass), `setWeldTreatments(list)` (`cleanTreatments`, or the field deleted when falsy),
+  `addSpotWelds(list)` (`cleanSpot`, ids `q<n>` while under `MAX_SPOTS`), `removeSpotWelds(ids)` (ids filter by strict
+  id, a falsy ids clears them all; the field deleted when empty), `dropBuiltup(mainId)` — each cleans the record with
+  `cleanWeldQc` and drops `state.weldQc` when it says nothing — all reachable through `Tx::call` (`addPrep`,
+  `removePrep`, `setHoleCone`, `setWeldClass`, `setWeldOverride`, `setWeldOverrides`, `setWeldTreatments`,
+  `addSpotWelds`, `removeSpotWelds`, `dropBuiltup`). Expected values are a Node run of the reference
+  (`apps/detailcraft/detail/tests/data/model_oracle.json`; the `model_016_tests`): 9 `modelFromImport` cases (a beam,
+  column and angle with holes on missing faces, a punch mark, a slot and a run, oversized and invalid copes; a plate
+  with its contour and a bad outline; custom fallback profiles; an unknown profile and a bad fallback error; an empty,
+  null and undefined `got`), 54 `importLossCode` cases, 6 `importLossText` cases, 4 files read (`weldQcSpotCorbels`:
+  cleaned `weldQc`, spot welds with duplicate/invalid ids renumbered and corbels with a duplicate id gaining `x`;
+  `memberFields`: preps with a duplicate edge and a bad edge, `panel`, `gen`, `noLift`, a hole's cone, a straight and
+  a generator stair, a plant record; `plantBad`: refused plant records and three warnings; `genMemberOnly`: `gen` tags
+  kept only for the plant id in the file — the typed read agreeing with the JSON read on each) and 47 edits on a
+  starter model with their results, errors, state, saved text and undo labels (every refused preparation/cone, the
+  weld record emptied and refilled, spot welds added, filtered and cleared, a generator stair added, updated and
+  removed, a straight stair still added). **Open:** `olderCopy` (the 0.11 id narrowing in `history/ids.js`) is not
+  ported; the add-on importer callers (`addons.js`, `detailcraft.js`'s `openFromAddon`) are not in the engine;
+  `readModel` still does not read `keptMarks`, `regs`, `problems`, `ids`, `analysis`, `erection`, `framing`,
+  `calcs`/`reasons`/`docinfo`, `issuelog` or `pictures`; a stored `weldQc`/`conn`/`asm` that is a truthy non-object is
+  treated as empty by the weld edits where the JS throws, `addSpotWelds`/`setWeldOverrides` return a plain "list is
+  not iterable" error for a non-list where the engine's message differs, and `removeSpotWelds` with a non-array truthy
+  ids keeps every row where the JS string `includes` would filter; no engine command or assistant tool calls
+  `modelFromImport` or the new edits yet. With DET-022 finished, DetailCraft's non-UI queue is complete and only UI
+  slices remain.
 
 
 ## Against 0.15.0
@@ -2105,8 +2165,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `Lookup` of other plant records; tests use the JS test's hand-worked section stand-in. `detail.plantsteel` builds a
   default record of the chosen kind and reports member/part/kg counts and problem codes. Tests: 3, ported from
   `tests/lib/plantsteel/test/plantsteel.test.mjs`. Open: the Plant panel and dialogs, placing plant records in the model
-  (`model.plant` records with `gen` tags), build.js integration into real members/parts, the edits and undo labels,
-  and model-file clean/save of `plant`.
+  (`model.plant` records with `gen` tags), build.js integration into real members/parts and the edits and undo labels.
+  `model.js`'s model-file reading and saving of `plant` records (and of the member `gen` tags they name) is in
+  `cc_detail::model` since DET-022.
 - **D5, My objects folder tree (FP14.detailcraft.5).** `cc_detail::myobjects` ports the shared `myobjects/folders.js`:
   `clean_path`, `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`, `folder_paths`, `build_tree`,
   `objects_in`, `plan_move_object`, `plan_move_folder`, `plan_drop_folder`, `plan_remove_folder`, `apply_plan`, `search`
@@ -2786,8 +2847,8 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (two models: ids `r1`/`r2`/`x3`/`x4`/`r5`, error keys for bad mesh type name/values, gone, bad kind, bad phase; whole
   state and saved JSON for model A (version 4, rule) and model B (version 2, rc dropped); plus a version-4 file read
   back: 1 kept element, 1 loose bar with bar `#4`, mesh type, touched, 2 warnings, phase 2). Open: `detail.*` RC
-  commands/UI, feeding IFC loose bars into `ifc_import.rs`, RC sheets. Note: `withUsedPhases` still lacks `plant`
-  (model has no `plant` records yet).
+  commands/UI, feeding IFC loose bars into `ifc_import.rs`, RC sheets. `withUsedPhases` includes `plant` phases since DET-022
+  added plant records to the model.
 - **D126, IFC rebar reader (FP14.detailcraft.126).** `cc_io_detail::read_rebar::read_rebar(f, to_mm)` ports `readRebar` of
   `rc/loose.js` over the `ifc-import.js` acc: `IfcReinforcingBar` whose body is `IfcSweptDiskSolid` or
   `IfcSweptDiskSolidPolygonal` (directly or through `IfcMappedItem` + `IfcCartesianTransformationOperator3D`) with

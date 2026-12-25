@@ -534,8 +534,8 @@ fn rebar_ops(c: &Call) -> R {
 fn stair_ops(c: &Call) -> R {
     use crate::stair;
     Some(Ok(match c.op {
-        "stair.cleanStair" => match stair::clean_stair(c.raw(0).unwrap_or(&Value::Null)) {
-            Ok(s) => json!({ "ok": true, "stair": Value::Object(s.fields()) }),
+        "stair.cleanStair" => match stair::clean_stair_value(c.raw(0).unwrap_or(&Value::Null)) {
+            Ok(s) => json!({ "ok": true, "stair": s }),
             Err(e) => json!({ "ok": false, "error": e }),
         },
         "stair.geometry" => {

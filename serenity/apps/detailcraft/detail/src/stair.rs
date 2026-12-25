@@ -159,6 +159,19 @@ fn clean_fields(o: &Map<String, Value>) -> Result<Stair, String> {
     })
 }
 
+/// `cleanStair(s)` as the record it stores: the straight stair's fields, or the steel stair generator's cleaned
+/// record for a generator stair (`s.gen` truthy, 0.10 SU.1814c: `steelstair.js clean` checks every field). The
+/// error is the first bad field's name, or `'stair'` when the value is not a stair (or a generator stair it refuses).
+pub fn clean_stair_value(s: &Value) -> Result<Value, String> {
+    if !(s.is_object() || s.is_array()) {
+        return Err("stair".into());
+    }
+    if s.get("gen").is_some_and(|g| crate::js::truthy(Some(g))) {
+        return crate::steelstair::clean(s).ok_or_else(|| "stair".to_string());
+    }
+    Ok(Value::Object(clean_stair(s)?.fields()))
+}
+
 /// A stair part (a stringer or a tread).
 #[derive(Clone, Debug)]
 pub struct StairPart {

@@ -20,9 +20,8 @@ return a "not ported" error; the engines they need are listed in [`docs/gaps.md`
 DetailCraft's weld list and spot-weld logic (`weld-list.js`, 0.16.0) is in [`detail/src/weld_list.rs`](detail/src/weld_list.rs):
 weld QC cleaning and the connection/assembly/project lookup, weld list rows, CSV and JSON export, the spot-weld CSV
 reader and the plate snap points (`plateShapes`, `snapPoint`, `planSpots`). Expected values are a Node run of the
-reference (`detail/tests/data/weld_list_oracle.json`; the `weld_list` test). The Welds tab (`weld-ui.js`, slice DET-011)
-and the model's edit methods and read cleaning (`model.js`, slice DET-022) are not ported yet; see
-[`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+reference (`detail/tests/data/weld_list_oracle.json`; the `weld_list` test). The Welds tab (`weld-ui.js`, slice DET-011) is not ported yet; the model's weld edits and read cleaning are in
+`detail/src/model.rs` (DET-022); see [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
 
 DetailCraft's foundation checks (`foundation.js`, 0.16.0) are in [`detail/src/foundation.rs`](detail/src/foundation.rs):
 the strip footing under one wall per metre (`checkWallFooting`, with `checkFooting` handing it a single wall load and
@@ -42,9 +41,9 @@ generator stair's shop sheet (`stairSheet`: each flight's left stringer with its
 detail with a folded pan's return, the nosing and the bolted end flange). `drawing_set` emits the field sheets after
 the anchor plan and the stair sheets after the assemblies (`GA-`, `A-`, `ST-` numbers), and `build.rs` builds a
 generator stair (`gen: 1`) through `steelstair::build`. Expected values are a Node run of the reference
-(`detail/tests/data/drawings_oracle.json`; the `drawings_016_oracle` test). Generator stair records in the model's
-read/save/edit path (`cleanStair`'s gen branch, `model.js`) and the Drawings UI's own changes are not ported yet; see
-[`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
+(`detail/tests/data/drawings_oracle.json`; the `drawings_016_oracle` test). Generator stair records are read, saved and edited as such by the model
+(DET-022); the Drawings UI's own changes are not ported yet; see [`docs/gaps.md`](../../docs/gaps.md) under "Against
+0.16.0".
 
 DetailCraft's concrete corbel checks (`corbel.js`, 0.16.0; MW.1055) are in [`detail/src/corbel.rs`](detail/src/corbel.rs):
 `cleanCorbel`/`cleanCorbels` (every number clamped, bars kept only from `BARS`, at most 50, duplicate ids gaining an
@@ -52,7 +51,7 @@ DetailCraft's concrete corbel checks (`corbel.js`, 0.16.0; MW.1055) are in [`det
 `shear-friction`, `bending`, `pull`, `main-steel`, `ties`, `outer-depth`, `bearing`, `bearing-edge` and the not-checked
 notes) and `corbelDrawing` (the section to scale: outline, plate, load arrows, main bars, ties, dimensions, circles).
 Expected values are a Node run of the reference (`detail/tests/data/corbel_oracle.json`; the `corbel_016_oracle` test).
-The Corbels tab (`corbel-ui.js`) and the model's read/save of `state.corbels` are not ported yet; see
+The Corbels tab (`corbel-ui.js`) is not ported yet; the model reads and saves `state.corbels` (DET-022); see
 [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
 
 DetailCraft's connection autopilot (`autopilot.js`, 0.8 round 2 EG.73; EN bolt count 0.13 FX.745) is in
@@ -74,9 +73,9 @@ DetailCraft's plate edge preparations and cone holes (`prep.js`, 0.16.0; FX.1153
 mirrored outline's edges), `sideText`/`typeText`/`prepText`/`coneText`, the list (`COLUMNS`, `prepRows`, `cellText`,
 `prepCsv`, `prepJson`) and the DSTV NC and DXF texts (`ncPrepValues`, `ncNoteLines`, `dxfNotes`). Expected values are a
 Node run of the reference (`detail/tests/data/prep_oracle.json`; the `prep_016_oracle` test). The Prep UI
-(`prep-ui.js`), the drawings' preparation block (`prep-draw.js`), the model's read/save of `preps` and `hole.cone`
-(`cleanMemberPreps`) and the NC/DXF callers are not ported yet; see [`docs/gaps.md`](../../docs/gaps.md) under
-"Against 0.16.0".
+(`prep-ui.js`), the drawings' preparation block (`prep-draw.js`) and the NC/DXF callers are not ported yet; the
+model's read/save of `preps` and `hole.cone` and its edits (`addPrep`, `removePrep`, `setHoleCone`) are in
+`detail/src/model.rs` (DET-022); see [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".
 
 DetailCraft's IFC profile outline reader (`ifc-outline.js`, 0.16.0; FX.852) is in
 [`detail/src/ifc_outline.rs`](detail/src/ifc_outline.rs): `curveReader` over an abstract `OutlineSource` reads
@@ -96,3 +95,22 @@ Expected values are a Node run of the reference (`detail/tests/data/nest_splice_
 `nest_splice_016_oracle` test). The `nest.js` callers (`nestBars`'s `splice` option, `piecesFromMarks`'s zones,
 `spliceList` and the cut-list splice rows) are not wired to the module yet; see [`docs/gaps.md`](../../docs/gaps.md)
 under "Against 0.16.0".
+
+DetailCraft's remaining model work (`model.js`, 0.16.0) is in [`detail/src/model.rs`](detail/src/model.rs):
+`modelFromImport` (a part an add-on importer read: members end to end along x a metre apart, a `fallback` custom
+profile registered when the catalogue does not know one, a plate with its true contour given its outline's box and
+plate name with the holes shifted onto the steel, holes on a face the profile does not have refused and counted, the
+notes that said a contour was lost dropped for the parts whose contour came in, and `importLossCode`/`importLossText`
+with the losses by reason); `readModel` cleaning the 0.14/0.16 records — a plate's edge preparations
+(`cleanMemberPreps`: one per edge, ids `g<n>`), a hole's cone, the member `panel`, `gen` (kept while the plant id it
+names is in the file) and `noLift` fields, generator stair records (the steel stair generator's `clean`), plant steel
+records, `state.corbels`, `state.weldQc` and `state.spotWelds`, with the JS order of the optional state fields; and
+the edit methods (`addPrep`, `removePrep`, `setHoleCone`, `setWeldClass`, `setWeldOverride`, `setWeldOverrides`,
+`setWeldTreatments`, `addSpotWelds`, `removeSpotWelds`, `dropBuiltup`, `addMember`/`updateMember`'s
+`panel`/`gen`/`noLift`, generator stairs through `addStair`/`updateStair` and the `stair.cleanStair` script op), all
+through `Tx::call`. Expected values are a Node run of the reference (`detail/tests/data/model_oracle.json`; the
+`model_016_tests`: 9 imports, 54 loss codes, 6 loss texts, 4 files read and 47 edits). Open: `olderCopy`; the add-on
+importer callers (`addons.js`, `detailcraft.js`'s `openFromAddon`); `readModel` still does not read `keptMarks`,
+`regs`, `problems`, `ids`, `analysis`, `erection`, `framing`, `calcs`/`reasons`/`docinfo`, `issuelog` or `pictures`;
+no engine command or assistant tool calls the import or the new edits yet. With DET-022 finished, DetailCraft's
+non-UI queue is complete and only UI slices remain; see [`docs/gaps.md`](../../docs/gaps.md) under "Against 0.16.0".

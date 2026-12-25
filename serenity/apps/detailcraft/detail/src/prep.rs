@@ -29,10 +29,12 @@
 //! - DSTV NC (standard p. 14): [`nc_prep_values`], [`nc_note_lines`]; DXF notes: [`dxf_notes`].
 //!
 //! Expected values in the tests are a Node run of the reference (`tests/data/prep_oracle.json`; prep.js + plate.js
-//! + csv.js + profiles.js at detailcraft-v0.16.0, with the 0.16.0 English catalog). Open: the Prep UI
-//! (`prep-ui.js`, deferred UI slice), the drawings' preparation block (`prep-draw.js`), the model's edit methods
-//! and read cleaning (`cleanMemberPreps`, model.js slice), and the NC/DXF callers (`nc1.js` VK/ST rows,
-//! `cutfile.js` layer PREP) are not wired to this module yet; no machine has read the NC preparation values.
+//! + csv.js + profiles.js at detailcraft-v0.16.0, with the 0.16.0 English catalog).
+//!
+//! Open: the Prep UI (`prep-ui.js`, deferred UI slice), the drawings' preparation block (`prep-draw.js`) and the
+//! NC/DXF callers (`nc1.js` VK/ST rows, `cutfile.js` layer PREP) are not wired to this module yet; the model's read
+//! cleaning (`cleanMemberPreps`, `hole.cone`) and its edits (`addPrep`, `removePrep`, `setHoleCone`) are in
+//! `model.rs` (DET-022); no machine has read the NC preparation values.
 
 #![allow(
     clippy::arithmetic_side_effects,

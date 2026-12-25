@@ -11,8 +11,9 @@
 //! bolts they stay where they are when the model around them moves.
 //!
 //! Expected values in the tests are a Node run of the reference (`tests/data/weld_list_oracle.json`).
-//! Open: the Welds tab (`weld-ui.js`, slice DET-011) and the weld blocks of Properties are UI; the model's edit
-//! methods and `readModel` cleaning (`model.js`, slice DET-022) call [`clean_weld_qc`] and [`clean_spot`] when ported.
+//! Open: the Welds tab (`weld-ui.js`, slice DET-011) and the weld blocks of Properties are UI; the model's read
+//! cleaning (`model.rs`, DET-022) calls [`clean_weld_qc`] and [`clean_spot`], and its edits (`setWeldClass`,
+//! `setWeldOverride`, `setWeldOverrides`, `setWeldTreatments`, `addSpotWelds`, `removeSpotWelds`) store the record.
 
 use crate::build::{Built, Part};
 use crate::csv::cell;

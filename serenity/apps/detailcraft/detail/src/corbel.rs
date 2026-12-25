@@ -13,7 +13,7 @@
 //! reference spreads a raw record over the defaults; raw non-numeric fields give the same NaN / null as the JS).
 //!
 //! Expected values in the tests are a Node run of the reference (`tests/data/corbel_oracle.json`).
-//! Open: the Corbels tab (`corbel-ui.js`) and the model's corbel cleaning on load/save are UI and model slices.
+//! Open: the Corbels tab (`corbel-ui.js`) is a UI slice; the model reads and saves `state.corbels` through [`clean_corbels`] (DET-022).
 
 #![allow(
     clippy::arithmetic_side_effects,

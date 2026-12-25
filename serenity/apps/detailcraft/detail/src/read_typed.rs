@@ -38,6 +38,14 @@ impl Src for Value {
 pub trait MemberSrc: Src {
     type Item: Src;
     fn list(&self, k: &str, cap: usize) -> &[Self::Item];
+    /// A member's optional array field as plain values (`Array.isArray(m[k]) ? m[k].slice(0, cap) : []`) for the
+    /// checks that take JSON values (FX.1153: edge preparations).
+    fn raw_list(&self, k: &str, cap: usize) -> Vec<Value> {
+        match self.get(k) {
+            Some(v) => v.js_arr().map(|a| a.iter().take(cap).map(|x| x.js_value().into_owned()).collect()).unwrap_or_default(),
+            None => Vec::new(),
+        }
+    }
 }
 impl MemberSrc for Value {
     type Item = Value;
@@ -256,7 +264,7 @@ macro_rules! slotted {
     };
 }
 
-slotted!(Part, 10, ["id", "kind", "end", "side", "length", "depth", "face", "x", "y", "d"]);
+slotted!(Part, 11, ["id", "kind", "end", "side", "length", "depth", "face", "x", "y", "d", "cone"]);
 
 /// A list as `Array.isArray(v) ? v.slice(0, CAP) : []` keeps it (what is past the cap is parsed, then dropped).
 #[derive(Debug)]
@@ -316,16 +324,16 @@ impl<'de, T: Deserialize<'de>, const CAP: usize> Deserialize<'de> for List<T, CA
     }
 }
 
-const MEM_KEYS: [&str; 16] = [
+const MEM_KEYS: [&str; 20] = [
     "id", "type", "profile", "material", "start", "end", "rotation", "position", "name", "phase", "outline", "attach", "weld", "asmAs",
-    "role", "builtup",
+    "role", "builtup", "preps", "panel", "gen", "noLift",
 ];
 
 /// A member as the reader asks for it.
 #[derive(Default, Debug)]
 pub struct MemberIn {
     kind: Kind,
-    v: [Option<JVal>; 16],
+    v: [Option<JVal>; 20],
     cuts: Option<List<Part, 50>>,
     holes: Option<List<Part, 2000>>,
 }
