@@ -234,6 +234,34 @@ What landed, and what each item leaves open:
   (`ifc/align-write.js`) are supplied by the caller; `ifc-civil-site` and `ifc-civil-networks` are their own slices.
   The recording context's `is_cut` follows the schema fallback (`IfcEarthworksCut` is not in IFC4, so a cut is an
   `IfcCivilElement` there and never a subtraction), as `ifc-civil.js`'s `element` does.
+- **CivilCraft river model (CIV-017, the 0.16.0 re-plan's CivilCraft `river` slice 1/1).** New `cc_civil::river` ports
+  river.js (0.8 SU.957): `unit_const` (`UNIT_CONST`: m `{1, 9.80665}`, ft `{1.486, 32.174}`), `river_defaults`,
+  `MAX_SECTIONS` / `MAX_POINTS` / `MAX_PROFILES` / `MAX_CHANGES` / `BOUNDARY_TYPES`, and the typed records (`River`,
+  `Section`, `NZ`, `Zone`, `Ineff`, `Levee` / `Levees`, `Reach`, `Profile`, `Change`, `Boundary`, `Settings`,
+  `Culvert`, `Bridge`, `Pier`, `Structure`, `Issue`, `RiverStation`). `clean_river` is `cleanRiver` (units,
+  centreline, sections — non-decreasing offsets, bank clamp / fallback, n zones filtered and sorted / default three
+  zones, reach lengths, cc / ce / alpha ranges, strict `gaps`, ineffective areas clipped and filtered, levees at the
+  section ends, duplicate ids; profiles with changes and boundaries; settings; `joinsTo`; structures; every list
+  capped) and `clean_structures` is `cleanStructures` (culverts: box / circle, span / rise,
+  `barrels | 0 || 1` clamped 1..20, n / ke / cd / cw and the road fields with m / ft defaults; bridges: abutment /
+  low chord / deck top checks, piers, cd / cw / cc / ce / weir length; ids including the seen ids of dropped
+  structures); `new_river` is `newRiver`. Plan queries: `river_station`, `section_from_line` (crossing, reversal to
+  left to right looking downstream, cut, longest run, banks ± bank around the thalweg, n zones, `gaps`, rounded
+  offsets) and `sections_along` (square cut lines every spacing plus both ends, max 500, ids). Model queries:
+  `ordered`, `set_reach_lengths` (channel = rs difference, overbanks = the plan distance between the overbank
+  midpoints of the two cut lines, rs difference without lines), `flow_at`, `n_zones_for`, `ineffective_of` (own
+  areas plus each levee's cut-off ground) and `check` (all 12 codes: nomodel, fewsections, noprofile, samers, banks,
+  emptychannel, gaps, levee, ineffchannel, reach, nodown, noup). Tests: `apps/civilcraft/civil/tests/river.rs` (6
+  oracle tests) against `tests/fixtures/river/scenario.json` + `oracle.json`, generated from the 0.16.0 JS module run
+  under Node over TINs built with the `cc_civil::tin::Surface` grid / elevation semantics: cleanRiver (defaults, full
+  model with structures, hostile input, array / null inputs, list caps, joinsTo), cleanStructures (m and ft,
+  barrels, invalid entries, duplicate and seen ids), newRiver, riverStation, sectionFromLine / sectionsAlong over
+  the valley TIN and a two-patch TIN (gaps), ordered, setReachLengths (with lines, without, mixed, short / missing
+  lines), flowAt, nZonesFor, ineffectiveOf and check. Open: `river-solve` (standard-step solver, CIV-012),
+  `river-structures` (culverts, bridges, network, CIV-010), `river-extent`, `river-report`, `river-ui` /
+  `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices; the river
+  cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the entry
+  point).
 - **LEADER (FP16.10)** is in the engine with the reference's prompts, Format (arrow or none, straight or spline) and Undo;
   leaders draw the dot and open arrowheads and the curve. The note is typed on the command line, as MLEADER does here,
   because there is no multileader text editor; a multileader's text style is kept but not drawn (`Text` has no style).

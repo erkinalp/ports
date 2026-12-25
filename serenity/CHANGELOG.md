@@ -4,6 +4,36 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft river model (CIV-017)
+
+- `CIV-017` (CivilCraft `river`, slice 1/1): **river.js 0.8 SU.957 ported** in new `cc_civil::river`: the data model of
+  the 1D river cluster. `UNIT_CONST` (`unit_const`: m `{1, 9.80665}`, ft `{1.486, 32.174}`), `RIVER_DEFAULTS`
+  (`river_defaults`), the caps (`MAX_SECTIONS` 500, `MAX_POINTS` 1000, `MAX_PROFILES` 20, `MAX_CHANGES` 100,
+  `BOUNDARY_TYPES`), and typed records for a river (`River`, `Section`, `NZ`, `Zone`, `Ineff`, `Levee` / `Levees`,
+  `Reach`, `Profile`, `Change`, `Boundary`, `Settings`, `Culvert`, `Bridge`, `Pier`, `Structure`, `Issue`,
+  `RiverStation`). Clean-up of untrusted project data: `clean_river` (units, centreline, sections with non-decreasing
+  offsets, bank clamp / fallback, n zones filtered and sorted / default three zones, reach lengths, cc / ce / alpha
+  ranges, strict `gaps`, ineffective areas clipped to the section and filtered, levees at the section ends, duplicate
+  ids, profiles with changes and boundaries, settings, `joinsTo`, structures; every list capped), `clean_structures`
+  (culverts: box / circle, span / rise, `barrels | 0 || 1` clamped 1..20, n / ke / cd / cw / road crest / road length /
+  road cw with m / ft defaults; bridges: abutment / low chord / deck top checks, piers, cd / cw / cc / ce / weir
+  length; duplicate and default ids, including the seen ids of dropped structures) and `new_river`. Plan queries:
+  `river_station` (rs from the downstream end, off right positive), `section_from_line` (crossing, reversal to left
+  to right looking downstream, cut, longest run, banks ± bank around the thalweg, n zones, `gaps`, rounded offsets)
+  and `sections_along` (square cut lines every spacing plus both ends, max 500, ids). Model queries: `ordered`,
+  `set_reach_lengths` (channel = rs difference, overbanks = the plan distance between overbank midpoints when the cut
+  lines are there), `flow_at`, `n_zones_for`, `ineffective_of` (own areas plus levee cut-off ground) and `check` (all
+  12 codes: nomodel, fewsections, noprofile, samers, banks, emptychannel, gaps, levee, ineffchannel, reach, nodown,
+  noup). Tests: `apps/civilcraft/civil/tests/river.rs` (6 oracle tests) against `tests/fixtures/river/scenario.json`
+  and `oracle.json`, generated from the 0.16.0 JS module run under Node over TINs built with the
+  `cc_civil::tin::Surface` grid / elevation semantics: cleanRiver cases (defaults, full model with structures, hostile
+  input, array / null inputs, list caps, joinsTo), cleanStructures (m and ft, barrels, invalid entries, duplicate and
+  seen ids), newRiver, riverStation, sectionFromLine / sectionsAlong over the valley TIN and a two-patch TIN (gaps),
+  ordered, setReachLengths (with lines, without, mixed, short / missing lines), flowAt, nZonesFor, ineffectiveOf and
+  check. Open: `river-solve` (standard-step solver, CIV-012), `river-structures` (culverts, bridges, network,
+  CIV-010), `river-extent`, `river-report`, `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady`
+  and `problems-river` are their own slices; no `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
+
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft IFC corridor writer (CIV-009)
 
 - `CIV-009` (CivilCraft `ifc-civil-corridors`, slice 1/1): **ifc-civil-corridors.js 0.7.1 71.24 / 71.26 B / 0.13 PERF.79

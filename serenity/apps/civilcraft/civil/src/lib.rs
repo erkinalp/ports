@@ -95,6 +95,7 @@ pub mod rail_standard;
 pub mod rail_turnouts;
 pub mod rain;
 pub mod ref_bundle;
+pub mod river;
 pub mod route;
 pub mod script;
 pub mod script_contour;
