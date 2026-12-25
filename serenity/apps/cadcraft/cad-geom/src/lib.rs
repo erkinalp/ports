@@ -61,6 +61,7 @@ pub mod newtemplate;
 mod nfd;
 pub mod outlines;
 pub mod parity;
+pub mod pdf_vector;
 pub mod pick;
 pub mod qrencode;
 pub mod snapcycle;
