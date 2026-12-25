@@ -95,6 +95,8 @@ pub struct Ctx<'a> {
     pub tools: OMap<Vec<Tool>>,
     pub ref_geom: OMap<Ref>,
     pub threads: OMap<Value>,
+    /// `ctx.sheetmetal`: feature id → the sheet state after that feature (sheet-mesh.js features).
+    pub sheetmetal: OMap<Value>,
     pub tool_surfs: HashMap<i32, Value>,
     pub edge_surfs: Vec<Value>,
     pub solve_info: Option<Value>,
@@ -122,6 +124,7 @@ impl<'a> Ctx<'a> {
             tools: OMap::new(),
             ref_geom: OMap::new(),
             threads: OMap::new(),
+            sheetmetal: OMap::new(),
             tool_surfs: HashMap::new(),
             edge_surfs: Vec::new(),
             solve_info: None,
@@ -569,7 +572,7 @@ fn feat_sketch(f: &Value, ctx: &mut Ctx) -> FR<Out> {
 }
 
 /// `FEATURES.extrude`.
-fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
+pub(crate) fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let (_, skv, sketch_frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
     // MW.168: Thin wall builds from the wall's own outlines (and a picked contour no longer applies)
     let thin_owned: Option<(Value, Value)> =
@@ -1620,6 +1623,8 @@ pub struct Regen {
     pub faces: Option<Value>,
     pub edges: Option<Value>,
     pub threads: OMap<Value>,
+    /// `sheetmetal`: feature id → the sheet state after that feature (`ctx.sheetmetal` of the rebuild).
+    pub sheetmetal: OMap<Value>,
     /// The sketches as the solver left them (`regenerate` mutates each sketch to its solved state).
     pub solved: OMap<Value>,
     /// The result mesh (positions as f32 values) for callers that keep working on it.
@@ -1668,6 +1673,7 @@ impl Regen {
             ("edges", self.edges.clone().unwrap_or(Value::Null)),
             ("named", self.faces.is_some().into()),
             ("threads", map(self.threads.iter().map(|(k, x)| (k.to_string(), x.clone())).collect())),
+            ("sheetmetal", map(self.sheetmetal.iter().map(|(k, x)| (k.to_string(), x.clone())).collect())),
         ])
     }
 }
@@ -1757,6 +1763,10 @@ fn build_feature(ty: &str, f: &Value, ctx: &mut Ctx, origin: &mut HashMap<i32, S
         "shell" => kernel_edge::shell_tools(f, ctx)?,
         "import" => feat_import(f, ctx)?,
         "draft" => kernel_edge::draft_tools(f, ctx)?,
+        "sheetbase" => crate::sheet_mesh::sheet_base(f, ctx)?,
+        "sheethem" => crate::sheet_mesh::sheet_hem(f, ctx)?,
+        "sheetcontour" => crate::sheet_mesh::sheet_contour(f, ctx)?,
+        "sheetmiter" => crate::sheet_mesh::sheet_miter(f, ctx)?,
         _ => return Err(t("model.kernel.build_failed", &[("error", F::S("FEATURES[f.type] is not a function".into()))])),
     };
     if let Some(s) = out.solve {
@@ -1903,6 +1913,7 @@ fn finish(ctx: Ctx, origin: HashMap<i32, String>) -> Regen {
         faces,
         edges,
         threads,
+        sheetmetal: ctx.sheetmetal,
         solved: ctx.solved,
         raw_mesh,
         last_named: ctx.last_named.into_inner(),

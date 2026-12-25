@@ -247,6 +247,35 @@ What landed, and what each item leaves open:
   `namedFaces`) and the shape geometry of `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`,
   `formTools`).
 
+- **PartCraft sheet metal, slice PAR-010** (0.16 re-plan gap `sheet-mesh`, 4/5): the first four installers of
+  `installSheetMesh` in `cc_part::sheet_mesh`: `sheet_base` (a closed profile through `FEATURES.extrude` with the panel
+  state, or an open chain through `bentProfile` with the panels, bends, flats and the extruded solid and its
+  side/start/end surfaces), `sheet_hem` (closed, open, teardrop and rolled with the gap, radius and too-long checks),
+  `sheet_contour` (the folded chain along a straight edge, one bend per line, reversed to start at the end nearer the
+  sketch origin, the turn and short-leg checks) and `sheet_miter` (one bend per picked edge of one face, mitred at
+  shared corners, the branch/one-face/sharp checks), with `openChain`, `state_for_ctx` and the `ctx.sheetmetal` map.
+  Kernel wiring: `Ctx::sheetmetal` (`OMap<Value>` in feature order), `Regen::sheetmetal` and its `to_json`,
+  `build_feature` dispatching `sheetbase`/`sheethem`/`sheetcontour`/`sheetmiter`, `feat_extrude` visible to
+  `sheet_mesh`, and `part.rs` `exact_only` dropping `sheetbase`; `sheetflange` stays exact-only (skipped as not
+  built) and the nine other sheet types reach `build_feature` and answer the default `build_failed`.
+  `meshfaces.rs` `EdgeRec` gains `pts` (a `curve` edge's facet chain, resampled to 240 past that length, JS MW.360)
+  and emits it after `circ`. Checked against the JS under Node by `tests/asm_sheet_mesh_installers_oracle.mjs`
+  (47 FNV-1a hashes over `tests/fixtures/sheet_mesh_installers.json`: plates with a hole, circle, reverse and a thin
+  k; open-chain bases (L, Z, reverse and the short/straight errors); hems (closed, flip, open, offsets, teardrop,
+  rolled and their errors); contours (chain, reversed chain, flip, four lines, bent base and their errors); miters
+  (two/one/opposite/four edges, flip, bent base and their errors); a hem after a contour; rebuilt with
+  `kernel::regenerate` on manifold-3d 3.5.4) and `tests/sheet_mesh_installers_oracle.rs` (2 tests; 1 unit test for
+  `openChain` in `sheet_mesh.rs`). Spec gaps: JS `regenerate` defaults to the batched tool application for a feature
+  with several tools (batching is not in this slice; the oracle rebuilds in JS's one-at-a-time path the Rust kernel
+  implements and the hash compares rounded stats and a sorted face set, because the solid libraries order a mitred
+  union's vertices and triangles and match the unnamed mitre face's surface slightly differently); a gone edge has no
+  lineage `lost` entry yet and `faces`/`edges` have no lineage `line`/`lines` names yet. Open for slice 5/5: the nine
+  remaining installers (`sheetflange` with `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js`
+  `flangeOutline`, `sheetjoin`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`,
+  `sheetconvert`) with the remaining helpers of `sheet-mesh.js`, the rest of lineage.js
+  (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of `namedFaces`) and the shape geometry of
+  `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`).
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

@@ -134,7 +134,8 @@ pub fn exact_only(ty: &str) -> bool {
             | "movebody"
             | "scalebody"
             | "pathpattern"
-            | "sheetbase"
+            // sheetbase is built on the mesh kernel since PAR-010; sheetflange stays exact-only (skipped as not built)
+            // until its installer is ported
             | "sheetflange"
             | "rib"
     )

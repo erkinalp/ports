@@ -4,6 +4,42 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-010
+
+- `PAR-010`: **`sheet-mesh.js` 4/5: the sheetbase, sheethem, sheetcontour and sheetmiter installers on the mesh kernel**
+  (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`, slice 4/5): `cc_part::sheet_mesh` adds
+  `openChain` (through the sketch's non-construction lines, `line_chain`), `state_for_ctx` (the `stateFor` the kernel
+  maps feed) and the four installers: `sheet_base` (a closed profile as the extrude's own solid, names and candidates
+  with the panel state, or an open chain as the bent sheet through `bentProfile` — panels and bends with their flats,
+  the extruded solid with its side/start/end surfaces), `sheet_hem` (closed, open, teardrop and rolled hems with the
+  gap, radius and too-long checks), `sheet_contour` (the folded chain walked along a straight edge, one bend per line,
+  reversed to start at the origin end, the turn and short-leg checks) and `sheet_miter` (one bend per picked edge of
+  one face, mitred at shared corners, the branch/one-face/sharp checks). Kernel wiring: `Ctx::sheetmetal` (an `OMap`
+  in feature order), `Regen::sheetmetal` and its JSON (`sheetmetal`, as JS `regenerate` returns it), `build_feature`
+  dispatching the four types, `feat_extrude` `pub(crate)` for the plate path, and `part.rs` `exact_only` dropping
+  `sheetbase`; `sheetflange` stays exact-only (skipped as not built) and the nine other sheet types answer the default
+  `build_failed` until their installers land. `meshfaces.rs` `EdgeRec` gains `pts` (a `curve` edge's facet chain,
+  resampled to 240 past that length, JS MW.360) and emits it after `circ`. Checked against the JS under Node by
+  `tests/asm_sheet_mesh_installers_oracle.mjs` (47 FNV-1a hashes over the parts of
+  `tests/fixtures/sheet_mesh_installers.json`: plates with a hole, circle, reverse and a thin k; open-chain bases (L,
+  Z, reverse and the short/straight errors); hems (closed, flip, open, offsets, teardrop, rolled and their errors);
+  contours (chain, reversed chain, flip, four lines, bent base and their errors); miters (two/one/opposite/four
+  edges, flip, bent base and their errors); a hem after a contour; rebuilt with `kernel::regenerate` on manifold-3d
+  3.5.4) and `tests/sheet_mesh_installers_oracle.rs` (2 tests: the 47 hashes and the interim exact-only/build_failed
+  wiring; 1 unit test for `openChain` in `sheet_mesh.rs`). Spec gaps: JS `regenerate` defaults to the batched tool
+  application for a feature with several tools (batching is not in this slice; the oracle rebuilds in JS's
+  one-at-a-time path the Rust kernel implements and the hash compares rounded stats and a sorted face set, because
+  the solid libraries order a mitred union's vertices and triangles and match the unnamed mitre face's surface
+  slightly differently); a gone edge has no lineage `lost` entry yet and `faces`/`edges` have no lineage `line`/`lines`
+  names yet. Open for slice 5/5 (in `docs/gaps.md`): the nine remaining installers (`sheetflange` with
+  `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js` `flangeOutline`, `sheetjoin`,
+  `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with the remaining
+  helpers of `sheet-mesh.js` (`sheetsBefore`, `moveFlat`, `turnOver`, `slab`, `growWall`, `wallOf`, `hingeOn`,
+  `bentFrom`, `seamRelief`, `gapFor`, `keepsOne`, `stateBefore`, `ripCorner`, `ripLine`, `formPlaces`, `formAcross`,
+  `nearestBend`, `trimToBend`, `lineOnPanel`, `sheetLine`, `splitBend`, `solidFaces`, `convertSolid`, `collar`), the
+  rest of lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of `namedFaces`) and the
+  shape geometry of `sheet-form.js`.
+
 ## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-009
 
 - `PAR-009`: **The rest of `sheetmetal.js`, the sheet reader for all thirteen types and the type wiring** (`sheetmetal.js`

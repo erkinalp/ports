@@ -130,6 +130,7 @@ sheet builder; `installSheetMesh` installs the thirteen sheet features on the me
 | PAR-007 | the foundation of `sheet-mesh.js`: the flat maps (`panelLocal`, `panelPoint`, `panelFlat`, `flatOf`, `linOf`, `secOf`, `secDirs`, `bendFlat`, `faceARadius`), the small geometry (`signedArea`, `ccw`, `clipLoops`, `clipKeep`, `areaOfLoop`, `areaOf`, `nearLoops`, `rect`), the section polygons (`cutSection`, `sectionPoly`, `segCount`), the sheet state (`newState`, `stateFor`, `edit`, `store`, `allowance`) with the `sheetmetal.js` helpers (`sheetOf`, `ownBendOf`, `bendAllowance`, `outsideSetback`, `bendOf`), the edge finders (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`), `RMIN`/`DEG`/`minGap` | `sheet-mesh.js`, `sheetmetal.js` |
 | PAR-008 | the solid builders of `sheet-mesh.js` (`prism`, `sweep`, `miterSolid`, `attach`, `outlineLeg`, `attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and `describeName`), lineage.js `lineScore`/`edgeScore`/`edgeLines`, and `Manifold::warp` in `cc-manifold` | `sheet-mesh.js`, `lineage.js`, `brep.js`, `meshfaces.js` |
 | PAR-009 | the rest of `sheetmetal.js` (type tables and `SHEET_DEFAULTS`, `LIMITS`, the predicates, `segmentPlan`/`segmentReliefs`/`freeSegment`, `flangeLengthTo`/`upToLength`, bend order and `bendTableCsv`, bend tables, `lineChain`, `bentProfile`/`flatOfProfile`) in `cc_part::sheetmetal`, the data and reader checks of `sheet-form.js` in `cc_part::sheet_form`, `readSheet` and `sheetDeps` for all thirteen sheet types, and the `part.rs`/`params_part.rs` wiring of the thirteen types | `sheetmetal.js`, `sheet-form.js` |
+| PAR-010 | the first four installers of `sheet-mesh.js` (`sheetbase` with `openChain` and the plate and open-chain bent paths, `sheethem`, `sheetcontour`, `sheetmiter`), `openChain`/`state_for_ctx`, `Ctx::sheetmetal`/`Regen::sheetmetal`, their `kernel.rs` `build_feature` wiring and `sheetbase` out of `exact_only`, and `meshfaces` `EdgeRec` `pts` (curve edge chains) | `sheet-mesh.js`, `meshfaces.js` |
 
 PAR-007 lands `cc_part::sheet_mesh` with the maps, clipping, section polygons, the sheet state and the edge finders,
 checked against the JS under Node (`tests/asm_sheet_mesh_oracle.mjs`, 12 FNV-1a hashes; `tests/sheet_mesh_oracle.rs`,
@@ -166,6 +167,20 @@ with the remaining helpers of `sheet-mesh.js`, wiring them into `kernel.rs` (`bu
 types from `exact_only`, the rest of lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order`
 argument of `namedFaces`), and the shape geometry of `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`,
 `formSizeProblem`, `formTools`); their state is in `docs/gaps.md`.
+
+
+PAR-010 lands the first four installers of `sheet-mesh.js` in `cc_part::sheet_mesh` (`sheetbase` — the plate through
+`FEATURES.extrude` and the bent sheet through `bentProfile` — `sheethem`, `sheetcontour` and `sheetmiter`) with
+`openChain` and `state_for_ctx`, the kernel's `Ctx::sheetmetal`/`Regen::sheetmetal` (returned in the rebuild JSON as JS
+does), the `build_feature` wiring (with `sheetbase` dropped from `part.rs` `exact_only`; `sheetflange` stays skipped
+as not built and the nine other sheet types answer the default `build_failed`), and `meshfaces` `EdgeRec` `pts` for
+`curve` edges, checked against the JS under Node (`tests/asm_sheet_mesh_installers_oracle.mjs`, 47 FNV-1a hashes over
+`tests/fixtures/sheet_mesh_installers.json`; `tests/sheet_mesh_installers_oracle.rs`, 2 tests; 1 unit test for
+`openChain`). Slice 5/5 remains: the nine other installers (`sheetflange` with
+`upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and sheet-profile.js `flangeOutline`, `sheetjoin`, `sheetjog`,
+`sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with their helpers, the rest of
+lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of `namedFaces`) and the shape
+geometry of `sheet-form.js`; their state is in `docs/gaps.md`.
 
 ## Left for later
 

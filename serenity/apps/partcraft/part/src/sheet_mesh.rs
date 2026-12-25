@@ -1,4 +1,4 @@
-//! sheet-mesh.js — the sheet metal features on the mesh kernel (0.12 ORS4.3; DOM-free): slices 1 and 2 of 5.
+//! sheet-mesh.js — the sheet metal features on the mesh kernel (0.12 ORS4.3; DOM-free): slices 1, 2 and 4 of 5.
 //!
 //! Slice 2 adds the solid builders the installers are made of: `prism` and `sweep` (a section through whole-numbered
 //! stations, `Manifold.warp` moving the straight solid's vertices), `miterSolid` (the mitred strip with its square ends
@@ -14,16 +14,25 @@
 //! (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`), with the `sheetmetal.js` helpers they call (`sheetOf`, `bendOf`,
 //! `ownBendOf`, `bendAllowance`, `outsideSetback`).
 //!
+//! Slice 4 adds the first four installers (`sheetbase` with its plate and open-chain bent paths, `sheethem`,
+//! `sheetcontour` and `sheetmiter`) with the helpers they need (`openChain`, the kernel-side `stateFor`), wired into
+//! `kernel.rs::build_feature`; `sheetbase` is out of `exact_only` and its state lives in `Ctx::sheetmetal` (returned
+//! with the rebuild as JS `regenerate` does).
+//!
 //! The sheet state (`ctx.sheetmetal`: feature id → the whole sheet after that feature; never changed once stored) is the
 //! JS object kept as a part value: `{ baseId, kind: 'plate'|'bent'|'converted', t, r, k, table, pieces, flanges, notes }`.
 //! A piece is a `panel`, a `bend`, or a `cleg` (the flat-free leg of a flange on a curved edge); the maps and the
 //! finders work on those values as the JS does. `fail` becomes `Err` with the JS's words.
 //!
-//! Open after slice PAR-009 (sheet-mesh.js 4/5..5/5): the thirteen installers of `installSheetMesh` (`sheetbase`,
-//! `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`,
-//! `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`) with the rest of `sheet-mesh.js`'s helpers, and wiring them
-//! into `kernel.rs` (`build_feature`). The rest of `sheetmetal.js` is [`crate::sheetmetal`], `readSheet` for all
-//! thirteen types is `crate::readers::read_sheet` and the `sheet-form.js` data checks are [`crate::sheet_form`].
+//! Open after slice PAR-010 (sheet-mesh.js 5/5): the nine other installers of `installSheetMesh` (`sheetflange` with
+//! `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js` `flangeOutline`, `sheetjoin`,
+//! `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with their helpers
+//! (`sheetsBefore`, `moveFlat`, `turnOver`, `slab`, `growWall`, `wallOf`, `hingeOn`, `bentFrom`, `seamRelief`,
+//! `gapFor`, `keepsOne`, `stateBefore`, `ripCorner`, `ripLine`, `formPlaces`, `formAcross`, `nearestBend`,
+//! `trimToBend`, `lineOnPanel`, `sheetLine`, `splitBend`, `solidFaces`, `convertSolid`, `collar`), `sheetflange`
+//! stays in `exact_only` (skipped as not built) until then and the eleven other sheet types answer `build_failed`.
+//! The rest of `sheetmetal.js` is [`crate::sheetmetal`], `readSheet` for all thirteen types is
+//! `crate::readers::read_sheet` and the `sheet-form.js` data checks are [`crate::sheet_form`].
 
 #[allow(unused_imports)]
 use crate::i18n::{F, t};
@@ -550,6 +559,11 @@ impl Edit {
 /// `store(ctx, f, st, warnings)`: keep the state under `f.id`; the warnings joined once (`None` when there are none).
 pub fn store(sheetmetal: &mut HashMap<String, Value>, f: &Value, ed: &Edit, warnings: &[String]) -> Option<String> {
     sheetmetal.insert(jv::s(f, "id").to_string(), ed.plain());
+    join_warnings(warnings)
+}
+
+/// The warnings of one feature, each said once and joined by a space (`undefined` when there are none).
+pub fn join_warnings(warnings: &[String]) -> Option<String> {
     if warnings.is_empty() {
         return None;
     }
@@ -560,6 +574,12 @@ pub fn store(sheetmetal: &mut HashMap<String, Value>, f: &Value, ed: &Edit, warn
         }
     }
     Some(uniq.join(" "))
+}
+
+/// `store(ctx, f, st, warnings)` into the rebuild's `ctx.sheetmetal` (JS Map: insertion order kept).
+fn store_ctx(ctx: &mut Ctx, f: &Value, ed: &Edit, warnings: &[String]) -> Option<String> {
+    ctx.sheetmetal.set(jv::s(f, "id"), ed.plain());
+    join_warnings(warnings)
 }
 
 /// `allowance(st, theta, r, warnings, own)`: the allowance of a bend, saying it when the bend table has no row.
@@ -1514,6 +1534,482 @@ pub fn picked_edge(part: &Value, edges: &[meshfaces::EdgeRec], r: Option<&Value>
     edges.get(i).cloned().ok_or_else(|| t("sheet.err.pick_edge", &[]))
 }
 
+// ---------------------------------------------------------------- installers (slice 4/5)
+
+/// `openChain(sk)`: one open chain through the sketch's lines (construction and point entities left out), or `None`
+/// (no lines, a closed loop, a branch, or anything but lines).
+pub fn open_chain(sk: &Value) -> Option<Vec<P2>> {
+    let lines: Vec<&Value> =
+        jv::arr(sk.get("entities")).iter().filter(|x| !jv::truthy(x.get("construction")) && !jv::is_str(x.get("type"), "point")).collect();
+    if lines.is_empty() || lines.iter().any(|x| !jv::is_str(x.get("type"), "line")) {
+        return None;
+    }
+    let segs: Vec<[[f64; 2]; 2]> = lines.iter().map(|x| [sketch::pxy(sk, jv::s(x, "p1")), sketch::pxy(sk, jv::s(x, "p2"))]).collect();
+    crate::sheetmetal::line_chain(&segs)
+}
+
+/// `stateFor(ctx, f)` as the kernel calls it: `sheetmetal` is `ctx.sheetmetal` (feature id → the sheet after that
+/// feature) and `results` is `ctx.results` (`status` `ok`).
+pub fn state_for_ctx(ctx: &Ctx, f: &Value) -> Result<Value, String> {
+    let sheetmetal: HashMap<String, Value> = ctx.sheetmetal.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+    let results: HashMap<String, Value> = ctx.results.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+    state_for(ctx.part, &sheetmetal, &results, f)
+}
+
+fn loops_json(loops: &[Vec<P2>]) -> Value {
+    Value::Array(loops.iter().map(|l| Value::Array(l.iter().map(|q| jv::pt2(*q)).collect())).collect())
+}
+
+/// `bodyFaces(ctx)` in the shape brep.js and sheet-mesh.js read it: `{ faces, edges }` as namedFaces gives them.
+fn body_json(b: &kernel::BodyFaces) -> Value {
+    jv::obj(vec![
+        ("faces", Value::Array(b.named.faces.iter().map(meshfaces::FaceRec::to_json).collect())),
+        ("edges", Value::Array(b.named.edges.iter().map(meshfaces::EdgeRec::to_json).collect())),
+    ])
+}
+
+/// `FEATURES.sheetbase`: the plate of a closed sketch profile (the extrude's own solid and names), or the bent sheet
+/// of an open chain through its lines (`bentProfile`), with the flat state stored under the feature.
+pub fn sheet_base(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let (_, sk, frame) = kernel::sketch_of(ctx, jv::s(f, "sketch"))?;
+    let res = ctx.resolution_or64();
+    let pr = sketch::profile(&sk, res);
+    let dir = if jv::truthy(f.get("reverse")) { -1.0 } else { 1.0 };
+    let st = new_state(f, "plate", f);
+    let mut ed = edit(&st, f);
+    if let Ok(pr) = &pr
+        && !pr.loops.is_empty()
+    {
+        // a plate: the extrude's own solid, names and sketch faces
+        let mut f2 = f.clone();
+        for (k, v) in [
+            ("op", Value::from("add")),
+            ("end", Value::from("blind")),
+            ("two", Value::Bool(false)),
+            ("taper", jv::num(0.0)),
+            ("regions", Value::Null),
+        ] {
+            jv::set(&mut f2, k, v);
+        }
+        jv::set(&mut f2, "depth", f.get("t").cloned().unwrap_or(Value::Null));
+        let out = kernel::feat_extrude(&f2, ctx)?;
+        ed.add(&jv::obj(vec![
+            ("k", "panel".into()),
+            ("parent", Value::Null),
+            ("o", jv::pt3(frame.o)),
+            ("x", jv::pt3(frame.x)),
+            ("y", jv::pt3(frame.y)),
+            ("nB", jv::pt3(v::mul(frame.n, dir))),
+            ("region", loops_json(&pr.loops)),
+            ("flat", jv::obj(vec![("fo", jv::pt2([0.0, 0.0])), ("fx", jv::pt2([1.0, 0.0])), ("fy", jv::pt2([0.0, 1.0]))])),
+            ("aUp", jv::truthy(f.get("reverse")).into()),
+        ]));
+        store_ctx(ctx, f, &ed, &[]);
+        return Ok(out);
+    }
+    let pts = match open_chain(&sk) {
+        Some(p) => p,
+        None => {
+            let msg = match &pr {
+                Err(e) if !e.error.contains("open") => e.error.clone(),
+                _ => t("sheet.err.profile", &[]),
+            };
+            return Err(msg);
+        }
+    };
+    jv::set(&mut ed.st, "kind", Value::from("bent"));
+    let th = jv::n(f, "t");
+    let mut warnings: Vec<String> = Vec::new();
+    // the thickness goes inside the first bend (reverse: outside), whichever end the chain is walked from
+    let turn = if pts.len() > 2 {
+        js::sign((pts[1][0] - pts[0][0]) * (pts[2][1] - pts[1][1]) - (pts[1][1] - pts[0][1]) * (pts[2][0] - pts[1][0]))
+    } else {
+        0.0
+    };
+    let side = dir * if turn == 0.0 || turn.is_nan() { 1.0 } else { turn };
+    let r3 = js::max(jv::n(f, "r"), RMIN * th);
+    let bp = crate::sheetmetal::bent_profile(&pts, th, r3, side)?;
+    let d2: Vec<P2> = pts
+        .windows(2)
+        .map(|w| {
+            let l = js::hypot2(w[1][0] - w[0][0], w[1][1] - w[0][1]);
+            [(w[1][0] - w[0][0]) / l, (w[1][1] - w[0][1]) / l]
+        })
+        .collect();
+    let to3 = |p: P2| v::to_world(&frame, p[0], p[1]);
+    let vec3 = |d: P2| v::add(v::mul(frame.x, d[0]), v::mul(frame.y, d[1]));
+    let depth = jv::n(f, "depth");
+    let bends = jv::arr(bp.get("bends"));
+    let straights = jv::arr(bp.get("straights"));
+    let setback = |b: Option<&Value>, r: f64| -> f64 {
+        match b {
+            Some(b) => {
+                let tb = jv::n(b, "theta");
+                let rr = if side * js::sign(tb) > 0.0 { r + th } else { r };
+                rr * js::tan(tb.abs() / 2.0)
+            }
+            None => 0.0,
+        }
+    };
+    let parent_id = |p: &Option<Value>| -> Value { p.as_ref().and_then(|x| x.get("id")).cloned().unwrap_or(Value::Null) };
+    let mut x = 0.0f64;
+    let mut parent: Option<Value> = None;
+    for (j, s3v) in straights.iter().enumerate() {
+        let s3 = num_js(s3v);
+        let len = js::hypot2(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]);
+        let s_t = len - setback(if j > 0 { bends.get(j - 1) } else { None }, jv::n(f, "r")) - setback(bends.get(j), jv::n(f, "r"));
+        let from = if j > 0 { setback(bends.get(j - 1), r3) } else { 0.0 };
+        let o = to3([pts[j][0] + d2[j][0] * from, pts[j][1] + d2[j][1] * from]);
+        let nb = vec3([-d2[j][1] * side, d2[j][0] * side]);
+        if s3 > 1e-9 {
+            parent = Some(ed.add(&jv::obj(vec![
+                ("k", "panel".into()),
+                ("parent", parent_id(&parent)),
+                ("j", jv::pt3(v::add(o, v::mul(frame.n, depth / 2.0)))),
+                ("o", jv::pt3(o)),
+                ("x", jv::pt3(vec3(d2[j]))),
+                ("y", jv::pt3(frame.n)),
+                ("nB", jv::pt3(nb)),
+                ("region", loops_json(&rect(0.0, s3, 0.0, depth))),
+                ("flat", jv::obj(vec![("fo", jv::pt2([x, 0.0])), ("fx", jv::pt2([s_t / s3, 0.0])), ("fy", jv::pt2([0.0, 1.0]))])),
+                ("aUp", true.into()),
+            ])));
+        }
+        x += s_t;
+        let Some(b) = bends.get(j) else { continue };
+        let theta = jv::n(b, "theta").abs();
+        let al = allowance(&ed.st, theta, jv::n(f, "r"), &mut warnings, None);
+        let start = v::add(o, v::mul(vec3(d2[j]), s3));
+        let c = to3(v2(b.get("c")));
+        let vdir = v::norm(v::sub(c, start));
+        let a_is_v = side * js::sign(jv::n(b, "theta")) <= 0.0;
+        let on_v = v::sub(c, v::mul(vdir, r3));
+        let ba = jv::n(&al, "ba");
+        let mut pairs: Vec<(&str, Value)> = vec![
+            ("k", "bend".into()),
+            ("parent", parent_id(&parent)),
+            ("j", jv::pt3(v::add(start, v::mul(frame.n, depth / 2.0)))),
+            ("sec", jv::obj(vec![("o", jv::pt3(on_v)), ("e", jv::pt3(frame.n)), ("u", jv::pt3(vec3(d2[j]))), ("v", jv::pt3(vdir))])),
+            ("r3", jv::num(r3)),
+        ];
+        if let Some(rv) = f.get("r") {
+            pairs.push(("r", rv.clone()));
+        }
+        pairs.extend([
+            ("theta", jv::num(theta)),
+            ("aIsV", a_is_v.into()),
+            ("ba", jv::num(ba)),
+            ("deduction", al.get("deduction").cloned().unwrap_or(Value::Null)),
+            ("from", al.get("from").cloned().unwrap_or(Value::Null)),
+            ("s0", jv::num(0.0)),
+            ("s1", jv::num(depth)),
+            ("fm", jv::obj(vec![("fo", jv::pt2([x, 0.0])), ("fs", jv::pt2([0.0, 1.0])), ("fd", jv::pt2([1.0, 0.0]))])),
+            ("nseg", jv::num(seg_count(theta, res))),
+            ("up", a_is_v.into()),
+            ("bendName", Value::String(format!("{} {}", js::string_of(f.get("name")), j + 1))),
+        ]);
+        if let Some(idv) = f.get("id") {
+            pairs.push(("fid", idv.clone()));
+        }
+        let pc = jv::obj(pairs);
+        parent = Some(ed.add(&pc));
+        x += ba;
+    }
+    jv::set(&mut ed.st, "length", jv::num(x));
+    // the solid: the profile with its arcs faceted, extruded along the sketch's normal
+    let mut lp: Vec<P2> = Vec::new();
+    let mut surfs: Vec<Value> = Vec::new();
+    let fid = js::str_of(f.get("id"));
+    for sg in jv::arr(bp.get("loop").and_then(|l| l.get("segs"))) {
+        let nm = format!("{fid}.side:{}", js::str_of(sg.get("id")));
+        if jv::is_str(sg.get("type"), "line") {
+            lp.push(v2(sg.get("a")));
+            let a = to3(v2(sg.get("a")));
+            let b = to3(v2(sg.get("b")));
+            if v::len(v::sub(b, a)) > 1e-9 {
+                surfs.push(kernel::surf_span(kernel::surf_plane(&nm, v::cross(v::sub(b, a), frame.n), a), a, b));
+            }
+        } else {
+            let c = v2(sg.get("c"));
+            let r = jv::n(sg, "r");
+            let ang = |p: P2| js::atan2(p[1] - c[1], p[0] - c[0]);
+            let wrap = |x: f64| ((x % (2.0 * core::f64::consts::PI)) + 2.0 * core::f64::consts::PI) % (2.0 * core::f64::consts::PI);
+            let a0 = ang(v2(sg.get("a")));
+            let full = wrap(ang(v2(sg.get("b"))) - a0);
+            let left = wrap(ang(v2(sg.get("mid"))) - a0) < full;
+            let sw = if left { full } else { full - 2.0 * core::f64::consts::PI };
+            let n = seg_count(sw, res);
+            let ni = if n.is_finite() && n > 0.0 { n as usize } else { 0 };
+            for i in 0..ni {
+                let xx = a0 + sw * i as f64 / n;
+                lp.push(if i > 0 { [c[0] + r * js::cos(xx), c[1] + r * js::sin(xx)] } else { v2(sg.get("a")) });
+            }
+            surfs.push(kernel::surf_cylinder(&nm, to3(c), frame.n, r));
+        }
+    }
+    let cs = CrossSection::new(&[ccw(&lp)], FillRule::Positive);
+    let e = ctx.t(kernel::cs_extrude(&cs, depth, 0, 0.0, [1.0, 1.0]));
+    let tool = ctx.t(kernel::xf(&e, &v::frame_matrix(&frame)));
+    let far = v::add(frame.o, v::mul(frame.n, depth));
+    surfs.push(kernel::surf_plane(&format!("{fid}.start"), frame.n, frame.o));
+    surfs.push(kernel::surf_plane(&format!("{fid}.end"), frame.n, far));
+    ctx.candidates.set(
+        &fid,
+        vec![
+            kernel::Cand { face: "start".into(), entity: None, frame: v::frame_for(v::mul(frame.n, -1.0), frame.o) },
+            kernel::Cand { face: "end".into(), entity: None, frame: v::frame_for(frame.n, far) },
+        ],
+    );
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    Ok(kernel::Out {
+        tools: Some(vec![Tool { m: tool, op: "add".into(), surfs: Some(Value::Array(surfs)) }]),
+        warning,
+        ..kernel::Out::default()
+    })
+}
+
+/// `FEATURES.sheethem`: a hem on a straight edge: closed under the sheet, open (a gap), teardrop (a radius and
+/// angle) or rolled (a full turn, no leg).
+pub fn sheet_hem(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let st = state_for_ctx(ctx, f)?;
+    let mut ed = edit(&st, f);
+    let b = need_body(ctx)?;
+    let er = picked_edge(ctx.part, &b.named.edges, f.get("edge"))?;
+    if er.ty != "line" {
+        return Err(t("sheet.err.straight", &[]));
+    }
+    let bj = body_json(&b);
+    let edg = straight_edge(&ed.st, &bj, &er.to_json(), jv::truthy(f.get("flip")))?;
+    let OffsetRun { o0, run, .. } = offset_run(f, jv::n(&edg, "len"))?;
+    let mut theta = core::f64::consts::PI;
+    let mut r = 0.0f64;
+    let mut l = jv::n(f, "length");
+    let hem = jv::s(f, "hem");
+    if hem == "open" {
+        let gap = jv::n(f, "gap");
+        if !(gap > 1e-9) {
+            return Err(t("sheet.hem.err.gap", &[]));
+        }
+        r = gap / 2.0;
+    }
+    if hem == "teardrop" || hem == "rolled" {
+        let rr = jv::n(f, "r");
+        if !(rr > 1e-9) {
+            return Err(t("sheet.hem.err.radius", &[]));
+        }
+        r = rr;
+        theta = jv::n(f, "angle") * DEG;
+    }
+    if hem == "rolled" {
+        l = 0.0;
+    }
+    if hem == "teardrop" && js::sin(theta) < 0.0 {
+        // the return runs back down towards the sheet: it must stop before it reaches it
+        let th = jv::n(&ed.st, "t");
+        let max = (js::max(r, RMIN * th) * (1.0 - js::cos(theta)) - RMIN * th) / -js::sin(theta);
+        if l > max + 1e-9 {
+            return Err(t("sheet.hem.err.too_long", &[("max", F::N(js::fixed_num(js::max(0.0, max), 3)))]));
+        }
+    }
+    let mut warnings: Vec<String> = Vec::new();
+    let a0 = v3(edg.get("A"));
+    let ae = v3(edg.get("e"));
+    let mut edge = edg.clone();
+    jv::set(&mut edge, "S0", jv::pt3(v::add(a0, v::mul(ae, o0))));
+    jv::set(&mut edge, "run", jv::num(run));
+    let opts = AttachOpts::new(theta, r, l);
+    let a = attach(ctx, f, &mut ed, &edge, &opts, &mut warnings)?;
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    Ok(kernel::Out { tools: Some(vec![a.tool]), warning, ..kernel::Out::default() })
+}
+
+/// `FEATURES.sheetcontour`: a contour flange: the folded chain of a sketch walked along a straight edge, one bend
+/// per chain line.
+pub fn sheet_contour(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let st = state_for_ctx(ctx, f)?;
+    let mut ed = edit(&st, f);
+    let (_, sk, _frame) = kernel::sketch_of(ctx, jv::s(f, "sketch"))?;
+    let mut pts = open_chain(&sk).ok_or_else(|| t("sheet.contour.err.chain", &[]))?;
+    let first = pts[0];
+    let last = pts[pts.len() - 1];
+    if js::hypot2(last[0], last[1]) < js::hypot2(first[0], first[1]) {
+        // it starts at the end nearer the sketch origin
+        pts.reverse();
+    }
+    let b = need_body(ctx)?;
+    let er = picked_edge(ctx.part, &b.named.edges, f.get("edge"))?;
+    if er.ty != "line" {
+        return Err(t("sheet.err.straight", &[]));
+    }
+    let bj = body_json(&b);
+    let edg = straight_edge(&ed.st, &bj, &er.to_json(), jv::truthy(f.get("flip")))?;
+    let len = jv::n(&edg, "len");
+    let OffsetRun { o0, run, .. } = offset_run(f, len)?;
+    struct Line {
+        len: f64,
+        a: f64,
+    }
+    let lines: Vec<Line> = (1..pts.len())
+        .map(|i| {
+            let dx = pts[i][0] - pts[i - 1][0];
+            let dy = pts[i][1] - pts[i - 1][1];
+            Line { len: js::hypot2(dx, dy), a: js::atan2(dy, dx) }
+        })
+        .collect();
+    let norm = |mut x: f64| -> f64 {
+        while x > core::f64::consts::PI {
+            x -= 2.0 * core::f64::consts::PI;
+        }
+        while x <= -core::f64::consts::PI {
+            x += 2.0 * core::f64::consts::PI;
+        }
+        x
+    };
+    let turns: Vec<f64> = lines.iter().enumerate().map(|(i, l)| norm(if i > 0 { l.a - lines[i - 1].a } else { l.a })).collect();
+    for (i, x) in turns.iter().enumerate() {
+        if x.abs() < 1e-6 || (x.abs() - core::f64::consts::PI).abs() < 1e-6 {
+            return Err(t(if i > 0 { "sheet.contour.err.straight_on" } else { "sheet.contour.err.first" }, &[]));
+        }
+    }
+    let mut warnings: Vec<String> = Vec::new();
+    let mut tools: Vec<Tool> = Vec::new();
+    let a0 = v3(edg.get("A"));
+    let ae = v3(edg.get("e"));
+    // the drawn face starts as face v of the picked edge and stays the same side of the metal; `n` is its outward normal
+    let mut path = v::add(a0, v::mul(ae, o0));
+    let mut nrm = v3(edg.get("v"));
+    let mut u = v3(edg.get("u"));
+    let mut panel = edg.get("panel").cloned().unwrap_or(Value::Null);
+    let r_path = |x: f64, r: f64, th: f64| if x > 0.0 { r } else { r + th };
+    for (i, l) in lines.iter().enumerate() {
+        let th = jv::n(&ed.st, "t");
+        let r = jv::n(&ed.st, "r");
+        let next = turns.get(i + 1).copied();
+        let own = if i > 0 { r_path(turns[i], r, th) * js::tan(turns[i].abs() / 2.0) } else { 0.0 };
+        let end = match next {
+            Some(x) => r_path(x, r, th) * js::tan(x.abs() / 2.0),
+            None => 0.0,
+        };
+        let l_len = l.len - own - end;
+        if l_len < -1e-9 {
+            return Err(t(
+                "sheet.err.short_leg",
+                &[("n", F::from(i + 1)), ("len", F::N(js::fixed_num(l.len, 4))), ("need", F::N(js::fixed_num(own + end, 4)))],
+            ));
+        }
+        let toward = turns[i] > 0.0;
+        let vv = if toward { nrm } else { v::mul(nrm, -1.0) };
+        let s0 = if toward { path } else { v::sub(path, v::mul(nrm, th)) };
+        let edge = jv::obj(vec![
+            ("panel", panel.clone()),
+            ("S0", jv::pt3(s0)),
+            ("e", jv::pt3(ae)),
+            ("u", jv::pt3(u)),
+            ("v", jv::pt3(vv)),
+            ("run", jv::num(run)),
+        ]);
+        let tag = if i > 0 { (i + 1).to_string() } else { String::new() };
+        let name = if lines.len() > 1 { Some(format!("{} {}", js::string_of(f.get("name")), i + 1)) } else { None };
+        let opts = AttachOpts { theta: turns[i].abs(), r, l: js::max(0.0, l_len), miter: None, tag: &tag, name, outline: None };
+        let a = attach(ctx, f, &mut ed, &edge, &opts, &mut warnings)?;
+        tools.push(a.tool);
+        panel = a.tip.get("panel").cloned().unwrap_or(Value::Null);
+        u = v3(a.tip.get("u"));
+        let tip_v = v3(a.tip.get("v"));
+        nrm = if toward { tip_v } else { v::mul(tip_v, -1.0) };
+        let tip_s0 = v3(a.tip.get("S0"));
+        path = if toward { tip_s0 } else { v::sub(tip_s0, v::mul(tip_v, th)) };
+    }
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    Ok(kernel::Out { tools: Some(tools), warning, ..kernel::Out::default() })
+}
+
+/// `FEATURES.sheetmiter`: a miter flange: one bend per picked edge of the same face, the ends mitred where two
+/// picked edges meet.
+pub fn sheet_miter(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let st = state_for_ctx(ctx, f)?;
+    let mut ed = edit(&st, f);
+    let refs = jv::arr(f.get("edges"));
+    if refs.is_empty() {
+        return Err(t("sheet.miter.err.pick", &[]));
+    }
+    let b = need_body(ctx)?;
+    let bj = body_json(&b);
+    let flip = jv::truthy(f.get("flip"));
+    let mut edges: Vec<Value> = Vec::with_capacity(refs.len());
+    for r in refs {
+        let er = picked_edge(ctx.part, &b.named.edges, Some(r))?;
+        if er.ty != "line" {
+            return Err(t("sheet.err.straight", &[]));
+        }
+        edges.push(straight_edge(&ed.st, &bj, &er.to_json(), flip)?);
+    }
+    let first = edges[0].clone();
+    let first_panel_id = first.get("panel").and_then(|p| p.get("id")).cloned().unwrap_or(Value::Null);
+    let first_v = v3(first.get("v"));
+    let tol = 1e-3 * js::max(1.0, size_of(&ed.st) / 100.0);
+    for x in &edges {
+        let pid = x.get("panel").and_then(|p| p.get("id")).cloned().unwrap_or(Value::Null);
+        if !jv::strict_eq(Some(&pid), Some(&first_panel_id)) || v::dot(v3(x.get("v")), first_v) < 0.9999 {
+            return Err(t("sheet.miter.err.one_face", &[]));
+        }
+    }
+    let theta = jv::n(f, "angle") * DEG;
+    let ends: Vec<[V3; 2]> = edges.iter().map(|x| [v3(x.get("A")), v3(x.get("B"))]).collect();
+    let mut warnings: Vec<String> = Vec::new();
+    let mut tools: Vec<Tool> = Vec::new();
+    for (i, edg) in edges.iter().enumerate() {
+        let mut miter: Miter = [None, None];
+        for end in 0..2 {
+            let p = ends[i][end];
+            let mut others: Vec<(usize, usize)> = Vec::new();
+            for (j, o) in ends.iter().enumerate() {
+                if j == i {
+                    continue;
+                }
+                for k in 0..2 {
+                    if v::len(v::sub(o[k], p)) <= tol {
+                        others.push((j, k));
+                    }
+                }
+            }
+            if others.len() > 1 {
+                return Err(t("sheet.miter.err.branch", &[]));
+            }
+            let Some(&(j, k)) = others.first() else { continue };
+            let di = v::norm(v::sub(ends[i][1 - end], p));
+            let dj = v::norm(v::sub(ends[j][1 - k], p));
+            let turn = core::f64::consts::PI - js::acos(js::max(-1.0, js::min(1.0, v::dot(di, dj))));
+            if turn > 150.0 * DEG {
+                return Err(t("sheet.miter.err.sharp", &[]));
+            }
+            if turn < 1e-6 {
+                continue;
+            }
+            // convex (the outline turns away from the side the flanges stand on) or an inside corner, where the
+            // flanges shorten
+            let sense = if v::dot(dj, v3(edg.get("u"))) < 0.0 { 1.0 } else { -1.0 };
+            miter[end] = Some(MiterEnd { tan: sense * js::tan(turn / 2.0), off: jv::n(f, "gap") / (2.0 * js::cos(turn / 2.0)) });
+        }
+        // an edge's A end is the start of the run when e points from A to B
+        let a_pt = v3(edg.get("A"));
+        let b_pt = v3(edg.get("B"));
+        let along = v::dot(v::sub(b_pt, a_pt), v3(edg.get("e"))) > 0.0;
+        let mut edge = edg.clone();
+        jv::set(&mut edge, "S0", jv::pt3(if along { a_pt } else { b_pt }));
+        jv::set(&mut edge, "run", edg.get("len").cloned().unwrap_or(Value::Null));
+        let miter_opt = if along { miter } else { [miter[1], miter[0]] };
+        let tag = if i > 0 { (i + 1).to_string() } else { String::new() };
+        let name = if edges.len() > 1 { Some(format!("{} {}", js::string_of(f.get("name")), i + 1)) } else { None };
+        let opts =
+            AttachOpts { theta, r: jv::n(&ed.st, "r"), l: jv::n(f, "length"), miter: Some(miter_opt), tag: &tag, name, outline: None };
+        let a = attach(ctx, f, &mut ed, &edge, &opts, &mut warnings)?;
+        tools.push(a.tool);
+    }
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    Ok(kernel::Out { tools: Some(tools), warning, ..kernel::Out::default() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1528,5 +2024,22 @@ mod tests {
         assert_eq!(panel_local(&p, [2.0, 4.0, 5.0]), [1.0, 2.0, 2.0]);
         assert_eq!(panel_point(&p, 1.5, -2.5, 0.0), [2.5, -0.5, 3.0]);
         assert_eq!(panel_flat(&p, 1.5, -2.5), [2.0, -3.5]);
+    }
+
+    #[test]
+    fn open_chain_walks_the_sketch_lines_only() {
+        let closed = json!({"entities": [
+            {"id":"p1","type":"point","x":0,"y":0},{"id":"p2","type":"point","x":10,"y":0},{"id":"p3","type":"point","x":10,"y":10},
+            {"id":"l1","type":"line","p1":"p1","p2":"p2"},{"id":"l2","type":"line","p1":"p2","p2":"p3"},{"id":"l3","type":"line","p1":"p3","p2":"p1"}]});
+        assert_eq!(open_chain(&closed), None);
+        let open = json!({"entities": [
+            {"id":"p1","type":"point","x":0,"y":0},{"id":"p2","type":"point","x":10,"y":0},{"id":"p3","type":"point","x":10,"y":10},
+            {"id":"l1","type":"line","p1":"p1","p2":"p2"},{"id":"l2","type":"line","p1":"p2","p2":"p3"},
+            {"id":"c","type":"line","p1":"p1","p2":"p2","construction":true}]});
+        assert_eq!(open_chain(&open), Some(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]));
+        let arc = json!({"entities": [{"id":"p1","type":"point","x":0,"y":0},{"id":"a1","type":"arc","c":"p1","s":"p1","e":"p1"}]});
+        assert_eq!(open_chain(&arc), None);
+        let empty = json!({"entities": [{"id":"p1","type":"point","x":1,"y":2}]});
+        assert_eq!(open_chain(&empty), None);
     }
 }

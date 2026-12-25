@@ -302,6 +302,9 @@ pub struct EdgeRec {
     pub lines: Option<[Option<String>; 2]>,
     /// `edge.alt`: the keys the edge went by before a merge (0.15 ORS4.27).
     pub alt: Option<Vec<String>>,
+    /// `edge.pts` (MW.360): a `curve` edge's facet chain (resampled to 240 points past that length), so a free-form
+    /// edge can be projected.
+    pub pts: Option<Vec<V3>>,
 }
 impl EdgeRec {
     pub fn to_json(&self) -> Value {
@@ -323,6 +326,9 @@ impl EdgeRec {
         }
         if let Some((c, n, r)) = self.circ {
             jv::set(&mut o, "circ", jv::obj(vec![("c", jv::pt3(c)), ("n", jv::pt3(n)), ("r", jv::num(r))]));
+        }
+        if let Some(p) = &self.pts {
+            jv::set(&mut o, "pts", Value::Array(p.iter().map(|q| jv::pt3(*q)).collect()));
         }
         o
     }
@@ -744,7 +750,7 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
             let a_line = fra.and_then(|f| f.line.as_deref());
             let b_line = frb.and_then(|f| f.line.as_deref());
             let lines = crate::lineage::edge_lines(a_name, a_line, b_name, b_line, &names);
-            let mut rec = EdgeRec { faces: names, at, a: p_first, b: p_last, len, ty: "curve", circ: None, lines, alt: None };
+            let mut rec = EdgeRec { faces: names, at, a: p_first, b: p_last, len, ty: "curve", circ: None, lines, alt: None, pts: None };
             if fra.is_some_and(|f| f.was.is_some()) || frb.is_some_and(|f| f.was.is_some()) {
                 let known = |f: Option<&FaceRec>| -> Vec<String> {
                     let mut v = vec![f.and_then(|x| x.name.clone()).unwrap_or_else(|| "?".into())];
@@ -828,6 +834,22 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
                 rec.a = on_c(rec.a);
                 rec.b = if closed { rec.a } else { on_c(rec.b) };
                 rec.at = if closed { v::sub(v::mul(c, 2.0), rec.a) } else { on_c(rec.at) };
+            }
+            if rec.ty == "curve" {
+                // MW.360: the facet chain, so a free-form edge can be projected (resampled to 240 past that length)
+                let n = pts.len();
+                let chain_out: Vec<V3> = if n > 240 {
+                    (0..240usize)
+                        .map(|i| {
+                            let k = js::round(i as f64 * (n.saturating_sub(1)) as f64 / 239.0);
+                            let k = if k < 0.0 { 0usize } else { k as usize };
+                            pts.get(k).copied().unwrap_or([f64::NAN; 3])
+                        })
+                        .collect()
+                } else {
+                    pts.clone()
+                };
+                rec.pts = Some(chain_out);
             }
             let ei = edges.len();
             edges.push(rec);

@@ -478,6 +478,7 @@ fn sheet_mesh_slice2_matches_the_js_under_node() {
             circ: None,
             lines,
             alt,
+            pts: None,
         }
     };
     let p_edges: Vec<EdgeRec> = p_edges_v.iter().map(&parse_edge).collect();
