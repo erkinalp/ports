@@ -129,6 +129,34 @@ What landed, and what each item leaves open:
   triangulation is the kernel's own (its test compares removed volume, closure and bounds); `thin_path` of an empty
   path gives no points, where the JS builds two `undefined` points; the JS `Manifold.hull([a, b])` is the convex hull
   of the two balls' mesh points (`Manifold::hull_points`).
+- **ModelCraft mold-solid (MOC-008; the ModelCraft 0.16.0 re-plan).** `cc_io_m3d::mold_solid` ports
+  `app/mold-solid.js` (0.14 MW.457), the mold from a solid, through `cc_manifold`: `MOLD_DEFAULTS`/`MoldOpts` and
+  `SHRINK_MATERIALS` (the eight starting points, `source: 'not-checked'`), `pullFrame`/`pull_frame` (w = dir, u × v = w),
+  `undercuts` (the triangle clip at dir·p = s, the 1e-4 normal band, the caught area split over the upper and lower
+  halves and every piece with its side and red flag), `sectionArea`/`section_area` (the cut area of the closed solid),
+  `bestPlane`/`best_plane` (41 even samples plus the corner heights up to `vertexCap` 300, the largest cut, nearest the
+  middle on ties), `makeMold`/`make_mold` (the frame centred on the solid, shrink scaling about the frame's middle,
+  `s ?? bestPlane`, the pour hole in `u+`/`u-`/`v+`/`v-`/`top` with its funnel and 5.7° turn, vents `top`/`local`/`none`
+  or points with 16 segments, the block minus the solid and the channels, the split at the parting plane, cone or round
+  keys on the lower half with their sockets in the upper at the four corners after the cavity/channel/material/wall
+  checks with the `keys-fewer`/`keys-none` notes, `no-hole-start`, the `open` layout flip of the upper half, the back
+  transform to the model frame on the 1 µm grid and re-closing through manifold, and the stats block/cavity/lower and
+  upper volumes/keys/keysWanted/plane/size/shrink/holes/channelsInBlock, plus `lowerFrame`/`upperFrame` and the
+  `open`/`split`/`bad` refusals), `pouringFrame`/`pouring_frame` (the outer box minus the cavity with clearance, wall
+  and floor, the silicone volume and the `bad`/`open`/`empty` refusals) and `keepSolid`/`keep_solid`
+  (`solidFromTris` with the coplanar merge and closed/volume check, else the triangle-per-face group with the same
+  check, then `softenEdges` at `sharpDeg`). JS-oracle test `mold_solid` (Node v26, `modelcraft-v0.16.0`
+  `mold-solid.js` + `model.js`, manifold-3d 3.5.4 wasm; cases in `tests/data/mold_oracle.json`): constants, 8 frames,
+  12 undercut cuts, 15 section areas, 12 best planes (a frustum picks the widest ring near its base), 34 makeMold calls
+  (a box with every key/pour/vent/layout option, thick walls, a low split, both split refusals, every bad option, open
+  and empty input, cylinder, frustum, L and T shapes, direction x), 11 pouring frames and 7 keepSolid cases (cube and
+  pyramid at two sharp angles, open, empty and a mold half). Open: no ModelCraft UI calls the new operations
+  (`mold-dialog.js`, `info-ui.js`, `actions-ui.js` are not ported); the JS `M` module argument is gone because the
+  port uses `cc_manifold` directly (`make_mold(tris, opts)`, `pouring_frame(tris, opts)`); `keep_solid` takes
+  `sharp_deg` directly; the kernel's triangulation may split a face differently, so the test compares volumes, areas,
+  bounds, centroids and closure and keeps the triangle count within a factor of two of the reference's (the kept mold
+  half checks closure and volume only); the JS `plain` input accepts `{p}` wrappers, the port triangle arrays only;
+  `pouringFrame`'s `empty` code cannot be reached with valid options.
 - **ModelCraft USD adapter (MOC-007; the ModelCraft 0.16.0 re-plan).** `cc_m3d_files::usd_modelcraft` ports
   `app/usd-modelcraft.js` (0.7 XF.9 + XF.2): `save_usd` = `saveUsd` (the model file with its definitions' ids as
   `cadcraft:model` on /World and every definition's exact JSON as `cadcraft:def`, placements as Xforms with

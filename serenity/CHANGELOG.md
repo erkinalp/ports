@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-008
+
+- `MOC-008`: **ModelCraft mold-solid, slice 1/1** (`app/mold-solid.js` at `modelcraft-v0.16.0`, 0.14 MW.457):
+  `cc_io_m3d::mold_solid` adds the mold from a solid through `cc_manifold`: `MOLD_DEFAULTS`/`MoldOpts` and
+  `SHRINK_MATERIALS`; `pullFrame`/`pull_frame`; `undercuts` (triangle clip at the plane, the caught area split over
+  both halves, every piece with its red flag); `sectionArea`/`section_area`; `bestPlane`/`best_plane` (even samples and
+  corner heights, largest cut, nearest the middle on ties); `makeMold`/`make_mold` (frame around the solid, shrink
+  scaling, pour hole `u+`/`u-`/`v+`/`v-`/`top` with funnel, vents `top`/`local`/`none` or points, the block minus the
+  solid and the channels, split at the parting plane, cone/round keys with sockets after the cavity, channel, material
+  and wall checks, `keys-fewer`/`keys-none`/`no-hole-start` notes, the open layout flip, the back transform to the
+  model frame on the 1 µm grid, the stats and the `open`/`split`/`bad` refusals); `pouringFrame`/`pouring_frame` (the
+  pouring frame with clearance, wall and floor and the `bad`/`open`/`empty` refusals); and `keepSolid`/`keep_solid`
+  (`solidFromTris` with the coplanar merge and volume check, else the triangle-per-face group, softened at `sharpDeg`).
+  JS-oracle test `mold_solid` (Node v26, `modelcraft-v0.16.0` `mold-solid.js` + `model.js`, manifold-3d 3.5.4 wasm):
+  constants, 8 frames, 12 undercut cuts, 15 section areas, 12 best planes, 34 makeMold calls (every option, the split
+  and bad refusals, cylinder, frustum, L and T shapes, direction x), 11 pouring frames and 7 keepSolid cases. Passing.
+  Open: no ModelCraft UI calls the new operations (`mold-dialog.js`, `info-ui.js`, `actions-ui.js` are not ported); the
+  JS `M` module argument is dropped (the kernel is used directly); the kernel's triangulation may split faces
+  differently, so the oracle test compares volumes, areas, bounds, centroids and closure and keeps the triangle count
+  within factor-of-two range.
+
 ## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-007
 
 - `MOC-007`: **ModelCraft USD adapter, slice 1/1** (`app/usd-modelcraft.js` and `app/usd/` at `modelcraft-v0.16.0`,
