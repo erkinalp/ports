@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 47] = [
+pub const TYPES: [&str; 58] = [
     "sketch",
     "extrude",
     "revolve",
@@ -75,6 +75,17 @@ pub const TYPES: [&str; 47] = [
     "pathpattern",
     "sheetbase",
     "sheetflange",
+    "sheetcontour",
+    "sheetmiter",
+    "sheethem",
+    "sheetjog",
+    "sheetbend",
+    "sheetcorner",
+    "sheetseam",
+    "sheetjoin",
+    "sheetrip",
+    "sheetform",
+    "sheetconvert",
     "rib",
     "thread",
     "helix",
@@ -163,6 +174,17 @@ fn base_name(ty: &str) -> &'static str {
         "pathpattern" => "PathPattern",
         "sheetbase" => "BaseFlange",
         "sheetflange" => "EdgeFlange",
+        "sheetcontour" => "ContourFlange",
+        "sheetmiter" => "MiterFlange",
+        "sheethem" => "Hem",
+        "sheetjog" => "Jog",
+        "sheetbend" => "SketchedBend",
+        "sheetcorner" => "Corner",
+        "sheetseam" => "CornerSeam",
+        "sheetjoin" => "JoinBend",
+        "sheetrip" => "Rip",
+        "sheetform" => "FormedShape",
+        "sheetconvert" => "ConvertSheet",
         "rib" => "Rib",
         "thread" => "Thread",
         "helix" => "Helix",
@@ -397,7 +419,7 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
             }
             kv
         }
-        _ => return None,
+        _ => return crate::sheetmetal::sheet_defaults(ty),
     })
 }
 
@@ -1346,7 +1368,8 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             "combine" | "movebody" | "scalebody" | "pathpattern" => {
                 rd::read_bodies(f, &mut g, &c)?;
             }
-            "sheetbase" | "sheetflange" => {
+            "sheetbase" | "sheetflange" | "sheetcontour" | "sheetmiter" | "sheethem" | "sheetjog" | "sheetbend" | "sheetcorner"
+            | "sheetseam" | "sheetjoin" | "sheetrip" | "sheetform" | "sheetconvert" => {
                 rd::read_sheet(f, &mut g, &c)?;
             }
             "rib" => {

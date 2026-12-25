@@ -19,12 +19,11 @@
 //! A piece is a `panel`, a `bend`, or a `cleg` (the flat-free leg of a flange on a curved edge); the maps and the
 //! finders work on those values as the JS does. `fail` becomes `Err` with the JS's words.
 //!
-//! Open after this slice (sheet-mesh.js 3/5..5/5): the thirteen installers of `installSheetMesh` (`sheetbase`,
-//! `sheetflange`, `sheetcontour`, `sheetmiter`,
-//! `sheethem`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`, `sheetform`,
-//! `sheetconvert`), the rest of `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`,
-//! `segmentPlan`, `segmentReliefs`, `readSheet`'s remaining types), and wiring the features into `kernel.rs`
-//! (`build_feature`) and `part.rs` `TYPES` / `readers.rs` (`is_sheet_type`, `read_sheet`).
+//! Open after slice PAR-009 (sheet-mesh.js 4/5..5/5): the thirteen installers of `installSheetMesh` (`sheetbase`,
+//! `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`,
+//! `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`) with the rest of `sheet-mesh.js`'s helpers, and wiring them
+//! into `kernel.rs` (`build_feature`). The rest of `sheetmetal.js` is [`crate::sheetmetal`], `readSheet` for all
+//! thirteen types is `crate::readers::read_sheet` and the `sheet-form.js` data checks are [`crate::sheet_form`].
 
 #[allow(unused_imports)]
 use crate::i18n::{F, t};

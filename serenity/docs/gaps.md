@@ -216,6 +216,37 @@ What landed, and what each item leaves open:
   features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and `readers.rs` (`is_sheet_type`, `read_sheet`), and
   the rest of lineage.js (`setLines`/`orderOf`/`place` and the `order` argument of `namedFaces`).
 
+- **PartCraft sheet metal, slice PAR-009** (0.16 re-plan gap `sheet-mesh`, 3/5): the rest of `sheetmetal.js` in a new
+  `cc_part::sheetmetal` — the type tables (`SHEET_TYPE_LIST`, `SHEET_BASE`, `SHEET_EXACT_ONLY`, `HEMS`, `CORNERS`,
+  `SEGMENTS_MAX`, `SEAMS`, `SEAM_RELIEFS`, `TABLE_KINDS`, `TABLE_MAX_ROWS`, `RELIEFS`, `UNFOLDS`), `limit` for
+  `LIMITS`, `sheet_defaults` (all thirteen `SHEET_DEFAULTS`), the predicates (`usesFlangeSegments`, `usesRebend`,
+  `usesSlitRelief`, `usesFlangeProfile`, `usesSheetOwnBend`, `usesFlangeUpTo`, `usesSheetForm`, `usesSheetJoin`,
+  `usesSheetMetal`, `usesSheetNewer`), the segment plan and reliefs (`segmentPlan`, `segmentReliefs`, `freeSegment`),
+  `flangeLengthTo` and `upToLength`, the bend order (`cleanBendOrder`, `bendIds`, `orderBends`, `moveBend`, `bendNote`,
+  `bendTableCsv`), the bend tables (`cleanTable`, `parseTableText`, `tableText`), `lineChain`, `bentProfile` (with
+  `arcSeg`) and `flatOfProfile`; a new `cc_part::sheet_form` ports the data and the reader's number checks of
+  `sheet-form.js` (`FORM_SHAPES`, `TURNS`, `OWN_POINTS`, `DRAW`, `slitWidth`, `LEAN`, `FORM_MAX`, `formDefaults`,
+  `ownLoopsOk`, `formNumbersOk`). Wiring: `readers.rs` `read_sheet` now reads all thirteen sheet types (with
+  `lostPoint`, the `segments`, `unfold`, `upTo`, `bendR`/`bends` and `sheetform`'s `own`/`knockout` cases) and
+  `sheet_deps` follows `sheetDeps` (edge faces, face name, profile, the point a flange ends at, corner flanges);
+  `is_sheet_type` is the thirteen types (and the prototype names, as `SHEET_LABELS[type]` is); `part.rs` `TYPES` lists
+  all thirteen in `FEATURE_LABELS` order, `base_name` gives their `SHEET_BASE` names and `defaults` returns
+  `SHEET_DEFAULTS`; `params_part.rs` registers the remaining sheet parameter fields (sheetflange `upOffset`/`ownK`/
+  `ownBa` and the `!segments` whens, and the sheetmiter, sheethem, sheetjog, sheetbend, sheetcorner, sheetconvert,
+  sheetseam, sheetjoin and sheetrip fields). Checked against the JS under Node by `tests/asm_sheetmetal_oracle.mjs`
+  (16 FNV-1a hashes; 1 test in `tests/sheetmetal_oracle.rs`; 3 unit tests in `sheetmetal.rs` and 1 in `sheet_form.rs`).
+  Spec gaps: `segment_reliefs` with an empty order returns no cuts (the JS throws on `segments[order[0]]`); a bend
+  whose `id` is `null` is keyed by `String(null)` (as the JS `Map` keys it); the `readSheet` calls `R.edgeRef`/
+  `faceRef`/`pointRef` are the crate's `readers` readers; until the installers land, a sheet feature that reaches
+  `kernel.rs::build_feature` is not built (sheetbase and sheetflange are still in `exact_only`, so they are skipped
+  with `kernel.feature.not_built`; the other eleven fail the build with the default arm). Open for slices 4/5..5/5:
+  the thirteen installers of `installSheetMesh` (`sheetbase`, `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`,
+  `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`) with the
+  remaining helpers of `sheet-mesh.js`, wiring them into `kernel.rs` (`build_feature`) and dropping the sheet types
+  from `exact_only`, the rest of lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of
+  `namedFaces`) and the shape geometry of `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`,
+  `formTools`).
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

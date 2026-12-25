@@ -4,6 +4,31 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-009
+
+- `PAR-009`: **The rest of `sheetmetal.js`, the sheet reader for all thirteen types and the type wiring** (`sheetmetal.js`
+  and `sheet-form.js` at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`, slice 3/5): new `cc_part::sheetmetal` has
+  the type tables (`SHEET_TYPE_LIST`, `SHEET_BASE`, `SHEET_EXACT_ONLY`, `HEMS`, `CORNERS`, `SEGMENTS_MAX`, `SEAMS`,
+  `SEAM_RELIEFS`, `TABLE_KINDS`, `TABLE_MAX_ROWS`, `RELIEFS`, `UNFOLDS`), `limit` for `LIMITS`, `sheet_defaults`
+  (all thirteen `SHEET_DEFAULTS`), the predicates (`usesFlangeSegments`, `usesRebend`, `usesSlitRelief`,
+  `usesFlangeProfile`, `usesSheetOwnBend`, `usesFlangeUpTo`, `usesSheetForm`, `usesSheetJoin`, `usesSheetMetal`,
+  `usesSheetNewer`), the segment plan and reliefs (`segmentPlan`, `segmentReliefs`, `freeSegment`), `flangeLengthTo`
+  and `upToLength`, the bend order (`cleanBendOrder`, `bendIds`, `orderBends`, `moveBend`, `bendNote`, `bendTableCsv`),
+  the bend tables (`cleanTable`, `parseTableText`, `tableText`), `lineChain`, `bentProfile` (with `arcSeg`) and
+  `flatOfProfile`; new `cc_part::sheet_form` has the data and reader checks of `sheet-form.js` (`FORM_SHAPES`,
+  `TURNS`, `OWN_POINTS`, `DRAW`, `slitWidth`, `LEAN`, `FORM_MAX`, `formDefaults`, `ownLoopsOk`, `formNumbersOk`).
+  `readers.rs` `read_sheet` reads all thirteen sheet types (with `lostPoint`, `segments`, `unfold`, `upTo`, `bendR`/
+  `bends` and `sheetform`'s `own`/`knockout` cases) and `sheet_deps` follows `sheetDeps`; `is_sheet_type` is the
+  thirteen types; `part.rs` `TYPES` lists all thirteen with their `SHEET_BASE` names and `SHEET_DEFAULTS`;
+  `params_part.rs` registers the remaining sheet parameter fields. Checked against the JS under Node by
+  `tests/asm_sheetmetal_oracle.mjs` (16 FNV-1a hashes; 1 test in `tests/sheetmetal_oracle.rs`; 3 unit tests in
+  `sheetmetal.rs`, 1 in `sheet_form.rs`). Spec gaps: `segment_reliefs` with an empty order returns no cuts (the JS
+  throws); a bend `id` of `null` is keyed by `String(null)`; a sheet feature that reaches `kernel.rs::build_feature`
+  is not built until its installer lands. Open for slices 4/5..5/5 (in `docs/gaps.md`): the thirteen installers of
+  `installSheetMesh` and their helpers, wiring them into `kernel.rs` (`build_feature`) and dropping the sheet types
+  from `exact_only`, the rest of lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument
+  of `namedFaces`), and the shape geometry of `sheet-form.js`.
+
 ## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-008
 
 - `PAR-008`: **The solid builders of the sheet metal mesh kernel** (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan
