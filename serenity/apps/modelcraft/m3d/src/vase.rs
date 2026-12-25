@@ -29,7 +29,7 @@ pub fn max_rows(n: usize, hollow: bool) -> i64 {
 }
 
 /// Monotone cubic through (x, y) points (Fritsch–Carlson): never overshoots between the points.
-fn monotone(xs: &[f64], ys: &[f64]) -> Box<dyn Fn(f64) -> f64> {
+pub(crate) fn monotone(xs: &[f64], ys: &[f64]) -> Box<dyn Fn(f64) -> f64> {
     let n = xs.len();
     let mut d = vec![0.0; n.saturating_sub(1)];
     let mut m = vec![0.0; n];
@@ -95,7 +95,7 @@ impl Default for BodyOpts {
     }
 }
 
-fn controls(o: &BodyOpts) -> Res<Vec<[f64; 2]>> {
+pub(crate) fn controls(o: &BodyOpts) -> Res<Vec<[f64; 2]>> {
     let r_w = o.width / 2.0;
     let r_f = o.foot_w.unwrap_or(o.width * 0.6) / 2.0;
     let r_m = o.mouth_w.unwrap_or(o.width * 0.6) / 2.0;
@@ -622,15 +622,15 @@ impl RingFn<'_> {
     }
 }
 
-struct VBuilder {
-    v: Vec<[f64; 3]>,
-    tris: Vec<[usize; 3]>,
+pub(crate) struct VBuilder {
+    pub(crate) v: Vec<[f64; 3]>,
+    pub(crate) tris: Vec<[usize; 3]>,
 }
 impl VBuilder {
-    fn new() -> VBuilder {
+    pub(crate) fn new() -> VBuilder {
         VBuilder { v: Vec::new(), tris: Vec::new() }
     }
-    fn add(&mut self, pts: &[[f64; 2]], z: f64) -> Vec<usize> {
+    pub(crate) fn add(&mut self, pts: &[[f64; 2]], z: f64) -> Vec<usize> {
         pts.iter()
             .map(|p| {
                 self.v.push([p[0], p[1], z]);
@@ -638,12 +638,12 @@ impl VBuilder {
             })
             .collect()
     }
-    fn t(&mut self, a: usize, b: usize, c: usize) {
+    pub(crate) fn t(&mut self, a: usize, b: usize, c: usize) {
         if a != b && b != c && a != c {
             self.tris.push([a, b, c]);
         }
     }
-    fn strip(&mut self, a: &[usize], b: &[usize]) {
+    pub(crate) fn strip(&mut self, a: &[usize], b: &[usize]) {
         let n = a.len();
         for j in 0..n {
             let j1 = (j + 1) % n;
@@ -653,7 +653,7 @@ impl VBuilder {
             }
         }
     }
-    fn fan(&mut self, c: usize, ring: &[usize], up: bool) {
+    pub(crate) fn fan(&mut self, c: usize, ring: &[usize], up: bool) {
         let n = ring.len();
         for j in 0..n {
             let j1 = (j + 1) % n;
@@ -666,7 +666,7 @@ impl VBuilder {
             }
         }
     }
-    fn centre(&mut self, ring: &[usize], z: f64) -> usize {
+    pub(crate) fn centre(&mut self, ring: &[usize], z: f64) -> usize {
         let n = ring.len().max(1) as f64;
         let mut x = 0.0;
         let mut y = 0.0;
@@ -679,7 +679,7 @@ impl VBuilder {
         self.v.push([x / n, y / n, z]);
         self.v.len() - 1
     }
-    fn out(&self) -> Vec<[[f64; 3]; 3]> {
+    pub(crate) fn out(&self) -> Vec<[[f64; 3]; 3]> {
         let mut r: Vec<[[f64; 3]; 3]> =
             self.tris.iter().filter_map(|[a, b, c]| Some([*self.v.get(*a)?, *self.v.get(*b)?, *self.v.get(*c)?])).collect();
         if volume_tris(&r) < 0.0 {

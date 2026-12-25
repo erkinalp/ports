@@ -80,6 +80,7 @@ landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.
 | MOC-006 | channel-route slice 1/1: `routeChannel` (fill grid, depths, A*, lead-ins, relax/unbend, figures and refusals), `thinPath`, `cutChannel` (the tube subtracted through manifold) | `app/channel-route.js` | landed 2026-12-24 |
 | MOC-007 | usd-modelcraft slice 1/1: `saveUsd` (native defs, prototypes, paints, lamps, scenes and the `cadcraft:` attributes), `openUsd` (own files back, changed geometry as meshes, moved/deleted placements; foreign files imported), `importUsd`/`importScene`, with the shared USD readers, stage, scene, build and m3d writer in `cc_detail` | `app/usd-modelcraft.js`, `app/usd/` | landed 2026-12-25 |
 | MOC-008 | mold-solid slice 1/1: `makeMold` (two halves with cone/round keys, pour hole, vents and the open layout through manifold booleans), `pouringFrame`, `sectionArea`, `bestPlane`, `undercuts`, `keepSolid`, `SHRINK_MATERIALS` and `MOLD_DEFAULTS` | `app/mold-solid.js` | landed 2026-12-25 |
+| MOC-009 | lamp-solid slice 1/1: `shadeSolid` (the vase wall with a fitter ring on spokes unioned), `nightSolids` (a base with pocket and cable notch, and a closed shade, cut through manifold), `bulbShape`, `bulbGap` and `lampRows` | `app/lamp-solid.js` | landed 2026-12-25 |
 
 ## Left for later
 

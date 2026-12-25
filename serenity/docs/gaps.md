@@ -192,6 +192,36 @@ What landed, and what each item leaves open:
   imported model); a mesh definition's modifiers/lattice/curve/soft/grow/fur/maps fields and the `meshGeometry` cache
   are still not modelled in `cc_m3d`; `cc_detail`'s three pre-existing warnings remain; the `usda_read` parser reads
   the whole text rather than per-line parts (the same tokens).
+- **ModelCraft lamp-solid (MOC-009; the ModelCraft 0.16.0 re-plan).** `cc_m3d::lamp_solid` ports
+  `app/lamp-solid.js` (0.15 MW.806), the lamp shade and the night light over the vase's own body and cross-section
+  (`cc_m3d::vase`): `lampRows`/`lamp_rows` (rows 20 to 80); the private `skin` (the vase's wall open at the foot and
+  open or closed with the wall's thickness at the top, with the 0.15 straight pieces `footStraight`/`mouthStraight`:
+  the body profile, levels with pieces, ring with twist and pattern, thinnest wall, overhang); `shadeSolid`/
+  `shade_solid` (the fitter ring `{at, hole, width, thick}` and `{count, width}` spokes, the narrowest inside over the
+  ring, the 96-point annulus and the 8 × 4 spoke boxes, the union of wall, ring and spokes through the supplied
+  `BoolOps::join`, the exact-corner snapping back to the 64-bit input corners and onto the input planes, the stats
+  width/depth/height/triangles/volume/thinnest/overhang/held/rows/n/mesh plus inner/ringAt/ringZ/spokes, and the
+  `hole`/`ringsize`/`spokecount`/`spokethin`/`bighole`/`bigring`/`spokes`/`spokereach`/`cut`/`size`/`profile`/`wall`/
+  `twist`/`straight`/`section` refusals); `nightSolids`/`night_solids` (the closed shade and the base: the lip ring
+  set in by the gap from the narrowest inside over the lip, the base disc with its lip, the pocket prism and the
+  front cable notch cut through `BoolOps::cut`, the exact corners, the measured gap at the lip and the base stats,
+  and the `gap`/`lip`/`pocketsmall`/`pocket`/`depth`/`notchwide`/`notch`/`notchlip`/`cut` refusals); `bulbShape`/
+  `bulb_shape` (the long bulb as a neck spline and a round end, a squat bulb as an ellipse, and the `bulb` refusal)
+  and `bulbGap`/`bulb_gap` (the signed distance to the bulb and the adaptive triangle subdivision with the `0.005`
+  and `0.4` cut-offs). JS-oracle test `lamp_solid` (Node v26, `modelcraft-v0.16.0` `lamp-solid.js` + `vase-solid.js`
+  + `print-solid.js`, manifold-3d 3.5.4 wasm; cases in `tests/data/lamp_oracle.json`): 18 `lampRows` heights, 27
+  `shadeSolid` cases (default, ring at bottom, ring sizes and thickness, 3/5/8 spokes, wide spokes, every body,
+  polygon/star/wave/outline sections, a different top section, twist with ribs, rings and diamond patterns, both
+  straight pieces and the foot one, thin wall, rows and n, n = 100, a held profile and the `size` case) and 22 shade
+  refusals, 10 `nightSolids` cases (default, low lip, tall base, cone and straight bodies, polygon section, twist,
+  rows and n, thin wall, held profile) and 16 night refusals, 4 bulb shapes and 2 bulb refusals, 10 gaps on the
+  shade's inside surface and 12 gaps on synthetic triangles (the adaptive subdivision, inside, outside and empty).
+  Open: no ModelCraft UI calls the shade or the night light (`vase-dialog.js`'s `buildLight` is not ported); the JS
+  `o.union`/`o.cut` callbacks are the `cc_m3d::gridbin::BoolOps` trait (`join`/`cut`) the caller supplies;
+  `cc_m3d::vase`'s own `vase_solid` is unchanged (the 0.16 straight pieces live in the lamp skin only); the JS
+  error's extra fields (`min`/`max`/`triangles`/`count`/`angle`) are not carried in the message (only `code: message`);
+  the oracle test checks the parts' triangle counts exactly, the stats numerically, the closure exactly and the
+  volumes, areas, bounds and union triangle counts within tolerance/factor two of the reference's.
 
 ## Against 0.15.0
 

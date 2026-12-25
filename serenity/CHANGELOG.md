@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-009
+
+- `MOC-009`: **ModelCraft lamp-solid, slice 1/1** (`app/lamp-solid.js` at `modelcraft-v0.16.0`, 0.15 MW.806):
+  `cc_m3d::lamp_solid` adds the lamp shade and the night light over the vase's own body and cross-section
+  (`cc_m3d::vase`): `lampRows`/`lamp_rows`; the private `skin` (the vase wall open at the foot and open or closed with
+  the wall's thickness at the top, the 0.15 straight pieces `footStraight`/`mouthStraight`, thinnest wall and
+  overhang); `shadeSolid`/`shade_solid` (the fitter ring `{at, hole, width, thick}` and `{count, width}` spokes, the
+  narrowest inside over the ring, the annulus ring and the 8 × 4 spoke boxes, the union of wall, ring and spokes
+  through `BoolOps::join`, the exact-corner snapping to the 64-bit input corners and input planes, the stats with
+  inner/ringAt/ringZ/spokes, and the `hole`/`ringsize`/`spokecount`/`spokethin`/`bighole`/`bigring`/`spokes`/
+  `spokereach`/`cut`/`size`/`profile`/`wall`/`twist`/`straight`/`section` refusals); `nightSolids`/`night_solids` (the
+  lip ring set in by the gap from the narrowest inside over the lip, the base disc with its lip, the pocket prism and
+  front cable notch cut through `BoolOps::cut`, the exact corners, the measured gap at the lip and the base stats, and
+  the `gap`/`lip`/`pocketsmall`/`pocket`/`depth`/`notchwide`/`notch`/`notchlip`/`cut` refusals); `bulbShape`/
+  `bulb_shape` and `bulbGap`/`bulb_gap` (the signed distance to the bulb and the adaptive triangle subdivision). JS-
+  oracle test `lamp_solid` (Node v26, `modelcraft-v0.16.0` `lamp-solid.js` + `vase-solid.js` + `print-solid.js`,
+  manifold-3d 3.5.4 wasm): 18 `lampRows` heights, 27 shade cases, 22 shade refusals, 10 night cases, 16 night
+  refusals, 4 bulb shapes, 2 bulb refusals, 10 gaps on the shade's inside surface and 12 on synthetic triangles.
+  Passing. Open: no ModelCraft UI calls the shade or the night light (`vase-dialog.js` is not ported); the JS
+  `union`/`cut` callbacks are `cc_m3d::gridbin::BoolOps`; `cc_m3d::vase`'s `vase_solid` is unchanged (the 0.16
+  straight pieces live in the lamp skin only).
+
 ## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-008
 
 - `MOC-008`: **ModelCraft mold-solid, slice 1/1** (`app/mold-solid.js` at `modelcraft-v0.16.0`, 0.14 MW.457):

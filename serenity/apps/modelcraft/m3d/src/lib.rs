@@ -18,6 +18,9 @@
 //! - [`mesh_def`]: the mesh ↔ push/pull bridge (`geometryFromMesh`, `meshFromGeometry`, `meshGeometry`).
 //! - [`block_build`]: Build from blocks (0.13 MW.112) — `fillGrid` on a cell grid, `blocksTris`, `layBricks` courses
 //!   and bond, `brickTris` with studs, `studPrisms` / `courseTris` and the brick counts.
+//! - [`lamp_solid`]: the lamp shade and the night light (0.15 MW.806) — `shadeSolid` (the wall plus a fitter ring on
+//!   spokes unioned), `nightSolids` (a base with a pocket and cable notch, and a closed shade), `bulbShape` and
+//!   `bulbGap` for the bulb clearance, on the vase's body and cross-section (`vase-solid.js`).
 //! - [`script`]: the op-script runner behind `cadcraft-cli m3d` and the parity harness.
 //!
 //! Where the JS would throw a TypeError on input it does not expect, the port returns [`error::Error::Type`]; where
@@ -60,6 +63,7 @@ pub mod js;
 pub mod jsmath;
 pub mod json;
 pub mod keep_copy;
+pub mod lamp_solid;
 pub mod lencalc;
 pub mod looks;
 pub mod loopcut;
