@@ -38,6 +38,7 @@ pub mod doc;
 pub mod entity;
 pub mod expr;
 pub mod filekeys;
+pub mod hosted_client;
 pub mod i18n;
 pub mod js;
 pub mod kindlayers;
