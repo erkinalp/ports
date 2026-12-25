@@ -4,6 +4,37 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft measure-tools (CIV-011)
+
+- `CIV-011` (CivilCraft `measure-tools`, slice 1/1): **measure-tools.js 0.12 SU.2032 ported** in new
+  `cc_civil::measure_tools`: the two-point 3D measure (`two_point`: horizontal and slope distance, dx / dy / dz,
+  grade %, ratio H:1 with Infinity when flat, direction; `ratio_text`, `grade_text`, `two_point_text`), the lines a
+  station can be measured along (`linear_elements`: alignments with their solved `Alignment`, feature lines
+  flattened through `featureline::flatten_feature`, breaklines, pads, parcels, masses, section lines;
+  `find_element`), station / offset / elevation along any line (`station_offset` with the polyline fallback and an
+  alignment's own stations, `nearest_element`), the untrusted label cleaner (`clean_labels` for soe / point /
+  slope / bearing / curve: finite coordinates under 1e10, show flags, dec 0-4, mm 1-6, the kind's geometry,
+  cleaned refs and piece numbers, names with controls to spaces trimmed to 80, valid ids or `lb0`, duplicate ids
+  dropped, the 5000 cap applied before the filter), the straight and circular pieces of a line for picking and
+  live labels (`segment_of` over alignments' line elements and the raw point lists with bulges skipped,
+  `straight_pieces`, `nearest_piece`, `curve_of` over alignment arcs and `featureline::arc_of` bulges,
+  `curve_pieces`, `nearest_curve`), and the label text and plan items (`label_curve`, `label_segment`,
+  `label_station` live or as placed, `label_lines` in ft / m and dms / deg / gon / rad, `label_items` on
+  `C-ANNO-LABL`: crosses, the downhill slope arrow, oriented bearing text and stacked field blocks with `flip`,
+  per paper mm and `mmPerUnit`). The survey-tools.js subset the module imports is new in
+  `cc_civil::survey_tools`: `direction_text`, `azimuth_of`, `angle_format`, `angle_text`, `line_label_text`,
+  `line_placement`, `curve_facts`, `curve_lines`, `line_lines`, `stack_placement`, `clean_fields`,
+  `LINE_FIELDS`, `CURVE_FIELDS`, `DEFAULT_CURVE_FIELDS`. Tests: `apps/civilcraft/civil/tests/measure_tools.rs`
+  (13 tests) against `tests/fixtures/measure_tools/scenario.json` + `oracle.json`, generated from the 0.16.0 JS
+  module run under Node (twoPoint 12, ratioGrade / twoPointText 7 / 8, linearElements 5, findElement 16,
+  stationOffset 34, nearestElement 11, cleanLabels 6, segmentOf 43, straightPieces 3, nearestPiece 9, curveOf 20,
+  curvePieces 3, nearestCurve 11, labelStation 11, labelLines 91, labelItems 6), plus independent known answers:
+  the 3-4-12 triangle, flat / vertical / no-z measures, the decimal texts, a square and open line's station /
+  offset, an alignment's stations, label id / cleaning rules, point / soe / slope / bearing / curve text, the
+  downhill arrow and text stack of the plan items, and the survey-tools helpers. Open: the rest of survey-tools.js
+  (`inverse`, `fitLine`, `fitCircle`, `arcAlignment`, `PRESETS`), measure-tools-ui.js / the label dialogs (egui),
+  and the `state.labels` project-model / `cadcraft-cli civil` script-op wiring; the Rust API is the entry point.
+
 ## 2026-12-25 — 0.16.0 re-plan: CivilCraft river-structures (CIV-010)
 
 - `CIV-010` (CivilCraft `river-structures`, slice 1/1): **river-structures.js 0.8 SU.957 ported** in new

@@ -271,6 +271,38 @@ What landed, and what each item leaves open:
   `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices;
   the river cluster is not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the
   entry point).
+- **CivilCraft measure and label tools (CIV-011, the 0.16.0 re-plan's CivilCraft `measure-tools` slice 1/1).** New
+  `cc_civil::measure_tools` ports measure-tools.js (0.12 SU.2032): the two-point 3D measure (`two_point`,
+  `TwoPoint`: h, dx, dy, dz, slope, grade %, ratio H:1 with Infinity when flat, direction; `ratio_text`,
+  `grade_text`, `two_point_text`), the lines a station can be measured along (`linear_elements`: alignments with
+  their solved `Alignment`, feature lines flattened through `featureline::flatten_feature`, breaklines, pads,
+  parcels, masses, section lines; `find_element`), the polyline / alignment station and offset (`station_offset`,
+  `nearest_element`), the untrusted label records (`clean_labels`: the five kinds soe / point / slope / bearing /
+  curve, finite coordinates under 1e10, show flags, dec 0-4, mm 1-6, the kind geometry, cleaned refs and piece
+  numbers, 80-character names with controls to spaces, valid ids / `lb0` default, duplicate ids dropped, the 5000
+  cap before the filter), the straight and circular pieces of a line (`segment_of` over alignments' line elements
+  and the raw feature / pad / parcel / mass / section-line / breakline points with bulges skipped, `straight_pieces`,
+  `nearest_piece`, `curve_of` over alignment arcs and `featureline::arc_of` bulges, `curve_pieces`, `nearest_curve`),
+  and the label text and plan items (`label_curve`, `label_segment`, `label_station` live or as placed, `label_lines`
+  for point / soe / slope / bearing / curve labels with the environment's units, angle format, line resolver,
+  surface elevation and segment / curve finders, `label_items` on `C-ANNO-LABL`: the crosses, the slope arrow
+  downhill, pointing and the stacked blocks with `flip`, per paper mm and `mmPerUnit`). The survey-tools.js subset
+  the module imports is new in `cc_civil::survey_tools`: `direction_text` / `azimuth_of` / `angle_format` /
+  `angle_text`, `line_label_text`, `line_placement`, `curve_facts`, `curve_lines`, `line_lines`,
+  `stack_placement`, `clean_fields` and the field constants (`LINE_FIELDS`, `CURVE_FIELDS`,
+  `DEFAULT_CURVE_FIELDS`). `i18n` already carries the 0.16.0 `mt.*` / `sy.*` strings. Tests:
+  `apps/civilcraft/civil/tests/measure_tools.rs` (13 tests) against `tests/fixtures/measure_tools/scenario.json` +
+  `oracle.json`, generated from the 0.16.0 JS module run under Node: twoPoint (12), ratioGrade / twoPointText
+  (7 / 8), linearElements (5), findElement (16), stationOffset (34), nearestElement (11), cleanLabels (6: rich,
+  sanitize, cap, custom ids, null / non-array), segmentOf (43), straightPieces (3), nearestPiece (9), curveOf (20),
+  curvePieces (3), nearestCurve (11), labelStation (11), labelLines (91: point, soe, slope, bearing, curve in ft /
+  m and dms / deg / gon / rad, live and as placed, fields and flip), labelItems (6: mixed, live, mm heights,
+  mmPerUnit 1 / 2 / 0 / 0.5); plus independent known answers: the 3-4-12 triangle, flat / vertical / no-z measures,
+  the decimal texts, a square and open line's station / offset, an alignment's own stations, label id and cleaning
+  rules, point / soe / slope / bearing / curve text, the downhill arrow and text stack of the plan items, and the
+  survey-tools helpers. Open: the rest of survey-tools.js (`inverse`, `fitLine`, `fitCircle`, `arcAlignment`,
+  `PRESETS`) is not ported yet; measure-tools-ui.js / label dialogs are the egui side; `state.labels` is not wired
+  into the project model or `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
 - **CivilCraft river-solve standard-step solver (CIV-012, the 0.16.0 re-plan's CivilCraft `river-solve` slice 1/1).**
   New `cc_civil::river_solve` ports river-solve.js (0.8 SU.957): the steady 1D water surface profiles by the standard
   step method. `geometry` prepares a section (zone, bank and ineffective boundaries inserted into the points; the

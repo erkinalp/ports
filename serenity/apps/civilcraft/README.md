@@ -115,3 +115,14 @@ The open gaps are in [`docs/gaps.md`](../../docs/gaps.md), "Against 0.16.0".
   (13 tests) against `tests/fixtures/river_structures/` (generated from the 0.16.0 JS module run under Node), plus
   independent known answers (culvert control formulas and flags by hand, box / circle critical depth, the opening's
   clipping, bridge pressure / weir flows and choking, carried-up water surfaces, network flow addition).
+- **Measure and label tools (CIV-011, `measure-tools` 1/1)**: [`civil/src/measure_tools.rs`](civil/src/measure_tools.rs)
+  is the Rust form of measure-tools.js (0.12 SU.2032): the two-point 3D measure and its text, the lines a station
+  can be measured along, station / offset / elevation along any line, the untrusted label records (`cleanLabels`
+  for soe / point / slope / bearing / curve), the straight and circular pieces of a line for bearing and curve
+  labels, and the label text and plan items on layer C-ANNO-LABL. [`civil/src/survey_tools.rs`](civil/src/survey_tools.rs)
+  carries the survey-tools.js subset it imports (direction text, line label text and placement, curve facts and
+  lines, stacked placement, field cleaning). Tests: `civil/tests/measure_tools.rs` (13 tests) against
+  `tests/fixtures/measure_tools/` (generated from the 0.16.0 JS module run under Node), plus independent known
+  answers (3-4-12 measure, square / open-line station and offset, label cleaning, label text, slope arrow, survey
+  tools). Open: the rest of survey-tools.js (`inverse`, `fitLine`, `fitCircle`), the label dialogs and the project
+  state wiring (see `docs/gaps.md`).
