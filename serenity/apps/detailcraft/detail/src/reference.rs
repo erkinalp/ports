@@ -1977,6 +1977,13 @@ fn show_res(r: &Res<Option<Value>>) -> String {
 
 /// A file's text read both ways: the same state (as text) and warnings, or the same error.
 pub fn check_read(text: &str) -> Result<(), String> {
+    // this module is the format-2 reader the typed model began as: a file of a newer format (the typed model is at
+    // `crate::model::VERSION`) is outside what it can read, so there is nothing to compare it with
+    if let Ok(j) = serde_json::from_str::<Value>(text)
+        && j.get("version").and_then(Value::as_f64).is_some_and(|v| v > VERSION)
+    {
+        return Ok(());
+    }
     let a = match read_model(&Value::String(text.to_string())) {
         Ok((s, w)) => format!("ok {} {}", stringify(&s), w.join("|")),
         Err(e) => format!("err {e}"),

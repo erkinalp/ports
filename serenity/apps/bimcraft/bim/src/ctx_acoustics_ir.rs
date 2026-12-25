@@ -575,7 +575,10 @@ mod tests {
         assert!(approx(im[1], -7.242640687119286, 1e-9));
         assert!(approx(im[2], 2.0, 1e-9));
         fft(&mut re, &mut im, true);
-        assert_eq!((re[0] / 8.0, re[1] / 8.0, re[2] / 8.0, re[3] / 8.0), (1.0, 2.0, 3.0, 4.0));
+        // to 1e-9: another maths library (Windows) rounds the last digit differently
+        for (got, want) in [(re[0], 1.0), (re[1], 2.0), (re[2], 3.0), (re[3], 4.0)] {
+            assert!(approx(got / 8.0, want, 1e-9), "{} vs {want}", got / 8.0);
+        }
 
         let sig: Vec<f64> = (0..16).map(|n| (2.0 * std::f64::consts::PI * 500.0 * n as f64 / 8000.0).cos()).collect();
         let bf = band_filter(&sig, 8000.0, 2, false);
