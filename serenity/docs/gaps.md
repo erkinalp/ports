@@ -124,12 +124,36 @@ What landed, and what each item leaves open:
   JS-oracle tests (`apps/bimcraft/bim/src/family_ops_oracle.json`: 10 `blankRecipe` cases, 10 `readFamilyLibrary`
   cases, the fresh house sample's reads, a Node-built model with project families, a paper head, placed elements and
   foreign types (3 guess kinds + a broken family), and two operation sessions with step results, refusal keys, the
-  post-state family projections and the family library; 4 new tests, 290 `cc-bim` lib tests pass). Still open
-  (slice 2/2): `saveFamily` / `sizeChanges` / `regenFamily` / `reshape` / `setFamilyDetail`, the element ops
-  (`placeFamily`, `placeFamilies`, `placeOne`, `retypeElements`, `resizeFamilyElements`, `setFamilySize`,
-  `setFamilyInstance`, `moveFamilyElement`, `removeFamilyElements`), the connector → port writing (`elementPorts`,
-  `writePorts`), and `importSizes` / `sizesCsv` (which need `family-csv.js`); `family-host.js` and the family UI
-  (`family-ui`, `family-editor`) remain unported.
+  post-state family projections and the family library; 4 new tests, 290 `cc-bim` lib tests pass). The rest of
+  the module landed in BIM-008 (below).
+- **BimCraft family model ops, 2/2 (BIM-008, `family-ops` complete for the unhosted half)**: `cc_bim::family_ops`
+  adds the writing and placement half of the 0.16.0 `app/family-ops.js` — `saveFamily` with `sizeChanges` (rows
+  removed / changed / added from the Types tab; in-use and stale-row refusals; `fam.err.atsize` / `atsizeof` /
+  `host` / `changed` / `sizeused` / `sizetwice`), `regenFamily`, `reshape` (an element's own shape for its instance
+  parameters, else the mapped items of its size's maps), `setFamilyDetail` (project detail level, every family's
+  maps and elements made again); `placeFamily` / `placeFamilies` / `placeOne` (element class from the family's IFC
+  class, type relation, containment, instance values, ports), `retypeElements`, `resizeFamilyElements`,
+  `setFamilySize`, `setFamilyInstance`, `moveFamilyElement`, `removeFamilyElements`; the connector → port writing
+  (`elementPorts`, `writePorts`: IFC4 IfcDistributionPort nested on the element / IFC2X3 IfcDistributionPort +
+  IfcRelConnectsPortToElement, the system enum from `mep_equipment::system_type`, `CadCraft_Connector` with Key /
+  Domain / System / Size / Flow / Material / Fixture, placed with `axisFrame`, joined with `joinPorts`); and
+  `importSizes` / `sizesCsv` over new `cc_bim::family_csv` (`parseCsv`, `sizesFromCsv` with the family's own
+  `check`, `sizesToCsv`: BOM + CRLF, formula-looking cells quoted, labels, units, Yes / No, notes and line-named
+  refusals). The writer gains IfcPlacer's cached `operator()` for mapped items. Node-oracle tests
+  (`apps/bimcraft/bim/src/family_ops2_oracle.json`, generated with Node v26 from the 0.16.0 app: parseCsv cases, 11
+  sizesFromCsv cases, sizesToCsv, and two operation sessions on a Node-built model — placeFamily / placeFamilies /
+  moveFamilyElement / resizeFamilyElements / setFamilySize / setFamilyInstance / saveFamily with and without a Types
+  table / setFamilyDetail / removeFamilyElements / importSizes / sizesCsv — with results, refusal keys, post-state
+  family projections, elements, ports and the family file; plus a wall-hosted refusal test; 7 new tests, 297
+  `cc-bim` lib tests pass). Still open: the wall-hosted half of these ops — doors and windows of a family go through
+  the 0.16 `updateOpening` / `regenOpenings` / `changeOpenings` family paths (`model-openings.js`), which
+  `draw::openings` does not have yet (still the 0.14 one with no `family` / `values` / `instance`); `saveFamily`,
+  `setFamilyDetail`, `resizeFamilyElements`, `setFamilySize` and `setFamilyInstance` detect a wall-hosted family
+  with elements and refuse with a clear message before writing (families without elements behave as in the JS);
+  `placeOne`'s `hosting` waits on `family-host.js` (`buildScene` / `resolveHost` / `writeHost`); `pasteSizes` (the
+  Types tab's paste helper) and the JavaScript `joinJournals` split (one journal in Rust; `Journal::merge` already
+  is model-ui.js `mergeJournals`) are noted in the module header; the family UI (`family-ui`, `family-editor`)
+  remains unported.
 
 ## Against 0.15.0
 

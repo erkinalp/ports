@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — BimCraft 0.16.0 re-plan: slice BIM-008
+
+- `BIM-008`: **family-ops 2/2 — save, elements, ports and CSV**: `cc_bim::family_ops` gains the writing and
+  placement half of the 0.16.0 `app/family-ops.js`: `saveFamily` with `sizeChanges` (Types-tab rows removed /
+  changed / added, in-use and stale-row refusals), `regenFamily`, `reshape` (an element's own shape from its
+  instance parameters, else the mapped items of its size's maps) and `setFamilyDetail`; `placeFamily` /
+  `placeFamilies` / `placeOne`, `retypeElements`, `resizeFamilyElements`, `setFamilySize`, `setFamilyInstance`,
+  `moveFamilyElement`, `removeFamilyElements`; the connector → port writing (`elementPorts`, `writePorts`: IFC4
+  nested / IFC2X3 related IfcDistributionPort with `CadCraft_Connector`, axis frames, `joinPorts`); `importSizes` /
+  `sizesCsv` over new `cc_bim::family_csv` (`parseCsv`, `sizesFromCsv` with the family's own `check`,
+  `sizesToCsv`). `draw::writer::W::operator` gains IfcPlacer's cached identity operator for mapped items.
+  Node-oracle tests (`apps/bimcraft/bim/src/family_ops2_oracle.json`: parseCsv cases, 11 sizesFromCsv cases,
+  sizesToCsv, and two operation sessions on a Node-built model with results, refusal keys, post-state families,
+  elements, ports and the family file; plus a wall-hosted refusal test; 7 new tests, 297 `cc-bim` lib tests
+  pass). Open: wall-hosted families with elements (the 0.16 model-openings `updateOpening` / `regenOpenings` /
+  `changeOpenings` family paths are not ported; these ops refuse before writing), `placeOne`'s `hosting`
+  (`family-host.js`), `pasteSizes`, and the family UI (`family-ui`, `family-editor`).
+
 ## 2026-12-25 — BimCraft 0.16.0 re-plan: slice BIM-007
 
 - `BIM-007`: **family-ops 1/2 — reading families, sizes and whole-family ops**: new `cc_bim::family_ops` ports the

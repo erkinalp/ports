@@ -341,8 +341,19 @@ with `dropType`; `duplicateFamily`, `newFamily`, `blankRecipe`, `paperRecipe`, `
 `dependentsOf`, `removeFamily`, `freeKey`, `familyLibrary` and `readFamilyLibrary`. Tests: 4 Node-oracle tests
 against `apps/bimcraft/bim/src/family_ops_oracle.json` (pure recipes and libraries, the house sample's reads, a
 Node-built model with project families / a paper head / placed elements / three guess kinds / a broken family, and
-two operation sessions with results, refusal keys and post-state projections). Still absent (slice 2/2):
-`saveFamily` / `sizeChanges` / `regenFamily` / `reshape` / `setFamilyDetail`, the placement and element ops
-(`placeFamily` … `removeFamilyElements`), the connector → port writing (`elementPorts`, `writePorts`) and
-`importSizes` / `sizesCsv` (needs `family-csv.js`); `family-host.js` and the family UI (`family-ui`,
-`family-editor`) remain unported.
+two operation sessions with results, refusal keys and post-state projections). The rest landed in BIM-008 (below).
+
+Slice **BIM-008** (`family-ops` 2/2) completes the unhosted half of `app/family-ops.js` and adds
+`cc_bim::family_csv` (`app/family-csv.js`: `parseCsv`, `sizesFromCsv`, `sizesToCsv`):
+`saveFamily` / `sizeChanges` / `regenFamily` / `reshape` / `setFamilyDetail`; `placeFamily` / `placeFamilies` /
+`placeOne`, `retypeElements`, `resizeFamilyElements`, `setFamilySize`, `setFamilyInstance`, `moveFamilyElement`,
+`removeFamilyElements`; the connector → port writing (`elementPorts`, `writePorts`, over
+`mep_equipment::ports_of_element` / `system_type` and `mep_write::join_ports`); `importSizes` / `sizesCsv`;
+`draw::writer::W::operator` (IfcPlacer's cached transformation operator shapeFor makes its mapped items with).
+Tests: 4 new Node-oracle tests against `apps/bimcraft/bim/src/family_ops2_oracle.json` (the CSV reader / writer
+and two operation sessions: results, refusal keys, post-state family projections, elements, ports, the family
+file) plus the refusal test for wall-hosted families; 3 new tests in `family_csv`, 7 new tests total, 297 `cc-bim`
+lib tests pass. Still absent: the wall-hosted half of the family ops (doors and windows of a family: the 0.16
+`updateOpening` / `regenOpenings` / `changeOpenings` family paths in `model-openings.js` — refused here, before
+anything is written, when the family has elements); `family-host.js` (`placeOne`'s `hosting`); `pasteSizes`; and
+the family UI (`family-ui`, `family-editor`).

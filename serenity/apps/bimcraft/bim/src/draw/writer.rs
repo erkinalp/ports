@@ -165,6 +165,7 @@ pub struct W<'a> {
     styles: Option<HashMap<String, Id>>,
     mats: Option<HashMap<String, Id>>,
     origin: Option<Id>,
+    op: Option<Id>,
 }
 
 impl<'a> W<'a> {
@@ -188,6 +189,7 @@ impl<'a> W<'a> {
             styles: None,
             mats: None,
             origin: None,
+            op: None,
         })
     }
 
@@ -381,6 +383,17 @@ impl<'a> W<'a> {
         let p = self.point3(0.0, 0.0, 0.0)?;
         let o = self.make("IFCAXIS2PLACEMENT3D", vec![JV::H(p), JV::Null, JV::Null])?;
         self.origin = Some(o);
+        Ok(o)
+    }
+    /// `operator()`: the identity IfcCartesianTransformationOperator3D a mapped item stands on (one per writer, as
+    /// IfcPlacer keeps `_op`; `shapeFor` makes its mapped items with it).
+    pub fn operator(&mut self) -> R<Id> {
+        if let Some(o) = self.op {
+            return Ok(o);
+        }
+        let p = self.point3(0.0, 0.0, 0.0)?;
+        let o = self.make("IFCCARTESIANTRANSFORMATIONOPERATOR3D", vec![JV::Null, JV::Null, JV::H(p), JV::Null, JV::Null])?;
+        self.op = Some(o);
         Ok(o)
     }
     /// Forget the cached `defs(id)` index (after the relations it read are dropped by hand).
