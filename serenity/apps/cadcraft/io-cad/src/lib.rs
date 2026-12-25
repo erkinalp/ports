@@ -51,6 +51,7 @@ pub mod i18n;
 pub mod jsv;
 pub mod layerstates_file;
 pub mod m3dmodel;
+pub mod metafile;
 pub mod model3d;
 pub mod ole;
 pub mod pagesetup;
