@@ -34,6 +34,7 @@ pub mod blockparams;
 pub mod classes;
 pub mod color;
 pub mod constraint;
+pub mod diagram;
 pub mod dimassoc;
 pub mod doc;
 pub mod entity;
