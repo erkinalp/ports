@@ -62,6 +62,7 @@ const EN: &[(&str, &str)] = &[
     ("m3d.model.dim_curve_gone", "The curve of this dimension is gone, so it can no longer resize anything."),
     ("m3d.model.dim_not_round", "Only arcs, circles and polygons have a radius to dimension."),
     ("m3d.model.file_bad", "This is not a ModelCraft file we can open: {why}."),
+    ("m3d.mesh.name", "Mesh"),
     ("m3d.model.file_newer", "This model was saved by a newer ModelCraft (file version {v}). Update ModelCraft to open it."),
     ("m3d.model.it_has_no_model", "it has no model"),
     ("m3d.model.it_has_no_root", "it has no root"),

@@ -184,6 +184,8 @@ pub struct Def {
     pub dyn_: Option<Dyn>,
     /// `defStrs`: this definition's JSON (a snapshot entry) and the model version it was made at (Model.defString).
     pub cache: Option<(f64, crate::part::PartRef)>,
+    /// 0.7 MD.1: a mesh definition (kind "mesh") holds its geometry in one half-edge `Mesh`; push/pull fields stay empty.
+    pub mesh: Option<crate::mesh_ws::Mesh>,
 }
 
 impl Def {
@@ -197,6 +199,7 @@ impl Def {
             faces: IdMap::new(),
             insts: IdMap::new(),
             splines: OMap::new(),
+            mesh: None,
             next: 1.0,
             ek: None,
             starter: None,
@@ -227,6 +230,10 @@ pub trait DefView {
     fn insts(&self) -> impl Iterator<Item = (f64, &Inst)>;
     fn splines(&self) -> impl Iterator<Item = (&String, &Spline)>;
     fn has_splines(&self) -> bool;
+    /// `def.mesh` as its file JSON (None for push/pull definitions).
+    fn mesh_value(&self) -> Option<serde_json::Value> {
+        None
+    }
 }
 impl DefView for Def {
     fn id(&self) -> &str {
@@ -268,6 +275,9 @@ impl DefView for Def {
     fn has_splines(&self) -> bool {
         !self.splines.is_empty()
     }
+    fn mesh_value(&self) -> Option<serde_json::Value> {
+        self.mesh.as_ref().map(|m| m.to_json())
+    }
 }
 
 /// A definition's JSON content as plain lists (an undo snapshot's entry: compact, quick to make and compare).
@@ -285,6 +295,7 @@ pub struct DefJson {
     pub faces: Vec<(f64, Face)>,
     pub insts: Vec<(f64, Inst)>,
     pub splines: Vec<(String, Spline)>,
+    pub mesh: Option<serde_json::Value>,
 }
 impl DefJson {
     pub fn of(d: &Def) -> Self {
@@ -301,6 +312,7 @@ impl DefJson {
             faces: d.faces.entries(),
             insts: d.insts.entries(),
             splines: d.splines.iter().map(|(k, s)| (k.clone(), s.clone())).collect(),
+            mesh: d.mesh.as_ref().map(|m| m.to_json()),
         }
     }
 }
@@ -343,6 +355,9 @@ impl DefView for DefJson {
     }
     fn has_splines(&self) -> bool {
         !self.splines.is_empty()
+    }
+    fn mesh_value(&self) -> Option<serde_json::Value> {
+        self.mesh.clone()
     }
 }
 

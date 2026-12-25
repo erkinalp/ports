@@ -89,10 +89,12 @@ What landed, and what each item leaves open:
   `geometry_from_mesh` (n-gons, triangle-split non-planar faces, paints, hard and soft edges), `meshFromGeometry`/
   `mesh_from_geometry` (n-gons, paints, image-paint corner UVs, sharp edges, loose and dropped counts, optional matrix
   and mirror), and `meshGeometry`/`mesh_geometry`. JS-oracle test `model_extra` (Node v26, modelcraft-v0.16.0
-  `model.js`, `mesh/primitives.js`). Open: a mesh definition itself (`MeshDef`: `def.mesh`, the mesh JSON in the file,
-  and `meshHead`) is still not modelled in `Def`/`file.rs` (mesh definitions in a file load as plain groups with no
-  geometry, as before), the `meshGeometry` cache is not kept (built fresh), and no ModelCraft UI calls the new
-  operations.
+  `model.js`, `mesh/primitives.js`). A mesh definition itself (`MeshDef`: `def.mesh`, the mesh JSON in the file,
+  `kind: 'mesh'`) is now modelled: `Def.mesh: Option<Mesh>`, `Model::new_mesh_def`, file version 2 for files holding a
+  mesh, `kind: 'mesh'` in `defOf`, `DefView::mesh_value` and the mesh JSON in `defToJSON`/`defFromJSON`; the mesh is
+  written and read back by `usd_modelcraft` (MOC-007). Open: a mesh definition's modifiers, lattice, curve, soft, grow,
+  fur and maps fields are not modelled, the `meshGeometry` cache is not kept (built fresh), and no ModelCraft UI calls
+  the new operations.
 - **ModelCraft block-build (MOC-005; the ModelCraft 0.16.0 re-plan).** `cc_m3d::block_build` ports
   `app/block-build.js` (0.13 MW.112): the Build from blocks fill (`fillGrid`/`fill_grid` on a cell grid with the Z-ray
   winding test, the fixed 1e-7 X/Y nudge and the edge/corner rule, `MAX_CELLS` 200 and the scaled cell of `too-many`),
@@ -127,6 +129,41 @@ What landed, and what each item leaves open:
   triangulation is the kernel's own (its test compares removed volume, closure and bounds); `thin_path` of an empty
   path gives no points, where the JS builds two `undefined` points; the JS `Manifold.hull([a, b])` is the convex hull
   of the two balls' mesh points (`Manifold::hull_points`).
+- **ModelCraft USD adapter (MOC-007; the ModelCraft 0.16.0 re-plan).** `cc_m3d_files::usd_modelcraft` ports
+  `app/usd-modelcraft.js` (0.7 XF.9 + XF.2): `save_usd` = `saveUsd` (the model file with its definitions' ids as
+  `cadcraft:model` on /World and every definition's exact JSON as `cadcraft:def`, placements as Xforms with
+  `cadcraft:id` on instances and `cadcraft:geometry` on the Geometry prims; a definition placed more than once or a
+  component becomes a prototype under the class `/Prototypes` with instanceable references; push/pull faces as one
+  Mesh with one GeomSubset per paint and every edge as a linear BasisCurves `Edges`, an MD.1 mesh with its corner
+  normals, UV sets and colours as primvars; paints as OpenPBR + UsdPreviewSurface materials (colour, library material,
+  image paint with its `textures/` entry in `.usdz`), lamps as SphereLight/RectLight lights (`cadcraft:lumens`), scenes
+  as perspective/orthographic cameras; usda text, usdc bytes or usdz package), `open_usd` = `openUsd` (own files from
+  the `cadcraft:` data, with geometry another program changed read from the native mesh — a mesh definition gets its
+  `mesh` updated, any other definition becomes a new mesh definition with a placement — placements deleted or moved
+  elsewhere kept as the file says and `visibility = "invisible"` mapped to `hidden`, `report.edited/moved/removed`,
+  the `usd.note.edited` note; any other USD opens as a new model with `import_scene` and units `'m'`), `import_usd` =
+  `importUsd`, `import_scene` = `importScene` (groups, mesh definitions through `Model::new_mesh_def`, shared prototypes
+  as components, paints as colours from the OpenPBR base colour, lamps from the light prims with the `cadcraft:lumens`
+  override or the intensity × 2^exposure × 683 × area × π conversion, cameras through `cleanScene`, the only lamps the
+  kernel refuses left out), `geometry_changed` = `geometryChanged`, `mesh_from_prim` = `meshFromPrim`. The shared USD
+  codec these need now lives beside `cc_detail`'s: `cc_detail::usda_read` (`usda-read.js`), `cc_detail::usdc_read`
+  (`usdc-read.js`), `cc_detail::usd_stage` (`stage.js`: sublayers, LIVRPS composition, instance keys, variant
+  selections, target and connection remapping, missing/layered/loop notes), `cc_detail::usd_scene` (`scene.js`:
+  scene tree, prototypes, PointInstancers, OpenPBR / standard surface / UsdPreviewSurface materials, texture paths,
+  lights, cameras), `cc_detail::usd_build` (`build.js`: UsdBuilder, OpenPBR and preview materials, textures, lamps,
+  cameras, usdz) and `cc_detail::usd_m3d` (`m3d.js`: `writeM3d`). `cc_m3d_files` (layer 4) depends on `cc-detail`
+  (layer 3) for them and the `cc_detail::usd_*` foundation (sdf, geom, usda-write, usdc-write, usdz). JS-oracle test
+  `usd_modelcraft` (Node v26, `modelcraft-v0.16.0` `usd-modelcraft.js`, the English catalog for `usd.doc`): saveUsd as
+  usda (text compared byte for byte), usdc and usdz (bytes compared base64-exact) on a model with a box root carrying a
+  colour, a library-material paint and an image paint, a loose edge, a group placed twice, a component, a mesh
+  definition with normals, UVs, colours and a paint, three lamps and two cameras; openUsd on each of the three formats
+  (the same file back, `foreign: false`), openUsd on a foreign USDA scene (cm, Y up: two meshes, a UsdPreviewSurface
+  material, a moved group, a camera and a lamp) and importUsd into an empty model, comparing the whole model JSON and
+  the reports. Open: no ModelCraft UI or assistant tool calls the adapter yet (`usd_export`, the dialog and the
+  `usd` panel); the model file's 0.16 `sectionHatch` is not written by the Rust model (the test ignores it on the
+  imported model); a mesh definition's modifiers/lattice/curve/soft/grow/fur/maps fields and the `meshGeometry` cache
+  are still not modelled in `cc_m3d`; `cc_detail`'s three pre-existing warnings remain; the `usda_read` parser reads
+  the whole text rather than per-line parts (the same tokens).
 
 ## Against 0.15.0
 

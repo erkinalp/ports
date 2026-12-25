@@ -13,6 +13,8 @@
     clippy::indexing_slicing
 )]
 
+pub mod usd_modelcraft;
+
 use cc_io_m3d::obj::Imported;
 use cc_io_m3d::skp::{SkpDef, SkpEdge, SkpFace, SkpInst, SkpLayer, SkpMaterial, SkpModel, SkpTexture};
 use cc_io_m3d::{Error, native};

@@ -528,6 +528,19 @@ impl Model {
         self.defs.set(id.clone(), Def::new(&id, kind, &nm));
         id
     }
+    /// `newMeshDef(mesh, name)`: a new mesh definition holding `mesh` (not placed) → its id.
+    pub fn new_mesh_def(&mut self, mesh: crate::mesh_ws::Mesh, name: Option<&str>) -> String {
+        let id = format!("d{}", js::num_str(self.next_id));
+        self.next_id += 1.0;
+        let nm = match name.map(|s| js::clean_text(s, 120)).filter(|s| !s.is_empty()) {
+            Some(n) => n,
+            None => self.unique_name(&crate::i18n::t("m3d.mesh.name", &[])),
+        };
+        let mut d = Def::new(&id, "mesh", &nm);
+        d.mesh = Some(mesh);
+        self.defs.set(id.clone(), d);
+        id
+    }
     pub fn unique_name(&self, base: &str) -> String {
         let names: std::collections::HashSet<&str> = self.defs.values().map(|d| d.name.as_str()).collect();
         let mut i = 1u64;

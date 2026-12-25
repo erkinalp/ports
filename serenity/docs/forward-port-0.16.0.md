@@ -78,6 +78,7 @@ landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.
 | MOC-004 | model slice 1/1: the divide cluster, multi-face Follow me, `invertHidden`, whole-object colour scope, scene photo, placement IFC data, group mods (`isStacked`/`groupModsOf`), `mapsOf` helpers, and the mesh ↔ push/pull bridge (`geometryFromMesh`/`meshFromGeometry`/`meshGeometry`) | `app/model.js` | landed 2026-12-24 |
 | MOC-005 | block-build slice 1/1: the Build from blocks fill (`fillGrid`, `blocksTris`), brick building (`layBricks`, `openTops`, `brickTris`, `studPrisms`, `courseTris`), the counts text and CSV | `app/block-build.js` | landed 2026-12-24 |
 | MOC-006 | channel-route slice 1/1: `routeChannel` (fill grid, depths, A*, lead-ins, relax/unbend, figures and refusals), `thinPath`, `cutChannel` (the tube subtracted through manifold) | `app/channel-route.js` | landed 2026-12-24 |
+| MOC-007 | usd-modelcraft slice 1/1: `saveUsd` (native defs, prototypes, paints, lamps, scenes and the `cadcraft:` attributes), `openUsd` (own files back, changed geometry as meshes, moved/deleted placements; foreign files imported), `importUsd`/`importScene`, with the shared USD readers, stage, scene, build and m3d writer in `cc_detail` | `app/usd-modelcraft.js`, `app/usd/` | landed 2026-12-25 |
 
 ## Left for later
 

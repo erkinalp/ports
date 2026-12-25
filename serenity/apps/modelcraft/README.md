@@ -6,7 +6,7 @@
 |---|---|
 | [`m3d/`](m3d/) | the 3D model kernel |
 | [`m3d-tools/`](m3d-tools/) | camera, inference, picking and the tools |
-| [`m3d-files/`](m3d-files/) | opening and saving models |
+| [`m3d-files/`](m3d-files/) | opening and saving models, and the OpenUSD adapter (`usd_modelcraft`, over the shared cc-usd codec in `cc_detail`) |
 | [`io-m3d/`](io-m3d/) | ModelCraft's file formats |
 
 ModelCraft's interface (panels, tools, ribbon) is in [`studio/ui-egui`](../../studio/ui-egui/), with the interface of the

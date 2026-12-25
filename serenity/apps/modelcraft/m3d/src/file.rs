@@ -22,7 +22,9 @@ use crate::paint::{is_color, is_paint};
 use crate::vec::*;
 
 pub const FORMAT: &str = "modelcraft";
-pub const VERSION: f64 = 1.0;
+pub const VERSION: f64 = 2.0;
+/// 0.7 MD.1: files holding a mesh definition are written as version 2 (js MESH_FILE_VERSION).
+pub const MESH_FILE_VERSION: f64 = 2.0;
 pub const UNIT_KEYS: [&str; 5] = ["ft-in", "in", "m", "cm", "mm"];
 pub const STYLE_MODES: [&str; 4] = ["shaded", "hidden", "wire", "xray"];
 pub const LIGHT_KINDS: [&str; 3] = ["point", "spot", "area"];
@@ -132,6 +134,10 @@ pub fn def_json<D: DefView>(d: &D, o: &mut Out) {
         inst_json(id, inst, o);
     }
     o.ch(']');
+    if let Some(m) = d.mesh_value() {
+        o.raw(",\"mesh\":");
+        json::out_value(o, &m);
+    }
     if d.has_splines() {
         o.raw(",\"splines\":[");
         for (i, (id, sp)) in d.splines().enumerate() {
@@ -341,6 +347,9 @@ fn def_value_with<D: DefView>(d: &D, jn: impl Fn(f64) -> Value + Copy) -> Value 
         ),
     );
     m.insert("insts".into(), Value::Array(d.insts().map(|(id, i)| inst_value_with(id, i, jn)).collect()));
+    if let Some(mv) = d.mesh_value() {
+        m.insert("mesh".into(), mv);
+    }
     if d.has_splines() {
         m.insert(
             "splines".into(),
@@ -481,6 +490,12 @@ pub fn def_from_json(d: &mut Def, j: &Value, fail: Fail) -> Res<()> {
             d.mods = Some(gm);
         }
     }
+    if let Some(mj) = j.get("mesh") {
+        match crate::mesh_ws::Mesh::from_json(mj, &crate::paint::is_paint) {
+            Ok(m) => d.mesh = Some(m),
+            Err(_) => return Err(fail.err("m3d.model.a_definition_is_wrong")),
+        }
+    }
     let mut max = 0.0f64;
     for v in j.get("verts").and_then(Value::as_array).map_or(&[][..], |a| a.as_slice()) {
         let Some(a) = v.as_array().filter(|a| a.len() == 4) else { return Err(fail.err("m3d.model.a_vertex_is_wrong")) };
@@ -602,6 +617,8 @@ pub fn def_of(dj: &Value, fail: Fail) -> Res<Def> {
     let id = json::str(dj.get("id")).unwrap_or("");
     let kind = if id == "root" {
         "root"
+    } else if json::str(dj.get("kind")) == Some("mesh") {
+        "mesh"
     } else if json::str(dj.get("kind")) == Some("component") {
         "component"
     } else {
@@ -612,6 +629,7 @@ pub fn def_of(dj: &Value, fail: Fail) -> Res<Def> {
         name = match kind {
             "root" => "Model",
             "component" => "Component",
+            "mesh" => "Mesh",
             _ => "Group",
         }
         .to_string();
@@ -633,6 +651,8 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
     let id = src.id();
     let kind = if id == "root" {
         "root"
+    } else if src.kind() == "mesh" {
+        "mesh"
     } else if src.kind() == "component" {
         "component"
     } else {
@@ -643,11 +663,18 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
         name = match kind {
             "root" => "Model",
             "component" => "Component",
+            "mesh" => "Mesh",
             _ => "Group",
         }
         .to_string();
     }
     let mut d = Def::new(id, kind, &name);
+    if let Some(mv) = src.mesh_value() {
+        match crate::mesh_ws::Mesh::from_json(&mv, &crate::paint::is_paint) {
+            Ok(m) => d.mesh = Some(m),
+            Err(_) => return Err(fail.err("m3d.model.a_mesh_is_wrong")),
+        }
+    }
     if let Some(s) = src.starter()
         && (1..=32).contains(&s.len())
         && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
@@ -1155,7 +1182,10 @@ impl Model {
     /// `JSON.stringify(model.toJSON(noDefs))` appended to `o` (canon: non-finite numbers as the kit's markers).
     /// Like the JS, it brings every dimension end up to date on the way (endAt / radialAt).
     pub fn to_json_out(&mut self, o: &mut Out, no_defs: bool) {
-        o.raw("{\"format\":\"modelcraft\",\"version\":1,\"units\":");
+        let ver = if self.defs.values().any(|d| d.mesh.is_some()) { MESH_FILE_VERSION } else { 1.0 };
+        o.raw("{\"format\":\"modelcraft\",\"version\":");
+        o.num(ver);
+        o.raw(",\"units\":");
         o.str(&self.units);
         o.raw(",\"nextId\":");
         o.num(self.next_id);

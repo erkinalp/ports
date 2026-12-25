@@ -4,6 +4,32 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-007
+
+- `MOC-007`: **ModelCraft USD adapter, slice 1/1** (`app/usd-modelcraft.js` and `app/usd/` at `modelcraft-v0.16.0`,
+  0.7 XF.9 + XF.2): `cc_m3d_files::usd_modelcraft` adds `save_usd` = `saveUsd` (the model file's ids as `cadcraft:model`
+  and every definition's exact JSON as `cadcraft:def`; definitions placed more than once or components as prototypes
+  under the `/Prototypes` class with instanceable references; push/pull faces as a Mesh with a GeomSubset per paint and
+  every edge as a linear BasisCurves, MD.1 meshes with corner normals, UV sets and colours; paints as OpenPBR +
+  UsdPreviewSurface materials with `textures/` entries in `.usdz`; lamps as SphereLight/RectLight; scenes as cameras;
+  usda text, usdc bytes and usdz packages), `open_usd` = `openUsd` (own files rebuilt from the `cadcraft:` data with
+  changed geometry read from the native mesh and placements moved/deleted elsewhere kept; foreign files as a new model
+  with it imported, units `'m'`), `import_usd` = `importUsd` and `import_scene` = `importScene` (groups, mesh
+  definitions through `Model::new_mesh_def`, prototypes as components, paints from the OpenPBR base colour, lamps and
+  cameras), `geometry_changed` and `mesh_from_prim`. The shared cc-usd modules are in `cc_detail`: `usda_read` and
+  `usdc_read` (the two readers), `usd_stage` (subLayers and LIVRPS composition, variants, instance keys, target and
+  connection remapping), `usd_scene` (the composed stage as a plain scene: prototypes, PointInstancers, materials,
+  lights, cameras), `usd_build` (`UsdBuilder`: groups, meshes, materials, lamps, cameras, usdz) and `usd_m3d`
+  (`writeM3d`); `cc_m3d_files` (layer 4) uses `cc_detail` (layer 3) for them. `cc_m3d` now models MD.1 mesh
+  definitions (`Def.mesh: Option<Mesh>`, `Model::new_mesh_def`, `kind: 'mesh'` in `defOf`, the mesh JSON in
+  `defToJSON`/`defFromJSON`, file version 2 for files holding a mesh) and `Mesh::to_arrays` clamps a face material
+  index past its paints to none as the JS does. JS-oracle test `usd_modelcraft` (Node v26, `modelcraft-v0.16.0`):
+  saveUsd usda (byte-exact text), usdc and usdz (byte-exact base64), openUsd on each format, openUsd on a foreign USDA
+  scene (cm, Y up, a UsdPreviewSurface material, a lamp and a camera) and importUsd into an empty model, comparing the
+  model JSON and the reports. Passing. Open: no ModelCraft UI or assistant tool calls the adapter yet; the 0.16
+  `sectionHatch` field is not written by the Rust model; mesh modifiers/lattice/curve/soft/grow/fur/maps and the
+  `meshGeometry` cache are still not modelled.
+
 ## 2026-12-24 — ModelCraft 0.16.0 re-plan: slice MOC-006
 
 - `MOC-006`: **ModelCraft channel-route, slice 1/1** (`app/channel-route.js` at `modelcraft-v0.16.0`, 0.14 MW.151):

@@ -1,0 +1,3696 @@
+{
+ "file": {
+  "format": "modelcraft",
+  "version": 2,
+  "units": "m",
+  "nextId": 10,
+  "defs": [
+   {
+    "id": "root",
+    "kind": "root",
+    "name": "Model",
+    "next": 22,
+    "verts": [
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      1,
+      0,
+      0
+     ],
+     [
+      3,
+      1,
+      1,
+      0
+     ],
+     [
+      4,
+      0,
+      1,
+      0
+     ],
+     [
+      5,
+      0,
+      0,
+      1
+     ],
+     [
+      6,
+      1,
+      0,
+      1
+     ],
+     [
+      7,
+      1,
+      1,
+      1
+     ],
+     [
+      8,
+      0,
+      1,
+      1
+     ],
+     [
+      9,
+      5,
+      5,
+      5
+     ]
+    ],
+    "edges": [
+     [
+      9,
+      1,
+      9
+     ],
+     [
+      10,
+      1,
+      4
+     ],
+     [
+      11,
+      4,
+      3
+     ],
+     [
+      12,
+      3,
+      2
+     ],
+     [
+      13,
+      2,
+      1
+     ],
+     [
+      14,
+      5,
+      6
+     ],
+     [
+      15,
+      6,
+      7
+     ],
+     [
+      16,
+      7,
+      8
+     ],
+     [
+      17,
+      8,
+      5
+     ],
+     [
+      18,
+      2,
+      6
+     ],
+     [
+      19,
+      5,
+      1
+     ],
+     [
+      20,
+      3,
+      7
+     ],
+     [
+      21,
+      4,
+      8
+     ]
+    ],
+    "faces": [
+     {
+      "id": 1,
+      "loops": [
+       [
+        1,
+        4,
+        3,
+        2
+       ]
+      ],
+      "color": "#ff0000"
+     },
+     {
+      "id": 2,
+      "loops": [
+       [
+        5,
+        6,
+        7,
+        8
+       ]
+      ],
+      "color": "mat:oak"
+     },
+     {
+      "id": 3,
+      "loops": [
+       [
+        1,
+        2,
+        6,
+        5
+       ]
+      ],
+      "color": "img:i1|0,0,0,0,1,0,0,0|#808080"
+     },
+     {
+      "id": 4,
+      "loops": [
+       [
+        2,
+        3,
+        7,
+        6
+       ]
+      ],
+      "color": "#00ff00"
+     },
+     {
+      "id": 5,
+      "loops": [
+       [
+        3,
+        4,
+        8,
+        7
+       ]
+      ],
+      "color": "#00ff00"
+     },
+     {
+      "id": 6,
+      "loops": [
+       [
+        4,
+        1,
+        5,
+        8
+       ]
+      ]
+     }
+    ],
+    "insts": [
+     {
+      "id": 1,
+      "def": "d2",
+      "m": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       2,
+       0,
+       0,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "def": "d3",
+      "m": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       3,
+       0,
+       1
+      ]
+     },
+     {
+      "id": 3,
+      "def": "d5",
+      "m": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       4,
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": "d2",
+    "kind": "group",
+    "name": "GroupA",
+    "next": 3,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [
+     {
+      "id": 1,
+      "def": "d4",
+      "m": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "def": "d4",
+      "m": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": "d3",
+    "kind": "component",
+    "name": "CompA",
+    "next": 7,
+    "verts": [
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      1,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      1,
+      0
+     ]
+    ],
+    "edges": [
+     [
+      4,
+      1,
+      2
+     ],
+     [
+      5,
+      2,
+      3
+     ],
+     [
+      6,
+      3,
+      1
+     ]
+    ],
+    "faces": [
+     {
+      "id": 1,
+      "loops": [
+       [
+        1,
+        2,
+        3
+       ]
+      ],
+      "color": "mat:oak"
+     }
+    ],
+    "insts": []
+   },
+   {
+    "id": "d4",
+    "kind": "group",
+    "name": "BoxGroup",
+    "next": 21,
+    "verts": [
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      1,
+      0,
+      0
+     ],
+     [
+      3,
+      1,
+      1,
+      0
+     ],
+     [
+      4,
+      0,
+      1,
+      0
+     ],
+     [
+      5,
+      0,
+      0,
+      1
+     ],
+     [
+      6,
+      1,
+      0,
+      1
+     ],
+     [
+      7,
+      1,
+      1,
+      1
+     ],
+     [
+      8,
+      0,
+      1,
+      1
+     ]
+    ],
+    "edges": [
+     [
+      9,
+      1,
+      4
+     ],
+     [
+      10,
+      4,
+      3
+     ],
+     [
+      11,
+      3,
+      2
+     ],
+     [
+      12,
+      2,
+      1
+     ],
+     [
+      13,
+      5,
+      6
+     ],
+     [
+      14,
+      6,
+      7
+     ],
+     [
+      15,
+      7,
+      8
+     ],
+     [
+      16,
+      8,
+      5
+     ],
+     [
+      17,
+      2,
+      6
+     ],
+     [
+      18,
+      5,
+      1
+     ],
+     [
+      19,
+      3,
+      7
+     ],
+     [
+      20,
+      4,
+      8
+     ]
+    ],
+    "faces": [
+     {
+      "id": 1,
+      "loops": [
+       [
+        1,
+        4,
+        3,
+        2
+       ]
+      ],
+      "color": "#ff0000"
+     },
+     {
+      "id": 2,
+      "loops": [
+       [
+        5,
+        6,
+        7,
+        8
+       ]
+      ],
+      "color": "#0000ff"
+     },
+     {
+      "id": 3,
+      "loops": [
+       [
+        1,
+        2,
+        6,
+        5
+       ]
+      ],
+      "color": "#ff0000"
+     },
+     {
+      "id": 4,
+      "loops": [
+       [
+        2,
+        3,
+        7,
+        6
+       ]
+      ],
+      "color": "#0000ff"
+     },
+     {
+      "id": 5,
+      "loops": [
+       [
+        3,
+        4,
+        8,
+        7
+       ]
+      ],
+      "color": "#ff0000"
+     },
+     {
+      "id": 6,
+      "loops": [
+       [
+        4,
+        1,
+        5,
+        8
+       ]
+      ],
+      "color": "#0000ff"
+     }
+    ],
+    "insts": []
+   },
+   {
+    "id": "d5",
+    "kind": "mesh",
+    "name": "MeshA",
+    "next": 1,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [],
+    "mesh": {
+     "format": 1,
+     "nv": 4,
+     "nf": 2,
+     "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAAAA",
+     "fc": "AwAAAAMAAAA=",
+     "fi": "AAAAAAEAAAACAAAAAQAAAAMAAAACAAAA",
+     "fm": "/////wAAAAA=",
+     "paints": [
+      "#ff0000"
+     ],
+     "attrs": [
+      {
+       "name": "normal",
+       "domain": "corner",
+       "size": 3,
+       "type": "f32",
+       "data": "AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/"
+      },
+      {
+       "name": "uv",
+       "domain": "corner",
+       "size": 2,
+       "type": "f32",
+       "data": "AAAAAAAAAD4AAIA+AADAPgAAAD8AACA/AABAPwAAYD8AAIA/AACQPwAAoD8AALA/"
+      },
+      {
+       "name": "color",
+       "domain": "corner",
+       "size": 4,
+       "type": "f32",
+       "data": "AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/"
+      }
+     ]
+    }
+   }
+  ],
+  "guides": [],
+  "lights": [
+   {
+    "id": 1,
+    "kind": "point",
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "color": "#ffffff",
+    "lumens": 800,
+    "angle": 60,
+    "size": [
+     0.6,
+     0.6
+    ],
+    "on": true,
+    "name": "LampA"
+   },
+   {
+    "id": 2,
+    "kind": "area",
+    "p": [
+     0,
+     0,
+     5
+    ],
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "color": "#ffe0c0",
+    "lumens": 1200,
+    "angle": 60,
+    "size": [
+     2,
+     1
+    ],
+    "on": true,
+    "name": "LampB"
+   },
+   {
+    "id": 3,
+    "kind": "spot",
+    "p": [
+     4,
+     4,
+     4
+    ],
+    "dir": [
+     -0.6666666666666666,
+     -0.3333333333333333,
+     -0.6666666666666666
+    ],
+    "color": "#c0ffe0",
+    "lumens": 900,
+    "angle": 45,
+    "size": [
+     0.2,
+     0.2
+    ],
+    "on": false,
+    "name": "LampC"
+   }
+  ],
+  "dims": [],
+  "scenes": [
+   {
+    "name": "View 1",
+    "cam": {
+     "eye": [
+      5,
+      5,
+      5
+     ],
+     "target": [
+      0,
+      0,
+      0
+     ],
+     "fov": 35,
+     "persp": true,
+     "height": 1
+    },
+    "style": {
+     "mode": "shaded",
+     "edges": true,
+     "shadows": false,
+     "sun": {
+      "month": 6,
+      "day": 21,
+      "hour": 15,
+      "lat": 40,
+      "lon": -105,
+      "tz": -7
+     }
+    }
+   },
+   {
+    "name": "Plan",
+    "cam": {
+     "eye": [
+      0,
+      0,
+      10
+     ],
+     "target": [
+      0,
+      0,
+      0
+     ],
+     "fov": 35,
+     "persp": false,
+     "height": 4
+    },
+    "style": {
+     "mode": "shaded",
+     "edges": true,
+     "shadows": false,
+     "sun": {
+      "month": 6,
+      "day": 21,
+      "hour": 15,
+      "lat": 40,
+      "lon": -105,
+      "tz": -7
+     }
+    }
+   }
+  ]
+ },
+ "save": {
+  "usda": {
+   "data": "#usda 1.0\n(\n    defaultPrim = \"World\"\n    metersPerUnit = 1\n    upAxis = \"Z\"\n    doc = \"A ModelCraft model (cube.modelcraft) saved as USD.\"\n    customLayerData = {\n        dictionary cadcraft = {\n            string app = \"ModelCraft\"\n            string convention = \"cadcraft-usd-1\"\n            string appVersion = \"0.16.0\"\n            string source = \"cube.modelcraft\"\n        }\n    }\n)\n\ndef Xform \"World\" (\n    kind = \"assembly\"\n)\n{\n    custom uniform string cadcraft:model = \"{\\\"format\\\":\\\"modelcraft\\\",\\\"version\\\":2,\\\"units\\\":\\\"m\\\",\\\"nextId\\\":10,\\\"defs\\\":[\\\"root\\\",\\\"d2\\\",\\\"d3\\\",\\\"d4\\\",\\\"d5\\\"],\\\"guides\\\":[],\\\"lights\\\":[{\\\"id\\\":1,\\\"kind\\\":\\\"point\\\",\\\"p\\\":[1,2,3],\\\"dir\\\":[0,0,-1],\\\"color\\\":\\\"#ffffff\\\",\\\"lumens\\\":800,\\\"angle\\\":60,\\\"size\\\":[0.6,0.6],\\\"on\\\":true,\\\"name\\\":\\\"LampA\\\"},{\\\"id\\\":2,\\\"kind\\\":\\\"area\\\",\\\"p\\\":[0,0,5],\\\"dir\\\":[0,0,-1],\\\"color\\\":\\\"#ffe0c0\\\",\\\"lumens\\\":1200,\\\"angle\\\":60,\\\"size\\\":[2,1],\\\"on\\\":true,\\\"name\\\":\\\"LampB\\\"},{\\\"id\\\":3,\\\"kind\\\":\\\"spot\\\",\\\"p\\\":[4,4,4],\\\"dir\\\":[-0.6666666666666666,-0.3333333333333333,-0.6666666666666666],\\\"color\\\":\\\"#c0ffe0\\\",\\\"lumens\\\":900,\\\"angle\\\":45,\\\"size\\\":[0.2,0.2],\\\"on\\\":false,\\\"name\\\":\\\"LampC\\\"}],\\\"dims\\\":[],\\\"scenes\\\":[{\\\"name\\\":\\\"View 1\\\",\\\"cam\\\":{\\\"eye\\\":[5,5,5],\\\"target\\\":[0,0,0],\\\"fov\\\":35,\\\"persp\\\":true,\\\"height\\\":1},\\\"style\\\":{\\\"mode\\\":\\\"shaded\\\",\\\"edges\\\":true,\\\"shadows\\\":false,\\\"sun\\\":{\\\"month\\\":6,\\\"day\\\":21,\\\"hour\\\":15,\\\"lat\\\":40,\\\"lon\\\":-105,\\\"tz\\\":-7}}},{\\\"name\\\":\\\"Plan\\\",\\\"cam\\\":{\\\"eye\\\":[0,0,10],\\\"target\\\":[0,0,0],\\\"fov\\\":35,\\\"persp\\\":false,\\\"height\\\":4},\\\"style\\\":{\\\"mode\\\":\\\"shaded\\\",\\\"edges\\\":true,\\\"shadows\\\":false,\\\"sun\\\":{\\\"month\\\":6,\\\"day\\\":21,\\\"hour\\\":15,\\\"lat\\\":40,\\\"lon\\\":-105,\\\"tz\\\":-7}}}]}\"\n    custom uniform string cadcraft:id = \"root\"\n    custom uniform string cadcraft:def = \"{\\\"id\\\":\\\"root\\\",\\\"kind\\\":\\\"root\\\",\\\"name\\\":\\\"Model\\\",\\\"next\\\":22,\\\"verts\\\":[[1,0,0,0],[2,1,0,0],[3,1,1,0],[4,0,1,0],[5,0,0,1],[6,1,0,1],[7,1,1,1],[8,0,1,1],[9,5,5,5]],\\\"edges\\\":[[9,1,9],[10,1,4],[11,4,3],[12,3,2],[13,2,1],[14,5,6],[15,6,7],[16,7,8],[17,8,5],[18,2,6],[19,5,1],[20,3,7],[21,4,8]],\\\"faces\\\":[{\\\"id\\\":1,\\\"loops\\\":[[1,4,3,2]],\\\"color\\\":\\\"#ff0000\\\"},{\\\"id\\\":2,\\\"loops\\\":[[5,6,7,8]],\\\"color\\\":\\\"mat:oak\\\"},{\\\"id\\\":3,\\\"loops\\\":[[1,2,6,5]],\\\"color\\\":\\\"img:i1|0,0,0,0,1,0,0,0|#808080\\\"},{\\\"id\\\":4,\\\"loops\\\":[[2,3,7,6]],\\\"color\\\":\\\"#00ff00\\\"},{\\\"id\\\":5,\\\"loops\\\":[[3,4,8,7]],\\\"color\\\":\\\"#00ff00\\\"},{\\\"id\\\":6,\\\"loops\\\":[[4,1,5,8]]}],\\\"insts\\\":[{\\\"id\\\":1,\\\"def\\\":\\\"d2\\\",\\\"m\\\":[1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1]},{\\\"id\\\":2,\\\"def\\\":\\\"d3\\\",\\\"m\\\":[1,0,0,0,0,1,0,0,0,0,1,0,0,3,0,1]},{\\\"id\\\":3,\\\"def\\\":\\\"d5\\\",\\\"m\\\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,4,1]}]}\"\n\n    def Scope \"Looks\"\n    {\n        def Material \"Color_ff0000\"\n        {\n            token outputs:mtlx:surface\n            token outputs:mtlx:surface.connect = </World/Looks/Color_ff0000/OpenPBR.outputs:out>\n            token outputs:surface\n            token outputs:surface.connect = </World/Looks/Color_ff0000/Preview.outputs:surface>\n\n            def Shader \"OpenPBR\"\n            {\n                uniform token info:id = \"ND_open_pbr_surface_surfaceshader\"\n                color3f inputs:base_color = (1, 0, 0)\n                float inputs:specular_roughness = 0.6\n                token outputs:out\n            }\n\n            def Shader \"Preview\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = (1, 0, 0)\n                float inputs:metallic = 0\n                float inputs:roughness = 0.6\n                float inputs:ior = 1.5\n                token outputs:surface\n            }\n        }\n\n        def Material \"mat_oak\" (\n            displayName = \"oak\"\n        )\n        {\n            token outputs:mtlx:surface\n            token outputs:mtlx:surface.connect = </World/Looks/mat_oak/OpenPBR.outputs:out>\n            token outputs:surface\n            token outputs:surface.connect = </World/Looks/mat_oak/Preview.outputs:surface>\n\n            def Shader \"OpenPBR\"\n            {\n                uniform token info:id = \"ND_open_pbr_surface_surfaceshader\"\n                color3f inputs:base_color = (0.45641103, 0.45641103, 0.45641103)\n                float inputs:specular_roughness = 0.6\n                token outputs:out\n            }\n\n            def Shader \"Preview\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = (0.45641103, 0.45641103, 0.45641103)\n                float inputs:metallic = 0\n                float inputs:roughness = 0.6\n                float inputs:ior = 1.5\n                token outputs:surface\n            }\n        }\n\n        def Material \"img_i1_808080\" (\n            displayName = \"i1\"\n        )\n        {\n            token outputs:mtlx:surface\n            token outputs:mtlx:surface.connect = </World/Looks/img_i1_808080/OpenPBR.outputs:out>\n            token outputs:surface\n            token outputs:surface.connect = </World/Looks/img_i1_808080/Preview.outputs:surface>\n\n            def Shader \"OpenPBR\"\n            {\n                uniform token info:id = \"ND_open_pbr_surface_surfaceshader\"\n                color3f inputs:base_color = (0.2158605, 0.2158605, 0.2158605)\n                float inputs:specular_roughness = 0.7\n                token outputs:out\n            }\n\n            def Shader \"Preview\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = (0.2158605, 0.2158605, 0.2158605)\n                float inputs:metallic = 0\n                float inputs:roughness = 0.7\n                float inputs:ior = 1.5\n                token outputs:surface\n            }\n        }\n\n        def Material \"Color_00ff00\"\n        {\n            token outputs:mtlx:surface\n            token outputs:mtlx:surface.connect = </World/Looks/Color_00ff00/OpenPBR.outputs:out>\n            token outputs:surface\n            token outputs:surface.connect = </World/Looks/Color_00ff00/Preview.outputs:surface>\n\n            def Shader \"OpenPBR\"\n            {\n                uniform token info:id = \"ND_open_pbr_surface_surfaceshader\"\n                color3f inputs:base_color = (0, 1, 0)\n                float inputs:specular_roughness = 0.6\n                token outputs:out\n            }\n\n            def Shader \"Preview\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = (0, 1, 0)\n                float inputs:metallic = 0\n                float inputs:roughness = 0.6\n                float inputs:ior = 1.5\n                token outputs:surface\n            }\n        }\n\n        def Material \"Color_0000ff\"\n        {\n            token outputs:mtlx:surface\n            token outputs:mtlx:surface.connect = </World/Looks/Color_0000ff/OpenPBR.outputs:out>\n            token outputs:surface\n            token outputs:surface.connect = </World/Looks/Color_0000ff/Preview.outputs:surface>\n\n            def Shader \"OpenPBR\"\n            {\n                uniform token info:id = \"ND_open_pbr_surface_surfaceshader\"\n                color3f inputs:base_color = (0, 0, 1)\n                float inputs:specular_roughness = 0.6\n                token outputs:out\n            }\n\n            def Shader \"Preview\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = (0, 0, 1)\n                float inputs:metallic = 0\n                float inputs:roughness = 0.6\n                float inputs:ior = 1.5\n                token outputs:surface\n            }\n        }\n    }\n\n    def Mesh \"Geometry\"\n    {\n        float3[] extent = [(0, 0, 0), (5, 5, 5)]\n        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]\n        int[] faceVertexIndices = [0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7]\n        point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1), (5, 5, 5)]\n        uniform token subdivisionScheme = \"none\"\n        uniform token subsetFamily:materialBind:familyType = \"nonOverlapping\"\n        custom uniform string cadcraft:geometry = \"root\"\n\n        def GeomSubset \"paint_1\" (\n            prepend apiSchemas = [\"MaterialBindingAPI\"]\n        )\n        {\n            uniform token elementType = \"face\"\n            uniform token familyName = \"materialBind\"\n            int[] indices = [0]\n            rel material:binding = </World/Looks/Color_ff0000>\n        }\n\n        def GeomSubset \"paint_2\" (\n            prepend apiSchemas = [\"MaterialBindingAPI\"]\n        )\n        {\n            uniform token elementType = \"face\"\n            uniform token familyName = \"materialBind\"\n            int[] indices = [1]\n            rel material:binding = </World/Looks/mat_oak>\n        }\n\n        def GeomSubset \"paint_3\" (\n            prepend apiSchemas = [\"MaterialBindingAPI\"]\n        )\n        {\n            uniform token elementType = \"face\"\n            uniform token familyName = \"materialBind\"\n            int[] indices = [2]\n            rel material:binding = </World/Looks/img_i1_808080>\n        }\n\n        def GeomSubset \"paint_4\" (\n            prepend apiSchemas = [\"MaterialBindingAPI\"]\n        )\n        {\n            uniform token elementType = \"face\"\n            uniform token familyName = \"materialBind\"\n            int[] indices = [3, 4]\n            rel material:binding = </World/Looks/Color_00ff00>\n        }\n    }\n\n    def BasisCurves \"Edges\"\n    {\n        uniform token type = \"linear\"\n        int[] curveVertexCounts = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]\n        point3f[] points = [(0, 0, 0), (5, 5, 5), (0, 0, 0), (0, 1, 0), (0, 1, 0), (1, 1, 0), (1, 1, 0), (1, 0, 0), (1, 0, 0), (0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 1), (1, 1, 1), (1, 1, 1), (0, 1, 1), (0, 1, 1), (0, 0, 1), (1, 0, 0), (1, 0, 1), (0, 0, 1), (0, 0, 0), (1, 1, 0), (1, 1, 1), (0, 1, 0), (0, 1, 1)]\n        float[] widths = [0.005] (\n            interpolation = \"constant\"\n        )\n        custom uniform string cadcraft:edges = \"root\"\n    }\n\n    def Xform \"GroupA\" (\n        kind = \"component\"\n    )\n    {\n        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2, 0, 0, 1) )\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]\n        custom uniform string cadcraft:def = \"{\\\"id\\\":\\\"d2\\\",\\\"kind\\\":\\\"group\\\",\\\"name\\\":\\\"GroupA\\\",\\\"next\\\":3,\\\"verts\\\":[],\\\"edges\\\":[],\\\"faces\\\":[],\\\"insts\\\":[{\\\"id\\\":1,\\\"def\\\":\\\"d4\\\",\\\"m\\\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},{\\\"id\\\":2,\\\"def\\\":\\\"d4\\\",\\\"m\\\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,1,1]}]}\"\n        custom uniform string cadcraft:id = \"i1\"\n\n        def Xform \"BoxGroup\" (\n            kind = \"subcomponent\"\n            instanceable = true\n            prepend references = </Prototypes/BoxGroup>\n        )\n        {\n            custom uniform string cadcraft:id = \"i1\"\n        }\n\n        def Xform \"BoxGroup_2\" (\n            kind = \"subcomponent\"\n            displayName = \"BoxGroup\"\n            instanceable = true\n            prepend references = </Prototypes/BoxGroup>\n        )\n        {\n            matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 1, 1) )\n            uniform token[] xformOpOrder = [\"xformOp:transform\"]\n            custom uniform string cadcraft:id = \"i2\"\n        }\n    }\n\n    def Xform \"CompA\" (\n        kind = \"component\"\n        instanceable = true\n        prepend references = </Prototypes/CompA>\n    )\n    {\n        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 3, 0, 1) )\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]\n        custom uniform string cadcraft:id = \"i2\"\n    }\n\n    def Xform \"MeshA\" (\n        kind = \"component\"\n    )\n    {\n        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 4, 1) )\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]\n        custom uniform string cadcraft:def = \"{\\\"id\\\":\\\"d5\\\",\\\"kind\\\":\\\"mesh\\\",\\\"name\\\":\\\"MeshA\\\",\\\"next\\\":1,\\\"verts\\\":[],\\\"edges\\\":[],\\\"faces\\\":[],\\\"insts\\\":[],\\\"mesh\\\":{\\\"format\\\":1,\\\"nv\\\":4,\\\"nf\\\":2,\\\"p\\\":\\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAAAA\\\",\\\"fc\\\":\\\"AwAAAAMAAAA=\\\",\\\"fi\\\":\\\"AAAAAAEAAAACAAAAAQAAAAMAAAACAAAA\\\",\\\"fm\\\":\\\"/////wAAAAA=\\\",\\\"paints\\\":[\\\"#ff0000\\\"],\\\"attrs\\\":[{\\\"name\\\":\\\"normal\\\",\\\"domain\\\":\\\"corner\\\",\\\"size\\\":3,\\\"type\\\":\\\"f32\\\",\\\"data\\\":\\\"AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/\\\"},{\\\"name\\\":\\\"uv\\\",\\\"domain\\\":\\\"corner\\\",\\\"size\\\":2,\\\"type\\\":\\\"f32\\\",\\\"data\\\":\\\"AAAAAAAAAD4AAIA+AADAPgAAAD8AACA/AABAPwAAYD8AAIA/AACQPwAAoD8AALA/\\\"},{\\\"name\\\":\\\"color\\\",\\\"domain\\\":\\\"corner\\\",\\\"size\\\":4,\\\"type\\\":\\\"f32\\\",\\\"data\\\":\\\"AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/\\\"}]}}\"\n        custom uniform string cadcraft:id = \"i3\"\n\n        def Mesh \"Geometry\"\n        {\n            float3[] extent = [(0, 0, 0), (1, 1, 0)]\n            int[] faceVertexCounts = [3, 3]\n            int[] faceVertexIndices = [0, 1, 2, 1, 3, 2]\n            point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)]\n            normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1)] (\n                interpolation = \"faceVarying\"\n            )\n            texCoord2f[] primvars:st = [(0, 0.125), (0.25, 0.375), (0.5, 0.625), (0.75, 0.875), (1, 1.125), (1.25, 1.375)] (\n                interpolation = \"faceVarying\"\n            )\n            color3f[] primvars:displayColor = [(1, 0.5, 0.25), (1, 0.5, 0.25), (1, 0.5, 0.25), (1, 0.5, 0.25), (1, 0.5, 0.25), (1, 0.5, 0.25)] (\n                interpolation = \"faceVarying\"\n            )\n            uniform token subdivisionScheme = \"none\"\n            uniform token subsetFamily:materialBind:familyType = \"nonOverlapping\"\n            custom uniform string cadcraft:geometry = \"d5\"\n\n            def GeomSubset \"paint_1\" (\n                prepend apiSchemas = [\"MaterialBindingAPI\"]\n            )\n            {\n                uniform token elementType = \"face\"\n                uniform token familyName = \"materialBind\"\n                int[] indices = [1]\n                rel material:binding = </World/Looks/Color_ff0000>\n            }\n        }\n    }\n\n    def Scope \"Lights\"\n    {\n        def SphereLight \"LampA\"\n        {\n            matrix4d xformOp:transform = ( (1, -0, 0, 0), (0, 1, 0, 0), (-0, -0, 1, 0), (1, 2, 3, 1) )\n            uniform token[] xformOpOrder = [\"xformOp:transform\"]\n            color3f inputs:color = (1, 1, 1)\n            float inputs:intensity = 0.3296606\n            float inputs:radius = 0.3\n            custom double cadcraft:lumens = 800\n            custom uniform string cadcraft:id = \"l1\"\n        }\n\n        def RectLight \"LampB\"\n        {\n            matrix4d xformOp:transform = ( (1, -0, 0, 0), (0, 1, 0, 0), (-0, -0, 1, 0), (0, 0, 5, 1) )\n            uniform token[] xformOpOrder = [\"xformOp:transform\"]\n            color3f inputs:color = (1, 0.7454042, 0.5271151)\n            float inputs:intensity = 0.279628\n            float inputs:width = 2\n            float inputs:height = 1\n            custom double cadcraft:lumens = 1200\n            custom uniform string cadcraft:id = \"l2\"\n        }\n\n        def SphereLight \"LampC\" (\n            prepend apiSchemas = [\"ShapingAPI\"]\n        )\n        {\n            matrix4d xformOp:transform = ( (-0.4472135954999579, 0.8944271909999159, 0, 0), (-0.5962847939999438, -0.2981423969999719, 0.7453559924999298, 0), (0.6666666666666666, 0.3333333333333333, 0.6666666666666666, 0), (4, 4, 4, 1) )\n            uniform token[] xformOpOrder = [\"xformOp:transform\"]\n            color3f inputs:color = (0.5271151, 1, 0.7454042)\n            float inputs:intensity = 3.3378136\n            float inputs:radius = 0.1\n            float inputs:shaping:cone:angle = 22.5\n            token visibility = \"invisible\"\n            custom double cadcraft:lumens = 900\n            custom uniform string cadcraft:id = \"l3\"\n        }\n    }\n\n    def Scope \"Cameras\"\n    {\n        def Camera \"View_1\" (\n            displayName = \"View 1\"\n        )\n        {\n            matrix4d xformOp:transform = ( (-0.7071067811865476, 0.7071067811865476, 0, 0), (-0.4082482904638631, -0.4082482904638631, 0.8164965809277261, 0), (0.5773502691896258, 0.5773502691896258, 0.5773502691896258, 0), (5, 5, 5, 1) )\n            uniform token[] xformOpOrder = [\"xformOp:transform\"]\n            token projection = \"perspective\"\n            float verticalAperture = 24\n            float horizontalAperture = 36\n            float focalLength = 38.05914\n            float2 clippingRange = (0.01, 1e3)\n            custom uniform string cadcraft:id = \"s0\"\n        }\n\n        def Camera \"Plan\"\n        {\n            matrix4d xformOp:transform = ( (1, -0, 0, 0), (0, 1, 0, 0), (-0, -0, 1, 0), (0, 0, 10, 1) )\n            uniform token[] xformOpOrder = [\"xformOp:transform\"]\n            token projection = \"orthographic\"\n            float verticalAperture = 4e1\n            float horizontalAperture = 6e1\n            float2 clippingRange = (0.01, 1e3)\n            custom uniform string cadcraft:id = \"s1\"\n        }\n    }\n}\n\nclass \"Prototypes\"\n{\n    def Xform \"BoxGroup\"\n    {\n        custom uniform string cadcraft:def = \"{\\\"id\\\":\\\"d4\\\",\\\"kind\\\":\\\"group\\\",\\\"name\\\":\\\"BoxGroup\\\",\\\"next\\\":21,\\\"verts\\\":[[1,0,0,0],[2,1,0,0],[3,1,1,0],[4,0,1,0],[5,0,0,1],[6,1,0,1],[7,1,1,1],[8,0,1,1]],\\\"edges\\\":[[9,1,4],[10,4,3],[11,3,2],[12,2,1],[13,5,6],[14,6,7],[15,7,8],[16,8,5],[17,2,6],[18,5,1],[19,3,7],[20,4,8]],\\\"faces\\\":[{\\\"id\\\":1,\\\"loops\\\":[[1,4,3,2]],\\\"color\\\":\\\"#ff0000\\\"},{\\\"id\\\":2,\\\"loops\\\":[[5,6,7,8]],\\\"color\\\":\\\"#0000ff\\\"},{\\\"id\\\":3,\\\"loops\\\":[[1,2,6,5]],\\\"color\\\":\\\"#ff0000\\\"},{\\\"id\\\":4,\\\"loops\\\":[[2,3,7,6]],\\\"color\\\":\\\"#0000ff\\\"},{\\\"id\\\":5,\\\"loops\\\":[[3,4,8,7]],\\\"color\\\":\\\"#ff0000\\\"},{\\\"id\\\":6,\\\"loops\\\":[[4,1,5,8]],\\\"color\\\":\\\"#0000ff\\\"}],\\\"insts\\\":[]}\"\n\n        def Mesh \"Geometry\"\n        {\n            float3[] extent = [(0, 0, 0), (1, 1, 1)]\n            int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]\n            int[] faceVertexIndices = [0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7]\n            point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]\n            uniform token subdivisionScheme = \"none\"\n            uniform token subsetFamily:materialBind:familyType = \"nonOverlapping\"\n            custom uniform string cadcraft:geometry = \"d4\"\n\n            def GeomSubset \"paint_1\" (\n                prepend apiSchemas = [\"MaterialBindingAPI\"]\n            )\n            {\n                uniform token elementType = \"face\"\n                uniform token familyName = \"materialBind\"\n                int[] indices = [0, 2, 4]\n                rel material:binding = </World/Looks/Color_ff0000>\n            }\n\n            def GeomSubset \"paint_2\" (\n                prepend apiSchemas = [\"MaterialBindingAPI\"]\n            )\n            {\n                uniform token elementType = \"face\"\n                uniform token familyName = \"materialBind\"\n                int[] indices = [1, 3, 5]\n                rel material:binding = </World/Looks/Color_0000ff>\n            }\n        }\n\n        def BasisCurves \"Edges\"\n        {\n            uniform token type = \"linear\"\n            int[] curveVertexCounts = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]\n            point3f[] points = [(0, 0, 0), (0, 1, 0), (0, 1, 0), (1, 1, 0), (1, 1, 0), (1, 0, 0), (1, 0, 0), (0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 1), (1, 1, 1), (1, 1, 1), (0, 1, 1), (0, 1, 1), (0, 0, 1), (1, 0, 0), (1, 0, 1), (0, 0, 1), (0, 0, 0), (1, 1, 0), (1, 1, 1), (0, 1, 0), (0, 1, 1)]\n            float[] widths = [0.005] (\n                interpolation = \"constant\"\n            )\n            custom uniform string cadcraft:edges = \"d4\"\n        }\n    }\n\n    def Xform \"CompA\"\n    {\n        custom uniform string cadcraft:def = \"{\\\"id\\\":\\\"d3\\\",\\\"kind\\\":\\\"component\\\",\\\"name\\\":\\\"CompA\\\",\\\"next\\\":7,\\\"verts\\\":[[1,0,0,0],[2,1,0,0],[3,0,1,0]],\\\"edges\\\":[[4,1,2],[5,2,3],[6,3,1]],\\\"faces\\\":[{\\\"id\\\":1,\\\"loops\\\":[[1,2,3]],\\\"color\\\":\\\"mat:oak\\\"}],\\\"insts\\\":[]}\"\n\n        def Mesh \"Geometry\" (\n            prepend apiSchemas = [\"MaterialBindingAPI\"]\n        )\n        {\n            float3[] extent = [(0, 0, 0), (1, 1, 0)]\n            int[] faceVertexCounts = [3]\n            int[] faceVertexIndices = [0, 1, 2]\n            point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n            uniform token subdivisionScheme = \"none\"\n            rel material:binding = </World/Looks/mat_oak>\n            custom uniform string cadcraft:geometry = \"d3\"\n        }\n\n        def BasisCurves \"Edges\"\n        {\n            uniform token type = \"linear\"\n            int[] curveVertexCounts = [2, 2, 2]\n            point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 0, 0), (0, 1, 0), (0, 1, 0), (0, 0, 0)]\n            float[] widths = [0.005] (\n                interpolation = \"constant\"\n            )\n            custom uniform string cadcraft:edges = \"d3\"\n        }\n    }\n}\n",
+   "report": {
+    "objects": 5,
+    "defs": 5,
+    "prototypes": 2,
+    "notes": []
+   }
+  },
+  "usdc": {
+   "data": "UFhSLVVTREMACAAAAAAAAOAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABQAAAAgAAAAAAAAAAQAAAAAACkAGAAAACAAAAAAAAAACAAAAAAAKQAcAAAAIAAAAAAAAAAMAAAAAAApACAAAAAgAAAAAAAAABAAAAAAACkABAAAAAAAAAAkAAAAIAAAAAAAAAFgAAAAAAB8AAAAAAAIAAAAAAAAAAQAAABIAAAADAAAAAAAAABkAAAAaAAAAGwAAAAAAAAAIAAAAAAAAAB0AAAAeAAAAHwAAACAAAAAhAAAAIgAAACMAAAAkAAAABQAAAAAAAAAtAAAALgAAAC8AAAAwAAAAMQAAAAAAAAACAAAAAAAAADMAAAA0AAAAAgAAAAAAAAA1AAAANgAAAAQAAAAAAAAAOAAAADkAAAA6AAAAOwAAAAYAAAAAAAAAOAAAAEAAAABBAAAAQgAAAEMAAAA2AAAAAwEAAAAAAAAACwAAAAAAAAMBAAAAAAAAABIAAAAAAAC1ruk+ta7pPrWu6T4AAAAAta7pPrWu6T61ruk+AAAAAAMBAAAAAAAAABoAAAAAAAADAQAAAAAAAAAhAAAAAAAAiQpdPokKXT6JCl0+AAAAAIkKXT6JCl0+iQpdPgAAAAADAQAAAAAAAAApAAAAAAAAAwEAAAAAAAAAMAAAAAAAAAMBAAAAAAAAADgAAAAAAAADAQAAAAAAAAA/AAAAAAAABwAAAAAAAABKAAAASwAAAEwAAABNAAAATgAAAE8AAABQAAAAAAAAAAQAAAAAAAAAUQAAAFIAAABTAAAAVAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAACgQAAAoEAAAKBABgAAAAAAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAYAAAAAAAAAB8AAAAAAAAAAPANAQAAAFUBUVFRVQAD//8D+QT//QT//QT//f0EAwAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAIA/AACAPwAAoEAAAKBAAACgQAAAAAAEAAAAAAAAAFoAAABbAAAAXAAAAF0AAAAgAQAAAAAAAABeAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAMBAAAAAAAAAAYAAAAAAAAgAQAAAAAAAABeAAAAAAAAAQAAAAAAAAABAAAAAAAAAAMBAAAAAAAAABUAAAAAAAAgAQAAAAAAAABeAAAAAAAAAQAAAAAAAAACAAAAAAAAAAMBAAAAAAAAACQAAAAAAAAgAQAAAAAAAABeAAAAAAAAAgAAAAAAAAADAAAABAAAAAMBAAAAAAAAADMAAAAAAAAFAAAAAAAAAGUAAABmAAAATQAAAGcAAABoAAAAAAAAAA0AAAAAAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAAAAAAaAAAAAAAAAAAAAAAAAAAAAAAAAAAAoEAAAKBAAACgQAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AACAPwAAAAAAAIA/AAAAAAAAAAAAAIA/AACAPwEAAAAAAAAACtejOwAAAAAEAAAAAAAAAG4AAABvAAAAGwAAABoAAAACAAAAAAAAAHAAAABxAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAG4AAAAAAAAAAgAAAAAAAABwAAAAIQAAAAEAAAAAAAAAGwAAAAAAAAACAAAAAAAAAB4AAAAfAAAAAwEAAAAAAAAAcAAAAAAAAAMBAAAAAAAAAHcAAAAAAAACAAAAAAAAAFEAAABSAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAgD8GAAAAAAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAABgAAAAAAAAAHwAAAAAAAAAA8A0BAAAAVQFRUVFVAAP//wP5BP/9BP/9BP/9/QQDAAgAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAgD8AAIA/AAAAAAAAgD8AAIA/IAEAAAAAAAAAXgAAAAAAAAMAAAAAAAAAAAAAAAIAAAAEAAAAAAAAAAMBAAAAAAAAAAYAAAAAAAAgAQAAAAAAAABeAAAAAAAAAwAAAAAAAAABAAAAAwAAAAUAAAAAAAAAAwEAAAAAAAAAawAAAAAAAAwAAAAAAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAgD8AAAAAAACAPwAAAAAAAAAAAACAPwAAgD8BAAAAAAAAAArXozsAAAAAIAEAAAAAAAAAEgAAAGkAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAaAAAAAAAAAAMAAAAAAAAAbgAAAG8AAAAaAAAAAAAAACABAAAAAAAAABIAAABpAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAPA/AQAAAAAAAABuAAAAAAAAAAcAAAAAAAAASgAAAEsAAABMAAAATQAAAE4AAABdAAAAUAAAAAAAAAAgAQAAAAAAAABeAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAAAABAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAwEAAAAAAAAAFQAAAAAAAAMAAAAAAAAAAgAAAAIAAAACAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAK16M7AAAAACABAAAAAAAAABIAAACZAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAACEAAAAAAAAAAAAAAAAAAAPA/AQAAAAAAAABuAAAAAAAAAAEAAAAAAAAAHgAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAAAAAADwPwEAAAAAAAAAbgAAAAAAAAAKAAAAAAAAAEoAAABLAAAATAAAAE0AAAB+AAAAfwAAAIAAAABOAAAATwAAAFAAAAABAAAAAAAAAFEAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAAAACAAAAAAAAAAMAAAADAAAABgAAAAAAAAAAAAAAAQAAAAIAAAABAAAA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",
+   "report": {
+    "objects": 5,
+    "defs": 5,
+    "prototypes": 2,
+    "notes": []
+   }
+  },
+  "usdz": {
+   "data": "UEsDBBQAAAgAAAAAIQCINZjkqC0AAKgtAAAKABgAc2NlbmUudXNkY4YZFAAAAAAAAAAAAAAAAAAAAAAAAAAAAFBYUi1VU0RDAAgAAAAAAADgLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAUAAAAIAAAAAAAAAAEAAAAAAApABgAAAAgAAAAAAAAAAgAAAAAACkAHAAAACAAAAAAAAAADAAAAAAAKQAgAAAAIAAAAAAAAAAQAAAAAAApAAQAAAAAAAAAJAAAACAAAAAAAAABYAAAAAAAfAAAAAAACAAAAAAAAAAEAAAASAAAAAwAAAAAAAAAZAAAAGgAAABsAAAAAAAAACAAAAAAAAAAdAAAAHgAAAB8AAAAgAAAAIQAAACIAAAAjAAAAJAAAAAUAAAAAAAAALQAAAC4AAAAvAAAAMAAAADEAAAAAAAAAAgAAAAAAAAAzAAAANAAAAAIAAAAAAAAANQAAADYAAAAEAAAAAAAAADgAAAA5AAAAOgAAADsAAAAGAAAAAAAAADgAAABAAAAAQQAAAEIAAABDAAAANgAAAAMBAAAAAAAAAAsAAAAAAAADAQAAAAAAAAASAAAAAAAAta7pPrWu6T61ruk+AAAAALWu6T61ruk+ta7pPgAAAAADAQAAAAAAAAAaAAAAAAAAAwEAAAAAAAAAIQAAAAAAAIkKXT6JCl0+iQpdPgAAAACJCl0+iQpdPokKXT4AAAAAAwEAAAAAAAAAKQAAAAAAAAMBAAAAAAAAADAAAAAAAAADAQAAAAAAAAA4AAAAAAAAAwEAAAAAAAAAPwAAAAAAAAcAAAAAAAAASgAAAEsAAABMAAAATQAAAE4AAABPAAAAUAAAAAAAAAAEAAAAAAAAAFEAAABSAAAAUwAAAFQAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAoEAAAKBAAACgQAYAAAAAAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAAGAAAAAAAAAAfAAAAAAAAAADwDQEAAABVAVFRUVUAA///A/kE//0E//0E//39BAMACQAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AACAPwAAgD8AAAAAAACAPwAAgD8AAKBAAACgQAAAoEAAAAAABAAAAAAAAABaAAAAWwAAAFwAAABdAAAAIAEAAAAAAAAAXgAAAAAAAAEAAAAAAAAAAAAAAAAAAAADAQAAAAAAAAAGAAAAAAAAIAEAAAAAAAAAXgAAAAAAAAEAAAAAAAAAAQAAAAAAAAADAQAAAAAAAAAVAAAAAAAAIAEAAAAAAAAAXgAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAQAAAAAAAAAkAAAAAAAAIAEAAAAAAAAAXgAAAAAAAAIAAAAAAAAAAwAAAAQAAAADAQAAAAAAAAAzAAAAAAAABQAAAAAAAABlAAAAZgAAAE0AAABnAAAAaAAAAAAAAAANAAAAAAAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAAAAAAAGgAAAAAAAAAAAAAAAAAAAAAAAAAAAKBAAACgQAAAoEAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAgD8AAAAAAACAPwAAAAAAAAAAAACAPwAAgD8BAAAAAAAAAArXozsAAAAABAAAAAAAAABuAAAAbwAAABsAAAAaAAAAAgAAAAAAAABwAAAAcQAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AQAAAAAAAABuAAAAAAAAAAIAAAAAAAAAcAAAACEAAAABAAAAAAAAABsAAAAAAAAAAgAAAAAAAAAeAAAAHwAAAAMBAAAAAAAAAHAAAAAAAAADAQAAAAAAAAB3AAAAAAAAAgAAAAAAAABRAAAAUgAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/BgAAAAAAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAYAAAAAAAAAB8AAAAAAAAAAPANAQAAAFUBUVFRVQAD//8D+QT//QT//QT//f0EAwAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAIA/AACAPyABAAAAAAAAAF4AAAAAAAADAAAAAAAAAAAAAAACAAAABAAAAAAAAAADAQAAAAAAAAAGAAAAAAAAIAEAAAAAAAAAXgAAAAAAAAMAAAAAAAAAAQAAAAMAAAAFAAAAAAAAAAMBAAAAAAAAAGsAAAAAAAAMAAAAAAAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAAAAAAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AAAAAAAAgD8AAIA/AAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAACAPwAAgD8AAIA/AAAAAAAAgD8AAAAAAAAAAAAAgD8AAIA/AQAAAAAAAAAK16M7AAAAACABAAAAAAAAABIAAABpAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAGgAAAAAAAAADAAAAAAAAAG4AAABvAAAAGgAAAAAAAAAgAQAAAAAAAAASAAAAaQAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwEAAAAAAAAAbgAAAAAAAAAHAAAAAAAAAEoAAABLAAAATAAAAE0AAABOAAAAXQAAAFAAAAAAAAAAIAEAAAAAAAAAXgAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAQAAAAAAAAADAAAAAAAAAAMAAAAAAAAAAAAAAAEAAAACAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAMBAAAAAAAAABUAAAAAAAADAAAAAAAAAAIAAAACAAAAAgAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAACtejOwAAAAAgAQAAAAAAAAASAAAAmQAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhAAAAAAAAAAAAAAAAAAADwPwEAAAAAAAAAbgAAAAAAAAABAAAAAAAAAB4AAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBAAAAAAAAA8D8BAAAAAAAAAG4AAAAAAAAACgAAAAAAAABKAAAASwAAAEwAAABNAAAAfgAAAH8AAACAAAAATgAAAE8AAABQAAAAAQAAAAAAAABRAAAAAAAAAAIAAAAAAAAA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",
+   "report": {
+    "objects": 5,
+    "defs": 5,
+    "prototypes": 2,
+    "notes": []
+   }
+  }
+ },
+ "open": {
+  "usda": {
+   "file": {
+    "format": "modelcraft",
+    "version": 2,
+    "units": "m",
+    "nextId": 10,
+    "defs": [
+     {
+      "id": "root",
+      "kind": "root",
+      "name": "Model",
+      "next": 22,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        1,
+        1,
+        0
+       ],
+       [
+        4,
+        0,
+        1,
+        0
+       ],
+       [
+        5,
+        0,
+        0,
+        1
+       ],
+       [
+        6,
+        1,
+        0,
+        1
+       ],
+       [
+        7,
+        1,
+        1,
+        1
+       ],
+       [
+        8,
+        0,
+        1,
+        1
+       ],
+       [
+        9,
+        5,
+        5,
+        5
+       ]
+      ],
+      "edges": [
+       [
+        9,
+        1,
+        9
+       ],
+       [
+        10,
+        1,
+        4
+       ],
+       [
+        11,
+        4,
+        3
+       ],
+       [
+        12,
+        3,
+        2
+       ],
+       [
+        13,
+        2,
+        1
+       ],
+       [
+        14,
+        5,
+        6
+       ],
+       [
+        15,
+        6,
+        7
+       ],
+       [
+        16,
+        7,
+        8
+       ],
+       [
+        17,
+        8,
+        5
+       ],
+       [
+        18,
+        2,
+        6
+       ],
+       [
+        19,
+        5,
+        1
+       ],
+       [
+        20,
+        3,
+        7
+       ],
+       [
+        21,
+        4,
+        8
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          4,
+          3,
+          2
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 2,
+        "loops": [
+         [
+          5,
+          6,
+          7,
+          8
+         ]
+        ],
+        "color": "mat:oak"
+       },
+       {
+        "id": 3,
+        "loops": [
+         [
+          1,
+          2,
+          6,
+          5
+         ]
+        ],
+        "color": "img:i1|0,0,0,0,1,0,0,0|#808080"
+       },
+       {
+        "id": 4,
+        "loops": [
+         [
+          2,
+          3,
+          7,
+          6
+         ]
+        ],
+        "color": "#00ff00"
+       },
+       {
+        "id": 5,
+        "loops": [
+         [
+          3,
+          4,
+          8,
+          7
+         ]
+        ],
+        "color": "#00ff00"
+       },
+       {
+        "id": 6,
+        "loops": [
+         [
+          4,
+          1,
+          5,
+          8
+         ]
+        ]
+       }
+      ],
+      "insts": [
+       {
+        "id": 1,
+        "def": "d2",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         2,
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 2,
+        "def": "d3",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         3,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 3,
+        "def": "d5",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         4,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "d2",
+      "kind": "group",
+      "name": "GroupA",
+      "next": 3,
+      "verts": [],
+      "edges": [],
+      "faces": [],
+      "insts": [
+       {
+        "id": 1,
+        "def": "d4",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 2,
+        "def": "d4",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "d3",
+      "kind": "component",
+      "name": "CompA",
+      "next": 7,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        0,
+        1,
+        0
+       ]
+      ],
+      "edges": [
+       [
+        4,
+        1,
+        2
+       ],
+       [
+        5,
+        2,
+        3
+       ],
+       [
+        6,
+        3,
+        1
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          2,
+          3
+         ]
+        ],
+        "color": "mat:oak"
+       }
+      ],
+      "insts": []
+     },
+     {
+      "id": "d4",
+      "kind": "group",
+      "name": "BoxGroup",
+      "next": 21,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        1,
+        1,
+        0
+       ],
+       [
+        4,
+        0,
+        1,
+        0
+       ],
+       [
+        5,
+        0,
+        0,
+        1
+       ],
+       [
+        6,
+        1,
+        0,
+        1
+       ],
+       [
+        7,
+        1,
+        1,
+        1
+       ],
+       [
+        8,
+        0,
+        1,
+        1
+       ]
+      ],
+      "edges": [
+       [
+        9,
+        1,
+        4
+       ],
+       [
+        10,
+        4,
+        3
+       ],
+       [
+        11,
+        3,
+        2
+       ],
+       [
+        12,
+        2,
+        1
+       ],
+       [
+        13,
+        5,
+        6
+       ],
+       [
+        14,
+        6,
+        7
+       ],
+       [
+        15,
+        7,
+        8
+       ],
+       [
+        16,
+        8,
+        5
+       ],
+       [
+        17,
+        2,
+        6
+       ],
+       [
+        18,
+        5,
+        1
+       ],
+       [
+        19,
+        3,
+        7
+       ],
+       [
+        20,
+        4,
+        8
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          4,
+          3,
+          2
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 2,
+        "loops": [
+         [
+          5,
+          6,
+          7,
+          8
+         ]
+        ],
+        "color": "#0000ff"
+       },
+       {
+        "id": 3,
+        "loops": [
+         [
+          1,
+          2,
+          6,
+          5
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 4,
+        "loops": [
+         [
+          2,
+          3,
+          7,
+          6
+         ]
+        ],
+        "color": "#0000ff"
+       },
+       {
+        "id": 5,
+        "loops": [
+         [
+          3,
+          4,
+          8,
+          7
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 6,
+        "loops": [
+         [
+          4,
+          1,
+          5,
+          8
+         ]
+        ],
+        "color": "#0000ff"
+       }
+      ],
+      "insts": []
+     },
+     {
+      "id": "d5",
+      "kind": "mesh",
+      "name": "MeshA",
+      "next": 1,
+      "verts": [],
+      "edges": [],
+      "faces": [],
+      "insts": [],
+      "mesh": {
+       "format": 1,
+       "nv": 4,
+       "nf": 2,
+       "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAAAA",
+       "fc": "AwAAAAMAAAA=",
+       "fi": "AAAAAAEAAAACAAAAAQAAAAMAAAACAAAA",
+       "fm": "/////wAAAAA=",
+       "paints": [
+        "#ff0000"
+       ],
+       "attrs": [
+        {
+         "name": "normal",
+         "domain": "corner",
+         "size": 3,
+         "type": "f32",
+         "data": "AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/"
+        },
+        {
+         "name": "uv",
+         "domain": "corner",
+         "size": 2,
+         "type": "f32",
+         "data": "AAAAAAAAAD4AAIA+AADAPgAAAD8AACA/AABAPwAAYD8AAIA/AACQPwAAoD8AALA/"
+        },
+        {
+         "name": "color",
+         "domain": "corner",
+         "size": 4,
+         "type": "f32",
+         "data": "AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/"
+        }
+       ]
+      }
+     }
+    ],
+    "guides": [],
+    "lights": [
+     {
+      "id": 1,
+      "kind": "point",
+      "p": [
+       1,
+       2,
+       3
+      ],
+      "dir": [
+       0,
+       0,
+       -1
+      ],
+      "color": "#ffffff",
+      "lumens": 800,
+      "angle": 60,
+      "size": [
+       0.6,
+       0.6
+      ],
+      "on": true,
+      "name": "LampA"
+     },
+     {
+      "id": 2,
+      "kind": "area",
+      "p": [
+       0,
+       0,
+       5
+      ],
+      "dir": [
+       0,
+       0,
+       -1
+      ],
+      "color": "#ffe0c0",
+      "lumens": 1200,
+      "angle": 60,
+      "size": [
+       2,
+       1
+      ],
+      "on": true,
+      "name": "LampB"
+     },
+     {
+      "id": 3,
+      "kind": "spot",
+      "p": [
+       4,
+       4,
+       4
+      ],
+      "dir": [
+       -0.6666666666666666,
+       -0.3333333333333333,
+       -0.6666666666666666
+      ],
+      "color": "#c0ffe0",
+      "lumens": 900,
+      "angle": 45,
+      "size": [
+       0.2,
+       0.2
+      ],
+      "on": false,
+      "name": "LampC"
+     }
+    ],
+    "dims": [],
+    "scenes": [
+     {
+      "name": "View 1",
+      "cam": {
+       "eye": [
+        5,
+        5,
+        5
+       ],
+       "target": [
+        0,
+        0,
+        0
+       ],
+       "fov": 35,
+       "persp": true,
+       "height": 1
+      },
+      "style": {
+       "mode": "shaded",
+       "edges": true,
+       "shadows": false,
+       "sun": {
+        "month": 6,
+        "day": 21,
+        "hour": 15,
+        "lat": 40,
+        "lon": -105,
+        "tz": -7
+       }
+      }
+     },
+     {
+      "name": "Plan",
+      "cam": {
+       "eye": [
+        0,
+        0,
+        10
+       ],
+       "target": [
+        0,
+        0,
+        0
+       ],
+       "fov": 35,
+       "persp": false,
+       "height": 4
+      },
+      "style": {
+       "mode": "shaded",
+       "edges": true,
+       "shadows": false,
+       "sun": {
+        "month": 6,
+        "day": 21,
+        "hour": 15,
+        "lat": 40,
+        "lon": -105,
+        "tz": -7
+       }
+      }
+     }
+    ]
+   },
+   "report": {
+    "foreign": false,
+    "edited": 0,
+    "moved": 0,
+    "removed": 0,
+    "notes": []
+   }
+  },
+  "usdc": {
+   "file": {
+    "format": "modelcraft",
+    "version": 2,
+    "units": "m",
+    "nextId": 10,
+    "defs": [
+     {
+      "id": "root",
+      "kind": "root",
+      "name": "Model",
+      "next": 22,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        1,
+        1,
+        0
+       ],
+       [
+        4,
+        0,
+        1,
+        0
+       ],
+       [
+        5,
+        0,
+        0,
+        1
+       ],
+       [
+        6,
+        1,
+        0,
+        1
+       ],
+       [
+        7,
+        1,
+        1,
+        1
+       ],
+       [
+        8,
+        0,
+        1,
+        1
+       ],
+       [
+        9,
+        5,
+        5,
+        5
+       ]
+      ],
+      "edges": [
+       [
+        9,
+        1,
+        9
+       ],
+       [
+        10,
+        1,
+        4
+       ],
+       [
+        11,
+        4,
+        3
+       ],
+       [
+        12,
+        3,
+        2
+       ],
+       [
+        13,
+        2,
+        1
+       ],
+       [
+        14,
+        5,
+        6
+       ],
+       [
+        15,
+        6,
+        7
+       ],
+       [
+        16,
+        7,
+        8
+       ],
+       [
+        17,
+        8,
+        5
+       ],
+       [
+        18,
+        2,
+        6
+       ],
+       [
+        19,
+        5,
+        1
+       ],
+       [
+        20,
+        3,
+        7
+       ],
+       [
+        21,
+        4,
+        8
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          4,
+          3,
+          2
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 2,
+        "loops": [
+         [
+          5,
+          6,
+          7,
+          8
+         ]
+        ],
+        "color": "mat:oak"
+       },
+       {
+        "id": 3,
+        "loops": [
+         [
+          1,
+          2,
+          6,
+          5
+         ]
+        ],
+        "color": "img:i1|0,0,0,0,1,0,0,0|#808080"
+       },
+       {
+        "id": 4,
+        "loops": [
+         [
+          2,
+          3,
+          7,
+          6
+         ]
+        ],
+        "color": "#00ff00"
+       },
+       {
+        "id": 5,
+        "loops": [
+         [
+          3,
+          4,
+          8,
+          7
+         ]
+        ],
+        "color": "#00ff00"
+       },
+       {
+        "id": 6,
+        "loops": [
+         [
+          4,
+          1,
+          5,
+          8
+         ]
+        ]
+       }
+      ],
+      "insts": [
+       {
+        "id": 1,
+        "def": "d2",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         2,
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 2,
+        "def": "d3",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         3,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 3,
+        "def": "d5",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         4,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "d2",
+      "kind": "group",
+      "name": "GroupA",
+      "next": 3,
+      "verts": [],
+      "edges": [],
+      "faces": [],
+      "insts": [
+       {
+        "id": 1,
+        "def": "d4",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 2,
+        "def": "d4",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "d3",
+      "kind": "component",
+      "name": "CompA",
+      "next": 7,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        0,
+        1,
+        0
+       ]
+      ],
+      "edges": [
+       [
+        4,
+        1,
+        2
+       ],
+       [
+        5,
+        2,
+        3
+       ],
+       [
+        6,
+        3,
+        1
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          2,
+          3
+         ]
+        ],
+        "color": "mat:oak"
+       }
+      ],
+      "insts": []
+     },
+     {
+      "id": "d4",
+      "kind": "group",
+      "name": "BoxGroup",
+      "next": 21,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        1,
+        1,
+        0
+       ],
+       [
+        4,
+        0,
+        1,
+        0
+       ],
+       [
+        5,
+        0,
+        0,
+        1
+       ],
+       [
+        6,
+        1,
+        0,
+        1
+       ],
+       [
+        7,
+        1,
+        1,
+        1
+       ],
+       [
+        8,
+        0,
+        1,
+        1
+       ]
+      ],
+      "edges": [
+       [
+        9,
+        1,
+        4
+       ],
+       [
+        10,
+        4,
+        3
+       ],
+       [
+        11,
+        3,
+        2
+       ],
+       [
+        12,
+        2,
+        1
+       ],
+       [
+        13,
+        5,
+        6
+       ],
+       [
+        14,
+        6,
+        7
+       ],
+       [
+        15,
+        7,
+        8
+       ],
+       [
+        16,
+        8,
+        5
+       ],
+       [
+        17,
+        2,
+        6
+       ],
+       [
+        18,
+        5,
+        1
+       ],
+       [
+        19,
+        3,
+        7
+       ],
+       [
+        20,
+        4,
+        8
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          4,
+          3,
+          2
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 2,
+        "loops": [
+         [
+          5,
+          6,
+          7,
+          8
+         ]
+        ],
+        "color": "#0000ff"
+       },
+       {
+        "id": 3,
+        "loops": [
+         [
+          1,
+          2,
+          6,
+          5
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 4,
+        "loops": [
+         [
+          2,
+          3,
+          7,
+          6
+         ]
+        ],
+        "color": "#0000ff"
+       },
+       {
+        "id": 5,
+        "loops": [
+         [
+          3,
+          4,
+          8,
+          7
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 6,
+        "loops": [
+         [
+          4,
+          1,
+          5,
+          8
+         ]
+        ],
+        "color": "#0000ff"
+       }
+      ],
+      "insts": []
+     },
+     {
+      "id": "d5",
+      "kind": "mesh",
+      "name": "MeshA",
+      "next": 1,
+      "verts": [],
+      "edges": [],
+      "faces": [],
+      "insts": [],
+      "mesh": {
+       "format": 1,
+       "nv": 4,
+       "nf": 2,
+       "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAAAA",
+       "fc": "AwAAAAMAAAA=",
+       "fi": "AAAAAAEAAAACAAAAAQAAAAMAAAACAAAA",
+       "fm": "/////wAAAAA=",
+       "paints": [
+        "#ff0000"
+       ],
+       "attrs": [
+        {
+         "name": "normal",
+         "domain": "corner",
+         "size": 3,
+         "type": "f32",
+         "data": "AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/"
+        },
+        {
+         "name": "uv",
+         "domain": "corner",
+         "size": 2,
+         "type": "f32",
+         "data": "AAAAAAAAAD4AAIA+AADAPgAAAD8AACA/AABAPwAAYD8AAIA/AACQPwAAoD8AALA/"
+        },
+        {
+         "name": "color",
+         "domain": "corner",
+         "size": 4,
+         "type": "f32",
+         "data": "AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/"
+        }
+       ]
+      }
+     }
+    ],
+    "guides": [],
+    "lights": [
+     {
+      "id": 1,
+      "kind": "point",
+      "p": [
+       1,
+       2,
+       3
+      ],
+      "dir": [
+       0,
+       0,
+       -1
+      ],
+      "color": "#ffffff",
+      "lumens": 800,
+      "angle": 60,
+      "size": [
+       0.6,
+       0.6
+      ],
+      "on": true,
+      "name": "LampA"
+     },
+     {
+      "id": 2,
+      "kind": "area",
+      "p": [
+       0,
+       0,
+       5
+      ],
+      "dir": [
+       0,
+       0,
+       -1
+      ],
+      "color": "#ffe0c0",
+      "lumens": 1200,
+      "angle": 60,
+      "size": [
+       2,
+       1
+      ],
+      "on": true,
+      "name": "LampB"
+     },
+     {
+      "id": 3,
+      "kind": "spot",
+      "p": [
+       4,
+       4,
+       4
+      ],
+      "dir": [
+       -0.6666666666666666,
+       -0.3333333333333333,
+       -0.6666666666666666
+      ],
+      "color": "#c0ffe0",
+      "lumens": 900,
+      "angle": 45,
+      "size": [
+       0.2,
+       0.2
+      ],
+      "on": false,
+      "name": "LampC"
+     }
+    ],
+    "dims": [],
+    "scenes": [
+     {
+      "name": "View 1",
+      "cam": {
+       "eye": [
+        5,
+        5,
+        5
+       ],
+       "target": [
+        0,
+        0,
+        0
+       ],
+       "fov": 35,
+       "persp": true,
+       "height": 1
+      },
+      "style": {
+       "mode": "shaded",
+       "edges": true,
+       "shadows": false,
+       "sun": {
+        "month": 6,
+        "day": 21,
+        "hour": 15,
+        "lat": 40,
+        "lon": -105,
+        "tz": -7
+       }
+      }
+     },
+     {
+      "name": "Plan",
+      "cam": {
+       "eye": [
+        0,
+        0,
+        10
+       ],
+       "target": [
+        0,
+        0,
+        0
+       ],
+       "fov": 35,
+       "persp": false,
+       "height": 4
+      },
+      "style": {
+       "mode": "shaded",
+       "edges": true,
+       "shadows": false,
+       "sun": {
+        "month": 6,
+        "day": 21,
+        "hour": 15,
+        "lat": 40,
+        "lon": -105,
+        "tz": -7
+       }
+      }
+     }
+    ]
+   },
+   "report": {
+    "foreign": false,
+    "edited": 0,
+    "moved": 0,
+    "removed": 0,
+    "notes": []
+   }
+  },
+  "usdz": {
+   "file": {
+    "format": "modelcraft",
+    "version": 2,
+    "units": "m",
+    "nextId": 10,
+    "defs": [
+     {
+      "id": "root",
+      "kind": "root",
+      "name": "Model",
+      "next": 22,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        1,
+        1,
+        0
+       ],
+       [
+        4,
+        0,
+        1,
+        0
+       ],
+       [
+        5,
+        0,
+        0,
+        1
+       ],
+       [
+        6,
+        1,
+        0,
+        1
+       ],
+       [
+        7,
+        1,
+        1,
+        1
+       ],
+       [
+        8,
+        0,
+        1,
+        1
+       ],
+       [
+        9,
+        5,
+        5,
+        5
+       ]
+      ],
+      "edges": [
+       [
+        9,
+        1,
+        9
+       ],
+       [
+        10,
+        1,
+        4
+       ],
+       [
+        11,
+        4,
+        3
+       ],
+       [
+        12,
+        3,
+        2
+       ],
+       [
+        13,
+        2,
+        1
+       ],
+       [
+        14,
+        5,
+        6
+       ],
+       [
+        15,
+        6,
+        7
+       ],
+       [
+        16,
+        7,
+        8
+       ],
+       [
+        17,
+        8,
+        5
+       ],
+       [
+        18,
+        2,
+        6
+       ],
+       [
+        19,
+        5,
+        1
+       ],
+       [
+        20,
+        3,
+        7
+       ],
+       [
+        21,
+        4,
+        8
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          4,
+          3,
+          2
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 2,
+        "loops": [
+         [
+          5,
+          6,
+          7,
+          8
+         ]
+        ],
+        "color": "mat:oak"
+       },
+       {
+        "id": 3,
+        "loops": [
+         [
+          1,
+          2,
+          6,
+          5
+         ]
+        ],
+        "color": "img:i1|0,0,0,0,1,0,0,0|#808080"
+       },
+       {
+        "id": 4,
+        "loops": [
+         [
+          2,
+          3,
+          7,
+          6
+         ]
+        ],
+        "color": "#00ff00"
+       },
+       {
+        "id": 5,
+        "loops": [
+         [
+          3,
+          4,
+          8,
+          7
+         ]
+        ],
+        "color": "#00ff00"
+       },
+       {
+        "id": 6,
+        "loops": [
+         [
+          4,
+          1,
+          5,
+          8
+         ]
+        ]
+       }
+      ],
+      "insts": [
+       {
+        "id": 1,
+        "def": "d2",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         2,
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 2,
+        "def": "d3",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         3,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 3,
+        "def": "d5",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         4,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "d2",
+      "kind": "group",
+      "name": "GroupA",
+      "next": 3,
+      "verts": [],
+      "edges": [],
+      "faces": [],
+      "insts": [
+       {
+        "id": 1,
+        "def": "d4",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1
+        ]
+       },
+       {
+        "id": 2,
+        "def": "d4",
+        "m": [
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "d3",
+      "kind": "component",
+      "name": "CompA",
+      "next": 7,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        0,
+        1,
+        0
+       ]
+      ],
+      "edges": [
+       [
+        4,
+        1,
+        2
+       ],
+       [
+        5,
+        2,
+        3
+       ],
+       [
+        6,
+        3,
+        1
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          2,
+          3
+         ]
+        ],
+        "color": "mat:oak"
+       }
+      ],
+      "insts": []
+     },
+     {
+      "id": "d4",
+      "kind": "group",
+      "name": "BoxGroup",
+      "next": 21,
+      "verts": [
+       [
+        1,
+        0,
+        0,
+        0
+       ],
+       [
+        2,
+        1,
+        0,
+        0
+       ],
+       [
+        3,
+        1,
+        1,
+        0
+       ],
+       [
+        4,
+        0,
+        1,
+        0
+       ],
+       [
+        5,
+        0,
+        0,
+        1
+       ],
+       [
+        6,
+        1,
+        0,
+        1
+       ],
+       [
+        7,
+        1,
+        1,
+        1
+       ],
+       [
+        8,
+        0,
+        1,
+        1
+       ]
+      ],
+      "edges": [
+       [
+        9,
+        1,
+        4
+       ],
+       [
+        10,
+        4,
+        3
+       ],
+       [
+        11,
+        3,
+        2
+       ],
+       [
+        12,
+        2,
+        1
+       ],
+       [
+        13,
+        5,
+        6
+       ],
+       [
+        14,
+        6,
+        7
+       ],
+       [
+        15,
+        7,
+        8
+       ],
+       [
+        16,
+        8,
+        5
+       ],
+       [
+        17,
+        2,
+        6
+       ],
+       [
+        18,
+        5,
+        1
+       ],
+       [
+        19,
+        3,
+        7
+       ],
+       [
+        20,
+        4,
+        8
+       ]
+      ],
+      "faces": [
+       {
+        "id": 1,
+        "loops": [
+         [
+          1,
+          4,
+          3,
+          2
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 2,
+        "loops": [
+         [
+          5,
+          6,
+          7,
+          8
+         ]
+        ],
+        "color": "#0000ff"
+       },
+       {
+        "id": 3,
+        "loops": [
+         [
+          1,
+          2,
+          6,
+          5
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 4,
+        "loops": [
+         [
+          2,
+          3,
+          7,
+          6
+         ]
+        ],
+        "color": "#0000ff"
+       },
+       {
+        "id": 5,
+        "loops": [
+         [
+          3,
+          4,
+          8,
+          7
+         ]
+        ],
+        "color": "#ff0000"
+       },
+       {
+        "id": 6,
+        "loops": [
+         [
+          4,
+          1,
+          5,
+          8
+         ]
+        ],
+        "color": "#0000ff"
+       }
+      ],
+      "insts": []
+     },
+     {
+      "id": "d5",
+      "kind": "mesh",
+      "name": "MeshA",
+      "next": 1,
+      "verts": [],
+      "edges": [],
+      "faces": [],
+      "insts": [],
+      "mesh": {
+       "format": 1,
+       "nv": 4,
+       "nf": 2,
+       "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAAAA",
+       "fc": "AwAAAAMAAAA=",
+       "fi": "AAAAAAEAAAACAAAAAQAAAAMAAAACAAAA",
+       "fm": "/////wAAAAA=",
+       "paints": [
+        "#ff0000"
+       ],
+       "attrs": [
+        {
+         "name": "normal",
+         "domain": "corner",
+         "size": 3,
+         "type": "f32",
+         "data": "AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/"
+        },
+        {
+         "name": "uv",
+         "domain": "corner",
+         "size": 2,
+         "type": "f32",
+         "data": "AAAAAAAAAD4AAIA+AADAPgAAAD8AACA/AABAPwAAYD8AAIA/AACQPwAAoD8AALA/"
+        },
+        {
+         "name": "color",
+         "domain": "corner",
+         "size": 4,
+         "type": "f32",
+         "data": "AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/AACAPwAAAD8AAIA+AACAPwAAgD8AAAA/AACAPgAAgD8AAIA/AAAAPwAAgD4AAIA/"
+        }
+       ]
+      }
+     }
+    ],
+    "guides": [],
+    "lights": [
+     {
+      "id": 1,
+      "kind": "point",
+      "p": [
+       1,
+       2,
+       3
+      ],
+      "dir": [
+       0,
+       0,
+       -1
+      ],
+      "color": "#ffffff",
+      "lumens": 800,
+      "angle": 60,
+      "size": [
+       0.6,
+       0.6
+      ],
+      "on": true,
+      "name": "LampA"
+     },
+     {
+      "id": 2,
+      "kind": "area",
+      "p": [
+       0,
+       0,
+       5
+      ],
+      "dir": [
+       0,
+       0,
+       -1
+      ],
+      "color": "#ffe0c0",
+      "lumens": 1200,
+      "angle": 60,
+      "size": [
+       2,
+       1
+      ],
+      "on": true,
+      "name": "LampB"
+     },
+     {
+      "id": 3,
+      "kind": "spot",
+      "p": [
+       4,
+       4,
+       4
+      ],
+      "dir": [
+       -0.6666666666666666,
+       -0.3333333333333333,
+       -0.6666666666666666
+      ],
+      "color": "#c0ffe0",
+      "lumens": 900,
+      "angle": 45,
+      "size": [
+       0.2,
+       0.2
+      ],
+      "on": false,
+      "name": "LampC"
+     }
+    ],
+    "dims": [],
+    "scenes": [
+     {
+      "name": "View 1",
+      "cam": {
+       "eye": [
+        5,
+        5,
+        5
+       ],
+       "target": [
+        0,
+        0,
+        0
+       ],
+       "fov": 35,
+       "persp": true,
+       "height": 1
+      },
+      "style": {
+       "mode": "shaded",
+       "edges": true,
+       "shadows": false,
+       "sun": {
+        "month": 6,
+        "day": 21,
+        "hour": 15,
+        "lat": 40,
+        "lon": -105,
+        "tz": -7
+       }
+      }
+     },
+     {
+      "name": "Plan",
+      "cam": {
+       "eye": [
+        0,
+        0,
+        10
+       ],
+       "target": [
+        0,
+        0,
+        0
+       ],
+       "fov": 35,
+       "persp": false,
+       "height": 4
+      },
+      "style": {
+       "mode": "shaded",
+       "edges": true,
+       "shadows": false,
+       "sun": {
+        "month": 6,
+        "day": 21,
+        "hour": 15,
+        "lat": 40,
+        "lon": -105,
+        "tz": -7
+       }
+      }
+     }
+    ]
+   },
+   "report": {
+    "foreign": false,
+    "edited": 0,
+    "moved": 0,
+    "removed": 0,
+    "notes": []
+   }
+  }
+ },
+ "foreign": "#usda 1.0\n(\n    defaultPrim = \"World\"\n    metersPerUnit = 0.01\n    upAxis = \"Y\"\n)\ndef Xform \"World\"\n{\n    def Mesh \"Tri\" (\n        prepend apiSchemas = [\"MaterialBindingAPI\"]\n    )\n    {\n        int[] faceVertexCounts = [3]\n        int[] faceVertexIndices = [0, 1, 2]\n        point3f[] points = [(0, 0, 0), (10, 0, 0), (0, 10, 0)]\n        uniform token subdivisionScheme = \"none\"\n        rel material:binding = </World/Looks/Paint>\n    }\n    def Xform \"Moved\"\n    {\n        matrix4d xformOp:transform = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 50, 0, 1))\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]\n        def Mesh \"Quad\"\n        {\n            int[] faceVertexCounts = [4]\n            int[] faceVertexIndices = [0, 1, 2, 3]\n            point3f[] points = [(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0)]\n            uniform token subdivisionScheme = \"none\"\n        }\n    }\n    def Camera \"Cam\"\n    {\n        float focalLength = 50\n        float horizontalAperture = 36\n        token projection = \"perspective\"\n        float verticalAperture = 24\n        float2 clippingRange = (1, 1000)\n        matrix4d xformOp:transform = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, -100, 1))\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]\n    }\n    def SphereLight \"Lamp\"\n    {\n        color3f inputs:color = (1, 0.8, 0.6)\n        float inputs:intensity = 10\n        float inputs:radius = 0.5\n        matrix4d xformOp:transform = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 50, 0, 1))\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]\n    }\n    def Scope \"Looks\"\n    {\n        def Material \"Paint\"\n        {\n            token outputs:surface.connect = </World/Looks/Paint/Preview.outputs:surface>\n            def Shader \"Preview\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = (0.2, 0.4, 0.6)\n                float inputs:roughness = 0.5\n                token outputs:surface\n            }\n        }\n    }\n}\n",
+ "openForeign": {
+  "file": {
+   "format": "modelcraft",
+   "version": 2,
+   "units": "m",
+   "nextId": 7,
+   "defs": [
+    {
+     "id": "root",
+     "kind": "root",
+     "name": "Model",
+     "next": 2,
+     "verts": [],
+     "edges": [],
+     "faces": [],
+     "insts": [
+      {
+       "id": 1,
+       "def": "d1",
+       "m": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "id": "d1",
+     "kind": "group",
+     "name": "foreign.usda",
+     "next": 2,
+     "verts": [],
+     "edges": [],
+     "faces": [],
+     "insts": [
+      {
+       "id": 1,
+       "def": "d2",
+       "m": [
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        0.9999999999999999,
+        1.232595164407831e-32,
+        0,
+        0,
+        -1.232595164407831e-32,
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "id": "d2",
+     "kind": "group",
+     "name": "World",
+     "next": 3,
+     "verts": [],
+     "edges": [],
+     "faces": [],
+     "insts": [
+      {
+       "id": 1,
+       "def": "d3",
+       "m": [
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        0.9999999999999999,
+        1.232595164407831e-32,
+        0,
+        0,
+        -1.232595164407831e-32,
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        1
+       ]
+      },
+      {
+       "id": 2,
+       "def": "d4",
+       "m": [
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        0.9999999999999999,
+        1.232595164407831e-32,
+        0,
+        0,
+        -1.232595164407831e-32,
+        0.9999999999999999,
+        0,
+        0,
+        3.061616997868383e-17,
+        0.5,
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "id": "d3",
+     "kind": "mesh",
+     "name": "Tri",
+     "next": 1,
+     "verts": [],
+     "edges": [],
+     "faces": [],
+     "insts": [],
+     "mesh": {
+      "format": 1,
+      "nv": 3,
+      "nf": 1,
+      "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmpmZmZmZuT8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAByxlPrCT1cPJqZmZmZmbk/",
+      "fc": "AwAAAA==",
+      "fi": "AAAAAAEAAAACAAAA",
+      "fm": "AAAAAA==",
+      "paints": [
+       "#7caacb"
+      ]
+     }
+    },
+    {
+     "id": "d4",
+     "kind": "group",
+     "name": "Moved",
+     "next": 2,
+     "verts": [],
+     "edges": [],
+     "faces": [],
+     "insts": [
+      {
+       "id": 1,
+       "def": "d5",
+       "m": [
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        0.9999999999999999,
+        1.232595164407831e-32,
+        0,
+        0,
+        -1.232595164407831e-32,
+        0.9999999999999999,
+        0,
+        0,
+        0,
+        0,
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "id": "d5",
+     "kind": "mesh",
+     "name": "Quad",
+     "next": 1,
+     "verts": [],
+     "edges": [],
+     "faces": [],
+     "insts": [],
+     "mesh": {
+      "format": 1,
+      "nv": 4,
+      "nf": 1,
+      "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAexSuR+F6pD8AAAAAAAAAAAAAAAAAAAAAexSuR+F6pD+Oa6kiO5dGPHsUrkfheqQ/AAAAAAAAAACOa6kiO5dGPHsUrkfheqQ/",
+      "fc": "BAAAAA==",
+      "fi": "AAAAAAEAAAACAAAAAwAAAA=="
+     }
+    }
+   ],
+   "guides": [],
+   "lights": [
+    {
+     "id": 6,
+     "kind": "point",
+     "p": [
+      0,
+      3.061616997868383e-17,
+      0.5
+     ],
+     "dir": [
+      0,
+      1,
+      -6.123233995736766e-17
+     ],
+     "color": "#ffe7cb",
+     "lumens": 7,
+     "angle": 60,
+     "size": [
+      0.02,
+      0.02
+     ],
+     "on": true,
+     "name": "Lamp"
+    }
+   ],
+   "dims": [],
+   "scenes": [
+    {
+     "name": "Cam",
+     "cam": {
+      "eye": [
+       0,
+       1,
+       -6.123233995736766e-17
+      ],
+      "target": [
+       0,
+       11,
+       -6.735557395310443e-16
+      ],
+      "fov": 26.991466561591626,
+      "persp": true,
+      "height": 0.024
+     },
+     "style": {
+      "mode": "shaded",
+      "edges": true,
+      "shadows": false,
+      "sun": {
+       "month": 6,
+       "day": 21,
+       "hour": 15,
+       "lat": 40,
+       "lon": -105,
+       "tz": -7
+      }
+     }
+    }
+   ],
+   "sectionHatch": {
+    "mode": "material",
+    "one": {
+     "kind": "diagonal",
+     "scale": 1
+    }
+   }
+  },
+  "report": {
+   "foreign": true,
+   "edited": 0,
+   "moved": 0,
+   "removed": 0,
+   "notes": [],
+   "meshes": 2,
+   "faces": 2,
+   "groups": 2,
+   "components": 0,
+   "materials": 1,
+   "lights": 1,
+   "cameras": 1
+  }
+ },
+ "importEmpty": {
+  "format": "modelcraft",
+  "version": 1,
+  "units": "ft-in",
+  "nextId": 1,
+  "defs": [
+   {
+    "id": "root",
+    "kind": "root",
+    "name": "Model",
+    "next": 1,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": []
+   }
+  ]
+ },
+ "importReport": {
+  "meshes": 2,
+  "faces": 2,
+  "groups": 2,
+  "components": 0,
+  "materials": 1,
+  "lights": 1,
+  "cameras": 1,
+  "notes": []
+ },
+ "importFile": {
+  "format": "modelcraft",
+  "version": 2,
+  "units": "ft-in",
+  "nextId": 7,
+  "defs": [
+   {
+    "id": "root",
+    "kind": "root",
+    "name": "Model",
+    "next": 2,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [
+     {
+      "id": 1,
+      "def": "d1",
+      "m": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": "d1",
+    "kind": "group",
+    "name": "Test",
+    "next": 2,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [
+     {
+      "id": 1,
+      "def": "d2",
+      "m": [
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       0.9999999999999999,
+       1.232595164407831e-32,
+       0,
+       0,
+       -1.232595164407831e-32,
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": "d2",
+    "kind": "group",
+    "name": "World",
+    "next": 3,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [
+     {
+      "id": 1,
+      "def": "d3",
+      "m": [
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       0.9999999999999999,
+       1.232595164407831e-32,
+       0,
+       0,
+       -1.232595164407831e-32,
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "def": "d4",
+      "m": [
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       0.9999999999999999,
+       1.232595164407831e-32,
+       0,
+       0,
+       -1.232595164407831e-32,
+       0.9999999999999999,
+       0,
+       0,
+       3.061616997868383e-17,
+       0.5,
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": "d3",
+    "kind": "mesh",
+    "name": "Tri",
+    "next": 1,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [],
+    "mesh": {
+     "format": 1,
+     "nv": 3,
+     "nf": 1,
+     "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmpmZmZmZuT8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAByxlPrCT1cPJqZmZmZmbk/",
+     "fc": "AwAAAA==",
+     "fi": "AAAAAAEAAAACAAAA",
+     "fm": "AAAAAA==",
+     "paints": [
+      "#7caacb"
+     ]
+    }
+   },
+   {
+    "id": "d4",
+    "kind": "group",
+    "name": "Moved",
+    "next": 2,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [
+     {
+      "id": 1,
+      "def": "d5",
+      "m": [
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       0.9999999999999999,
+       1.232595164407831e-32,
+       0,
+       0,
+       -1.232595164407831e-32,
+       0.9999999999999999,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": "d5",
+    "kind": "mesh",
+    "name": "Quad",
+    "next": 1,
+    "verts": [],
+    "edges": [],
+    "faces": [],
+    "insts": [],
+    "mesh": {
+     "format": 1,
+     "nv": 4,
+     "nf": 1,
+     "p": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAexSuR+F6pD8AAAAAAAAAAAAAAAAAAAAAexSuR+F6pD+Oa6kiO5dGPHsUrkfheqQ/AAAAAAAAAACOa6kiO5dGPHsUrkfheqQ/",
+     "fc": "BAAAAA==",
+     "fi": "AAAAAAEAAAACAAAAAwAAAA=="
+    }
+   }
+  ],
+  "guides": [],
+  "lights": [
+   {
+    "id": 6,
+    "kind": "point",
+    "p": [
+     0,
+     3.061616997868383e-17,
+     0.5
+    ],
+    "dir": [
+     0,
+     1,
+     -6.123233995736766e-17
+    ],
+    "color": "#ffe7cb",
+    "lumens": 7,
+    "angle": 60,
+    "size": [
+     0.02,
+     0.02
+    ],
+    "on": true,
+    "name": "Lamp"
+   }
+  ],
+  "dims": [],
+  "scenes": [
+   {
+    "name": "Cam",
+    "cam": {
+     "eye": [
+      0,
+      1,
+      -6.123233995736766e-17
+     ],
+     "target": [
+      0,
+      11,
+      -6.735557395310443e-16
+     ],
+     "fov": 26.991466561591626,
+     "persp": true,
+     "height": 0.024
+    },
+    "style": {
+     "mode": "shaded",
+     "edges": true,
+     "shadows": false,
+     "sun": {
+      "month": 6,
+      "day": 21,
+      "hour": 15,
+      "lat": 40,
+      "lon": -105,
+      "tz": -7
+     }
+    }
+   }
+  ]
+ }
+}

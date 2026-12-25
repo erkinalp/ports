@@ -837,6 +837,7 @@ dependencies = [
 name = "cc-m3d-files"
 version = "0.16.0"
 dependencies = [
+ "cc-detail",
  "cc-io-dwg",
  "cc-io-m3d",
  "cc-io-skp",

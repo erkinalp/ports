@@ -18,6 +18,8 @@ workspace = true
 [dependencies]
 cc-m3d.workspace = true
 cc-io-m3d.workspace = true
+# the shared USD codec (cc-usd: sdf, readers, stage, scene, build, m3d writer) lives in cc-detail
+cc-detail.workspace = true
 cc-io-skp.workspace = true
 cc-io-dwg.workspace = true
 serde_json.workspace = true
