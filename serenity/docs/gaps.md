@@ -223,6 +223,32 @@ What landed, and what each item leaves open:
   the oracle test checks the parts' triangle counts exactly, the stats numerically, the closure exactly and the
   volumes, areas, bounds and union triangle counts within tolerance/factor two of the reference's.
 
+- **ModelCraft photo-match (MOC-010; the ModelCraft 0.16.0 re-plan).** `cc_m3d::photo_match` ports
+  `app/photo-match.js` (0.13 MW.23), fitting the 3D camera to a photograph from the vanishing points of parallel
+  guide lines: `solvePhotoMatch`/`solve_photo_match` (picture coordinates relative to the centre with y up; two or
+  three pairs in `{x, y, z}`, each pair's two lines through their vanishing point with the angle between them, the
+  picture direction and `parallelTolDeg`; the lens typed as `fov` or a 35 mm-equivalent `focalMm35`, else solved
+  from the two vanishing points or the orthocentre of the vanishing-point triangle for three pairs, with the
+  `not-square` checks; the four sign readings of the two axes squared to each other, right-handed for the x/y, x/z
+  and y/z orders, ranked and the `flip` other reading; the origin ray and distance from `distance`, default 10, or
+  from the `scale` segment on its x/y/z axis solved from its two picture points; eye, target, up, roll, fov,
+  focalPx, focalMm35, solvedFov, principal, persp, the quality figures angles/pixels/rms/worst/principalOffset/
+  minAngle and `good`; the `size`/`origin`/`pairs`/`degenerate`/`fov`/`one-point`/`not-square`/`parallel`/`scale`
+  refusals with their messages), `projectSolved`/`project_solved` (a world point's picture pixel, `None` behind the
+  eye) and `fovFromFocal35`/`focal35FromFov` (35 mm-equivalent focal length and vertical lens angle; frame height
+  24 mm landscape, 36 mm portrait). JS-oracle test `photo_match` (Node v26, `modelcraft-v0.16.0` `photo-match.js`;
+  cases in `tests/data/photo_match_oracle.json`): 13 focal-to-fov and 12 fov-to-focal entries, 48 `solvePhotoMatch`
+  cases (three pairs auto, typed `fov`, `focalMm35` and flipped; two pairs on x/y, x/z and y/z; a third pair off the
+  solution; the ModelCraft page's default marks; narrow-angle pairs at the default and a loose tolerance; `distance`
+  given, zero and absent; `scale` on x, y and z, a zero-length scale and the short, same-point and bad-axis
+  refusals; the portrait focal; every refusal code; the scale probe's TypeError) and 224 `projectSolved` points (in
+  front of and behind the eye). `cc_m3d::jsmath::JsMath` gains `jasin` (`Math.asin`). Open: the match page and
+  dialog (`photo-match-mc.js`, `photo-tools.js`) are not ported; the companion `photo-material.js` is outside this
+  slice; the result is the enum `PhotoMatchResult` (`Ok` or `Err { code, message }`), not the JS `{ok: …}` object,
+  and the one JS TypeError path (the scale probe's axis point behind the eye) is `PhotoMatchResult::TypeError`
+  rather than a throw; the input is the typed `PhotoMatchInput` (no JS string-to-number coercion); NaN or
+  infinite inputs are not in the oracle.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

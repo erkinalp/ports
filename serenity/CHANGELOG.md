@@ -4,6 +4,31 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-010
+
+- `MOC-010`: **ModelCraft photo-match, slice 1/1** (`app/photo-match.js` at `modelcraft-v0.16.0`, 0.13 MW.23):
+  `cc_m3d::photo_match` adds the camera fit to a photograph: `solvePhotoMatch`/`solve_photo_match` (two or three
+  pairs of guide lines in `{x, y, z}`: each pair's vanishing point from its two lines, the angle between them and
+  the picture direction, `parallelTolDeg`; the lens from a typed `fov` or 35 mm-equivalent `focalMm35`, else solved
+  from two vanishing points or the orthocentre of the vanishing-point triangle for three pairs with the `not-square`
+  checks; the four sign readings of the first two axes squared to each other and made right-handed for the x/y, x/z
+  and y/z orders, ranked by the up direction and the `flip` other reading; the origin ray with distance from
+  `distance` (default 10) or from the `scale` segment on its axis; `eye`, `target`, `up`, `roll`, `fov`,
+  `focalPx`, `focalMm35`, `solvedFov`, `principal`, `persp`, the quality figures angles/pixels/rms/worst/
+  principalOffset/minAngle and `good`; the `size`/`origin`/`pairs`/`degenerate`/`fov`/`one-point`/`not-square`/
+  `parallel`/`scale` refusals with their messages), `projectSolved`/`project_solved` (a world point's picture
+  pixel, `None` behind the eye) and `fovFromFocal35`/`focal35FromFov` (35 mm-equivalent focal length and vertical
+  lens angle, frame height 24 mm landscape and 36 mm portrait). `cc_m3d::jsmath::JsMath` gains `jasin`
+  (`Math.asin`). JS-oracle test `photo_match` (Node v26, `modelcraft-v0.16.0` `photo-match.js`, cases in
+  `tests/data/photo_match_oracle.json`): 13 focal-to-fov and 12 fov-to-focal entries, 48 `solvePhotoMatch` cases
+  (three pairs auto/fov/focal/flipped, two pairs on x/y, x/z and y/z, an off third pair, the page's default marks,
+  narrow-angle pairs at the default and a loose tolerance, `distance`, `scale` on x, y and z, zero-length scale,
+  the portrait focal, every refusal and the scale probe's TypeError) and 224 `projectSolved` points (in front and
+  behind the eye). Passing. Open: the match page/dialog (`photo-match-mc.js`, `photo-tools.js`) is not ported; the
+  companion `photo-material.js` is outside this slice; the result is the enum `PhotoMatchResult`, the JS TypeError
+  path is its `TypeError` variant, the input is the typed `PhotoMatchInput`, and NaN/infinite inputs are not in the
+  oracle.
+
 ## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-009
 
 - `MOC-009`: **ModelCraft lamp-solid, slice 1/1** (`app/lamp-solid.js` at `modelcraft-v0.16.0`, 0.15 MW.806):
