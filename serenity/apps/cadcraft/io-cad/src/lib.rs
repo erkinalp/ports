@@ -52,6 +52,7 @@ pub mod jsv;
 pub mod layerstates_file;
 pub mod m3dmodel;
 pub mod model3d;
+pub mod ole;
 pub mod pagesetup;
 pub mod pdfimage;
 pub mod plot;
