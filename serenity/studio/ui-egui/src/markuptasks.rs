@@ -796,6 +796,8 @@ impl PdfView {
                 });
                 ui.separator();
             }
+            ui.separator();
+            self.notes_tools_sections(ui, tok);
         });
         self.tasks.f_state = f_state;
         self.tasks.f_who = f_who;

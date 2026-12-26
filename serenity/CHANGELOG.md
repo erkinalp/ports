@@ -4,6 +4,33 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: Notes-tab tools UI (MRK-008)
+
+- `MRK-008`: **Notes-tab tools UI** (0.16.0 `tasks-ui.js`, over `cc_markup::{redline,permit,progress,hazop,voice,changes}`):
+  `studio/ui-egui/src/markupnotestools.rs` is `installActions`' tools in egui — the Tasks tab's Redline to revision
+  (revision field, Export redline file, Load answers file…, status), Permit review comments (CSV → Open notes down the
+  open sheet's left margin, one undo step), HAZOP node boxes (JSON → rectangles at the typed print scale, comma or dot
+  decimal, outside nodes counted) and Site progress (JSON → notes newest first, off-plan ones Open), each with the
+  reference's status lines (`permit.done`/`progress.done`/`hazop.done` + `permit.bad` / `hazop.outside`, the
+  `*_none`/`*_no_sheet`/`hazop.badscale`/`permit.fail` refusals) and undo labels; a new right-panel **Notes** tab
+  (`tab.notes`, `markup.tab=notes`) with Record a voice note (the host's picker for an audio file, its bytes imported
+  as the recording, length from WAV/Ogg-Opus/WebM/MP4 or the 24 kbit/s estimate), Pin a decision and its form
+  (decision text, the earlier-decision picker, Pin it / Cancel), the status line and the voice/decision list (title,
+  sheet/author/date or seconds, chip, click to jump, Play); and the Compare tab's **List the changes** over the first
+  and last open files (`match_sheets`, `diff_segments`, `text_content` words, `describe_changes`, `changes_text`) with
+  the changes box, Copy the list and `What changed.csv`. Redline export (`build_redline`, `redline_file_name`,
+  one-space pretty JSON into the outbox) and redline answers (`apply_answers` with the "CadCraft" fallback author)
+  are wired too, closing the redline export/import panel item open since M.8/M.14. Wiring: `PdfView::notestools`,
+  `Compare.changes`/`changes_text`, `want_pick` (`answers-open`, `permit-import`, `progress-import`, `hazop-import`,
+  `voice-pick`), commands `markup.redline` (`export[:REV]`, `answers:PATH`), `markup.permit PATH`,
+  `markup.progress PATH`, `markup.hazop PATH`, `markup.voice PATH`, `markup.decision TEXT`, `markup.changes`; tasks
+  tab details below the task list, the `notes` tab in the right panel. Tests: 9 `markupnotestools` unit tests
+  (container durations and the fallback, permit CSV, progress JSON, HAZOP at scale, redline answers, redline export,
+  voice note + Play + too-long refusal, decisions pinned/superseded/refused, changes between two files and the CSV).
+  Spec gaps (no microphone capture or audio playback in the egui shell, the recording picker/outbox Play path, the
+  Notes tab's `pnotes` block left to the notes-ui slice, no agent commands for pins/decisions/redline answers) are in
+  `docs/gaps.md` ("Against 0.16.0").
+
 ## 2026-12-26 — MarkupCraft 0.16.0: Copy area tool UI (MRK-006)
 
 - `MRK-006`: **Copy area tool UI** (0.16.0 `areacopy-ui.js`, `clipboard-ui.js`'s `currentAreaClip` / `pasteArea`, over

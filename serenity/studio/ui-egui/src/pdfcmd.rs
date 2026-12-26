@@ -83,6 +83,14 @@
 //! - `tasks_check` name = JSON (`ids`, `elements`, `tolerance`): check open tasks against the reported element states
 //!   and the newer sheets; the first element state is kept as the baseline, what changed is closed (agents.js
 //!   `tasks_check`); the result object is the trace note.
+//! - `markup.redline` (MRK-008) name = `export[:REV]` (the open markups as `<set>[-REV].redline.json` in the outbox) |
+//!   `answers:PATH` (a redline answers file through the host: status Accepted/Rejected/Completed, one undo step).
+//! - `markup.permit` name = PATH (BimCraft's `01-review-comments.csv` → notes down the open sheet's left margin);
+//!   `markup.progress` name = PATH (CivilCraft's progress JSON → notes); `markup.hazop` name = PATH (CadCraft's
+//!   `cadcraft-hazop-markers` JSON → rectangles at the typed HAZOP print scale); `markup.voice` name = PATH (a
+//!   recording → a voice note at the middle of the open sheet); `markup.decision` name = TEXT (pin a decision there).
+//! - `markup.changes` (MRK-008): the plain list of changes between the first and last open files, kept in
+//!   `cmp.changes`/`cmp.changes_text` (Compare › Compare two sets › List the changes).
 //! - `markup.find` name = go=TEXT (Find) | scope=all|sheet | case=on|off | word=on|off | show=I (the hit's sheet,
 //!   zoomed) | cloud (Cloud all); `markup.autolink` (look for sheet callouts: the review opens) | ok | ok:I,J… (only
 //!   those rows ticked) | cancel; `markup.bookmarks` name = build | add:TITLE | rename:I:TITLE | remove:I | go:I (the
@@ -147,6 +155,8 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "markup.chest" => name.strip_prefix("import:"),
         "markup.record" => name.strip_prefix("merge:"),
         "markup.sidecar" => name.strip_prefix("open:"),
+        "markup.redline" => name.strip_prefix("answers:"),
+        "markup.permit" | "markup.progress" | "markup.hazop" | "markup.voice" => Some(name.as_str()),
         _ => None,
     };
     if let Some(path) = file_arg {
@@ -164,6 +174,11 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             "markup.bcf" => p.import_bcf(&f.name, &f.bytes),
             "markup.record" => p.field_merge_bytes(&f.name, &f.bytes),
             "markup.sidecar" => p.sidecar_open(&f.name, &f.bytes)?,
+            "markup.redline" => p.redline_answers(&String::from_utf8_lossy(&f.bytes)),
+            "markup.permit" => p.import_permit_csv(&String::from_utf8_lossy(&f.bytes)),
+            "markup.progress" => p.import_progress_json(&String::from_utf8_lossy(&f.bytes)),
+            "markup.hazop" => p.import_hazop_json(&String::from_utf8_lossy(&f.bytes)),
+            "markup.voice" => p.voice_add(&f.name, &f.bytes)?,
             _ => p.import_chest(&f.name, &f.bytes),
         }
         if p.tools.prefs_dirty {
@@ -989,6 +1004,23 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             other => Err(format!("markup.sidecar: unknown action {other} (save, open:PATH)")),
         },
+        "markup.redline" => match name.strip_prefix("export") {
+            Some("") => {
+                p.redline_export(false);
+                Ok(())
+            }
+            Some(rev) => {
+                p.notestools.redline_rev = rev.strip_prefix(':').unwrap_or("").to_string();
+                p.redline_export(false);
+                Ok(())
+            }
+            None => Err("markup.redline: unknown action (export[:REV], answers:PATH)".to_string()),
+        },
+        "markup.changes" => {
+            p.changes_run();
+            Ok(())
+        }
+        "markup.decision" => p.decision_save(),
         "tasks_set" => p.tasks_set_command(&name),
         "tasks_check" => p.tasks_check_command(&name),
         "tasks_list" => p.tasks_list_command(&name),
@@ -1040,7 +1072,8 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 "compare" => "compare",
                 "field" => "field",
                 "tasks" => "tasks",
-                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field, tasks)")),
+                "notes" => "notes",
+                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field, tasks, notes)")),
             };
             Ok(())
         }

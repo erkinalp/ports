@@ -74,6 +74,9 @@ pub struct Compare {
     pub set_new: String,
     pub set_rows: Vec<SetRow>,
     pub set_status: String,
+    /// the plain changes list (`tasks-ui.js` `lastChanges`): the last `changesBetween` result, and its text
+    pub changes: Option<serde_json::Value>,
+    pub changes_text: String,
 }
 
 impl Default for Compare {
@@ -97,6 +100,8 @@ impl Default for Compare {
             set_new: String::new(),
             set_rows: Vec::new(),
             set_status: String::new(),
+            changes: None,
+            changes_text: String::new(),
         }
     }
 }
@@ -628,6 +633,9 @@ impl PdfView {
                 if self.cmp.set_rows.iter().any(|r| r.len >= 6.0) && ui.add(crate::shell::Btn::new(t0("setcmp.cloud"))).clicked() {
                     act = Some("set-cloud".into());
                 }
+                if ui.add(crate::shell::Btn::new(t0("changes.run"))).clicked() {
+                    act = Some("changes".into());
+                }
             });
             if !self.cmp.set_status.is_empty() {
                 ui.label(egui::RichText::new(&self.cmp.set_status).color(tok.text_dim));
@@ -645,6 +653,22 @@ impl PdfView {
                 }
                 self.cmp.mode = "lines";
                 let _ = self.compare_start(&o);
+            }
+            // What changed (the plain list): the changes box tasks-ui.js fills after "List the changes"
+            if self.cmp.changes.is_some() || !self.cmp.changes_text.is_empty() {
+                ui.separator();
+                ui.label(egui::RichText::new(t0("changes.h")).strong().family(crate::theme::bold_family()).color(tok.text_strong));
+                ui.add(egui::Label::new(egui::RichText::new(&self.cmp.changes_text).monospace().size(12.0)).wrap());
+                ui.horizontal_wrapped(|ui| {
+                    if ui.add_enabled(self.cmp.changes.is_some(), crate::shell::Btn::new(t0("changes.copy"))).clicked() {
+                        let text = self.cmp.changes_text.clone();
+                        ui.ctx().copy_text(text);
+                        self.tools.message = t0("changes.copied");
+                    }
+                    if ui.add_enabled(self.cmp.changes.is_some(), crate::shell::Btn::new(t0("changes.csv"))).clicked() {
+                        self.changes_export_csv();
+                    }
+                });
             }
         }
         if let Some(a) = act {
@@ -665,6 +689,10 @@ impl PdfView {
                     self.compare_sets(&o, &n)
                 }
                 "set-cloud" => self.cloud_set(),
+                "changes" => {
+                    self.changes_run();
+                    Ok(())
+                }
                 m if m.starts_with("mode:") => self.compare_mode(m.trim_start_matches("mode:")),
                 n => {
                     let v: Vec<f64> = n.trim_start_matches("nudge:").split(',').filter_map(|x| x.parse().ok()).collect();

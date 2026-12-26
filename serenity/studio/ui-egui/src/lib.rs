@@ -130,6 +130,7 @@ pub mod markupissues;
 pub mod markuplive;
 pub mod markupmyobj;
 pub mod markupnotes;
+pub mod markupnotestools;
 pub mod markupoptions;
 pub mod markuppages;
 pub mod markuppen;
@@ -3223,6 +3224,23 @@ impl UiApp {
                                 Ok(())
                             }
                             "sidecar-open" => pdf.sidecar_open(&f.name, &f.bytes),
+                            "answers-open" => {
+                                pdf.redline_answers(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "permit-import" => {
+                                pdf.import_permit_csv(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "progress-import" => {
+                                pdf.import_progress_json(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "hazop-import" => {
+                                pdf.import_hazop_json(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "voice-pick" => pdf.voice_add(&f.name, &f.bytes),
                             "issues-import" => {
                                 if let Ok(text) = String::from_utf8(f.bytes.clone()) {
                                     pdf.issue_import_json(&text);

@@ -372,6 +372,8 @@ pub struct PdfView {
     pub field: crate::markupfield::FieldState,
     /// MarkupCraft's Tasks tab (tasks-ui.js): filters, the task dialog and the project's auto-close setting
     pub tasks: crate::markuptasks::TasksState,
+    /// The Tasks/Notes tabs' tools (tasks-ui.js, MRK-008): redline, permit, progress, HAZOP, voice/decisions
+    pub notestools: crate::markupnotestools::NotesToolsState,
     /// what a panel or window says after the last command (the Find count line, a window's text): for the trace
     pub note: String,
     /// what the host is to do next (show a PDF to print, close the set)
@@ -477,6 +479,7 @@ impl PdfView {
             split: Default::default(),
             field: crate::markupfield::FieldState::default(),
             tasks: crate::markuptasks::TasksState::default(),
+            notestools: crate::markupnotestools::NotesToolsState::default(),
             note: String::new(),
             host_act: None,
             page: 0,

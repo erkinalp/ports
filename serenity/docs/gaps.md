@@ -108,7 +108,8 @@ What landed, and what each item leaves open:
   (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
   touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
   tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
-  (below); still open: the other UI slices (MRK-008/011/012/013/014/015). Spec gaps: content
+  (below); MRK-008 landed the Notes-tab tools UI (below); still open: the other UI slices (MRK-011/012/013/014/015).
+  Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -216,6 +217,65 @@ What landed, and what each item leaves open:
   the system clipboard (`sameImage`) are not ported; the options' cleaning is stricter than the JS spread over defaults
   (tint, opacity and markups are validated too); the markups are rendered from their flattened appearance streams
   (hayro) rather than pdf.js painting the display lists, so antialiasing may differ slightly.
+- **MarkupCraft Notes-tab tools UI (MRK-008; 0.16.0 `tasks-ui.js`, over `cc_markup::{redline,permit,progress,hazop,voice,changes}`).**
+  `studio/ui-egui/src/markupnotestools.rs` is `installActions`' tools and lists in egui:
+  - **Tasks tab details** (`notes_tools_sections` below the task list): Redline to revision (`redline.h`/`redline.note`:
+    the revision field — 60 chars — Export redline file, Load answers file…, `redline_status`); Permit review comments
+    (`permit.h`/`permit.note`, Bring in comments (CSV)); HAZOP node boxes (`hazop.h`/`hazop.note`, the print-scale
+    field typed with a comma or dot decimal, Bring in node boxes (JSON)); Site progress (`progress.h`/`progress.note`,
+    Bring in progress (JSON)). Each runs its engine and builds the same status line as the JS: `permit.done` /
+    `progress.done` / `hazop.done` with the sheet title, `permit.bad` for the skipped rows, `hazop.outside` for the
+    nodes off the page, `permit.no_sheet` / `permit.none` / `progress.none` / `hazop.none` / `hazop.badscale`, and
+    `permit.fail` for a refused write; one undo step per import with the JS label (`permit.undo`, `progress.undo`,
+    `hazop.undo` with its count). `permit_notes`/`progress_notes` are called with the 26 pt row step, the sheet key,
+    the view box, the author and the page's words; `hazop_markers` with the typed scale (mm × 72/25.4 × scale).
+  - **Notes tab** (new right-panel tab `notes`, `tab.notes`, `markup.tab=notes`; `notes_tools_panel`): the heading
+    `pnotes.pins.h`, `notes.note`, Record a voice note, Pin a decision, the decision form (`notes.decision.text`,
+    the 3-row 1000-char editor, `notes.decision.replaces` over "Nothing earlier" and the live Decided decisions cut
+    to 60, Pin it / Cancel), `notes_status`, and the notes list from `voice::pinned`: title (decision words or the
+    note's text or the voice caption), meta (sheet title, author, the decision's `short_date` or `notes.seconds`),
+    the chip (`notes.state.<state>` or `notes.voice.subject`), a click jumping to the markup, Play for voice notes,
+    and `notes.empty`. `decision_save` calls `voice::add_decision` with the open sheet's view centre, the author and
+    the picked earlier decision; `notes.pinned` on success (the form closes and clears), the engine's refusal in
+    the status otherwise.
+  - **Compare tab** ("Compare two sets", when several files are open): List the changes (`changes.run`) runs
+    `changes_between` — the first and last open files, `slip::match_sheets` over `sheetFacts`, per pair
+    `vecdiff::diff_segments` (tol 1.5, step 2), the words from `cc_io_markup::text::text_content` as
+    `{str, x, y}`, `changes::describe_changes` (minChange 6, gap 18, tasks true) and `changes_text`, kept in
+    `Compare.changes`/`changes_text`; the changes box (`changes.h`) shows the text, Copy the list
+    (`ctx().copy_text`, status `changes.copied`) and CSV (`What changed.csv` from `changes_csv_rows`, columns
+    sheet, what, where, size, detail) — disabled when the last run refused, with the refusal sentence kept in the
+    box as the JS does (fewer than two files, or the same file twice). As in the JS the matched pairs come from
+    the new file's sheets, so a dropped sheet is not listed.
+  - **Wiring**: `PdfView::notestools` (`NotesToolsState`: `redline_rev`, the five status lines, `hazop_scale`,
+    `decision_open`, `decision_text`, `decision_supersedes`); `want_pick` values `answers-open`, `permit-import`,
+    `progress-import`, `hazop-import`, `voice-pick` handled in `lib.rs` (UTF-8 lossy text for the JSON/CSV files,
+    the bytes for a recording); commands in `pdfcmd.rs`: `markup.redline` `export[:REV]` | `answers:PATH`,
+    `markup.permit PATH`, `markup.progress PATH`, `markup.hazop PATH`, `markup.voice PATH`, `markup.decision TEXT`,
+    `markup.changes`; `markup.tab` accepts `notes`. Redline answers use the JS fallback author "CadCraft"
+    (`redline.applied` with the applied/unknown counts, `redline.bad` otherwise); redline export builds the package
+    with `redline::build_redline` (Open markups, the open sheets' key/sheetNo/title/view/file and calibrated
+    mmPerPt), `redline_file_name`, one-space pretty JSON (as `JSON.stringify(pkg, null, 1)`) into the outbox, and
+    says `redline.exported` (both the section's status and the window's message) or `redline.none` — this also
+    closes the redline export/import panel item left open under M.8/M.14.
+  - Tests: 9 `markupnotestools` unit tests (container durations: WAV, Ogg/Opus, WebM EBML, MP4 mvhd and the bit-rate
+    fallback; permit CSV → notes + skipped rows; progress JSON → notes newest first, Open when off plan; HAZOP
+    rectangles at scale, outside nodes, comma decimal and bad scale; redline answers applied/unknown/refusals;
+    redline export file name, package and `redline.none`; voice note bytes/duration/undo + Play to the outbox + the
+    too-long refusal; decisions pinned/superseded/empty words refusals; changes between two one-page files, the
+    refusal and the CSV).
+  - Spec gaps: the egui shell has no microphone capture (`MediaRecorder`/`getUserMedia`), so Record a voice note
+    opens the host's picker for an audio file and imports its bytes as the recording; the length is read from WAV
+    (data over byte rate), Ogg/Opus (the last granule less the pre-skip at 48 kHz), WebM (Info Duration ×
+    TimecodeScale) or MP4 (`mvhd` timescale/duration) and otherwise estimated at the 24 kbit/s default, and the
+    MIME type comes from the extension (unknown → `audio/webm`); there is no audio playback, so Play hands the
+    decoded bytes to the host's save as `<id>.<ext>` and says `notes.noplay` (the JS plays an `Audio` element);
+    `notes.recording`, `notes.stop`, `notes.denied` and `notes.nomic` therefore do not occur; the JSON parse error in
+    `redline.bad` is serde_json's sentence where the JS shows `JSON.parse`'s; the changes list's word positions come
+    from this port's `text_content` (the JS pdf.js items) so a word-change line may differ where the two readers
+    disagree; the Notes tab's `pnotes` block (notes-ui.js) is not part of this slice; `redline-export` has `all` only
+    in the command's engine call, the panel exports Open markups as the JS panel does; and the agents.js tools over
+    these engines (`pins_list`, `decision_add`, `redline_answer`, `redline_export`) are not added as commands here.
 
 ## Against 0.15.0
 
@@ -290,7 +350,8 @@ was not brought over at all. What landed, and what each item leaves open:
   over-filled/stockpile/dig/within parts, volumes rounded with thousands separators and " m³"; `words` overrides the
   English labels), `progress_notes` (one `note` field per survey down the left margin: x = view x0 + 24, y = y1 − 24 −
   i·step; subject `words.subject` or "Site progress"; status Open when over-cut, over-filled or stockpile > 0.5 else
-  Accepted). Two tests (`tests/progress.rs`) pinned against the JS module run under node (FP14.markupcraft.8).
+  Accepted). Two tests (`tests/progress.rs`) pinned against the JS module run under node (FP14.markupcraft.8). The
+  site progress import UI landed in MRK-008 (above).
 - **M.14 (in part), permit review comments (0.8 round 3).** `cc_markup::permit` is `permit.js`: `parse_csv` (RFC 4180 with
   quotes, doubled quotes and line breaks inside quotes; a leading `'` before `=`, `+`, `-` or `@` dropped as the formula
   guard), `comments_from_csv` (the header names kind, where, rule, clause, required, found, source, comment and "what to
@@ -298,7 +359,7 @@ was not brought over at all. What landed, and what each item leaves open:
   at most 2000 rows; the sizes each field keeps) and `permit_notes` (one note per comment down the left margin: head
   "Kind: rule or where", the comment, and the citation "(clause, needs X, found Y, where)" in the text; the fix goes in
   the note's comment; the page's words override the English labels; Open). Two tests (`tests/permit.rs`) pinned against
-  the JS module run under node (FP14.markupcraft.9).
+  the JS module run under node (FP14.markupcraft.9). The permit review comments import UI landed in MRK-008 (above).
 - **M.14 (in part), voice notes and decisions (0.8 EG.66).** `cc_markup::voice` is `voice.js`: `base_mime` (the MIME
   without its codec, only the four kept types), `clean_voice` (mime/data/dur bounded: base64 only, at most 700,000
   chars, dur > 0 rounded to 0.1 up to 120 s; by and the `at` ISO fallback), `clean_decision` (words required, state
@@ -307,7 +368,8 @@ was not brought over at all. What landed, and what each item leaves open:
   markups, newest modified first), `pin_row` (never the audio, transcript null, the decision in full) and
   `add_decision` (a note with subject Decision, author, the decision extra, the green colour overridable, an earlier
   decision superseded, one undo step). Two tests (`tests/voice.rs`) pinned against the JS module run under node
-  (FP14.markupcraft.10).
+  (FP14.markupcraft.10). The voice notes and decisions UI (the Notes tab: import a recording, the decision form, the
+  list and Play) landed in MRK-008 (above).
 - **M.14 (in part), review links (0.10 BK.177).** `cc_markup::review_link` is the pure part of `review-link.js`:
   `build_pack` (the issue code/date/name/purpose/signed_by clipped, the note kept as typed up to 2000, the sheets kept
   only with a name and a 64-character lowercase SHA-256; size as the JS int32), `plan_sheets` (keep / skipped with why
@@ -324,7 +386,8 @@ was not brought over at all. What landed, and what each item leaves open:
   each area's kind by the minChange rule, its box to 0.1, size, removed/added lengths, the markups and tasks near it,
   the words with their where, the summary; added/removed/unchanged sheets; totals; the lines) and `changes_lines`,
   `changes_text`, `changes_csv_rows`. Two tests (`tests/changes.rs`) pinned against the JS module run under node
-  (FP14.markupcraft.12). Open: the comparison UI that feeds it, the shared issuelog (M.8).
+  (FP14.markupcraft.12). The comparison UI that feeds it (`changesBetween`, List the changes, Copy and CSV) landed in
+  MRK-008 (above). Open: the shared issuelog (M.8).
 - **M.8/M.14 (in part), redline to revision (0.8 EG.19).** `cc_markup::redline` is `redline.js`: `build_redline` (a
   package item per markup that asks for something — skipping `foreign`/`legend`/`image`/`space`, locked and flat ones,
   with the `only: open` and `ids` filters; the sheet must be one of the given ones and the markup needs a rect or
@@ -335,8 +398,8 @@ was not brought over at all. What landed, and what each item leaves open:
   rejected/done only, the clipped note/by/date; 20,000 cap) and `apply_answers` (one undo step: status Accepted/Rejected/
   Completed, the drafter's status reply when it changed, the note as a comment, an open task closed Done with how
   person unless the decision was rejected; applied/unknown/skipped). Two tests (`tests/redline.rs`) pinned against the
-  JS module run under node (FP14.markupcraft.13). Open: the redline export/import commands and panel, the shared
-  issuelog (M.8).
+  JS module run under node (FP14.markupcraft.13). The redline export/answers commands and panel landed in MRK-008
+  (above). Open: the shared issuelog (M.8).
 - **M.14 (in part), HAZOP marks (0.8 CH.14).** `cc_markup::hazop` is `hazop-marks.js`: `markers_from_json` (the CadCraft
   P&ID add-on's `cadcraft-hazop-markers` version 1 file: format/version/nodes checked, up to 500 nodes, each box four
   finite numbers with x1 > x0 and y1 > y0 and a name; equipment/lines up to 60 strings of 40 characters; the sheet name
@@ -344,6 +407,7 @@ was not brought over at all. What landed, and what each item leaves open:
   when the sheet was printed at another scale) from the lower left of the view, clamped to the view; nodes whose box
   falls outside are counted; the text "HAZOP node <id>: <name>. equipment … lines …", subject HAZOP, Open; the page's
   words override). One test (`tests/hazop.rs`) pinned against the JS module run under node (FP14.markupcraft.14).
+  The HAZOP node boxes import UI landed in MRK-008 (above).
 - **M.13 (in part), the shared text helpers (0.11 PERF.74).** `cc_markup::util` is the pure part of `util.js`: `esc`
   (HTML text/attributes: & < > " and ' as &#39;, null and missing as ""), `esc_xml` (XML/SVG: & < > ", no apostrophe,
   String(v) semantics), `esc_xml_clean` (the C0 controls XML 1.0 refuses dropped, tab/LF/CR kept) and `csv_cell` (one
