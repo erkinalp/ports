@@ -310,6 +310,35 @@ What landed, and what each item leaves open:
   (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`), `sheet-profile.js` `outlineRectangle`,
   and `cc-manifold` `CrossSection`/`Manifold` `offset`/`slice`, which `splitBend`, `ripLine` and `leanSolid` need.
 
+- **PartCraft sheet metal, slice PAR-012** (0.16 re-plan gap `sheet-mesh`, continuation of 5/5): `cc-manifold` gains
+  `CrossSection::Offset` (Clipper2's `ClipperOffset` ported in `clipper/offset.rs`: closed paths, all four joins,
+  `InflatePaths` on `Paths64` at 10^precision, the finishing `Clipper64` union) and `Manifold::Slice` (face_op.cpp
+  `Impl::Slice`, wrapped as the JavaScript `slice` returns it: a `CrossSection` with the Positive fill). Checked
+  against the wasm under Node (`tests/offset_slice_oracle.mjs` writes `tests/offset_slice.json`; `tests/offset_slice.rs`
+  runs the same inputs on cc-manifold): 13 offset cases (Round, Miter, Square, positive and negative, a ring with a
+  hole, a rotated input, the default segment count; exact vertices) and 5 slices (a cube at the bottom, inside and at
+  the top, a sphere, an extruded L); `Bevel` is checked by its geometry because manifold-3d's JavaScript `JoinType` has
+  no `Bevel` (the wasm falls back to Square). `cc_part::sheet_join` ports sheet-join.js `joinByBend` (the section and
+  turn checks, the thickness side, the tangent setback, the walls' changes, corner and tangents, the refusals
+  `bad_radius`/`section`/`parallel_edges`/`thickness`/`parallel_walls`/`sides`/`touching`/`too_short`).
+  `cc_part::sheet_mesh` adds `sheet_join` (`sheetjoin`: `sheets_before`, `turn_over`, `move_flat`, the trims and
+  extensions and the hair of wall two, the bend from wall one's new end, wall two's flat laid against the bend,
+  `info.join`) and `sheet_seam` (`sheetseam` with `slab`, `grow_wall`, `wall_of`, `hinge_on`, `bent_from`,
+  `seam_relief`, `gap_for`, `info.gap`/`gapUnder`), both wired into `kernel.rs` `build_feature`. Checked against the
+  JavaScript under Node (`tests/asm_sheet_mesh_installers_oracle.mjs`, now 81 FNV-1a hashes over
+  `tests/fixtures/sheet_mesh_installers.json`): 3 new cases (a join of two plates turned over by the bend; a corner
+  seam between two flanges of one plate; the same seam with a round relief); 2 unit tests for `joinByBend` and 3 for
+  the offset. Open for a later slice: `sheetjog`, `sheetbend`, `sheetcorner`, `sheetrip`, `sheetform` and
+  `sheetconvert` (they still reach `build_feature` and answer `build_failed`), with the remaining helpers (`keepsOne`,
+  `stateBefore`, `ripCorner`, `ripLine`, `formPlaces`, `formAcross`, `nearestBend`, `trimToBend`, `lineOnPanel`,
+  `sheetLine`, `splitBend`, `solidFaces`, `convertSolid`, `collar`), `sheet-rebend.js`, the shape geometry of
+  `sheet-form.js` (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`, `circleSegs`,
+  `slitRuns`, `leanSolid`), `sheet-profile.js` `outlineRectangle`, and `Manifold::Project`. Spec gaps: the
+  0.16.0-only wording keys of the join and seam errors (`sheet.join.err.*`, `sheet.seam.err.short`,
+  `sheet.corner.err.trim_*`, `sheet.err.no_base`, `sheet.err.zero_line`, `sheet.line.err.*` are not all in the part's
+  0.05/0.14 catalogs, so `t()` answers the key, as for the 0.16-only keys of the earlier slices); the join's `fit`
+  works on the sheet state's JSON pieces and the rows of a bend table stay JSON (the JS object model).
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

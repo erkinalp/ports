@@ -9258,6 +9258,549 @@
      }
     ]
    }
+  },
+  {
+   "name": "join",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Join",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "S1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "ap1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "ap2",
+         "type": "point",
+         "x": 50,
+         "y": 0
+        },
+        {
+         "id": "ap3",
+         "type": "point",
+         "x": 50,
+         "y": 30
+        },
+        {
+         "id": "ap4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "al1",
+         "type": "line",
+         "p1": "ap1",
+         "p2": "ap2"
+        },
+        {
+         "id": "al2",
+         "type": "line",
+         "p1": "ap2",
+         "p2": "ap3"
+        },
+        {
+         "id": "al3",
+         "type": "line",
+         "p1": "ap3",
+         "p2": "ap4"
+        },
+        {
+         "id": "al4",
+         "type": "line",
+         "p1": "ap4",
+         "p2": "ap1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "Base1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "S2",
+      "plane": {
+       "kind": "fixed",
+       "n": [
+        1,
+        0,
+        0
+       ],
+       "o": [
+        60,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "bp1",
+         "type": "point",
+         "x": -30,
+         "y": 0
+        },
+        {
+         "id": "bp2",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "bp3",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "bp4",
+         "type": "point",
+         "x": -30,
+         "y": 30
+        },
+        {
+         "id": "bl1",
+         "type": "line",
+         "p1": "bp1",
+         "p2": "bp2"
+        },
+        {
+         "id": "bl2",
+         "type": "line",
+         "p1": "bp2",
+         "p2": "bp3"
+        },
+        {
+         "id": "bl3",
+         "type": "line",
+         "p1": "bp3",
+         "p2": "bp4"
+        },
+        {
+         "id": "bl4",
+         "type": "line",
+         "p1": "bp4",
+         "p2": "bp1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetbase",
+      "name": "Base2",
+      "sketch": "f3",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sheetjoin",
+      "name": "Join1",
+      "edges": [
+       {
+        "faces": [
+         "f2.start",
+         "f2.side:al2"
+        ],
+        "at": [
+         50,
+         15,
+         0
+        ]
+       },
+       {
+        "faces": [
+         "f4.start",
+         "f4.side:bl2"
+        ],
+        "at": [
+         60,
+         15,
+         0
+        ]
+       }
+      ],
+      "r": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "seam",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Seam",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "S1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "ap1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "ap2",
+         "type": "point",
+         "x": 50,
+         "y": 0
+        },
+        {
+         "id": "ap3",
+         "type": "point",
+         "x": 50,
+         "y": 30
+        },
+        {
+         "id": "ap4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "al1",
+         "type": "line",
+         "p1": "ap1",
+         "p2": "ap2"
+        },
+        {
+         "id": "al2",
+         "type": "line",
+         "p1": "ap2",
+         "p2": "ap3"
+        },
+        {
+         "id": "al3",
+         "type": "line",
+         "p1": "ap3",
+         "p2": "ap4"
+        },
+        {
+         "id": "al4",
+         "type": "line",
+         "p1": "ap4",
+         "p2": "ap1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "Base1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "Fl1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al2"
+       ],
+       "at": [
+        50,
+        15,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "Fl2",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al3"
+       ],
+       "at": [
+        25,
+        30,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f5",
+      "type": "sheetseam",
+      "name": "Seam1",
+      "seam": "half",
+      "relief": "none",
+      "gap": 1,
+      "size": 4,
+      "edges": [
+       {
+        "faces": [
+         "f3.end",
+         "f3.side:leg"
+        ],
+        "at": [
+         52,
+         30,
+         14
+        ]
+       },
+       {
+        "faces": [
+         "f4.end",
+         "f4.side:leg"
+        ],
+        "at": [
+         50,
+         32,
+         14
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "seam_relief",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Seam",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "S1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "ap1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "ap2",
+         "type": "point",
+         "x": 50,
+         "y": 0
+        },
+        {
+         "id": "ap3",
+         "type": "point",
+         "x": 50,
+         "y": 30
+        },
+        {
+         "id": "ap4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "al1",
+         "type": "line",
+         "p1": "ap1",
+         "p2": "ap2"
+        },
+        {
+         "id": "al2",
+         "type": "line",
+         "p1": "ap2",
+         "p2": "ap3"
+        },
+        {
+         "id": "al3",
+         "type": "line",
+         "p1": "ap3",
+         "p2": "ap4"
+        },
+        {
+         "id": "al4",
+         "type": "line",
+         "p1": "ap4",
+         "p2": "ap1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "Base1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "Fl1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al2"
+       ],
+       "at": [
+        50,
+        15,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "Fl2",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al3"
+       ],
+       "at": [
+        25,
+        30,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f5",
+      "type": "sheetseam",
+      "name": "Seam1",
+      "seam": "first",
+      "relief": "round",
+      "gap": 1,
+      "size": 4,
+      "edges": [
+       {
+        "faces": [
+         "f3.end",
+         "f3.side:leg"
+        ],
+        "at": [
+         52,
+         30,
+         14
+        ]
+       },
+       {
+        "faces": [
+         "f4.end",
+         "f4.side:leg"
+        ],
+        "at": [
+         50,
+         32,
+         14
+        ]
+       }
+      ]
+     }
+    ]
+   }
   }
  ]
 }

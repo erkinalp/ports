@@ -72,7 +72,7 @@ fn rebuilt_hash(part: &Value, loose: bool) -> String {
     fnv(&jv::stringify(&o))
 }
 
-const WANT: [(&str, &str); 78] = [
+const WANT: [(&str, &str); 81] = [
     ("plate", "f5e2d17f13aacdfe"),
     ("plate_reverse", "94d7f7d0f3a0bd75"),
     ("plate_hole", "1cfc36e02e9887cf"),
@@ -151,6 +151,9 @@ const WANT: [(&str, &str); 78] = [
     ("flange_arc_profile_err", "2360002a56fb2504"),
     ("flange_arc_segments_err", "87bac5b676742be0"),
     ("flange_on_bent", "a71645e6ca4976dc"),
+    ("join", "dc7c1bdb75ca9823"),
+    ("seam", "56367fb3dc13007e"),
+    ("seam_relief", "55aeb936cb5109ee"),
 ];
 
 #[test]
@@ -180,8 +183,8 @@ fn sheet_mesh_slice4_matches_the_js_under_node() {
 
 #[test]
 fn sheetflange_builds_and_the_other_sheet_types_are_not_built_yet() {
-    // PAR-010/PAR-011 wiring: sheetbase and sheetflange build; the ten other sheet types reach build_feature, where
-    // they answer build_failed.
+    // PAR-010/PAR-011/PAR-012 wiring: sheetbase, sheetflange, sheetjoin and sheetseam build (sheetjoin here has one
+    // sheet, so it refuses that); the eight other sheet types reach build_feature, where they answer build_failed.
     let p = serde_json::json!({
         "format": "partcraft", "version": 2, "name": "S", "resolution": 32,
         "features": [
@@ -207,7 +210,12 @@ fn sheetflange_builds_and_the_other_sheet_types_are_not_built_yet() {
     assert_eq!(st("f3"), "error");
     assert!(jv::s(r.results.get("f3").unwrap_or(&Value::Null), "message").contains("Pick a straight edge"));
     assert_eq!(st("f4"), "error");
-    assert!(jv::s(r.results.get("f4").unwrap_or(&Value::Null), "message").contains("FEATURES[f.type] is not a function"));
+    assert!(
+        jv::s(r.results.get("f4").unwrap_or(&Value::Null), "message").contains("Join by bend needs two separate walls")
+            || jv::s(r.results.get("f4").unwrap_or(&Value::Null), "message").contains("sheet.join.err.one_sheet"),
+        "f4: {}",
+        jv::stringify(r.results.get("f4").unwrap_or(&Value::Null))
+    );
     assert!(r.sheetmetal.get("f2").is_some());
     // the sheet state comes back with the rebuild as JS regenerate returns it
     let j = r.to_json();

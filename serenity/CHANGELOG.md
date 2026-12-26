@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-012
+
+- `PAR-012`: **`sheet-mesh.js` continuation: `cc-manifold` `Offset`/`Slice`, sheet-join.js and the `sheetjoin` and
+  `sheetseam` installers** (`sheet-mesh.js`, `sheet-join.js`, manifold-3d `cross_section.cpp`/`face_op.cpp`, Clipper2
+  at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`). `cc-manifold` gains `CrossSection::Offset` (Clipper2's
+  `ClipperOffset` ported for closed paths with all four joins and the finishing union, `InflatePaths` at 10^precision)
+  and `Manifold::Slice` (face_op.cpp `Impl::Slice` wrapped as the JS `slice` returns it) — checked against
+  manifold-3d 3.5.4's wasm by `tests/offset_slice_oracle.mjs` / `tests/offset_slice.rs` (13 exact offset cases and 5
+  slices; `Bevel`, absent from the JS enum, by geometry) and 3 unit tests. `cc_part::sheet_join` ports `joinByBend`
+  (section, turn and thickness-side checks, tangent setback, the walls' changes, corner and tangents, every refusal)
+  with 2 unit tests. `cc_part::sheet_mesh` adds `sheet_join` (`sheets_before`, `turn_over`, `move_flat`, the trims and
+  extensions, the bend from wall one's new end, wall two's flat laid against it, `info.join`) and `sheet_seam`
+  (`slab`, `grow_wall`, `wall_of`, `hinge_on`, `bent_from`, `seam_relief`, `gap_for`, `info.gap`), wired into
+  `kernel.rs` `build_feature`. Checked against the JS under Node: `tests/asm_sheet_mesh_installers_oracle.mjs` now has
+  81 FNV-1a hashes over `tests/fixtures/sheet_mesh_installers.json` (3 new: join, seam, seam with a round relief) and
+  `tests/sheet_mesh_installers_oracle.rs` passes. Open: `sheetjog`, `sheetbend`, `sheetcorner`, `sheetrip`, `sheetform`
+  and `sheetconvert` with their helpers, `sheet-rebend.js`, the `sheet-form.js` shape geometry, `sheet-profile.js`
+  `outlineRectangle` and `Manifold::Project` (recorded in `docs/gaps.md`).
+
 ## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-011
 
 - `PAR-011`: **`sheet-mesh.js` 5/5 (partial): the edge flange on the mesh kernel, with `sheet-profile.js`

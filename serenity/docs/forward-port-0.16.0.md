@@ -132,6 +132,7 @@ sheet builder; `installSheetMesh` installs the thirteen sheet features on the me
 | PAR-009 | the rest of `sheetmetal.js` (type tables and `SHEET_DEFAULTS`, `LIMITS`, the predicates, `segmentPlan`/`segmentReliefs`/`freeSegment`, `flangeLengthTo`/`upToLength`, bend order and `bendTableCsv`, bend tables, `lineChain`, `bentProfile`/`flatOfProfile`) in `cc_part::sheetmetal`, the data and reader checks of `sheet-form.js` in `cc_part::sheet_form`, `readSheet` and `sheetDeps` for all thirteen sheet types, and the `part.rs`/`params_part.rs` wiring of the thirteen types | `sheetmetal.js`, `sheet-form.js` |
 | PAR-010 | the first four installers of `sheet-mesh.js` (`sheetbase` with `openChain` and the plate and open-chain bent paths, `sheethem`, `sheetcontour`, `sheetmiter`), `openChain`/`state_for_ctx`, `Ctx::sheetmetal`/`Regen::sheetmetal`, their `kernel.rs` `build_feature` wiring and `sheetbase` out of `exact_only`, and `meshfaces` `EdgeRec` `pts` (curve edge chains) | `sheet-mesh.js`, `meshfaces.js` |
 | PAR-011 | the edge flange of `sheet-mesh.js` (`sheetflange` with `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js` `flangeOutline` in `cc_part::sheet_profile`), `Out.info`, `kernel::resolve_point`, `part::build_deps`, lineage.js `orderOf`/`stepOf`/`place`/`before`/`setLines` with the `order` argument of `namedFaces`, and `meshfaces` `Surf` `join`/`split`/`noSpread` with the 0.15 ORS4.27 joined surfaces and the 0.15 MW.896 same-name touching planes | `sheet-mesh.js`, `sheet-profile.js`, `lineage.js`, `meshfaces.js`, `part.js` |
+| PAR-012 | `cc-manifold` `CrossSection::Offset` (Clipper2 `ClipperOffset` on closed paths, all four joins) and `Manifold::Slice`, `cc_part::sheet_join` (`joinByBend`), and the `sheetjoin` and `sheetseam` installers of `sheet-mesh.js` with their helpers (`sheetsBefore`, `turnOver`, `moveFlat`, `slab`, `growWall`, `wallOf`, `hingeOn`, `bentFrom`, `seamRelief`, `gapFor`) | `sheet-mesh.js`, `sheet-join.js`, manifold-3d `cross_section.cpp`/`face_op.cpp`/Clipper2 |
 
 PAR-007 lands `cc_part::sheet_mesh` with the maps, clipping, section polygons, the sheet state and the edge finders,
 checked against the JS under Node (`tests/asm_sheet_mesh_oracle.mjs`, 12 FNV-1a hashes; `tests/sheet_mesh_oracle.rs`,
@@ -197,6 +198,18 @@ Checked against the JS under Node (`tests/asm_sheet_mesh_installers_oracle.mjs`,
 (`sheetjoin`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with their
 helpers and `sheet-join.js`/`sheet-rebend.js`, the shape geometry of `sheet-form.js`, `sheet-profile.js`
 `outlineRectangle`, the lineage stored-reference helpers, and `cc-manifold`'s `CrossSection`/`Manifold` `offset`/`slice`.
+
+PAR-012 lands the `cc-manifold` primitives the rest of the sheet metal kernel was waiting for: `CrossSection::Offset`
+(a port of Clipper2's `ClipperOffset` for closed paths, all four joins, through `InflatePaths`' 10^precision integer
+scale and the finishing union) and `Manifold::Slice` (face_op.cpp `Impl::Slice` as the JavaScript `slice` returns it),
+both checked against manifold-3d 3.5.4's wasm (`tests/offset_slice_oracle.mjs`, `tests/offset_slice.rs`). It also
+ports sheet-join.js `joinByBend` in `cc_part::sheet_join` and the `sheetjoin` and `sheetseam` installers (with
+`sheetsBefore`, `turnOver`, `moveFlat`, `slab`, `growWall`, `wallOf`, `hingeOn`, `bentFrom`, `seamRelief`, `gapFor`),
+wired into `kernel.rs`. Checked against the JavaScript under Node (`tests/asm_sheet_mesh_installers_oracle.mjs`, 81
+FNV-1a hashes, 3 new: a join and a corner seam with no relief and with a round relief) plus unit tests for
+`joinByBend` and the offset. Open (in `docs/gaps.md`): `sheetjog`, `sheetbend`, `sheetcorner`, `sheetrip`, `sheetform`
+and `sheetconvert` with their helpers, `sheet-rebend.js`, the `sheet-form.js` shape geometry,
+`sheet-profile.js` `outlineRectangle`, and `Manifold::Project`.
 
 ## Left for later
 

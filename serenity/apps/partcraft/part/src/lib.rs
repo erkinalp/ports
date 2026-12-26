@@ -149,6 +149,7 @@ pub mod script5;
 pub mod script6;
 pub mod shapes_parts;
 pub mod sheet_form;
+pub mod sheet_join;
 pub mod sheet_limits;
 pub mod sheet_mesh;
 pub mod sheet_profile;

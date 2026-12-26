@@ -22,12 +22,14 @@
 //! `ProductsAreEqual` are exact either way; i128 here), C++ exceptions on (a range error throws: [`ClipError`]).
 //!
 //! Polytrees (`BooleanOp` into a `PolyTreeD`: owner nesting, splits) and `SimplifyPaths` are ported for
-//! `CrossSection::Simplify` / `Decompose`.
+//! `CrossSection::Simplify` / `Decompose`. `clipper.offset.cpp` is ported in [`offset`] for closed paths
+//! (`EndType::Polygon`, all four joins) as `CrossSection::Offset` uses it.
 //!
-//! Not ported: open paths' output, offsets, rect clipping, Minkowski, triangulation.
+//! Not ported: open paths' output, open-path offsets, rect clipping, Minkowski, triangulation.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 #[allow(unused_imports)]
 pub(crate) mod engine;
+pub(crate) mod offset;
 pub(crate) mod sort;
 
 /// `Point64`.

@@ -426,6 +426,16 @@ impl Clipper {
         }
     }
 
+    /// `PreserveCollinear(bool)`.
+    pub(crate) fn set_preserve_collinear(&mut self, v: bool) {
+        self.preserve_collinear = v;
+    }
+
+    /// `ReverseSolution(bool)`.
+    pub(crate) fn set_reverse_solution(&mut self, v: bool) {
+        self.reverse_solution = v;
+    }
+
     getter!(v, v_mut, verts, Vertex);
     getter!(a, a_mut, actv, Active);
     getter!(op, op_mut, ops, OutPt);
@@ -2820,6 +2830,27 @@ impl Clipper {
                     self.clean_collinear(i)?;
                     let pts = self.or(i)?.pts;
                     if let Some(p) = self.build_path_d(pts, self.reverse_solution, inv_scale)? {
+                        out.push(p);
+                    }
+                }
+                i += 1;
+            }
+        }
+        Ok(out)
+    }
+
+    /// `Clipper64::Execute(clip_type, fill_rule, closed_paths)` (clipper.engine.cpp `BuildPaths64`): the paths in the
+    /// integer coordinates the caller gave them in, unscaled.
+    pub(crate) fn execute_64(&mut self, ct: ClipType, fr: FillRule) -> R<Vec<Path64>> {
+        let mut out = Vec::new();
+        if self.execute_internal(ct, fr)? {
+            // the list grows while it is walked (CleanCollinear splits): the C++ rereads its size every step
+            let mut i = 0;
+            while i < self.outrecs.len() {
+                if self.or(i)?.pts != NIL {
+                    self.clean_collinear(i)?;
+                    let pts = self.or(i)?.pts;
+                    if let Some(p) = self.build_path64(pts, self.reverse_solution)? {
                         out.push(p);
                     }
                 }

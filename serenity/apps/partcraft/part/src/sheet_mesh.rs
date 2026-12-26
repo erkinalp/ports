@@ -47,6 +47,7 @@ use crate::js;
 use crate::jv;
 use crate::kernel::{self, Ctx, H, Tool};
 use crate::meshfaces;
+use crate::sheet_join;
 use crate::sketch;
 use crate::spline::P2;
 use crate::vec::{self as v, V3};
@@ -1543,6 +1544,109 @@ pub fn picked_edge(part: &Value, edges: &[meshfaces::EdgeRec], r: Option<&Value>
 
 // ---------------------------------------------------------------- installers (slice 4/5)
 
+/// `sheetsBefore(ctx, f)`: every sheet as it stands before `f` — the last state of each, without the ones an earlier
+/// join took in — in the order their base features appear.
+pub fn sheets_before(ctx: &Ctx, f: &Value) -> Vec<Value> {
+    let list = jv::arr(ctx.part.get("features"));
+    let at = list.iter().position(|x| jv::is_str(x.get("id"), jv::s(f, "id"))).unwrap_or(0);
+    let mut found: Vec<(String, Value)> = Vec::new();
+    let mut taken: Vec<String> = Vec::new();
+    for j in (0..at).rev() {
+        let Some(fj) = list.get(j) else { continue };
+        let id = js::str_of(fj.get("id"));
+        let Some(st) = ctx.sheetmetal.get(&id) else { continue };
+        let ok = ctx.results.get(&id).and_then(|r| r.get("status")).is_some_and(|s| jv::is_str(Some(s), "ok"));
+        if !ok {
+            continue;
+        }
+        let base = jv::s(st, "baseId").to_string();
+        if found.iter().any(|(b, _)| *b == base) || taken.contains(&base) {
+            continue;
+        }
+        for b in jv::arr(st.get("absorbed")) {
+            taken.push(js::string_of(Some(b)));
+        }
+        found.push((base, st.clone()));
+    }
+    // the order of the base features in the list
+    found.sort_by_key(|(b, _)| list.iter().position(|x| jv::is_str(x.get("id"), b)).unwrap_or(usize::MAX));
+    found.into_iter().map(|(_, st)| st).collect()
+}
+
+/// `turnOver(p, th)`: a sheet seen from its other face — face A and face B change places; the flat coordinates stay.
+pub fn turn_over(p: &Value, th: f64) -> Value {
+    let mut q = p.clone();
+    if jv::is_str(p.get("k"), "panel") {
+        let o = v3(p.get("o"));
+        let nb = v3(p.get("nB"));
+        jv::set(&mut q, "o", jv::pt3(v::add(o, v::mul(nb, th))));
+        jv::set(&mut q, "nB", jv::pt3(v::mul(nb, -1.0)));
+    } else {
+        let a = jv::truthy(q.get("aIsV"));
+        jv::set(&mut q, "aIsV", (!a).into());
+    }
+    q
+}
+
+/// `moveFlat(pieces, at, lin, aUp)`: the pieces of a sheet moved rigidly in the flat (turned or mirrored by `lin`,
+/// then shifted by `at`). `lin` is linear (no shift).
+pub fn move_flat(pieces: &[Value], at: [f64; 2], lin: &dyn Fn(f64, f64) -> (f64, f64), a_up: bool) -> Vec<Value> {
+    let pt = |q: [f64; 2]| -> [f64; 2] {
+        let r = lin(q[0], q[1]);
+        [at[0] + r.0, at[1] + r.1]
+    };
+    let out: Vec<Value> = pieces
+        .iter()
+        .map(|p| {
+            let mut q = p.clone();
+            if jv::is_str(p.get("k"), "panel") {
+                jv::set(&mut q, "aUp", a_up.into());
+                let mut flat = p.get("flat").cloned().unwrap_or(Value::Null);
+                let fo = pt(v2(flat.get("fo")));
+                let fxy = lin(v2(flat.get("fx"))[0], v2(flat.get("fx"))[1]);
+                let fyy = lin(v2(flat.get("fy"))[0], v2(flat.get("fy"))[1]);
+                jv::set(&mut flat, "fo", jv::pt2(fo));
+                jv::set(&mut flat, "fx", jv::pt2([fxy.0, fxy.1]));
+                jv::set(&mut flat, "fy", jv::pt2([fyy.0, fyy.1]));
+                jv::set(&mut q, "flat", flat);
+            } else {
+                let mut fm = p.get("fm").cloned().unwrap_or(Value::Null);
+                if jv::truthy(fm.get("arc")) {
+                    let fc = pt(v2(fm.get("fc")));
+                    let a0 = v2(fm.get("fa0"));
+                    let a1 = v2(fm.get("fa1"));
+                    let l0 = lin(a0[0], a0[1]);
+                    let l1 = lin(a1[0], a1[1]);
+                    jv::set(&mut fm, "fc", jv::pt2(fc));
+                    jv::set(&mut fm, "fa0", jv::pt2([l0.0, l0.1]));
+                    jv::set(&mut fm, "fa1", jv::pt2([l1.0, l1.1]));
+                } else {
+                    let fo = pt(v2(fm.get("fo")));
+                    let fs = v2(fm.get("fs"));
+                    let fd = v2(fm.get("fd"));
+                    let ls = lin(fs[0], fs[1]);
+                    let ld = lin(fd[0], fd[1]);
+                    jv::set(&mut fm, "fo", jv::pt2(fo));
+                    jv::set(&mut fm, "fs", jv::pt2([ls.0, ls.1]));
+                    jv::set(&mut fm, "fd", jv::pt2([ld.0, ld.1]));
+                }
+                jv::set(&mut q, "fm", fm);
+            }
+            q
+        })
+        .collect();
+    out.into_iter()
+        .map(|mut p| {
+            if jv::is_str(p.get("k"), "panel") {
+                return p;
+            }
+            let up = jv::truthy(p.get("aIsV")) == a_up;
+            jv::set(&mut p, "up", up.into());
+            p
+        })
+        .collect()
+}
+
 /// `openChain(sk)`: one open chain through the sketch's lines (construction and point entities left out), or `None`
 /// (no lines, a closed loop, a branch, or anything but lines).
 pub fn open_chain(sk: &Value) -> Option<Vec<P2>> {
@@ -2282,6 +2386,709 @@ pub fn sheet_miter(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
     }
     let warning = store_ctx(ctx, f, &ed, &warnings);
     Ok(kernel::Out { tools: Some(tools), warning, ..kernel::Out::default() })
+}
+
+// ---------------------------------------------------------------- walls (corner closure; 0.14 MW.277 corner seam and rip)
+
+/// `slab(ctx, p, section, h0, h1)`: loops in a panel's own coordinates, extruded from height h0 to h1 along its nB.
+pub fn slab(ctx: &mut Ctx, p: &Value, section: &CrossSection, h0: f64, h1: f64) -> H {
+    let x = v3(p.get("x"));
+    let y = v3(p.get("y"));
+    let z = v::cross(x, y);
+    let nb = v3(p.get("nB"));
+    let same = v::dot(z, nb) > 0.0;
+    let o = v3(p.get("o"));
+    let origin = v::add(o, v::mul(nb, if same { h0 } else { h1 }));
+    let straight = ctx.t(kernel::cs_extrude(section, h1 - h0, 0, 0.0, [1.0, 1.0]));
+    let m = kernel::xf(&straight, &v::basis_matrix(x, y, z, origin));
+    ctx.t(m)
+}
+
+fn set_pieces(st: &mut Value, pieces: &[Value]) {
+    jv::set(st, "pieces", Value::Array(pieces.to_vec()));
+}
+
+/// `growWall(ctx, f, st, panel, p0, p1, u2, ext, i)`: move the end of a wall. The end runs from p0 to p1 (the panel's
+/// coordinates), `u2` points out of it. `ext > 0` adds that much metal (and a piece of sheet for the flat), `ext < 0`
+/// takes it off. `None` when nothing moves.
+pub fn grow_wall(
+    ctx: &mut Ctx,
+    f: &Value,
+    ed: &mut Edit,
+    panel: &Value,
+    p0: [f64; 2],
+    p1: [f64; 2],
+    u2: [f64; 2],
+    ext: f64,
+    i: usize,
+) -> Option<Tool> {
+    if ext.abs() <= 1e-9 {
+        return None;
+    }
+    let th = jv::n(&ed.st, "t");
+    let eps = 2e-5 * js::max(1.0, th);
+    let at = |p: [f64; 2], d: f64| -> [f64; 2] { [p[0] + u2[0] * d, p[1] + u2[1] * d] };
+    let el = js::hypot2(p1[0] - p0[0], p1[1] - p0[1]);
+    let e2 = [(p1[0] - p0[0]) / el, (p1[1] - p0[1]) / el];
+    let cut = ext < 0.0;
+    let along = |p: [f64; 2], d: f64| -> [f64; 2] { [p[0] + e2[0] * d, p[1] + e2[1] * d] };
+    let a = if cut { along(p0, -eps) } else { p0 };
+    let b = if cut { along(p1, eps) } else { p1 };
+    let lo = if cut { ext } else { -eps };
+    let hi = if cut { eps } else { ext };
+    let section = CrossSection::new(&[ccw(&[at(a, lo), at(a, hi), at(b, hi), at(b, lo)])], FillRule::Positive);
+    let m = if cut { slab(ctx, panel, &section, -eps, th + eps) } else { slab(ctx, panel, &section, 0.0, th) };
+    let to3 = |p: [f64; 2]| -> V3 { panel_point(panel, p[0], p[1], 0.0) };
+    let px = v3(panel.get("x"));
+    let py = v3(panel.get("y"));
+    let dir3 = |d: [f64; 2]| -> V3 { v::add(v::mul(px, d[0]), v::mul(py, d[1])) };
+    if cut {
+        // the wall's own outline ends where the metal now does, so its new end edge can be picked
+        let c = u2[0] * p0[0] + u2[1] * p0[1];
+        let inside = jv::arr(panel.get("region")).iter().all(|l| {
+            jv::arr(Some(l)).iter().all(|q| {
+                let q = v2(Some(q));
+                u2[0] * q[0] + u2[1] * q[1] <= c + 1e-6
+            })
+        });
+        if inside {
+            let pid = panel.get("id").cloned().unwrap_or(Value::Null);
+            let pieces: Vec<Value> = jv::arr(ed.st.get("pieces"))
+                .iter()
+                .map(|p| {
+                    let mut q = p.clone();
+                    if jv::strict_eq(q.get("id"), Some(&pid)) {
+                        let reg = clip_loops(&loops_of(q.get("region")), u2[0], u2[1], c + ext);
+                        jv::set(&mut q, "region", loops_json(&reg));
+                    }
+                    q
+                })
+                .collect();
+            set_pieces(&mut ed.st, &pieces);
+        }
+    } else {
+        let mut pc = jv::obj(vec![
+            ("k", "panel".into()),
+            ("parent", panel.get("id").cloned().unwrap_or(Value::Null)),
+            ("j", jv::pt3(to3([(p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0]))),
+            ("o", panel.get("o").cloned().unwrap_or(Value::Null)),
+            ("x", panel.get("x").cloned().unwrap_or(Value::Null)),
+            ("y", panel.get("y").cloned().unwrap_or(Value::Null)),
+            ("nB", panel.get("nB").cloned().unwrap_or(Value::Null)),
+            ("region", loops_json(&[ccw(&[p0, at(p0, ext), at(p1, ext), p1])])),
+            ("flat", panel.get("flat").cloned().unwrap_or(Value::Null)),
+            ("aUp", panel.get("aUp").cloned().unwrap_or(Value::Null)),
+        ]);
+        if let Some(cl) = panel.get("clips") {
+            jv::set(&mut pc, "clips", cl.clone());
+        }
+        ed.add(&pc);
+    }
+    let fid = jv::s(f, "id").to_string();
+    let nm = |k: &str| format!("{fid}.side:{k}{i}");
+    let nb = v3(panel.get("nB"));
+    let o = v3(panel.get("o"));
+    let surfs = vec![
+        kernel::surf_plane(&nm("leg"), nb, o),
+        kernel::surf_plane(&nm("oleg"), nb, v::add(o, v::mul(nb, th))),
+        kernel::surf_plane(&nm("end"), dir3(u2), to3(at(p0, ext))),
+        kernel::surf_plane(&nm("tip"), dir3(e2), to3(p1)),
+        kernel::surf_plane(&nm("root"), dir3(e2), to3(p0)),
+    ];
+    Some(Tool { m, op: if cut { "cut".into() } else { "add".into() }, surfs: Some(Value::Array(surfs)) })
+}
+
+/// `wallOf(st, p)`: the panel a wall hangs from; a piece added by a closure or a seam stands for the wall it was added to.
+pub fn wall_of(st: &Value, p: &Value) -> Value {
+    let mut w = p.clone();
+    for _ in 0..jv::arr(st.get("pieces")).len() + 1 {
+        let parent = w.get("parent").cloned().unwrap_or(Value::Null);
+        let up = jv::arr(st.get("pieces")).iter().find(|q| jv::strict_eq(q.get("id"), Some(&parent))).cloned();
+        match up {
+            Some(up) if jv::is_str(up.get("k"), "panel") && !jv::strict_eq(up.get("id"), w.get("id")) => w = up,
+            _ => break,
+        }
+    }
+    w
+}
+
+/// `hingeOn(bend, P)`: where a bend leaves the flat part P: `{ p (the panel's coordinates), d (unit) }`, or `None`
+/// for a curved edge.
+pub fn hinge_on(bend: &Value, p: &Value) -> Option<([f64; 2], [f64; 2])> {
+    let sec = bend.get("sec")?;
+    if jv::truthy(sec.get("arc")) {
+        return None;
+    }
+    let r3 = jv::n(bend, "r3");
+    let theta = jv::n(bend, "theta");
+    let mut at = v3(sec.get("o"));
+    let pid = p.get("id").cloned().unwrap_or(Value::Null);
+    if !jv::strict_eq(bend.get("parent"), Some(&pid)) {
+        let su = v3(sec.get("u"));
+        let sv = v3(sec.get("v"));
+        // the bend's far end
+        let turn = v::sub(v::mul(su, js::sin(theta)), v::mul(sv, js::cos(theta)));
+        at = v::add(v::add(at, v::mul(sv, r3)), v::mul(turn, r3));
+    }
+    let l = panel_local(p, at);
+    let px = v3(p.get("x"));
+    let py = v3(p.get("y"));
+    let e = v3(sec.get("e"));
+    let d = [v::dot(e, px), v::dot(e, py)];
+    let n = js::hypot2(d[0], d[1]);
+    Some(([l[0], l[1]], [d[0] / n, d[1] / n]))
+}
+
+/// `bentFrom(st, wall)`: the flat parts a wall is bent from: `[(bend, panel)]`.
+pub fn bent_from(st: &Value, wall: &Value) -> Vec<(Value, Value)> {
+    let pieces = jv::arr(st.get("pieces"));
+    let mut out: Vec<(Value, Value)> = Vec::new();
+    for b in pieces {
+        if !jv::is_str(b.get("k"), "bend") {
+            continue;
+        }
+        if jv::strict_eq(b.get("id"), wall.get("parent")) {
+            if let Some(p) = pieces.iter().find(|p| jv::strict_eq(p.get("id"), b.get("parent")))
+                && jv::is_str(p.get("k"), "panel")
+            {
+                out.push((b.clone(), p.clone()));
+            }
+        } else if jv::strict_eq(b.get("parent"), wall.get("id")) {
+            if let Some(p) = pieces.iter().find(|p| jv::strict_eq(p.get("parent"), b.get("id")) && jv::is_str(p.get("k"), "panel")) {
+                out.push((b.clone(), p.clone()));
+            }
+        }
+    }
+    out
+}
+
+/// `seamRelief(ctx, f, st, a, b)`: the relief where the bends of two walls end — a hole or a square cut through the
+/// flat part they leave, centred where their bend lines cross.
+pub fn seam_relief(ctx: &mut Ctx, f: &Value, st: &Value, a: &Value, b: &Value) -> Result<Tool, String> {
+    let aa = bent_from(st, a);
+    let bb = bent_from(st, b);
+    let mut hit: Option<(Value, Option<([f64; 2], [f64; 2])>, Option<([f64; 2], [f64; 2])>, f64)> = None;
+    for x in &aa {
+        for y in &bb {
+            if hit.is_some() {
+                continue;
+            }
+            let (xb, xp) = x;
+            let (yb, yp) = y;
+            if jv::strict_eq(xp.get("id"), yp.get("id")) {
+                hit = Some((xp.clone(), hinge_on(xb, xp), hinge_on(yb, yp), js::max(jv::n(xb, "r3"), jv::n(yb, "r3"))));
+            }
+        }
+    }
+    let Some((p, Some(g), Some(h), r3)) = hit else {
+        return Err(t("sheet.seam.err.relief", &[]));
+    };
+    let den = g.1[0] * h.1[1] - g.1[1] * h.1[0];
+    if den.abs() < 1e-6 {
+        return Err(t("sheet.seam.err.relief", &[]));
+    }
+    let k = ((h.0[0] - g.0[0]) * h.1[1] - (h.0[1] - g.0[1]) * h.1[0]) / den;
+    let c = [g.0[0] + g.1[0] * k, g.0[1] + g.1[1] * k];
+    let half = jv::n(f, "size") / 2.0;
+    let n = js::max(16.0, ctx.resolution_or64());
+    let side = [-g.1[1], g.1[0]];
+    let poly: Vec<P2> = if jv::is_str(f.get("relief"), "round") {
+        (0..n as usize)
+            .map(|i| {
+                let a = 2.0 * core::f64::consts::PI * i as f64 / n;
+                [c[0] + half * js::cos(a), c[1] + half * js::sin(a)]
+            })
+            .collect()
+    } else {
+        [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
+            .iter()
+            .map(|[i, j]| [c[0] + half * (i * g.1[0] + j * side[0]), c[1] + half * (i * g.1[1] + j * side[1])])
+            .collect()
+    };
+    let th = jv::n(st, "t");
+    let high = r3 + 2.0 * th; // through the flat part and the start of both bends
+    let section = CrossSection::new(&[ccw(&poly)], FillRule::Positive);
+    let m = slab(ctx, &p, &section, -high, high);
+    let fid = jv::s(f, "id");
+    let nm = format!("{fid}.relief:0");
+    let c3 = panel_point(&p, c[0], c[1], 0.0);
+    let px = v3(p.get("x"));
+    let py = v3(p.get("y"));
+    let dir3 = |d: [f64; 2]| -> V3 { v::add(v::mul(px, d[0]), v::mul(py, d[1])) };
+    let surfs: Vec<Value> = if jv::is_str(f.get("relief"), "round") {
+        vec![kernel::surf_cylinder(&nm, c3, v3(p.get("nB")), half)]
+    } else {
+        let mut v = Vec::new();
+        for d in [g.1, side] {
+            let dd = dir3(d);
+            v.push(kernel::surf_plane(&nm, dd, v::add(c3, v::mul(dd, half))));
+            v.push(kernel::surf_plane(&nm, dd, v::sub(c3, v::mul(dd, half))));
+        }
+        v
+    };
+    Ok(Tool { m, op: "cut".into(), surfs: Some(Value::Array(surfs)) })
+}
+
+/// The gap a rip or seam is built with: never under the narrowest, and it says so. `None` = not given.
+pub fn gap_for(st_t: f64, gap: Option<f64>, warnings: &mut Vec<String>) -> (f64, Option<[f64; 2]>) {
+    let min = min_gap(st_t);
+    let Some(gap) = gap else { return (min, None) };
+    if gap >= min - 1e-12 {
+        return (gap, None);
+    }
+    let under = [js::fixed_num(gap, 4), js::fixed_num(min, 4)];
+    warnings.push(t("sheet.gap.warn.under", &[("gap", F::N(under[0])), ("min", F::N(under[1]))]));
+    (min, Some(under))
+}
+
+/// The `gap` of a feature as `gapFor` sees it (`null` / missing: the narrowest).
+fn gap_field(f: &Value) -> Option<f64> {
+    match f.get("gap") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(jv::as_num(Some(v)).unwrap_or(f64::NAN)),
+    }
+}
+
+// ---------------------------------------------------------------- join two separate walls by a bend
+
+/// `FEATURES.sheetseam`: corner seam between two walls of one sheet (sheet-mesh.js `sheetseam`, 0.14 MW.277): each
+/// wall is lengthened or cut back to suit the seam (the bends are not changed); a relief is a hole or square cut
+/// where the two bend lines cross.
+pub fn sheet_seam(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let st = state_for_ctx(ctx, f)?;
+    let mut ed = edit(&st, f);
+    let refs = jv::arr(f.get("edges"));
+    if refs.len() != 2 {
+        return Err(t("sheet.seam.err.pick", &[]));
+    }
+    let b = need_body(ctx)?;
+    let bj = body_json(&b);
+    let mut warnings: Vec<String> = Vec::new();
+    let th = jv::n(&ed.st, "t");
+    let (g, under) = gap_for(th, gap_field(f), &mut warnings);
+    let mut ends: Vec<Value> = Vec::new();
+    for r in refs {
+        let er = picked_edge(ctx.part, &b.named.edges, Some(r))?;
+        if er.ty != "line" {
+            return Err(t("sheet.err.straight", &[]));
+        }
+        let e2 = straight_edge(&ed.st, &bj, &er.to_json(), false)?;
+        let wall = wall_of(&ed.st, e2.get("panel").unwrap_or(&Value::Null));
+        let mut obj = e2;
+        jv::set(&mut obj, "wall", wall);
+        ends.push(obj);
+    }
+    let (a, bb) = (ends[0].clone(), ends[1].clone());
+    let a_wall_id = a.get("wall").and_then(|w| w.get("id")).cloned().unwrap_or(Value::Null);
+    let b_wall_id = bb.get("wall").and_then(|w| w.get("id")).cloned().unwrap_or(Value::Null);
+    if jv::strict_eq(Some(&a_wall_id), Some(&b_wall_id)) {
+        return Err(t("sheet.seam.err.same", &[]));
+    }
+    let pa = a.get("panel").cloned().unwrap_or(Value::Null);
+    let pb = bb.get("panel").cloned().unwrap_or(Value::Null);
+    let corner = v::cross(v3(pa.get("nB")), v3(pb.get("nB")));
+    if !(v::len(corner) > 0.1) {
+        return Err(t("sheet.seam.err.apart", &[]));
+    }
+    let d = v::norm(corner);
+    let span = |x: &Value| -> [f64; 2] {
+        let s0 = v::dot(v3(x.get("A")), d);
+        let s1 = v::dot(v3(x.get("B")), d);
+        if s0 <= s1 { [s0, s1] } else { [s1, s0] }
+    };
+    let sa = span(&a);
+    let sb = span(&bb);
+    if ends.iter().any(|x| v::dot(v3(x.get("e")), d).abs() < 0.999) || !(js::min(sa[1], sb[1]) - js::max(sa[0], sb[0]) > 1e-3) {
+        return Err(t("sheet.seam.err.apart", &[]));
+    }
+    // from each end, along the wall and out of it: how far to the near and to the far face of the other wall
+    let reach = |x: &Value, y: &Value| -> Result<[f64; 2], String> {
+        let ux = v3(x.get("u"));
+        let yp = y.get("panel").cloned().unwrap_or(Value::Null);
+        let nby = v3(yp.get("nB"));
+        let den = v::dot(ux, nby);
+        if den.abs() < 0.1 {
+            return Err(t("sheet.seam.err.apart", &[]));
+        }
+        let ya = v3(x.get("A"));
+        let mut r = [0.0f64; 2];
+        for (idx, h) in [0.0, th].iter().enumerate() {
+            let p = v::add(v3(yp.get("o")), v::mul(nby, *h));
+            r[idx] = v::dot(v::sub(p, ya), nby) / den;
+        }
+        r.sort_by(|p, q| p.total_cmp(q));
+        Ok(r)
+    };
+    let r = [reach(&a, &bb)?, reach(&bb, &a)?];
+    let far = 10.0 * (th + jv::n(&ed.st, "r")) + g;
+    if r.iter().any(|x| x[0].abs() > far) {
+        return Err(t("sheet.seam.err.apart", &[]));
+    }
+    let ext = if jv::is_str(f.get("seam"), "first") {
+        [r[0][1], r[1][0] - g]
+    } else if jv::is_str(f.get("seam"), "second") {
+        [r[0][0] - g, r[1][1]]
+    } else {
+        [r[0][0] - g / js::sqrt(2.0), r[1][0] - g / js::sqrt(2.0)]
+    };
+    let mut tools: Vec<Option<Tool>> = Vec::new();
+    if !jv::is_str(f.get("relief"), "none") {
+        let a_wall = a.get("wall").cloned().unwrap_or(Value::Null);
+        let b_wall = bb.get("wall").cloned().unwrap_or(Value::Null);
+        tools.push(Some(seam_relief(ctx, f, &ed.st, &a_wall, &b_wall)?));
+    }
+    // what is cut back goes first, so it cannot take metal the other wall was just given
+    let mut order = [0usize, 1];
+    order.sort_by(|&p, &q| ext[p].total_cmp(&ext[q]));
+    for i in order {
+        let x = ends[i].clone();
+        let p = x.get("panel").cloned().unwrap_or(Value::Null);
+        let l0 = panel_local(&p, v3(x.get("A")));
+        let l1 = panel_local(&p, v3(x.get("B")));
+        let ux = v3(x.get("u"));
+        let u2 = [v::dot(ux, v3(p.get("x"))), v::dot(ux, v3(p.get("y")))];
+        if ext[i] < 0.0 {
+            let mut any = false;
+            for l in jv::arr(p.get("region")) {
+                for q in jv::arr(Some(l)) {
+                    let q = v2(Some(q));
+                    if u2[0] * (q[0] - l0[0]) + u2[1] * (q[1] - l0[1]) < ext[i] - 1e-6 {
+                        any = true;
+                    }
+                }
+            }
+            if !any {
+                return Err(t("sheet.seam.err.short", &[]));
+            }
+        }
+        tools.push(grow_wall(ctx, f, &mut ed, &p, [l0[0], l0[1]], [l1[0], l1[1]], u2, ext[i], i));
+    }
+    let tools: Vec<Tool> = tools.into_iter().flatten().collect();
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    let mut info = jv::obj(vec![("gap", jv::num(g))]);
+    if let Some(u) = under {
+        jv::set(&mut info, "gapUnder", jv::obj(vec![("gap", jv::num(u[0])), ("min", jv::num(u[1]))]));
+    }
+    Ok(kernel::Out { tools: Some(tools), warning, info: Some(info), ..kernel::Out::default() })
+}
+
+/// A wall as `sheetjoin` reads it for `joinByBend`: `{ p (the edge's point on face A), dir, nB, edge, t, len }` and the
+/// flat-direction data a trim needs (`n`, `edgeAt`).
+struct JoinWallInfo {
+    w: sheet_join::JoinWall,
+    n: [f64; 2],
+    edge_at: f64,
+}
+
+fn join_wall(st: &Value, ed: &Value) -> JoinWallInfo {
+    let p = ed.get("panel").cloned().unwrap_or(Value::Null);
+    let u = v3(ed.get("u"));
+    let px = v3(p.get("x"));
+    let py = v3(p.get("y"));
+    let nb = v3(p.get("nB"));
+    let n = [v::dot(u, px), v::dot(u, py)];
+    let ea = v3(ed.get("A"));
+    let at = panel_local(&p, ea);
+    let edge_at = n[0] * at[0] + n[1] * at[1];
+    let mut lo = f64::INFINITY;
+    for loop_ in jv::arr(p.get("region")) {
+        for q in jv::arr(Some(loop_)) {
+            let q = v2(Some(q));
+            lo = js::min(lo, n[0] * q[0] + n[1] * q[1]);
+        }
+    }
+    let t = jv::n(st, "t");
+    let wp = if v::dot(v3(ed.get("v")), nb) > 0.0 { v::sub(ea, v::mul(nb, t)) } else { ea };
+    JoinWallInfo { w: sheet_join::JoinWall { p: wp, dir: u, nb, edge: v3(ed.get("e")), t, len: Some(edge_at - lo) }, n, edge_at }
+}
+
+/// `n3(v)`: `+v.toFixed(3)`.
+fn n3(v: f64) -> f64 {
+    js::fixed_num(v, 3)
+}
+
+/// `FEATURES.sheetjoin`: join two separate walls by a bend between a straight end edge of each (sheet-mesh.js
+/// `sheetjoin`, with sheet-join.js `joinByBend`). Each wall is trimmed or extended to the bend's tangent line, a
+/// bend is attached from the first wall's new end and the second wall's flat is laid against the far side of it.
+pub fn sheet_join(f: &Value, ctx: &mut Ctx) -> kernel::FR<kernel::Out> {
+    let sheets = sheets_before(ctx, f);
+    if sheets.len() < 2 {
+        return Err(t("sheet.join.err.one_sheet", &[]));
+    }
+    let refs = jv::arr(f.get("edges"));
+    if refs.len() < 2 {
+        return Err(t("sheet.join.err.pick", &[]));
+    }
+    let b = need_body(ctx)?;
+    let bj = body_json(&b);
+    let mut sides: Vec<(Value, Value)> = Vec::with_capacity(refs.len());
+    for r in refs {
+        let er = picked_edge(ctx.part, &b.named.edges, Some(r))?;
+        if er.ty != "line" {
+            return Err(t("sheet.join.err.straight", &[]));
+        }
+        let mut hit: Option<(Value, Value)> = None;
+        for st in &sheets {
+            if let Ok(ed) = straight_edge(st, &bj, &er.to_json(), false) {
+                hit = Some((st.clone(), ed));
+                break;
+            }
+        }
+        let Some(one) = hit else { return Err(t("sheet.join.err.not_sheet", &[])) };
+        sides.push(one);
+    }
+    if sides[0].0.get("baseId").and_then(Value::as_str) == sides[1].0.get("baseId").and_then(Value::as_str) {
+        return Err(t("sheet.join.err.same_sheet", &[]));
+    }
+    // the earlier sheet stays where it is in the flat
+    sides.sort_by_key(|(st, _)| sheets.iter().position(|s| jv::strict_eq(s.get("baseId"), st.get("baseId"))).unwrap_or(usize::MAX));
+    let (one_st, one_ed) = sides[0].clone();
+    let (mut two_st, mut two_ed) = sides[1].clone();
+    let th = jv::n(&one_st, "t");
+    let r = f.get("r").and_then(|x| jv::as_num(Some(x))).unwrap_or_else(|| jv::n(&one_st, "r"));
+    let mut warnings: Vec<String> = Vec::new();
+    let e = v3(one_ed.get("e"));
+    let along = |p: V3| v::dot(p, e);
+    let span: Vec<[f64; 2]> = sides
+        .iter()
+        .map(|(_, ed)| {
+            let a = along(v3(ed.get("A")));
+            let bb = along(v3(ed.get("B")));
+            if a <= bb { [a, bb] } else { [bb, a] }
+        })
+        .collect();
+    let lo = js::max(span[0][0], span[1][0]);
+    let hi = js::min(span[0][1], span[1][1]);
+    let mut w1 = join_wall(&one_st, &one_ed);
+    let mut w2 = join_wall(&two_st, &two_ed);
+    let mut turned = false;
+    // the sheet the bend is bent with: the first wall's, at the bend's own radius
+    let sheet = {
+        let mut s = jv::obj(vec![
+            ("t", jv::num(th)),
+            ("r", jv::num(js::max(r, RMIN * th))),
+            ("k", one_st.get("k").cloned().unwrap_or(Value::Null)),
+        ]);
+        if let Some(tb) = one_st.get("table") {
+            jv::set(&mut s, "table", tb.clone());
+        }
+        s
+    };
+    let mut g = sheet_join::join_by_bend(&w1.w, &w2.w, &sheet);
+    if let Err(no) = &g
+        && no.code == "sides"
+    {
+        // the second wall's face A is on the other side of the joined sheet
+        turned = true;
+        let t2 = jv::n(&two_st, "t");
+        let pieces: Vec<Value> = jv::arr(two_st.get("pieces")).iter().map(|p| turn_over(p, t2)).collect();
+        jv::set(&mut two_st, "pieces", Value::Array(pieces));
+        let panel = two_ed.get("panel").cloned().unwrap_or(Value::Null);
+        jv::set(&mut two_ed, "panel", turn_over(&panel, t2));
+        w2 = join_wall(&two_st, &two_ed);
+        g = sheet_join::join_by_bend(&w1.w, &w2.w, &sheet);
+    }
+    let g = match g {
+        Ok(g) => g,
+        Err(no) => {
+            let key = format!("sheet.join.err.{}", no.code);
+            let vars: Vec<(&str, F)> = match no.code {
+                "thickness" => vec![("a", F::N(n3(jv::n(&no.params, "a")))), ("b", F::N(n3(jv::n(&no.params, "b"))))],
+                "too_short" => vec![
+                    ("wall", F::from(jv::n(&no.params, "wall"))),
+                    ("need", F::N(n3(jv::n(&no.params, "need")))),
+                    ("have", F::N(n3(jv::n(&no.params, "have")))),
+                ],
+                _ => Vec::new(),
+            };
+            return Err(t(&key, &vars));
+        }
+    };
+    if !(hi - lo > 1e-6) {
+        return Err(t("sheet.join.err.no_overlap", &[]));
+    }
+    let fid = jv::s(f, "id").to_string();
+    let eps = 2e-5 * js::max(1.0, th);
+    let mut cuts: Vec<Tool> = Vec::new();
+    let mut adds: Vec<Tool> = Vec::new();
+    let edge_at = |ed: &Value| along(v3(ed.get("A")));
+    // a box beside a wall's edge: from x0 to x1 out from the edge, from s0 to s1 along the shared axis, through the wall
+    let box_solid = |ctx: &mut Ctx, ed: &Value, x0: f64, x1: f64, s0: f64, s1: f64, over: f64| -> H {
+        let u = v3(ed.get("u"));
+        let vv = v3(ed.get("v"));
+        let z = v::cross(u, vv);
+        let aa = v3(ed.get("A"));
+        let a0 = s0 - along(aa);
+        let a1 = s1 - along(aa);
+        let sg = if v::dot(z, e) > 0.0 { 1.0 } else { -1.0 };
+        let poly: Vec<P2> = vec![[x0, -th - over], [x1, -th - over], [x1, over], [x0, over]];
+        prism(ctx, &poly, u, vv, z, aa, js::min(sg * a0, sg * a1), js::max(sg * a0, sg * a1))
+    };
+    // trim or extend one wall to its tangent line -> its pieces and the panel that now ends there
+    let mut fit = |ctx: &mut Ctx, mut pieces: Vec<Value>, ed: &Value, wi: &JoinWallInfo, change: f64, i: usize| -> (Vec<Value>, Value) {
+        let panel = ed.get("panel").cloned().unwrap_or(Value::Null);
+        let pid = jv::s(&panel, "id").to_string();
+        let from = pieces.iter().position(|p| jv::is_str(p.get("id"), &pid)).unwrap_or(0);
+        let mut end = panel.clone();
+        if change < -1e-9 {
+            let (s0, s1) = (span[i][0], span[i][1]);
+            let over = 1e-3 * js::max(1.0, -change);
+            let m = box_solid(ctx, ed, change, over, s0 - 1e-4, s1 + 1e-4, over);
+            cuts.push(Tool {
+                m,
+                op: "cut".into(),
+                surfs: Some(Value::Array(vec![kernel::surf_plane(
+                    &format!("{fid}.trim:{i}"),
+                    v3(ed.get("u")),
+                    v::add(v3(ed.get("A")), v::mul(v3(ed.get("u")), change)),
+                )])),
+            });
+            let px = v3(panel.get("x"));
+            let py = v3(panel.get("y"));
+            let t2 = [v::dot(e, px), v::dot(e, py)];
+            let o2 = along(v3(panel.get("o")));
+            let cl = jv::obj(vec![
+                ("na", jv::num(wi.n[0])),
+                ("nb", jv::num(wi.n[1])),
+                ("c", jv::num(wi.edge_at + change)),
+                ("w", jv::num(-change + 1e-6)),
+                ("ta", jv::num(t2[0])),
+                ("tb", jv::num(t2[1])),
+                ("t0", jv::num(s0 - o2 - 1e-4)),
+                ("t1", jv::num(s1 - o2 + 1e-4)),
+            ]);
+            let region = clip_keep(&loops_of(panel.get("region")), &cl);
+            jv::set(&mut end, "region", loops_json(&region));
+            if let Some(slot) = pieces.get_mut(from) {
+                *slot = end.clone();
+            }
+        } else if change > 1e-9 {
+            let u = v3(ed.get("u"));
+            let ea = v3(ed.get("A"));
+            let corner = |s: f64, x: f64| -> P2 {
+                let l = panel_local(&panel, v::add(v::add(ea, v::mul(e, s - along(ea))), v::mul(u, x)));
+                [l[0], l[1]]
+            };
+            let q = v::add(ea, v::mul(e, (lo + hi) / 2.0 - along(ea)));
+            let m = box_solid(ctx, ed, -eps, change, lo, hi, 0.0);
+            let vv = v3(ed.get("v"));
+            let surfs = vec![
+                kernel::surf_plane(&format!("{fid}.side:ext{i}"), vv, ea),
+                kernel::surf_plane(&format!("{fid}.side:oext{i}"), vv, v::sub(ea, v::mul(vv, th))),
+                kernel::surf_plane(&format!("{fid}.side:exts{i}"), e, v::add(ea, v::mul(e, lo - along(ea)))),
+                kernel::surf_plane(&format!("{fid}.side:exte{i}"), e, v::add(ea, v::mul(e, hi - along(ea)))),
+            ];
+            adds.push(Tool { m, op: "add".into(), surfs: Some(Value::Array(surfs)) });
+            let mut np = jv::obj(vec![
+                ("id", format!("{fid}:e{i}").into()),
+                ("feat", fid.clone().into()),
+                ("k", "panel".into()),
+                ("parent", panel.get("id").cloned().unwrap_or(Value::Null)),
+                ("j", jv::pt3(q)),
+                ("o", panel.get("o").cloned().unwrap_or(Value::Null)),
+                ("x", panel.get("x").cloned().unwrap_or(Value::Null)),
+                ("y", panel.get("y").cloned().unwrap_or(Value::Null)),
+                ("nB", panel.get("nB").cloned().unwrap_or(Value::Null)),
+                ("region", loops_json(&[ccw(&[corner(lo, 0.0), corner(hi, 0.0), corner(hi, change), corner(lo, change)])])),
+                ("flat", panel.get("flat").cloned().unwrap_or(Value::Null)),
+                ("aUp", panel.get("aUp").cloned().unwrap_or(Value::Null)),
+            ]);
+            if let Some(cl) = panel.get("clips") {
+                jv::set(&mut np, "clips", cl.clone());
+            }
+            end = np.clone();
+            pieces.push(np);
+        }
+        (pieces, end)
+    };
+    let a_pieces = jv::arr(one_st.get("pieces")).to_vec();
+    let b_pieces = jv::arr(two_st.get("pieces")).to_vec();
+    let (a_pieces, a_end) = fit(ctx, a_pieces, &one_ed, &w1, g.changes[0], 0);
+    let (b_pieces, b_end) = fit(ctx, b_pieces, &two_ed, &w2, g.changes[1], 1);
+    // the merged sheet
+    let mut merged = one_st.clone();
+    let kind =
+        if jv::is_str(one_st.get("kind"), "bent") || jv::is_str(two_st.get("kind"), "bent") { "bent" } else { jv::s(&one_st, "kind") };
+    jv::set(&mut merged, "kind", kind.into());
+    jv::set(&mut merged, "pieces", Value::Array(a_pieces));
+    let mut flanges = one_st.get("flanges").cloned().unwrap_or_else(|| jv::obj(vec![]));
+    if let Some(Value::Object(two)) = two_st.get("flanges") {
+        for (k, val) in two {
+            jv::set(&mut flanges, k, val.clone());
+        }
+    }
+    jv::set(&mut merged, "flanges", flanges);
+    let mut notes: Vec<Value> = Vec::new();
+    for src in [one_st.get("notes"), two_st.get("notes")] {
+        for n in jv::arr(src) {
+            if !notes.iter().any(|x| jv::strict_eq(Some(x), Some(n))) {
+                notes.push(n.clone());
+            }
+        }
+    }
+    jv::set(&mut merged, "notes", Value::Array(notes));
+    let mut absorbed: Vec<Value> = jv::arr(one_st.get("absorbed")).to_vec();
+    absorbed.push(two_st.get("baseId").cloned().unwrap_or(Value::Null));
+    absorbed.extend(jv::arr(two_st.get("absorbed")).iter().cloned());
+    jv::set(&mut merged, "absorbed", Value::Array(absorbed));
+    let mut ed = edit(&merged, f);
+    let at_lo = |p: V3| v::add(p, v::mul(e, lo - along(p)));
+    let vv = if g.up { v::mul(w1.w.nb, -1.0) } else { w1.w.nb };
+    let s0 = at_lo(if g.up { g.tangents[0] } else { v::add(g.tangents[0], v::mul(w1.w.nb, th)) });
+    let attach_edge = jv::obj(vec![
+        ("panel", a_end.clone()),
+        ("S0", jv::pt3(s0)),
+        ("e", jv::pt3(e)),
+        ("u", one_ed.get("u").cloned().unwrap_or(Value::Null)),
+        ("v", jv::pt3(vv)),
+        ("run", jv::num(hi - lo)),
+    ]);
+    let made = attach(
+        ctx,
+        f,
+        &mut ed,
+        &attach_edge,
+        &AttachOpts { theta: g.theta, r, l: 0.0, miter: None, tag: "", name: None, outline: None },
+        &mut warnings,
+    )?;
+    // a hair of wall two reaching into the bend, so the two solids are one
+    let m = box_solid(ctx, &two_ed, g.changes[1] - eps, g.changes[1] + eps, lo, hi, 0.0);
+    adds.push(Tool { m, op: "add".into(), surfs: Some(Value::Array(Vec::new())) });
+    // wall two's flat, laid against the far side of the bend
+    let q2 = at_lo(g.tangents[1]);
+    let flat2 = flat_of(&b_end, q2);
+    let ax = lin_of(&b_end, e);
+    let ux = lin_of(&b_end, v3(two_ed.get("u")));
+    let fm = made.bend.get("fm").cloned().unwrap_or(Value::Null);
+    let f_fs = v2(fm.get("fs"));
+    let f_fd = v2(fm.get("fd"));
+    let f_fo = v2(fm.get("fo"));
+    let lin = move |d0: f64, d1: f64| -> (f64, f64) {
+        let s = d0 * ax[0] + d1 * ax[1];
+        let x = d0 * ux[0] + d1 * ux[1];
+        (f_fs[0] * s - f_fd[0] * x, f_fs[1] * s - f_fd[1] * x)
+    };
+    let moved = lin(flat2[0], flat2[1]);
+    let target = [f_fo[0] + f_fd[0] * made.ba - moved.0, f_fo[1] + f_fd[1] * made.ba - moved.1];
+    let a_up = jv::truthy(a_end.get("aUp"));
+    let moved_pieces = move_flat(&b_pieces, target, &lin, a_up);
+    if let Some(Value::Array(arr)) = ed.st.get_mut("pieces") {
+        arr.extend(moved_pieces);
+    }
+    let warning = store_ctx(ctx, f, &ed, &warnings);
+    let mut tools = cuts;
+    tools.extend(adds);
+    tools.push(made.tool);
+    let info = jv::obj(vec![(
+        "join",
+        jv::obj(vec![
+            ("angle", jv::num(g.angle)),
+            ("r", jv::num(r)),
+            ("changes", Value::Array(g.changes.iter().map(|c| jv::num(*c)).collect())),
+            ("turned", turned.into()),
+        ]),
+    )]);
+    Ok(kernel::Out { tools: Some(tools), warning, info: Some(info), ..kernel::Out::default() })
 }
 
 #[cfg(test)]
