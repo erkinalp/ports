@@ -75,6 +75,9 @@
 //! - `markup.prop` name = `field:<column key>=value`: the selected markup's value in a custom column.
 //! - `markup.sidecar` name = `save` (the tasks file `<name>.markups.json` to the host's save) | `open:PATH` (read a
 //!   tasks file through the host and put its tasks on the markups it names; one undo step).
+//! - `markup.new` (MRK-014) name = empty (the New blank pages dialog, `blank-ui.js` `askBlank`: paper, orientation,
+//!   grid, pages, remembered in the prefs' `blank`) | JSON `{paper, orient, grid, pages}` (`newBlank(given)`, made at
+//!   once): a blank PDF named `Untitled-N.pdf` (after the open files' names) opened like any other file.
 //! - `tasks_list` name = JSON filter options (`state`, `assignee`, `open`, `overdue`, `sheet`, `offset`, `limit`):
 //!   the task rows as `{total, offset, tasks}` (agents.js `tasks_list`), written to the trace note.
 //! - `tasks_set` name = JSON task patch (`id`, `title`, `assignee`, `assigneeKind`, `due`, `state`, `link`, `element`,
@@ -139,6 +142,10 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
     if id == "markup.myobjects" {
         return crate::markupmyobj::run(app, &name);
     }
+    if id == "markup.new" {
+        // MRK-014: File › New (blank-ui.js newBlank): no PDF is needed yet — the blank set makes the first one
+        return crate::markupblank::run(app, &name);
+    }
     if id == "markup.save" {
         // Save marked-up PDF through the host's save
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
@@ -191,7 +198,9 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         }
         if p.tools.prefs_dirty {
             p.tools.prefs_dirty = false;
+            let old = app.mc_prefs.clone();
             app.mc_prefs = p.tools.prefs_json();
+            crate::markupblank::keep_prefs(&old, &mut app.mc_prefs);
         }
         return Ok(());
     }
@@ -377,7 +386,9 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         && p.tools.prefs_dirty
     {
         p.tools.prefs_dirty = false;
+        let old = app.mc_prefs.clone();
         app.mc_prefs = p.tools.prefs_json();
+        crate::markupblank::keep_prefs(&old, &mut app.mc_prefs);
     }
     // files the command made (exports, extracted pages) go to the host's save
     if let Some(p) = app.pdf.as_mut() {

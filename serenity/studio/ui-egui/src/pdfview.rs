@@ -300,6 +300,8 @@ pub struct PdfView {
     pub live_req: Option<bool>,
     pub live_can: (bool, bool),
     pub want_live: bool,
+    /// File › New on the sheet view (0.16.0 `blank-ui.js` `newBlank`): the host opens the New blank pages dialog
+    pub want_new: bool,
     /// the Sheets list grouped by paper size (`ST.bySize`, sheet-list-ui.js)
     /// the Sheets list grouped by paper size (TakeoffCraft 0.11, sheet-list-ui.js)
     pub by_size: bool,
@@ -456,6 +458,7 @@ impl PdfView {
             live_req: None,
             live_can: (false, false),
             want_live: false,
+            want_new: false,
             cur,
             others: Vec::new(),
             file_seq: 1,
@@ -2685,6 +2688,10 @@ impl PdfView {
                 ui.separator();
                 self.scale_row(ui);
                 self.pages_menu(ui);
+                // 0.16.0 ui.inc File group: New = blank pages to mark up without opening a PDF (`newBlank`)
+                if ui.add(crate::shell::Btn::new(t0("tool.new"))).on_hover_text(t0("tool.new.title")).clicked() {
+                    self.want_new = true;
+                }
                 if ui.add(crate::shell::Btn::new(t0("tool.save"))).on_hover_text(t0("tool.save.title")).clicked() {
                     save = true;
                 }

@@ -109,8 +109,8 @@ What landed, and what each item leaves open:
   touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
   tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
   (below); MRK-008 landed the Notes-tab tools UI (below); MRK-011 landed the Notes UI (below); MRK-012 landed the
-  touch pointer and wheel pad (below); MRK-013 landed the Layers UI (below); still open: the other UI slices
-  (MRK-014/015). Spec gaps: content
+  touch pointer and wheel pad (below); MRK-013 landed the Layers UI (below); MRK-014 landed the New blank pages
+  UI (below); still open: the Save a clean copy UI (MRK-015). Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -419,6 +419,39 @@ What landed, and what each item leaves open:
     `Store::open` (the MRK-011 gap), so the hide/lock selection filter follows `Store::open`; the 43 keys 0.16.0's
     MarkupCraft catalog adds to 0.15.0's are not laid over yet; egui's `color_edit_button_srgb` stands in for the
     JS `<input type="color">` and the egui dialog's OK button submits (no Enter binding).
+- **MarkupCraft New blank pages UI (MRK-014; 0.16.0 `blank-ui.js` `askBlank` / `newBlank`, over `cc_markup::pages`
+  and `cc_io_markup::pages`).** `studio/ui-egui/src/markupblank.rs` is the dialog and its two actions:
+  - **The dialog** (`BlankDlg`, drawn by `markupblank::dialog` from `lib.rs` beside `bimedit::new_dialog`): title
+    `new.title`, text `new.text`, the paper size ComboBox with an Inches (`new.paper.inch`) and a Metric
+    (`new.paper.metric`) group over `cc_markup::pages::papers()` (Letter, Tabloid or ANSI B, ARCH D, ARCH E; A4,
+    A3, A1), the `Orientation` radios (`ORIENTS`), the `Grid` radios (`GRIDS`: None, Dots, Squares), the pages field
+    labelled `new.pages` with `{max}` = `MAX_PAGES` (20), the `new.grid.hint` line, the error line, Cancel and
+    Create (`new.ok`, primary). `BlankDlg::spec()` is `check()`: `Number(pages.value)` (JS coercion,
+    `cc_markup::js::str_to_number`) must be an integer 1–20, else `new.err.pages`; the spec is `clean_blank` of the
+    fields.
+  - **The prefs** (`blank`, the JS `localStorage 'markupcraft.blank'`): `load_prefs` cleans what the prefs hold on
+    read (`clean_blank`), `store_prefs` writes `{paper, orient, grid, pages}`, and `keep_prefs` carries them through
+    the shell's rewrite of `mc_prefs` from the tools' prefs (`lib.rs` beside `areaCopy`/`notesShown`, and the two
+    `markupcraft.json` writes in `pdfcmd.rs`).
+  - **The make** (`UiApp::blank_make`; `newBlank(given)` is `UiApp::blank_new`): `commitEdit(); cancelOps()`
+    (`PdfView::settle`), the choices kept, `untitled_name` over the open files' names with `UiApp::untitled_seq`
+    (`ST.untitledSeq`; `Untitled-1.pdf` next, then past the names the open files carry), `blank_pdf` with the title
+    (the name without `.pdf`) at the wall clock, the PDF opened like any other file (`open_file`), and `new.done` in
+    the status line (`tools.message`, the orientation word lowercased as the JS does).
+  - **The entry points**: `markup.new` (empty name: ask; JSON `{paper, orient, grid, pages}`: made at once, as
+    `newBlank(given)`); the sheet toolbar's New (`tool.new` / `tool.new.title`, `PdfView::want_new` consumed in
+    `lib.rs`); Ctrl+N in MarkupCraft (`keys-ui.js` `act('new')`); the start screen's MarkupCraft "Start with a blank
+    page" (`hint.button.new`).
+  - **i18n**: every `new.*` key is in the frozen 0.5 MarkupCraft catalog already (`en.json`, `es-MX.json`), so no
+    catalog overlay was needed.
+  - Tests: `markupblank` 3 unit tests (the prefs cleaned/kept and the `check()` errors; `markup.new` making
+    Untitled-1/2/3.pdf, opening and adding them, `new.done`, the dialog's kept choices, bad JSON; the dialog drawing
+    with its hint and error).
+  - Spec gaps: no busy line (`busy('new.making')` has no egui counterpart — the make is immediate); a failed make
+    shows the error in the status bar and keeps the dialog open rather than an `ask(new.failed, …)` dialog; no
+    `cc-doc-new` document-details start (DI.1, not ported); the dialog's Create button submits (no Enter binding);
+    the created file goes into the recent files through `open_file` as any opened PDF (the JS opens through
+    `openFiles`).
 
 ## Against 0.15.0
 

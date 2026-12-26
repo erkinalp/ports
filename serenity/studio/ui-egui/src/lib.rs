@@ -119,6 +119,7 @@ pub mod markuparc;
 pub mod markuparea;
 pub mod markupbatch;
 pub mod markupbcf;
+pub mod markupblank;
 pub mod markupchest;
 pub mod markupclass;
 pub mod markupcompare;
@@ -678,6 +679,10 @@ pub struct UiApp {
     /// what MarkupCraft keeps between runs (the tool chest, the picture and signature, tool settings): the desktop
     /// app reads and writes it as `markupcraft.json`
     pub mc_prefs: serde_json::Value,
+    /// MarkupCraft's New blank pages dialog (`blank-ui.js` `askBlank`: paper, orientation, grid, pages), when it is open
+    pub blank_dlg: Option<markupblank::BlankDlg>,
+    /// `ST.untitledSeq` of `blank-ui.js`: the last number the New blank pages dialog gave (`Untitled-N.pdf`)
+    pub untitled_seq: f64,
     /// MarkupCraft's My objects panel (my-objects.js mountMyObjects)
     pub myobj: markupmyobj::MyObjPanel,
     /// what CivilCraft keeps between runs (Settings › CivilCraft, the mass haul factor; 0.5: localStorage)
@@ -870,6 +875,8 @@ impl Default for UiApp {
             live_cad_lids: cadlive::Lids::default(),
             zone: cc_clock::Zone::System,
             mc_prefs: serde_json::Value::Null,
+            blank_dlg: None,
+            untitled_seq: 0.0,
             myobj: markupmyobj::MyObjPanel::default(),
             cv_prefs: serde_json::Value::Null,
             dc_prefs: serde_json::Value::Null,
@@ -2966,7 +2973,12 @@ impl UiApp {
             self.run_ui("view.fit", &Params::default());
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) {
-            self.run_ui("file.new", &Params::default());
+            // MRK-014: MarkupCraft's Ctrl+N is File › New = the New blank pages dialog (`keys-ui.js` act('new'))
+            if self.editor.is_none() && self.pdf.as_ref().is_some_and(|p| p.mode == "markup") {
+                self.run_ui("markup.new", &Params::default());
+            } else {
+                self.run_ui("file.new", &Params::default());
+            }
         }
         if self.editor.is_some() && ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
             self.run_ui("file.save", &Params::default());
@@ -3004,6 +3016,7 @@ impl UiApp {
         }
         self.status_bar(ui);
         bimedit::new_dialog(self, &ctx);
+        markupblank::dialog(self, &ctx);
         bimplace::dialog(self, &ctx);
         if self.editor.is_some() {
             self.command_line(ui);
@@ -3061,6 +3074,8 @@ impl UiApp {
         if self.ws_block("viewbar").is_some_and(|b| b.place == "view-bottom") {
             self.ws_viewbar(ui);
         }
+        // MRK-014: the sheet view's New button (File › New: blank.js `newBlank`) asks for the dialog after the frame
+        let mut want_new = false;
         if self.part.is_some() {
             partpanel::ui(self, ui);
         } else if self.detail.is_some() {
@@ -3073,6 +3088,7 @@ impl UiApp {
             egui::Panel::top("pdf_tools").frame(egui::Frame::new().fill(t.app_bar)).show(ui, |ui| {
                 save = pdf.tool_bar(ui, &t);
             });
+            want_new = std::mem::take(&mut pdf.want_new);
             let frame = shell::panel_frame(&t);
             let inset = egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 8, bottom: 4 });
             crate::shell::side(
@@ -3284,6 +3300,8 @@ impl UiApp {
                     // 0.9 NOTES.1: the Show notes switch (`localStorage['markupcraft.notesShown']`)
                     o.insert("notesShown".into(), pdf.notes_prefs());
                 }
+                // MRK-014: the New blank pages dialog's last choices (`localStorage 'markupcraft.blank'`)
+                markupblank::keep_prefs(&self.mc_prefs, &mut prefs);
                 self.mc_prefs = prefs;
             }
             for (name, bytes) in std::mem::take(&mut pdf.outbox) {
@@ -3437,6 +3455,9 @@ impl UiApp {
         // what the sheet view asked of the host this frame (Print, Close the set)
         if let Err(e) = pdfcmd::host(self) {
             self.error = Some(e);
+        }
+        if want_new {
+            self.run_ui("markup.new", &Params::default());
         }
         if self.bench.is_some() && self.doc.is_some() {
             self.bench_step(&ctx);

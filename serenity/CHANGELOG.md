@@ -4,6 +4,41 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: New blank pages UI (MRK-014)
+
+- `MRK-014`: **New blank pages dialog UI** (0.16.0 `blank-ui.js` `askBlank` / `newBlank`, over the already ported
+  `cc_markup::pages` and `cc_io_markup::pages` blank-set engine):
+  - **UI** (`studio/ui-egui/src/markupblank.rs`, new; drawn from `lib.rs` beside `bimedit::new_dialog`):
+    `BlankDlg` holds the paper, orientation, grid, pages as typed and the error; `BlankDlg::spec()` is the JS's
+    `check()` — `Number(pages.value)` (`cc_markup::js::str_to_number`) must be an integer 1–`MAX_PAGES` (20), else
+    `new.err.pages`, and the result is `clean_blank` of the fields. `markupblank::dialog` draws `new.title`,
+    `new.text`, the paper ComboBox with its Inches (`new.paper.inch`) and Metric (`new.paper.metric`) groups over
+    `papers()` (Letter, Tabloid or ANSI B, ARCH D, ARCH E; A4, A3, A1), the Orientation (`ORIENTS`) and Grid
+    (`GRIDS`: None, Dots, Squares) radios, the pages field labelled `new.pages` with `{max}`, the `new.grid.hint`
+    line, the error line, Cancel and Create (`new.ok` primary).
+  - **Prefs** (`blank`, the JS `localStorage 'markupcraft.blank'`): `load_prefs` cleans what the prefs hold on read
+    (`clean_blank`), `store_prefs` writes `{paper, orient, grid, pages}`, `keep_prefs` carries the choices through
+    the shell's rewrite of `mc_prefs` from the tools' prefs (`lib.rs` beside `areaCopy`/`notesShown`, and the two
+    `markupcraft.json` writes in `pdfcmd.rs`).
+  - **Make** (`UiApp::blank_make`; `UiApp::blank_new` is `newBlank(given)`): `commitEdit(); cancelOps()`
+    (`PdfView::settle`), the choices kept, `untitled_name` over the open files' names with `UiApp::untitled_seq`
+    (`ST.untitledSeq`: `Untitled-1.pdf`, then past the names the open files carry), `blank_pdf` with the title (the
+    name without `.pdf`), the PDF opened like any other file (`open_file`), and `new.done` in the status line
+    (`tools.message`), the orientation word lowercased as the JS does.
+  - **Entry points**: `markup.new` (empty name: ask; JSON `{paper, orient, grid, pages}`: made at once, as
+    `newBlank(given)`) in `pdfcmd.rs` before the PDF requirement; the sheet toolbar's New (`tool.new` /
+    `tool.new.title`, `PdfView::want_new` taken in `lib.rs`); Ctrl+N in MarkupCraft (`keys-ui.js` `act('new')`); the
+    start screen's MarkupCraft "Start with a blank page" (`hint.button.new`).
+  - **i18n**: no overlay needed — every `new.*` key is already in the frozen 0.5 MarkupCraft catalog (`en.json`,
+    `es-MX.json`).
+  - Tests: `markupblank` 3 unit tests (prefs clean/keep and the `check()` errors; `markup.new` making
+    Untitled-1/2/3.pdf, opening and adding them, `new.done`, the dialog's kept choices, bad JSON; the dialog drawing
+    with its hint and error). cc-ui-egui `cargo check --locked` and `clippy -D warnings` clean; lib 512
+    passed, 2 ignored (incl. the 3 new); `lang_keys` 3 passed; `cargo fmt --all -- --check` clean.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no busy line (`new.making`), a failed make stays in the dialog
+    with its error in the status bar (no `new.failed` ask dialog), no `cc-doc-new` document-details start, Create
+    submits (no Enter binding).
+
 ## 2026-12-26 — MarkupCraft 0.16.0: Layers UI (MRK-013)
 
 - `MRK-013`: **Layers panel UI** (0.16.0 `layers-ui.js`, over `cc_markup::model` and the layer colour model of 0.15 VX.9):

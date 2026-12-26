@@ -372,6 +372,21 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
                                                 {
                                                     set("file.new", Params::default());
                                                 }
+                                                // MRK-014: MarkupCraft's "Start with a blank page" (ui.inc
+                                                // `hint.button.new`, data-act="new" → newBlank())
+                                                if *slug == "markupcraft"
+                                                    && shell::action_button(
+                                                        ui,
+                                                        &t0,
+                                                        "",
+                                                        &crate::lang::t0(&crate::lang::MARKUPCRAFT, "hint.button.new"),
+                                                        false,
+                                                    )
+                                                    .on_hover_text(crate::lang::t0(&crate::lang::MARKUPCRAFT, "tool.new.title"))
+                                                    .clicked()
+                                                {
+                                                    set("markup.new", Params::default());
+                                                }
                                             });
                                         });
                                     });
