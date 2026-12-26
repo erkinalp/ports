@@ -97,8 +97,13 @@ drawing's legend box (FX.1124) and report `legendSkipped`. `takeoff_export` acce
 review the symbols, run, level, click finds off, Add in one undo step through `Takeoff::add_counted_many`), the page
 side in `cc_io_takeoff::countall_page` (positioned text from `cc-io-markup`, `read_box`, `run_job` over the open
 sheets), and the five tools (`legend_open`, `legend_count_start/status/result/add`) in the window's `control.rs` with
-agents.js's answers. Open: `usd_export` (`usd-takeoffcraft.js` and the 3D view's USD export are not ported), the price
-memory has no saved-jobs writer in the window yet (the tools work over the in-window store, which starts empty), the
-Auto count memory call after Count everything's Add and the saved condition sets (`learn*.js`) are not ported, and the
-dispatcher does not yet act on the carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content note,
-no preview dry-run or `preview` argument; see `docs/gaps.md` TAK-004).
+agents.js's answers. **What it learned** (TAK-006, 0.8 SU.811 `learn-ui.js`) is wired too: the toolbar's Learned
+button and "What it learned" dialog, the offer bar, finding a learned symbol through the Auto count review
+(`cc_io_takeoff::learn_page::find_run`, `AutoCount` matches on their own sheets), "Same as last job…", condition
+sets, assembly suggestions, "Repeat on every page", and the `ctx.learn(...)` calls after Count everything's and Auto
+count's Add (`learn::learn_symbol`); the `learn` section rides in the project file (`model::project_json` /
+`read_project`). Open: `usd_export` (`usd-takeoffcraft.js` and the 3D view's USD export are not ported), the price
+memory has no saved-jobs writer in the window yet (the tools work over the in-window store, which starts empty), and
+the dispatcher does not yet act on the carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content
+note, no preview dry-run or `preview` argument; see `docs/gaps.md` TAK-004). What the Learned dialog and offer bar
+leave open is in `docs/gaps.md` "Against 0.16.0" (TAK-006).

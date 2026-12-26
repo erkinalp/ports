@@ -25,6 +25,7 @@ pub mod countall_page;
 pub mod embed;
 pub mod export;
 pub mod glb;
+pub mod learn_page;
 pub mod pdf;
 pub mod pdfmarks;
 pub mod pdfread;

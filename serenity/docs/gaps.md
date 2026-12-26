@@ -115,13 +115,50 @@ What landed, and what each item leaves open:
   (`count_everything_tools_read_the_legend_and_add_one_undo_step` through the channel: open, status, run in the
   background, result with the level moved both ways, add as one undo step, the existing item reused). Open (0.16
   differences): the JS worker pool becomes one background thread (the pure engine is sequential; the results and the
-  progress are the same); `ctx.learn(...)` after Add is not called (Auto count's local memory, `learn-ui.js`, has no
-  egui counterpart), so confirmed symbols do not teach a later Auto count; the "Same as last job" suggestion and the
-  save of a legend read as a saved condition set live in `learn-ui.js`/`learn.js` and are not ported; the panel is
-  not exercised through egui's widget tests (only the session, the page glue and the channel path have tests) and
-  has not been screenshot-compared; the legend open is synchronous on the window thread (one page render) while the
-  count runs on its thread; `legend_count_add`'s `preview` dry run (host.js `preview`) is still not in the dispatcher
-  (TAK-004's Open).
+  progress are the same); `ctx.learn(...)` after Add and the Learned dialog/offer bar it feeds landed in TAK-006
+  (below); the panel is not exercised through egui's widget tests (only the session, the page glue and the channel
+  path have tests) and has not been screenshot-compared; the legend open is synchronous on the window thread (one
+  page render) while the count runs on its thread; `legend_count_add`'s `preview` dry run (host.js `preview`) is
+  still not in the dispatcher (TAK-004's Open).
+- **What TakeoffCraft learned (TAK-006, 0.8 SU.811 `learn-ui.js`)**: the page side of Learned is in the window
+  (`cc_ui_egui::takeofflearn`, `LearnUi` on `TakeoffMode` over `cc_takeoff::learn` / `learn_apply`): the toolbar's
+  Learned button (`sx.su811.tool`, the count in its tip), the "What it learned" dialog (symbols with their template
+  thumbnails, accepted count, match level and last day, Find on this sheet / Find on every sheet; condition sets
+  with Add and "Save this takeoff's conditions as a set…"; the assembly search and the most-used ranking; repeats
+  with "Repeat on every page" and "Repeat the selected mark(s) on every page…"; the "Learn from this takeoff"
+  switch and Clear all), its ask dialogs (set name, repeat name with the page count and the skipped pages, Same as
+  last job's two checkboxes, Clear all's confirmation), the offer bar once per sheet per session ("Learned before:"
+  with at most three symbols not counted on that sheet and two fitting repeats, and Not now), and the page-side
+  search `cc_io_takeoff::learn_page::find_run` (`learn::search_scales` per sheet, `matcher::find_symbol` at the
+  default right-angle rotations and `AC_FLOOR`, boxes in PDF user space, already-counted spots rejected, a page
+  over 40 M pixels at the symbol's size skipped). A learned symbol's search is the Auto count review: `AutoCount`
+  keeps its template and working scale, each match its sheet, and `learned: { id, create }`; Add is `acceptLearned`
+  (marks and the symbol's item when the takeoff has none, in ONE undo step through `Takeoff::add_counted`, then
+  `learn::symbol_used`, the item active), the review draws each match on its own sheet and a click rejects it on its
+  sheet (`AutoCount::toggle(sheet, p)`, multi-sheet `summary` with `ac.found.sheets`), and `find` runs on one
+  background thread on the desktop. Auto count's own Add remembers the symbol (`learn::learn_symbol` with the
+  template, working scale and the sheet's scale), and Count everything's Add calls the `ctx.learn(...)` TAK-005
+  left out (`CountAllUi::accept` returns a `runs` list, one run per accepted group with the legend symbol's
+  template, working scale, item, match level and marks added). The learn section now travels in the project file:
+  `model::project_json` writes it through `learn::write_learn`, `model::read_project` reads it through
+  `learn::read_learn` with its warnings (model.js `toJSON`/`readProject`). Same as last job reads another project
+  (`read_project`), plans its conditions against this takeoff, and brings the ticked items, what it learned
+  (`merge_learn`) and its conditions as a set in ONE undo step; the file picker is the window's `learn-project`
+  pick. Tests: `ui-egui/src/takeofflearn.rs` (the session: accepting a learned search makes the item once and reuses
+  an existing one, counts the symbol used; confirmed new/merged/off; Count everything's runs; set save and add one
+  step; assembly suggestion and add; Same as last job plan/apply/undo and the not-JSON refusal; repeat selected
+  plan/apply, keep with no page, repeated learned pattern use counts; offer candidates' order and exclusion;
+  forget/clear/off; `find_ac` over a page-side result), `io-takeoff/tests/learn_page.rs` (a generated two-sheet
+  PDF: the learned square found on both sheets at the drawn centres, a counted spot as dup, a page too large
+  skipped), `takeoff/tests/learn_project.rs` (the learn section in `project_json`/`read_project`, the off switch,
+  newer/damaged warnings), and the existing `learn`/`learn2`/`learn_apply` suites still pass. Open (0.16
+  differences): the JS asynchronous learned-symbol search becomes one background thread on the desktop (the run's
+  per-sheet progress line is not shown, the status says "Looking for … sheet 1 of N" and the review follows); the
+  Learned dialog and the offer bar have no egui widget tests and have not been screenshot-compared; there is no
+  assistant tool for Learned (agents.js registers none) and the script command `takeoff.learn` is the earlier
+  list/set/asm/forget/repeat/clear set; the project file's `learn` section is written whenever the takeoff has one
+  (the window's TakeoffCraft project save is not wired in the UI yet, so it is exercised through
+  `project_json`/`read_project` and the Same as last job read).
 - **TakeoffCraft's model wall face (TAK-002, 0.10 BK.11/BK.42)**: `cc_takeoff::model` carries the openings and
   junctions on marks (`MARK_EXTRAS`/`markExtras`/`readExtras` validate `opens` and `junc`, 500 openings); `measureMark`
   reports `openSqft`/`openN`/`openKeptSqft`/`juncSqft`/`headSqft`; the item and per-sheet totals carry

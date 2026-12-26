@@ -4,6 +4,36 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — TakeoffCraft Learned dialog, offer bar and learned-symbol find (TAK-006)
+
+- `TAK-006`: **the page side of "what TakeoffCraft learned" (0.8 SU.811, `learn-ui.js`)** is in the window. New
+  `cc_ui_egui::takeofflearn` (`LearnUi` on `TakeoffMode`) over `cc_takeoff::learn` / `learn_apply`: the toolbar's
+  **Learned** button and its "What it learned" dialog (symbols with their template thumbnails, accepted count,
+  match level and last day, Find on this sheet / Find on every sheet; condition sets with Add and "Save this
+  takeoff's conditions as a set…"; the assembly search and the most-used ranking; repeats with "Repeat on every
+  page" and "Repeat the selected mark(s) on every page…"; the "Learn from this takeoff" switch; Clear all), its
+  ask dialogs (set name, repeat name with the page count and the skipped pages, Same as last job's two checkboxes,
+  Clear all's confirmation), the offer bar once per sheet per session ("Learned before:" up to three symbols not
+  counted on the sheet and two fitting repeats, Not now), and "Same as last job…" over another project file read
+  with `read_project` (ticked conditions, merged learned things and its conditions as a set, ONE undo step).
+  Finding a learned symbol is the Auto count review: `cc_io_takeoff::learn_page::find_run` (`learn::search_scales`
+  per sheet, the matcher at the default right-angle rotations and `AC_FLOOR`, boxes in PDF user space,
+  already-counted spots rejected as dup, pages over 40 M pixels skipped), and `autocount::AutoCount` now keeps its
+  template and working scale, each match's sheet and `learned: { id, create }`; the review draws matches on their
+  own sheets, a click rejects on its sheet and Add is `acceptLearned` (the marks and the symbol's item when absent
+  in one undo step through `Takeoff::add_counted`, `learn::symbol_used`, the item active). Auto count's Add
+  remembers its symbol (`learn::learn_symbol`), and Count everything's Add calls the `ctx.learn(...)` TAK-005 left
+  out (`CountAllUi::accept` now returns a `runs` list, one run per accepted group). The `learn` section now travels
+  in the project file: `model::project_json` writes it with `learn::write_learn`, `model::read_project` reads it
+  with `learn::read_learn` and its warnings (model.js `toJSON`/`readProject`). Tests: `ui-egui/src/takeofflearn.rs`
+  (12 session tests), `io-takeoff/tests/learn_page.rs` (a generated two-sheet PDF: the learned square found on both
+  sheets at the drawn centres, a counted spot as dup, a too-large page skipped), `takeoff/tests/learn_project.rs`
+  (the learn section in `project_json`/`read_project`, off, newer/damaged warnings); `ui-egui`'s 467 lib tests,
+  `countall_page`, `learn`/`learn2`/`learn_apply`, `model`/`model_read`/`model_panel` and the `cadcraft` Count
+  everything tool test still pass. Open: the learned-symbol search is one background thread on the desktop (no
+  per-sheet progress line), the dialog and offer bar have no egui widget tests or screenshot, and there is no
+  assistant tool for Learned (agents.js registers none); see `docs/gaps.md` "Against 0.16.0".
+
 ## 2026-12-26 — TakeoffCraft Count everything panel (TAK-005)
 
 - `TAK-005`: **Count everything (0.8 EG.67, `countall-ui.js`)** is in the window. The page side is

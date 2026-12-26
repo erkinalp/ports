@@ -173,6 +173,8 @@ pub struct TakeoffMode {
     pub bids_msg: String,
     /// The assistant's price memory (`prices-ui.js`'s store; kept in this window, never in the takeoff's file)
     pub prices: Value,
+    /// What TakeoffCraft learned (learn-ui.js): the Learned dialog, the offer bar and its ask dialogs
+    pub learn: crate::takeofflearn::LearnUi,
 }
 
 impl std::fmt::Debug for TakeoffMode {
@@ -209,7 +211,7 @@ fn qty(x: f64) -> String {
 
 /// A symbol's ink as a small picture in the Count everything panel (countall-ui.js `thumb`): the template's darkness
 /// drawn in the text colour, fitted in a 28 px square.
-fn ca_thumb(ui: &mut egui::Ui, t: &Tokens, tpl: &Value) {
+pub(crate) fn ca_thumb(ui: &mut egui::Ui, t: &Tokens, tpl: &Value) {
     let w = tpl.get("w").and_then(Value::as_u64).unwrap_or(0) as usize;
     let h = tpl.get("h").and_then(Value::as_u64).unwrap_or(0) as usize;
     let data = tpl.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -285,7 +287,7 @@ impl TakeoffMode {
 
     /// A new takeoff of the file whose SHA-256 is `hash`.
     pub fn new(hash: &str) -> TakeoffMode {
-        TakeoffMode {
+        let mut m = TakeoffMode {
             tk: Takeoff::default(),
             hash: hash.to_string(),
             open_files: Vec::new(),
@@ -367,7 +369,11 @@ impl TakeoffMode {
             bids_level: false,
             bids_msg: String::new(),
             prices: cc_takeoff::prices::empty_store(),
-        }
+            learn: crate::takeofflearn::LearnUi::default(),
+        };
+        // every takeoff carries a learn section (not an undo step, like opening a PDF)
+        m.learn_ensure();
+        m
     }
 
     /// A PDF joins the project's file list (not an undo step, as in the JS): its name labels its sheets.
@@ -1324,6 +1330,7 @@ impl TakeoffMode {
                     Tool::new("tagqty", "tag", tr("eg915.tool")).tip(tr("eg915.tool.title")),
                     Tool::new("cadcount", "collection", tr("input.lbl.ribbon.cadcount")).tip(tr("cad.count.needs")),
                     Tool::new("cadgeom", "bounding-box", tr("input.lbl.ribbon.cadgeom")).tip(tr("help.cadgeom")).on(self.tool == "cadgeom"),
+                    Tool::new("learned", "lightbulb", tr("sx.su811.tool")).tip(self.learn_tool_tip()),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -1379,6 +1386,7 @@ impl TakeoffMode {
             "cadgeom" => {
                 self.set_tool("cadgeom");
             }
+            "learned" => self.learn.open = true,
             "live" => self.want_live = true,
             _ => {}
         }
@@ -1564,6 +1572,7 @@ impl TakeoffMode {
             });
         self.autocount_panel(ui, t);
         self.countall_panel(ui, t);
+        self.learn_offer_bar(ui, t, sheet);
         self.area_windows(ui.ctx());
         // Export and Edit are in the toolbar over the sheet (0.7's groups: `toolbar_groups`)
         if !self.message.is_empty() {
@@ -1659,15 +1668,30 @@ impl TakeoffMode {
     /// Add the kept matches (one undo step) and end the review.
     pub fn accept_autocount(&mut self) {
         let Some(ac) = self.ac.take() else { return };
+        // 0.8 SU.811: a learned symbol's search adds its marks (and its item) through `acceptLearned`
+        if ac.learned.is_some() {
+            self.learn_accept_learned(&ac);
+            return;
+        }
         let name = self.tk.item(&ac.item).and_then(|it| it.get("name")).and_then(Value::as_str).unwrap_or("").to_string();
         match ac.accept(&mut self.tk) {
             Ok(0) => {}
             Ok(n) => {
                 let fills = [("n", F::N(n as f64)), ("item", F::S(name)), ("mod", F::S("Ctrl".into()))];
                 self.message = tf("ac.added", &fills);
+                // 0.8 SU.811: remember the symbol the person just confirmed
+                self.learn_confirmed(&ac, n);
             }
             Err(e) => self.message = e,
         }
+    }
+
+    /// Whether an Auto count search is running on its own thread (desktop).
+    pub fn autocount_running(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.ac_job.is_some();
+        #[cfg(target_arch = "wasm32")]
+        false
     }
 
     /// Whether a Count everything search is running on its own thread (desktop).
@@ -1714,10 +1738,15 @@ impl TakeoffMode {
     pub fn accept_countall_label(&mut self, label: Option<&str>) -> Option<Value> {
         let mut ca = self.ca.take()?;
         let area = self.cur_area.clone();
+        // learn-ui.js `ctx.learn(...)`: the accepted legend symbols teach Auto count's local memory
+        let ft = self.ft_per_unit(&ca.legend_sheet);
         match ca.accept(&mut self.tk, label, area.as_deref()) {
             Ok(Some(r)) => {
                 let n = r.get("n").and_then(Value::as_u64).unwrap_or(0);
                 let items = r.get("items").and_then(Value::as_u64).unwrap_or(0);
+                if let Some(runs) = r.get("runs") {
+                    self.learn_from_countall(runs, ft);
+                }
                 if let Some(id) =
                     r.get("out").and_then(Value::as_array).and_then(|a| a.first()).and_then(|x| x.get("item")).and_then(Value::as_str)
                 {
@@ -2300,10 +2329,14 @@ impl TakeoffMode {
                 }
             }
         }
-        if let Some(ac) = self.ac.as_ref().filter(|ac| ac.sheet == sheet) {
+        if let Some(ac) = self.ac.as_ref() {
             let c = color_of(&ac.item);
             for i in ac.visible() {
                 let Some(m) = ac.matches.get(i) else { continue };
+                // a learned symbol's search has matches on several sheets (learn-ui.js `c.sheet !== ST.cur.key`)
+                if m.sheet != sheet {
+                    continue;
+                }
                 let mut ring: Vec<Pos2> = m.corners.iter().map(|q| at(q[0], q[1])).collect();
                 if let Some(f) = ring.first().copied() {
                     ring.push(f);

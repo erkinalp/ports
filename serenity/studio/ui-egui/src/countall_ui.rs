@@ -328,7 +328,30 @@ impl CountAllUi {
         let items = groups.len();
         let label = label.map_or_else(|| tf("eg67.undo", &[("n", F::N(n as f64)), ("items", F::N(items as f64))]), str::to_string);
         let out = tk.add_counted_many(&groups, &label)?;
-        Ok(Some(json!({"n": n, "items": items, "out": out})))
+        // 0.8 SU.811 `ctx.learn(...)`: what the person confirmed teaches Auto count's local memory — each group's
+        // legend symbol, its template at the read's working scale, the match level and the marks added
+        let runs: Vec<Value> = plan
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let o = out.get(i)?;
+                let ids = o.get("ids").and_then(Value::as_array).map_or(0, Vec::len);
+                let entry = text(p.get("entry"));
+                let e = self.entries.iter().find(|x| text(x.get("id")) == entry)?;
+                if ids == 0 || e.get("tpl").is_none() {
+                    return None;
+                }
+                Some(json!({
+                    "tpl": e.get("tpl"),
+                    "px": self.w,
+                    "n": ids,
+                    "item": o.get("item"),
+                    "th": self.th,
+                    "entry": entry,
+                }))
+            })
+            .collect();
+        Ok(Some(json!({"n": n, "items": items, "out": out, "runs": runs})))
     }
 
     /// The one-line status after a run (the JS `eg67.done`).

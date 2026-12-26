@@ -1106,8 +1106,9 @@ impl PdfView {
                 && let Some(p) = resp.interact_pointer_pos()
             {
                 let q = self.to_pdf(origin, p);
+                let key = self.takeoff.sheet(self.page);
                 if let Some(ac) = self.takeoff.ac.as_mut() {
-                    ac.toggle(q);
+                    ac.toggle(&key, q);
                 }
             }
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -1821,6 +1822,15 @@ impl PdfView {
         self.takeoff.supply_dialog(ui.ctx(), t);
         self.takeoff.tagqty_dialog(ui.ctx(), t);
         self.takeoff_cad_dialog(ui.ctx(), t);
+        self.takeoff.learn_dialog(ui.ctx(), t);
+        // a learned symbol's search the dialog or the offer bar asked for
+        if let Some((id, all)) = self.takeoff.learn.find_want.take() {
+            self.run_learn_find(&id, all, true);
+        }
+        if self.takeoff.learn.want_pick {
+            self.takeoff.learn.want_pick = false;
+            self.want_pick = Some("learn-project");
+        }
         if self.takeoff.supply.want_import {
             self.takeoff.supply.want_import = false;
             self.want_pick = Some("supply-import");
@@ -1905,7 +1915,15 @@ impl PdfView {
     fn finish_autocount(&mut self, r: Result<crate::autocount::AutoCount, String>) {
         match r {
             Ok(ac) => {
-                self.takeoff.message = if ac.visible().is_empty() {
+                // learn-ui.js `find`: the same review, its status line naming the symbol
+                self.takeoff.message = if ac.learned.is_some() {
+                    let name = crate::takeofflearn::find_item_name(&self.takeoff.tk, &ac);
+                    if ac.visible().is_empty() {
+                        cc_takeoff::i18n::tf("sx.su811.find.none", &[("item", cc_takeoff::i18n::F::S(name))])
+                    } else {
+                        cc_takeoff::i18n::tf("sx.su811.find.done", &[("item", cc_takeoff::i18n::F::S(name))])
+                    }
+                } else if ac.visible().is_empty() {
                     cc_takeoff::i18n::t("ac.none")
                 } else {
                     format!("{} ({:.0} ms)", cc_takeoff::i18n::t("ac.done"), ac.ms)
@@ -1914,6 +1932,83 @@ impl PdfView {
             }
             Err(e) => self.takeoff.message = e,
         }
+    }
+
+    /// The Learned dialog's `find(sym, all)` (learn-ui.js): the learned symbol's template over this sheet or every
+    /// open sheet, through the Auto count review (`cc_io_takeoff::learn_page::find_run`); the person still accepts
+    /// every mark. Runs here (scripts, the web build) or on its own thread on the desktop, as Auto count does.
+    pub fn run_learn_find(&mut self, id: &str, all: bool, background: bool) {
+        if self.takeoff.autocount_running() {
+            return;
+        }
+        // discardAutoCount: a review already open is dropped
+        self.takeoff.ac = None;
+        let l = self.takeoff.learn_state();
+        let Some(sym) =
+            cc_takeoff::jv::arr(l.get("symbols")).and_then(|s| s.iter().find(|x| cc_takeoff::jv::str(x.get("id")) == Some(id)).cloned())
+        else {
+            return;
+        };
+        let cur_key = self.takeoff.sheet(self.page);
+        let sym_name = cc_takeoff::jv::to_string(sym.get("item").and_then(|i| i.get("name")));
+        let item = self
+            .takeoff
+            .tk
+            .items()
+            .iter()
+            .find(|i| {
+                cc_takeoff::model::kinds_of(Some(i)).iter().any(|k| k == "count")
+                    && cc_takeoff::jv::to_string(i.get("name")).trim().to_lowercase() == sym_name.trim().to_lowercase()
+            })
+            .and_then(|i| cc_takeoff::jv::str(i.get("id")).map(str::to_string));
+        let mut targets: Vec<cc_io_takeoff::learn_page::FindSheet> = Vec::new();
+        for f in self.files() {
+            let hash = f.hash().to_string();
+            for (i, info) in f.pages.iter().enumerate() {
+                let key = format!("{hash}:{i}");
+                if !all && key != cur_key {
+                    continue;
+                }
+                let ft = self.takeoff.ft_per_unit(&key);
+                targets.push(cc_io_takeoff::learn_page::FindSheet { key, info: info.clone(), bytes: std::sync::Arc::clone(&f.bytes), ft });
+            }
+        }
+        let n_targets = targets.len();
+        if n_targets == 0 || cc_takeoff::learn::unpack_template(sym.get("tpl").unwrap_or(&Value::Null)) == Value::Null {
+            self.takeoff.message = cc_takeoff::i18n::t("sx.su811.find.nosheet");
+            return;
+        }
+        let state = self.takeoff.tk.state.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        if background {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let sym2 = sym.clone();
+            let item2 = item.clone();
+            let spawned = std::thread::Builder::new().name("learn-find".into()).spawn(move || {
+                let r = cc_io_takeoff::learn_page::find_run(&state, &sym2, item2.as_deref(), &targets)
+                    .map(|out| crate::takeofflearn::find_ac(&sym2, item2.as_deref(), all, &out))
+                    .map_err(|e| cc_takeoff::i18n::tf("ac.failed", &[("reason", cc_takeoff::i18n::F::S(e))]));
+                let _ = tx.send(r);
+            });
+            match spawned {
+                Ok(_) => {
+                    self.takeoff.ac_job = Some(rx);
+                    let fills = [
+                        ("item", cc_takeoff::i18n::F::S(sym_name)),
+                        ("i", cc_takeoff::i18n::F::N(1.0)),
+                        ("n", cc_takeoff::i18n::F::N(n_targets as f64)),
+                    ];
+                    self.takeoff.message = cc_takeoff::i18n::tf("sx.su811.find.running", &fills);
+                }
+                Err(e) => self.takeoff.message = e.to_string(),
+            }
+            return;
+        }
+        let _ = background;
+        let r = cc_io_takeoff::learn_page::find_run(&state, &sym, item.as_deref(), &targets)
+            .map(|out| crate::takeofflearn::find_ac(&sym, item.as_deref(), all, &out))
+            .map_err(|e| cc_takeoff::i18n::tf("ac.failed", &[("reason", cc_takeoff::i18n::F::S(e))]));
+        self.finish_autocount(r);
     }
 
     /// A background search that has finished becomes the review; while one runs the view keeps repainting.

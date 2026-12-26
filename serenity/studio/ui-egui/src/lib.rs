@@ -210,6 +210,7 @@ pub mod takeoffcarbon;
 pub mod takeoffclass;
 pub mod takeoffedit;
 pub mod takeofffollow;
+pub mod takeofflearn;
 pub mod takeofflive;
 pub mod takeoffmodel;
 pub mod takeoffnotes;
@@ -3255,6 +3256,7 @@ impl UiApp {
                             }
                             "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
                             "carbon-import" => pdf.takeoff_carbon_import(&f.name, &f.bytes),
+                            "learn-project" => pdf.takeoff.takeoff_learn_project(&f.name, &f.bytes),
                             "tagqty-import" => {
                                 pdf.takeoff_tagqty_import(&f.name, &f.bytes);
                                 Ok(())

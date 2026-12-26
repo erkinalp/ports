@@ -1031,6 +1031,16 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
     let qchg = crate::qchanges::clean_qchg(j.get("qchg").unwrap_or(&Value::Null));
     let carbon = crate::carbon::read_carbon(j.get("carbon").unwrap_or(&Value::Null));
     let supply = crate::supply::read_supply(j.get("supply").unwrap_or(&Value::Null));
+    // 0.8 SU.811 (learn.js readLearn): what this takeoff learned, with its warnings
+    let lr = crate::learn::read_learn(j.get("learn").unwrap_or(&Value::Null));
+    let learn = lr.get("learn").filter(|v| jv::truthy(Some(v))).cloned();
+    if let Some(w) = jv::arr(lr.get("warnings")) {
+        for x in w {
+            if let Some(s) = x.as_str() {
+                warnings.push(s.to_string());
+            }
+        }
+    }
     if let Value::Object(st) = &mut state {
         st.insert("name".into(), s(if name.is_empty() { "Takeoff".to_string() } else { name }));
         st.insert("files".into(), Value::Array(files));
@@ -1059,6 +1069,9 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
         if let Some(sup) = supply {
             st.insert("supply".into(), sup);
+        }
+        if let Some(lr) = learn {
+            st.insert("learn".into(), lr);
         }
     }
     Ok(Read { state, warnings })
@@ -3412,6 +3425,10 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
     }
     if let Some(sup) = st.get("supply").filter(|v| jv::truthy(Some(v))) {
         o.insert("supply".into(), crate::supply::write_supply(sup));
+    }
+    // 0.8 SU.811 (model.js toJSON): what this takeoff learned travels in its file
+    if let Some(l) = st.get("learn").filter(|v| jv::truthy(Some(v))) {
+        o.insert("learn".into(), crate::learn::write_learn(l, st, saved_at));
     }
     if let Some(v) = st.get("items") {
         o.insert("items".into(), v.clone());
