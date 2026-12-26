@@ -858,8 +858,11 @@ impl PdfView {
     // ---- the Notes tab ----
 
     /// The Notes tab (`tasks-ui.js`'s Notes pane, the tools part): voice notes and decisions, the decision form, the
-    /// status line and the voice/decision list. The notes-ui `pnotes` block is drawn by its own slice.
+    /// status line and the voice/decision list. The notes-ui `pnotes` block sits at the top of the tab
+    /// (`markupnotes.rs` `notes_pnotes_panel`).
     pub fn notes_tools_panel(&mut self, ui: &mut egui::Ui, tok: &Tokens) {
+        self.notes_pnotes_panel(ui, tok);
+        ui.separator();
         let mut acts: Vec<NoteAct> = Vec::new();
         let all = self.markup_values();
         let rows = pinned(&all);

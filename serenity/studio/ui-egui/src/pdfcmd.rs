@@ -106,6 +106,9 @@
 //!   opacity:V | copy | overlay | png | clear: the Copy area tool's bar and actions; the drag comes through
 //!   `markup.tool=areacopy` and `markup.down` / `markup.move` / `markup.up` (screen pixels from the page's top-left),
 //!   Enter copies and Esc clears the area.
+//! - `markup.notes` (MRK-011) name = open | close | toggle | shown:on|off | board | scope:regular|note|private |
+//!   new:regular|note|private | seal | adopt | file: the Notes UI (notes-ui.js) — the Notes tab, the Show notes switch,
+//!   the pasteboard view, the selection's scope and what new markups are, plus the port's direct seal/adopt/file.
 //! - `markup.issues` (M.8) name = open | issue | issue:{json} | issue-cancel | changes:ID | changes-close | record |
 //!   record:ID | record-cancel | record-save:{json} | record-remove:ID | issue-remove:ID | mark | export | csv |
 //!   import-json:TEXT | import:PATH: the Issues panel and issues-markup glue over `cc_markup::issuelog` (the history

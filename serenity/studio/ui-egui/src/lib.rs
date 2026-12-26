@@ -1131,6 +1131,7 @@ impl UiApp {
             match pdfview::PdfView::open(&f.name, &f.bytes) {
                 Ok(mut v) => {
                     v.tools.load_prefs(&self.mc_prefs);
+                    v.notes_load_prefs(&self.mc_prefs);
                     if let Some(k) = &v.tools.content_kinds {
                         v.baseui.kinds = k.clone();
                     }
@@ -3277,6 +3278,8 @@ impl UiApp {
                 let mut prefs = pdf.tools.prefs_json();
                 if let Some(o) = prefs.as_object_mut() {
                     o.insert("areaCopy".into(), pdf.areacopy.opts_json());
+                    // 0.9 NOTES.1: the Show notes switch (`localStorage['markupcraft.notesShown']`)
+                    o.insert("notesShown".into(), pdf.notes_prefs());
                 }
                 self.mc_prefs = prefs;
             }

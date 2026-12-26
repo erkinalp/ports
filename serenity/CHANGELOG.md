@@ -4,6 +4,44 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: Notes UI (MRK-011)
+
+- `MRK-011`: **Notes UI** (0.16.0 `notes-ui.js`, over `cc_markup::{notes,private_notes}` and the model's note semantics):
+  - **Model**: `Markup::rough_box`/`model::rough_box`, `Store.notes_shown` (the Show notes switch; `Store::shown` hides
+    notes when off), `Store.default_scope` (applied by `Tx::add` to a markup with no scope that is not `foreign`),
+    `Store::every_on`/`everything` beside the now shared-only `on_sheet`/`all` (lists, exports, copies and scripts
+    leave notes out; drawing, tags, picking, selection, textures and the page count use `every_on`), and
+    `notes::{seal_private_on_pages, adopt_lists_on_pages, adopt_from_host_on_pages}` (a sealed markup's `sheet` is its
+    page index, as `sealMine`/`noteFromData` write and read it).
+  - **`studio/ui-egui/src/markupnotes.rs`** (rewritten from the old read-only Notes panel): the Notes tab's `pnotes`
+    block (`notes_pnotes_panel`, at the top of `notes_tools_panel`): Show notes; New markups are (regular/note/private);
+    Show the pasteboard and Snapshot to the pasteboard; the private-notes state (`pnotes.state.<state>` with the open
+    count) and Set a passphrase / Unlock / Lock / Open notes from another device / Forget on this device;
+    `pnotes.send.h`/`pnotes.send.note`; the list of non-foreign, non-shared markups (text/label/comment or type name,
+    80 chars, sheet title, click = show notes and jump). The passphrase/more/forget dialogs (`notes_dialog`, setup and
+    unlock validation `pnotes.pass.short`/`differ`/`wrong`, `pnotes.pass.warn`/`remember.note`, Forget asks first).
+    Pasteboard: `notes_board_box` (`boardBox`), `notes_show_board` (`showBoard`, `zoom_to_box(b, 0.95)`),
+    `notes_place_snapshot` (`placeSnapshot`: an image beside the sheet at its paper size with the default scope or a
+    note, one undo step). Tags: `note_tag_items`/`paint_note_tags` (`paintTags`: Note/Private bars at each note's top
+    left when notes show; shared and foreign get none). Properties: `notes_scope_control` (single unlocked markup and
+    multi-selection; `pnotes.scope.*`, mixed when they differ) and `notes_set_scope`/`notes_set_default_scope`
+    (`setScope`, `pnotes.undo`, passphrase first for private). Lock seals with page indices, drops private notes and
+    the undo history, clears the selection and the private default scope (`pnotes.locked`); unlock adopts the sealed
+    blobs (`pnotes.opened`/`ready`), More adds a passphrase, Forget clears the keys (`pnotes.forgotten`).
+  - **Wiring**: `Store.notes_shown` replaces `MarkupTools.notes_shown` and rides in `markupcraft.json` prefs as
+    `notesShown` (`notes_prefs`/`notes_load_prefs`, `prefs_dirty`); Shift+H toggles notes; `markup.notes` accepts
+    `open | close | toggle | shown:on|off | board | scope:regular|note|private | new:regular|note|private | seal |
+    adopt | file` (the last three keep the old Notes panel's direct keychain/host actions); `markup.notes open` selects
+    the Notes tab. `PdfView::off_page`/`is_shared_markup`/`zoom_to_box`/`sheet_view_box`; `markuparea.rs` adds the
+    Copy area bar's "To the pasteboard" button (`pnotes.snapshot.bar`, `area_to_board` = `toBoard()`).
+  - Tests: `markupnotes` 7 UI unit tests (scope + passphrase setup, default scope + toggle + prefs, pasteboard box /
+    show board / snapshot, tags + list filter + sheet title, lock/unlock/forget, wrong passphrase + private default,
+    the pnotes block/dialogs/Properties scope control drawn headlessly) and `tests/notes_ui.rs` 3 engine tests
+    (`rough_box`, default scope and shared/shown/everyOn, indexed sealing/adoption). Existing markup UI tests: 69
+    passed. Spec gaps (no IndexedDB host binding / host store is the in-memory map, `/MarkupCraftNotes` writer/reader
+    and Save/recovery packing not wired, the clean-copy button left to MRK-012, off-page `isShared` only in the view,
+    tag font, deterministic RNG) are in `docs/gaps.md` ("Against 0.16.0").
+
 ## 2026-12-26 — MarkupCraft 0.16.0: Notes-tab tools UI (MRK-008)
 
 - `MRK-008`: **Notes-tab tools UI** (0.16.0 `tasks-ui.js`, over `cc_markup::{redline,permit,progress,hazop,voice,changes}`):

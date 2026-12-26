@@ -470,7 +470,7 @@ impl PdfView {
     /// `selectAll()`: every markup on this sheet that can be picked.
     pub fn select_all(&mut self) {
         let key = self.sheet_key();
-        self.tools.sel = self.store.on_sheet(&key).into_iter().filter(|m| self.store.open(m)).map(|m| m.id.clone()).collect();
+        self.tools.sel = self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).map(|m| m.id.clone()).collect();
         let n = self.tools.sel.len();
         self.tools.message = if n > 0 { t("select.all", &[("n", Fill::N(n as f64))]) } else { t0("select.all.none") };
     }

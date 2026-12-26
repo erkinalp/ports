@@ -208,16 +208,18 @@ pub struct MarkupTools {
     /// Settings › General › Units (`unit-prefs.js`): the on/starred unit lists and whether the dialog is open
     pub unit_prefs: cc_markup::unitprefs::UnitPrefs,
     pub units_open: bool,
-    /// the Notes panel (`markupnotes.rs`) and whether notes are shown
-    pub notes_open: bool,
-    pub notes_shown: bool,
-    /// the private-notes keychain (passphrase, remember switch, stored key record, status)
+    /// the Notes tab's `pnotes` block (`markupnotes.rs`): the private-notes keychain (passphrase, remember switch,
+    /// stored key record, status)
     pub notes_pass: String,
     pub notes_remember: bool,
     pub notes_key: Option<serde_json::Value>,
     pub notes_status: String,
     /// the last sealed private-notes blob made in the Notes panel
     pub notes_blob: Option<serde_json::Value>,
+    /// the file's sealed private-note blobs that this person cannot open (written back untouched)
+    pub notes_sealed: Vec<serde_json::Value>,
+    /// the passphrase / forget prompt open over the sheet (`notes-ui.js`'s `ensureOpen`/`forget` dialog)
+    pub notes_prompt: Option<crate::markupnotes::NotesPrompt>,
     pub notes_host: std::collections::BTreeMap<String, Vec<serde_json::Value>>,
     pub notes_uid: Option<String>,
     pub notes_host_seq: u64,
@@ -279,13 +281,13 @@ impl Default for MarkupTools {
             arc_typed: None,
             unit_prefs: cc_markup::unitprefs::UnitPrefs::default(),
             units_open: false,
-            notes_open: false,
-            notes_shown: true,
             notes_pass: String::new(),
             notes_remember: false,
             notes_key: None,
             notes_status: String::new(),
             notes_blob: None,
+            notes_sealed: Default::default(),
+            notes_prompt: None,
             notes_host: Default::default(),
             notes_uid: None,
             notes_host_seq: 0,
@@ -634,7 +636,7 @@ impl MarkupTools {
                 let user: Vec<P> = pts.iter().map(|q| to_user(*q)).collect();
                 let poly: Vec<cc_markup::lasso_core::Pt> = user.iter().map(|p| cc_markup::lasso_core::Pt { x: p[0], y: p[1] }).collect();
                 let env = Self::env_of(store, badge);
-                let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+                let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
                 let hits: Vec<String> = if self.sel_drag == "lasso" {
                     list.into_iter()
                         .filter(|m| {
@@ -685,7 +687,7 @@ impl MarkupTools {
                 let (ua, ub) = (to_user(a), to_user(b));
                 let r = [ua[0].min(ub[0]), ua[1].min(ub[1]), ua[0].max(ub[0]), ua[1].max(ub[1])];
                 let crossing = b[0] < a[0];
-                let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+                let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
                 let env = Self::env_of(store, badge);
                 let hits: Vec<String> = pick_window(&list, r, crossing, &env).iter().map(|m| m.id.clone()).collect();
                 if shift {
@@ -735,7 +737,7 @@ impl MarkupTools {
                 return;
             }
         }
-        let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+        let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
         let env = Self::env_of(store, badge);
         let hit = pick(&list, p, 5.0 / z, &env).map(|m| m.id.clone());
         if let Some(id) = hit {

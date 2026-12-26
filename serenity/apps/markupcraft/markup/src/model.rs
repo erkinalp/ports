@@ -287,10 +287,45 @@ impl Markup {
     pub fn is_shared(&self, off_page: bool) -> bool {
         self.scope.is_none() && !off_page
     }
+    /// `roughBox(m)`: the box of its `rect` and `pts` (None when it has neither).
+    pub fn rough_box(&self) -> Option<[f64; 4]> {
+        rough_box(self)
+    }
     /// `m.pts || []`.
     pub fn pts(&self) -> &[P] {
         self.pts.as_deref().unwrap_or(&[])
     }
+}
+
+/// `roughBox(m)` (model.js): the box around a markup's `rect` and `pts`, without its style's width or a curve's
+/// sweep; None when it has neither (a point-less note).
+pub fn rough_box(m: &Markup) -> Option<[f64; 4]> {
+    let mut x0 = f64::INFINITY;
+    let mut y0 = f64::INFINITY;
+    let mut x1 = f64::NEG_INFINITY;
+    let mut y1 = f64::NEG_INFINITY;
+    let mut add = |x: f64, y: f64| {
+        if x < x0 {
+            x0 = x;
+        }
+        if y < y0 {
+            y0 = y;
+        }
+        if x > x1 {
+            x1 = x;
+        }
+        if y > y1 {
+            y1 = y;
+        }
+    };
+    if let Some(r) = m.rect {
+        add(r[0], r[1]);
+        add(r[2], r[3]);
+    }
+    for p in m.pts() {
+        add(p[0], p[1]);
+    }
+    if x0.is_finite() { Some([x0, y0, x1, y1]) } else { None }
 }
 
 /// The clock and the random words `newId` uses (Date.now and crypto.getRandomValues in the JS).
@@ -685,7 +720,7 @@ impl std::fmt::Display for StoreError {
 }
 
 /// The markups of an open plan set.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Store {
     /// id → markup (insertion order = drawing order)
     pub markups: IndexMap<String, Markup>,
@@ -708,7 +743,33 @@ pub struct Store {
     pub layers: IndexMap<String, LayerState>,
     /// the set's custom columns (not undoable)
     pub columns: Vec<Column>,
+    /// 0.9 NOTES.1: the "Show notes" switch (a view state, not undoable; `true` at start)
+    pub notes_shown: bool,
+    /// 0.9 NOTES.1: what new markups are (`None` regular, `Some("note")`, `Some("private")`)
+    pub default_scope: Option<String>,
     pub env: Env,
+}
+
+impl Default for Store {
+    fn default() -> Self {
+        Store {
+            markups: IndexMap::new(),
+            records: IndexMap::new(),
+            calibrations: IndexMap::new(),
+            punch_next: 0.0,
+            sheet_names: IndexMap::new(),
+            base: IndexMap::new(),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            version: 0,
+            dirty_sheets: IndexSet::new(),
+            layers: IndexMap::new(),
+            columns: Vec::new(),
+            notes_shown: true,
+            default_scope: None,
+            env: Env::default(),
+        }
+    }
 }
 
 /// The transaction handed to [`Store::change`].
@@ -726,6 +787,14 @@ impl Tx<'_> {
     }
     /// `tx.add(markup)` for a typed markup (cloned).
     pub fn add(&mut self, mk: Markup) -> Result<Markup, StoreError> {
+        let mut mk = mk;
+        // 0.9 NOTES.1: the "New markups are" choice becomes a note's scope when the markup has none
+        if let Some(ds) = self.store.default_scope.as_deref()
+            && mk.scope.is_none()
+            && mk.kind != "foreign"
+        {
+            mk.scope = Some(ds.to_string());
+        }
         if self.store.markups.contains_key(&mk.id) {
             return Err(StoreError::Duplicate);
         }
@@ -911,9 +980,15 @@ impl Store {
         self.columns = clean_columns(cols);
         self.emit();
     }
-    /// `shown(m)`.
+    /// `store.isShared(m)`: a regular markup (no scope and not wholly on the pasteboard) is what `all`/`onSheet`
+    /// hand out; the pasteboard half needs the page box, which the store does not hold, so callers that know the
+    /// pages filter with [`Markup::is_shared`] (the `PdfView` does).
+    pub fn is_shared(&self, m: &Markup) -> bool {
+        m.scope.is_none()
+    }
+    /// `shown(m)`: notes hide with the "Show notes" switch; hidden layers hide everything.
     pub fn shown(&self, m: &Markup) -> bool {
-        m.layer.is_empty() || !self.layer_state(&m.layer).hidden
+        (self.notes_shown || self.is_shared(m)) && (m.layer.is_empty() || !self.layer_state(&m.layer).hidden)
     }
     /// `open(m)`.
     pub fn open(&self, m: &Markup) -> bool {
@@ -923,12 +998,21 @@ impl Store {
     pub fn get(&self, id: &str) -> Option<&Markup> {
         self.markups.get(id)
     }
-    /// `onSheet(sheet)`.
+    /// `onSheet(sheet)`: the sheet's regular markups (notes stay out of lists and exports by default).
     pub fn on_sheet(&self, sheet: &str) -> Vec<&Markup> {
+        self.markups.values().filter(|m| m.sheet.as_deref() == Some(sheet) && self.is_shared(m)).collect()
+    }
+    /// `everyOn(sheet)`: every markup on the sheet, notes and private notes included (what draws and edits on the
+    /// screen see: `paintTags`, `boardBox`, picking, selection).
+    pub fn every_on(&self, sheet: &str) -> Vec<&Markup> {
         self.markups.values().filter(|m| m.sheet.as_deref() == Some(sheet)).collect()
     }
     /// `all()`.
     pub fn all(&self) -> Vec<&Markup> {
+        self.markups.values().filter(|m| self.is_shared(m)).collect()
+    }
+    /// `everything()`: every markup of the open files, notes and private notes included.
+    pub fn everything(&self) -> Vec<&Markup> {
         self.markups.values().collect()
     }
 

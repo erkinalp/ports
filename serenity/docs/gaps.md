@@ -108,8 +108,8 @@ What landed, and what each item leaves open:
   (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
   touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
   tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
-  (below); MRK-008 landed the Notes-tab tools UI (below); still open: the other UI slices (MRK-011/012/013/014/015).
-  Spec gaps: content
+  (below); MRK-008 landed the Notes-tab tools UI (below); MRK-011 landed the Notes UI (below); still open: the
+  other UI slices (MRK-012/013/014/015). Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -216,7 +216,8 @@ What landed, and what each item leaves open:
   button) is not ported yet; `clipboard-ui.js`'s "Line up a picture with two points" and pasting an area picture from
   the system clipboard (`sameImage`) are not ported; the options' cleaning is stricter than the JS spread over defaults
   (tint, opacity and markups are validated too); the markups are rendered from their flattened appearance streams
-  (hayro) rather than pdf.js painting the display lists, so antialiasing may differ slightly.
+  (hayro) rather than pdf.js painting the display lists, so antialiasing may differ slightly. (The notes pasteboard's
+  `onToBoard` / the bar's "To the pasteboard" button landed in MRK-011, below.)
 - **MarkupCraft Notes-tab tools UI (MRK-008; 0.16.0 `tasks-ui.js`, over `cc_markup::{redline,permit,progress,hazop,voice,changes}`).**
   `studio/ui-egui/src/markupnotestools.rs` is `installActions`' tools and lists in egui:
   - **Tasks tab details** (`notes_tools_sections` below the task list): Redline to revision (`redline.h`/`redline.note`:
@@ -273,9 +274,71 @@ What landed, and what each item leaves open:
     `notes.recording`, `notes.stop`, `notes.denied` and `notes.nomic` therefore do not occur; the JSON parse error in
     `redline.bad` is serde_json's sentence where the JS shows `JSON.parse`'s; the changes list's word positions come
     from this port's `text_content` (the JS pdf.js items) so a word-change line may differ where the two readers
-    disagree; the Notes tab's `pnotes` block (notes-ui.js) is not part of this slice; `redline-export` has `all` only
+    disagree; the Notes tab's `pnotes` block (notes-ui.js) landed in MRK-011 (below); `redline-export` has `all` only
     in the command's engine call, the panel exports Open markups as the JS panel does; and the agents.js tools over
     these engines (`pins_list`, `decision_add`, `redline_answer`, `redline_export`) are not added as commands here.
+- **MarkupCraft Notes UI (MRK-011; 0.16.0 `notes-ui.js`, over `cc_markup::notes`/`private_notes` and the model).**
+  The model gained `notes-ui.js`'s store state and helpers: `Markup::rough_box`/`model::rough_box`, `Store.notes_shown`
+  (the Show notes switch; `false` hides notes in `Store::shown`), `Store.default_scope` (applied by `Tx::add` to a
+  markup that has no scope and is not `foreign`), `Store::every_on`/`everything` beside the now shared-only
+  `on_sheet`/`all` (`Store::is_shared` checks the scope half; `PdfView::off_page`/`is_shared_markup` add the
+  pasteboard half from the page view boxes), and `cc_markup::notes::{seal_private_on_pages, adopt_lists_on_pages,
+  adopt_from_host_on_pages}` (a sealed markup's `sheet` is its page index, as `sealMine`/`noteFromData` write and
+  read it). `studio/ui-egui/src/markupnotes.rs` is the UI:
+  - **Pasteboard**: `notes_board_box` = `boardBox()` (the sheet's view box grown 40 % × 8 %, then every non-shared
+    markup on the sheet); `notes_show_board` = `showBoard()` (show notes, `zoom_to_box(b, 0.95)`); `notes_place_snapshot`
+    = `placeSnapshot(clip)` (a Copy area clip as an `image` markup beside the sheet at its paper size, 18 pt gap, under
+    what is already beside it, `scope` = the default scope or a note; one undo step `pnotes.undo.snapshot`, then
+    `pnotes.snapshot.done`). `markuparea.rs` adds the bar's "To the pasteboard" button (`pnotes.snapshot.bar`,
+    `area_to_board` = `toBoard()`: `makeAreaClip` with `real`/`overlay` null, then `notes_place_snapshot`).
+  - **Tags**: `note_tag_items`/`paint_note_tags` = `paintTags`: when notes are shown, the Note/Private tag at each
+    note's top left (10 px semibold white on `#9a6a00` / `#6d3fc4`, 14 px bar 15 px above, 8 px padding); shared
+    markups and foreign annotations get none.
+  - **Properties**: `notes_scope_control` = `scopeControl` in `markupprops.rs` for one markup (when unlocked, after the
+    thread) and for the editable multi-selection (after the style controls): Regular markup / A note / A private note,
+    "mixed" when they differ. `notes_set_scope` = `setScope`: skips locked and foreign markups, asks for the passphrase
+    before `private` (the prompt applies the scope once it opens), one undo step `pnotes.undo`, turns notes on when a
+    scope is set. `notes_set_default_scope` = the "New markups are" select (`store.defaultScope`, prompt for private,
+    status `pnotes.new.*`).
+  - **Notes tab `pnotes` block** (`notes_pnotes_panel`, at the top of `notes_tools_panel`): Show notes, `pnotes.about`,
+    New markups are; Show the pasteboard / Snapshot to the pasteboard (sets the Copy area tool);
+    `pnotes.private.h`, the state line `pnotes.state.<state>` with the open private-note count, Set a passphrase /
+    Unlock, Lock, Open notes from another device, Forget on this device; `pnotes.send.h`/`pnotes.send.note`; and
+    `pnotes.list.h` with every non-foreign, non-shared markup (text/label/comment or its type name, 80 chars, the
+    sheet title; a click shows notes and jumps). The passphrase and forget dialogs (`notes_dialog`) are
+    `ensureOpen`/`openMore`/`forget` (`pnotes.setup.*`, `pnotes.unlock.*`, `pnotes.pass.short`/`differ`/`wrong` keep the
+    dialog open; `pnotes.pass.warn`/`pnotes.pass.remember.note`; Forget asks first). `notes_lock` = `lock()` (seal
+    private notes into the file's sealed list / host store as `seal_private_on_pages`, drop them from memory, clear
+    undo/redo, drop a `private` default scope, clear the selection, lock the keychain, `pnotes.locked`);
+    `notes_prompt_submit`'s unlock adopts the sealed blobs (`pnotes.opened`/`pnotes.ready`), More adds a passphrase
+    (`pnotes.more.none`), Forget clears the keys (`pnotes.forgotten`).
+  - **Wiring**: `Store.notes_shown` replaces `MarkupTools.notes_shown`; prefs keep it as `notesShown` in
+    `markupcraft.json` (`prefs_json`/`notes_load_prefs`, `MarkupTools::prefs_dirty`); Shift+H toggles it;
+    `markup.notes` accepts `open | close | toggle | shown:on|off | board | scope:regular|note|private |
+    new:regular|note|private | seal | adopt | file` (the last three keep the earlier Notes panel's direct keychain/host
+    actions); `markup.notes open` selects the Notes tab. `on_sheet`/`all` now leave notes out (lists, exports, copy,
+    slip carrying, scripts read `Store::on_sheet`/`all`), while drawing, tags, picking, selection, texture loading and
+    the page count use `every_on`; `Store::shown` hides notes with the switch. `PdfView::zoom_to_box` adds `zoomTo`.
+  - Tests: `markupnotes` 7 UI unit tests (scope control + passphrase setup validation/mismatch + undo + locked/foreign
+    skipped; default scope on new markups, toggle hiding/clearing/status, prefs `"0"`/default; pasteboard box, off-page
+    / shared, show board zoom, snapshot placement/scope/null clip, commands; tag items for notes only, hidden with
+    the switch, the list's filter and sheet title; lock → locked/sealed/undo cleared → unlock adopts on its sheet →
+    forget off; wrong passphrase keeps the dialog and a private default waits for unlock; the pnotes block, setup
+    prompt, forget question and Properties scope control draw under egui) and `tests/notes_ui.rs` 3 engine tests
+    (`rough_box`, default scope shared/shown/everyOn, indexed sealing/adoption/unopened blobs).
+  - Spec gaps: the desktop port has no IndexedDB host binding, so the host store is this window's in-memory
+    `notes_host` map under a uid (as FP14.markupcraft.193 had it) and the "Sending this file" words are always
+    `pnotes.send.note` (no project store is announced); the PDF writer/reader does not yet write or read
+    `/MarkupCraftNotes`, so Save neither packs plain notes nor their sealed blobs, recovery's `stateFor`/`restore`
+    are not wired, and `packFor`'s delete-on-save of private notes is not called; the pnotes block's Save a clean
+    copy button (`pnotes.clean`) belongs to MRK-012 (save-ui `saveClean`); a sealed blob is adopted onto the current
+    file's pages (exact for one file, approximate when blobs of several files share one sealed list); the off-page
+    half of `isShared` is applied by `PdfView` (drawing/picking/notes), while `Store::on_sheet`/`all` filter by scope
+    only, so a scope-less markup drawn wholly beside the sheet can still appear in a list/export; the tag font is
+    egui's bold proportional face where the JS asks for `600 10px system-ui, sans-serif`; `notes_lock` files the
+    sealed blob directly (no uid write for a file with no uid yet) and `seal`/`adopt`/`file` keep English status
+    lines where the JS has the save-driven paths; `UiRng` is a deterministic xorshift seeded from the store's clock
+    and counters, not an OS random source.
 
 ## Against 0.15.0
 

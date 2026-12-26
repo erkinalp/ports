@@ -526,6 +526,8 @@ impl crate::pdfview::PdfView {
             self.props_extra(ui, tok, &mc);
             ui.add_space(4.0);
             self.thread_section(ui, tok, &mc);
+            // 0.9 NOTES.1: what the markup is (a regular markup, a note or a private note)
+            self.notes_scope_control(ui, &[&mc]);
             if ui.add(crate::shell::Btn::new(t0("chest.save.one"))).clicked() {
                 self.dlg = Some(crate::markupedit::Dialog::ChestName { name: self.chest_name_for(&mc), error: String::new() });
             }
@@ -576,6 +578,10 @@ impl crate::pdfview::PdfView {
                 head(ui, t0("props.style"));
                 let st = first.style.clone();
                 style_ui(&mut self.edits, ui, &st, &kinds, &mut style_set);
+            }
+            if !ed.is_empty() {
+                // 0.9 NOTES.1: this markup is… (the editable selection)
+                self.notes_scope_control(ui, &ed);
             }
             let list: Vec<cc_markup::model::Markup> = ed.iter().map(|m| (*m).clone()).collect();
             if !list.is_empty() {

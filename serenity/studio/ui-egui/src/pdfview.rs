@@ -1328,7 +1328,7 @@ impl PdfView {
                     .then(|| {
                         let key = self.sheet_key();
                         let list: Vec<&cc_markup::model::Markup> =
-                            self.store.on_sheet(&key).into_iter().filter(|m| self.store.open(m)).collect();
+                            self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
                         cc_markup::geom::pick(&list, q, 5.0 / self.zoom, &|m| self.env_of(m))
                             .filter(|m| !m.link.is_empty())
                             .map(|m| m.id.clone())
@@ -1637,6 +1637,11 @@ impl PdfView {
                     self.tools.set_tool(&mut self.store, &sk, "cloud");
                     continue;
                 }
+                if shift && lk == "h" {
+                    // Shift+H: the Show notes switch (`keys-ui.js` / input-markupcraft.js view.notes-toggle)
+                    self.notes_toggle(None);
+                    continue;
+                }
                 if let Some(tool) = cc_markup::toolkeys::tool_for_key(&lk).filter(|t| crate::markuptools::TOOLS.contains(t)) {
                     let sk = self.sheet_key();
                     self.tools.set_tool(&mut self.store, &sk, tool);
@@ -1683,11 +1688,14 @@ impl PdfView {
         if self.show_markups || crate::markuptools::draws(&self.tools.tool) {
             // picture stamps: their textures first (decoded once, under limits)
             let key = self.sheet_key();
-            let srcs: Vec<String> = self.store.on_sheet(&key).iter().filter(|m| m.kind == "image").map(|m| m.img.clone()).collect();
+            let srcs: Vec<String> = self.store.every_on(&key).iter().filter(|m| m.kind == "image").map(|m| m.img.clone()).collect();
             for s in srcs {
                 self.picture_texture(ui.ctx(), &s);
             }
             self.draw_markups(&painter, page_rect.min);
+            if self.mode != "takeoff" {
+                self.paint_note_tags(&painter, page_rect.min);
+            }
         }
         if self.mode != "takeoff" && self.tools.tool == "content" {
             self.draw_base(&painter, page_rect.min, t);
@@ -1794,7 +1802,7 @@ impl PdfView {
         let hidden = self.tools.hidden();
         let list: Vec<&cc_markup::model::Markup> = self
             .store
-            .on_sheet(key)
+            .every_on(key)
             .into_iter()
             .filter(|m| self.store.shown(m) && m.kind != "foreign" && !hidden.contains(&m.id))
             .chain(preview.iter())
@@ -1894,9 +1902,9 @@ impl PdfView {
         tex
     }
 
-    /// How many markups the open page has.
+    /// How many markups the open page has (the shown markups of the sheet, notes included when they show).
     pub fn page_markups(&self) -> usize {
-        self.cur.page_keys.get(self.page).map_or(0, |k| self.store.on_sheet(k).len())
+        self.cur.page_keys.get(self.page).map_or(0, |k| self.store.every_on(k).into_iter().filter(|m| self.store.shown(m)).count())
     }
 
     /// TakeoffCraft's panel for the open sheet.
@@ -2062,6 +2070,49 @@ impl PdfView {
     /// The open sheet's key ("f1:<index>"): what its markups name.
     pub fn sheet_key(&self) -> String {
         self.cur.page_keys.get(self.page).cloned().unwrap_or_else(|| format!("f1:{}", self.page))
+    }
+
+    /// A sheet's page view box (crop ∩ media box) among the open files (`sheetByKey(key)?.page.view`).
+    pub fn sheet_view_box(&self, key: &str) -> Option<[f64; 4]> {
+        self.files().into_iter().find_map(|f| f.page_keys.iter().position(|k| k == key).and_then(|i| f.page_views.get(i)).map(|(v, _)| *v))
+    }
+
+    /// `store.offPage(m)` (markupcraft.js): a markup wholly beside the sheet, on the pasteboard, counts as a note
+    /// whatever it is. A foreign annotation is never one.
+    pub fn off_page(&self, m: &cc_markup::model::Markup) -> bool {
+        if m.kind == "foreign" {
+            return false;
+        }
+        let Some(v) = self.sheet_view_box(m.sheet()) else { return false };
+        let Some(b) = m.rough_box() else { return false };
+        b[2] < v[0] || b[0] > v[2] || b[3] < v[1] || b[1] > v[3]
+    }
+
+    /// `store.isShared(m)`: a regular markup not wholly on the pasteboard is the only kind that may leave the app.
+    pub fn is_shared_markup(&self, m: &cc_markup::model::Markup) -> bool {
+        m.is_shared(self.off_page(m))
+    }
+
+    /// `view.zoomTo(box, fill)` (viewer.js): centre the user-space box in the view at the zoom that fits `fill`
+    /// of the view; the smallest box side is 20 viewport units. Does nothing before the view has a size.
+    pub fn zoom_to_box(&mut self, b: [f64; 4], fill: f64) {
+        let Some(view) = self.view_size else { return };
+        let info = self.cur.pages.get(self.page).cloned();
+        let tr = info.as_ref().map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |i| i.transform);
+        let (ax, ay) = pdfread::to_viewport(&tr, b[0], b[1]);
+        let (bx, by) = pdfread::to_viewport(&tr, b[2], b[3]);
+        let bw = (bx - ax).abs().max(20.0);
+        let bh = (by - ay).abs().max(20.0);
+        let (vw, vh) = info.as_ref().map_or((612.0, 792.0), |i| (i.width.max(1e-6), i.height.max(1e-6)));
+        // clampZ: no smaller than a quarter of the fit, capped at 5 %, and no larger than 64 px per point
+        let fit_z = (f64::from(view.x) / vw).min(f64::from(view.y) / vh);
+        let lo = (fit_z * 0.25).min(0.05);
+        let z = (f64::from(view.x) * fill / bw).min(f64::from(view.y) * fill / bh).clamp(lo, ZOOM_MAX);
+        self.zoom = z;
+        let cx = (ax + bx) / 2.0;
+        let cy = (ay + by) / 2.0;
+        self.pan = Vec2::new((f64::from(view.x) / 2.0 - cx * z) as f32, (f64::from(view.y) / 2.0 - cy * z) as f32);
+        self.fitted = true;
     }
 
     /// A screen point → PDF user space of the open page.

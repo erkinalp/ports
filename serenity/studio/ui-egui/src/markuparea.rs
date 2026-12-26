@@ -17,8 +17,8 @@
 //! Spec gaps: the desktop and web windows have no image-clipboard service (only plain text), so Copy never reports the
 //! system clipboard as written — the shared store (our apps) or Save as PNG is the handoff; a canvas clip's antialiased
 //! edge is rasterised as 4×4 sub-scanline coverage here; the renderer's 40 Mpx cap lowers the dpi before rendering an
-//! area that would pass it (the JS canvas allows up to 8000 px a side); the notes pasteboard (`onToBoard`) is not
-//! ported yet, so the bar has no "To the pasteboard" button.
+//! area that would pass it (the JS canvas allows up to 8000 px a side); the notes pasteboard (`onToBoard`) is wired
+//! through `markupnotes.rs` `notes_place_snapshot`.
 
 use cc_io_markup::write::{Flatten, WriteOpts, WritePage};
 use cc_markup::areaclip::{AREA_KEY, AREA_MAX_BYTES, TINTS, ellipse_points, shape_box};
@@ -745,6 +745,62 @@ impl PdfView {
         true
     }
 
+    /// `toBoard()`: the area as a picture beside the sheet (0.9 NOTES.1) without touching the clipboard or the
+    /// shared store: the clip's fields as `makeAreaClip` builds them (`real`/`overlay` null), handed to the notes
+    /// pasteboard's `notes_place_snapshot`.
+    pub(crate) fn area_to_board(&mut self) -> bool {
+        let Some(area) = self.areacopy.area.clone() else {
+            self.areacopy.message = t0("area.need");
+            return false;
+        };
+        if self.areacopy.busy {
+            return false;
+        }
+        if area.key != self.sheet_key() {
+            self.areacopy.area = None;
+            self.areacopy.message = t0("area.need");
+            return false;
+        }
+        self.areacopy.busy = true;
+        self.areacopy.message = t0("area.making");
+        let out = self.area_to_board_inner(&area);
+        self.areacopy.busy = false;
+        out
+    }
+
+    fn area_to_board_inner(&mut self, area: &Area) -> bool {
+        let Some(pic) = self.area_picture(false) else {
+            self.areacopy.message = t0("area.failed");
+            return false;
+        };
+        let key = self.sheet_key();
+        let label = t0("area.label");
+        self.tick();
+        let now_iso = self.store.env.now_iso();
+        let fields = json!({
+            "app": "markupcraft",
+            "source": crate::markupedit::TAB,
+            "sheet": key,
+            "label": label,
+            "src": pic.src,
+            "ptPerPx": pic.pt_per_px,
+            "real": Value::Null,
+            "overlay": Value::Null,
+            "shape": area.shape,
+        });
+        let clip = cc_markup::areaclip::make_area_clip(&fields, &now_iso);
+        if clip.is_null() {
+            self.areacopy.message = t0("area.failed");
+            return false;
+        }
+        let made = self.notes_place_snapshot(&clip).is_some();
+        if made {
+            // the status line shows the copy area tool's message while it is on (`lib.rs`)
+            self.areacopy.message = t0("pnotes.snapshot.done");
+        }
+        made
+    }
+
     /// `pasteArea(ac, how, pt)`: a copied area as an image markup at its size — the same size on paper, or the
     /// drawing's size when both sheets have a scale — with an overlay's strength in its style. One undo step.
     pub(crate) fn paste_area(&mut self, ac: &Value, how: &str, pt: Option<[f64; 2]>) -> bool {
@@ -847,6 +903,9 @@ impl PdfView {
                 }
                 if ui.add_enabled(has, egui::Button::new(t0("area.png"))).clicked() {
                     self.area_save_png();
+                }
+                if ui.add_enabled(has, egui::Button::new(t0("pnotes.snapshot.bar"))).clicked() {
+                    self.area_to_board();
                 }
                 ui.separator();
                 if ui.add_enabled(has, egui::Button::new(t0("area.overlay"))).clicked() {
