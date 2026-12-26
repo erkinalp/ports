@@ -1,0 +1,1970 @@
+{
+ "generated": "2026-12-24",
+ "slice_size_lines": 400,
+ "queue": [
+  {
+   "id": "CAD-001",
+   "app": "cadcraft",
+   "module": "addons",
+   "class": "ABSENT",
+   "slice": "1/5",
+   "est_lines": 375.0,
+   "feature": "Add-on loader: manifest check, package store, link packages, add-on API/DOM host (ownDataHost 1475, checkManifest, linkPackage, liveHost, jo"
+  },
+  {
+   "id": "CAD-002",
+   "app": "cadcraft",
+   "module": "addons",
+   "class": "ABSENT",
+   "slice": "2/5",
+   "est_lines": 375.0,
+   "feature": "Add-on loader: manifest check, package store, link packages, add-on API/DOM host (ownDataHost 1475, checkManifest, linkPackage, liveHost, jo"
+  },
+  {
+   "id": "CAD-003",
+   "app": "cadcraft",
+   "module": "addons",
+   "class": "ABSENT",
+   "slice": "3/5",
+   "est_lines": 375.0,
+   "feature": "Add-on loader: manifest check, package store, link packages, add-on API/DOM host (ownDataHost 1475, checkManifest, linkPackage, liveHost, jo"
+  },
+  {
+   "id": "CAD-004",
+   "app": "cadcraft",
+   "module": "addons",
+   "class": "ABSENT",
+   "slice": "4/5",
+   "est_lines": 375.0,
+   "feature": "Add-on loader: manifest check, package store, link packages, add-on API/DOM host (ownDataHost 1475, checkManifest, linkPackage, liveHost, jo"
+  },
+  {
+   "id": "CAD-005",
+   "app": "cadcraft",
+   "module": "addons",
+   "class": "ABSENT",
+   "slice": "5/5",
+   "est_lines": 375.0,
+   "feature": "Add-on loader: manifest check, package store, link packages, add-on API/DOM host (ownDataHost 1475, checkManifest, linkPackage, liveHost, jo"
+  },
+  {
+   "id": "CAD-006",
+   "app": "cadcraft",
+   "module": "diagram",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 358.0,
+   "feature": "Text-to-diagram: mermaid/d2/plantuml/csv parse, layered graph layout, diagram entities (one 684-line mShape)."
+  },
+  {
+   "id": "CAD-007",
+   "app": "cadcraft",
+   "module": "diagram",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 358.0,
+   "feature": "Text-to-diagram: mermaid/d2/plantuml/csv parse, layered graph layout, diagram entities (one 684-line mShape)."
+  },
+  {
+   "id": "CAD-008",
+   "app": "cadcraft",
+   "module": "metafile",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 322.0,
+   "feature": "WMF/EMF metafile reader + drawer (readEmf 221, newDrawer 136, readWmf 120, paintMetafile 76) and bitmap extraction."
+  },
+  {
+   "id": "CAD-009",
+   "app": "cadcraft",
+   "module": "metafile",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 322.0,
+   "feature": "WMF/EMF metafile reader + drawer (readEmf 221, newDrawer 136, readWmf 120, paintMetafile 76) and bitmap extraction."
+  },
+  {
+   "id": "CAD-010",
+   "app": "cadcraft",
+   "module": "ole",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 231.0,
+   "feature": "OLE2: readCfb(99)/writeCfb(69), preview/metafile/bitmap extraction, OLE2FRAME creation for DXF/DWG."
+  },
+  {
+   "id": "CAD-011",
+   "app": "cadcraft",
+   "module": "ole",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 231.0,
+   "feature": "OLE2: readCfb(99)/writeCfb(69), preview/metafile/bitmap extraction, OLE2FRAME creation for DXF/DWG."
+  },
+  {
+   "id": "CAD-012",
+   "app": "cadcraft",
+   "module": "libitem",
+   "class": "PARTIAL",
+   "slice": "1/2",
+   "est_lines": 225.0,
+   "feature": "Kind validators checkComponent(67)/checkPlant(47)/checkDynamic(42)/checkDataBlock(41)/checkKit(34)/checkTypeBlock(30)/checkBarrier(16), prev"
+  },
+  {
+   "id": "CAD-013",
+   "app": "cadcraft",
+   "module": "libitem",
+   "class": "PARTIAL",
+   "slice": "2/2",
+   "est_lines": 225.0,
+   "feature": "Kind validators checkComponent(67)/checkPlant(47)/checkDynamic(42)/checkDataBlock(41)/checkKit(34)/checkTypeBlock(30)/checkBarrier(16), prev"
+  },
+  {
+   "id": "CAD-014",
+   "app": "cadcraft",
+   "module": "arrays",
+   "class": "PARTIAL",
+   "slice": "1/2",
+   "est_lines": 220.0,
+   "feature": "Associative arrays: source/array blocks + CADCRAFT_ARRAY record, ARRAYEDIT, grips, item replacement, path/polar linking (most of arrays.js)."
+  },
+  {
+   "id": "CAD-015",
+   "app": "cadcraft",
+   "module": "arrays",
+   "class": "PARTIAL",
+   "slice": "2/2",
+   "est_lines": 220.0,
+   "feature": "Associative arrays: source/array blocks + CADCRAFT_ARRAY record, ARRAYEDIT, grips, item replacement, path/polar linking (most of arrays.js)."
+  },
+  {
+   "id": "CAD-016",
+   "app": "cadcraft",
+   "module": "pdf-vector",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 206.0,
+   "feature": "PDF page vector extraction: extractPage(123), patterns, clips, images, text, cell marks."
+  },
+  {
+   "id": "CAD-017",
+   "app": "cadcraft",
+   "module": "pdf-vector",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 206.0,
+   "feature": "PDF page vector extraction: extractPage(123), patterns, clips, images, text, cell marks."
+  },
+  {
+   "id": "CAD-018",
+   "app": "cadcraft",
+   "module": "walls-cmd",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 360.0,
+   "feature": "2D smart walls/doors/windows: geometry from lib/plan2d, commands, properties, grips, wall hooks."
+  },
+  {
+   "id": "CAD-019",
+   "app": "cadcraft",
+   "module": "plot",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 350.0,
+   "feature": "SVG export (toSvg/svgPath/svgImageData 134), embedded/CJK/Thai/RTL fonts (~95), PNG/picture blob + preview (~40), display-list extras (owner"
+  },
+  {
+   "id": "CAD-020",
+   "app": "cadcraft",
+   "module": "drawing-content",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 342.0,
+   "feature": "Drawing CONTENT: list blocks/layers/linetypes/styles from another drawing and bring them in (bringIn 185)."
+  },
+  {
+   "id": "CAD-021",
+   "app": "cadcraft",
+   "module": "tables",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 330.0,
+   "feature": "Tables data engine: table records, editing rows/cols/cells, formulas, file CSV/JSON import-export, layout (330)."
+  },
+  {
+   "id": "CAD-022",
+   "app": "cadcraft",
+   "module": "dyn-eval",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 320.0,
+   "feature": "Dynamic block parameter/action model + evaluation (dyn-eval.js: readDynModel, readAction, evalDyn, modelSpec)."
+  },
+  {
+   "id": "CAD-023",
+   "app": "cadcraft",
+   "module": "geom",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 300.0,
+   "feature": "Rich MTEXT layout (~140), block pick/box/distance helpers (~170, partly covered in spirit), centre cues (~54), perp/tangent helpers (~50), l"
+  },
+  {
+   "id": "CAD-024",
+   "app": "cadcraft",
+   "module": "pdfunder",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 298.0,
+   "feature": "PDF underlay commands: attach page, import page vectors, clip, adjust, layers (importPage 127)."
+  },
+  {
+   "id": "CAD-025",
+   "app": "cadcraft",
+   "module": "tables-cad",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 285.0,
+   "feature": "CadCraft side of tables: record\u2194block mapping, DXF/DWG table fields, hooks, cell-at-point (285)."
+  },
+  {
+   "id": "CAD-026",
+   "app": "cadcraft",
+   "module": "pdfimport-plus",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 280.0,
+   "feature": "PDFIMPORT extras: dash\u2192linetype, join dashes, hatch from lines/patterns, lineweight mapping (~280)."
+  },
+  {
+   "id": "CAD-027",
+   "app": "cadcraft",
+   "module": "commands",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 280.0,
+   "feature": "Command helpers for missing features: refedit (openRefEdit/closeRefEdit/typedAttEdit 50), -DIMSTYLE/-STYLE line editors (59), trim/arc/paste"
+  },
+  {
+   "id": "CAD-028",
+   "app": "cadcraft",
+   "module": "draft-small",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 271.0,
+   "feature": "Small drafting engines: walker/divide/measure, blend curves, CHSPACE, BOUNDARY poly smoothing, block replace (~271)."
+  },
+  {
+   "id": "CAD-029",
+   "app": "cadcraft",
+   "module": "geodwg",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 266.0,
+   "feature": "Drawing geodata/CRS stored in DWG/DXF (CADCRAFT_GEO), EPSG/WKT parsing, geo payload (266)."
+  },
+  {
+   "id": "CAD-030",
+   "app": "cadcraft",
+   "module": "classes",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 256.0,
+   "feature": "Vectorworks-style classes: class table, ByClass attributes, visibility, reclass/rename/delete (~256)."
+  },
+  {
+   "id": "CAD-031",
+   "app": "cadcraft",
+   "module": "hatch-gradient",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 240.0,
+   "feature": "CadCraft gradient fills: gradientFill/gradientBands renders, G command/askGradient, spec\u2194gradient, DXF group read, xdata record (~240)."
+  },
+  {
+   "id": "CAD-032",
+   "app": "cadcraft",
+   "module": "fields-cad",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 230.0,
+   "feature": "Fields: CADCRAFT_FIELD xdata, evaluation on load/update, attribute/table/text fields (~230)."
+  },
+  {
+   "id": "CAD-033",
+   "app": "cadcraft",
+   "module": "hosted-client",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 212.0,
+   "feature": "Studio hosted connector: createHostedClient, caps/levels, scrubber, relay frames (212)."
+  },
+  {
+   "id": "CAD-034",
+   "app": "cadcraft",
+   "module": "register",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 205.0,
+   "feature": "Multi-scan registration: ICP, rigid fit, eigensolver, normals, transforms (~205)."
+  },
+  {
+   "id": "CAD-035",
+   "app": "cadcraft",
+   "module": "acis-cad",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 200.0,
+   "feature": "CadCraft ACIS: keep 3DSOLID/REGION/BODY on Doc, plan wireframe meshes, DXF keep, save back (200)."
+  },
+  {
+   "id": "CAD-036",
+   "app": "cadcraft",
+   "module": "bomzones-cad",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 200.0,
+   "feature": "BOM by zones: zone polylines + label texts, BOM record xdata, table refresh, commands (~200)."
+  },
+  {
+   "id": "CAD-037",
+   "app": "cadcraft",
+   "module": "pdfimport-curves",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 200.0,
+   "feature": "PDF path \u2192 lines/arcs/ellipses/splines conversion (~200)."
+  },
+  {
+   "id": "CAD-038",
+   "app": "cadcraft",
+   "module": "maplayers",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 200.0,
+   "feature": "CadCraft maplayers integration + layer model/warping glue; egui dialog replaces DOM (~200)."
+  },
+  {
+   "id": "CAD-039",
+   "app": "cadcraft",
+   "module": "agents",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 120.0,
+   "feature": "AI tool suite ported except SVG/USD context & live-element helpers (~120)."
+  },
+  {
+   "id": "MOC-001",
+   "app": "modelcraft",
+   "module": "print-split",
+   "class": "PARTIAL",
+   "slice": "1/3",
+   "est_lines": 281.0,
+   "feature": "All 33 unmatched fns are genuine (no other Rust code does splitting/connectors): splitForPrint 296, teethMake 83 + teethProfile/teethSizes, "
+  },
+  {
+   "id": "MOC-002",
+   "app": "modelcraft",
+   "module": "print-split",
+   "class": "PARTIAL",
+   "slice": "2/3",
+   "est_lines": 281.0,
+   "feature": "All 33 unmatched fns are genuine (no other Rust code does splitting/connectors): splitForPrint 296, teethMake 83 + teethProfile/teethSizes, "
+  },
+  {
+   "id": "MOC-003",
+   "app": "modelcraft",
+   "module": "print-split",
+   "class": "PARTIAL",
+   "slice": "3/3",
+   "est_lines": 281.0,
+   "feature": "All 33 unmatched fns are genuine (no other Rust code does splitting/connectors): splitForPrint 296, teethMake 83 + teethProfile/teethSizes, "
+  },
+  {
+   "id": "MOC-004",
+   "app": "modelcraft",
+   "module": "model",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 360.0,
+   "feature": "Genuine: followMeMany 87 (multi-face sweep \u2014 Rust follow_me is single-face only), divide cluster dividePlan 41 + resegmentCurve 39 + divideE"
+  },
+  {
+   "id": "MOC-005",
+   "app": "modelcraft",
+   "module": "block-build",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 347.0,
+   "feature": "Build from blocks (0.13 MW.112) + brick building: fillGrid 75 (ray-winding fill on a cell grid; MAX_CELLS 200), layBricks 84 (courses/bond/c"
+  },
+  {
+   "id": "MOC-006",
+   "app": "modelcraft",
+   "module": "channel-route",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 308.0,
+   "feature": "Cable channel through a solid: routeChannel 62 (A* over fillGrid free cells, depth-weighted), depths 53, findWay 44, cutChannel 40, unbend 3"
+  },
+  {
+   "id": "MOC-007",
+   "app": "modelcraft",
+   "module": "usd-modelcraft",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 274.0,
+   "feature": "0.7 XF.9 + XF.2 ModelCraft \u2194 OpenUSD: saveUsd 65 (native defs/placements/paints/lamps/scenes + cadcraft: attrs for exact round-trip), openUs"
+  },
+  {
+   "id": "MOC-008",
+   "app": "modelcraft",
+   "module": "mold-solid",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 252.0,
+   "feature": "Mold from a solid: makeMold 129 (two halves with keys/pour hole/vents or open silicone pouring frame via manifold booleans), sectionArea 20,"
+  },
+  {
+   "id": "MOC-009",
+   "app": "modelcraft",
+   "module": "lamp-solid",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 237.0,
+   "feature": "0.15 lamp shade + night light: shadeSolid 33 (shade with fitter ring on spokes; vase body/cross-section), nightSolids 43 (base with pocket/n"
+  },
+  {
+   "id": "MOC-010",
+   "app": "modelcraft",
+   "module": "photo-match",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 229.0,
+   "feature": "0.14 match-photo: solvePhotoMatch 187 (vanishing points of 2\u20133 orthogonal pairs, focal/35mm, scale/distance, projectSolved), pairInfo 20, fo"
+  },
+  {
+   "id": "MOC-011",
+   "app": "modelcraft",
+   "module": "scatter-copies",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 227.0,
+   "feature": "Scatter copies: scatterRandom 47 (seeded mulberry, minDist, thick/pattern), scatterSpiral 30, scatterSunflower 13, vary 28 (size/turn/tilt/r"
+  },
+  {
+   "id": "MOC-012",
+   "app": "modelcraft",
+   "module": "comp-attrs",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 222.0,
+   "feature": "0.16 component attributes + formulas: evaluator 90 (formula scope attr list + model variables, ternary/compare, length/number/choice/axis ty"
+  },
+  {
+   "id": "MOC-013",
+   "app": "modelcraft",
+   "module": "agents",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 215.0,
+   "feature": "0.7 AS.5/AS.6 + 0.16 tools missing: faces_list, materials_list, push_pull, paint, group_make, scene_add, scene_show, mesh_add, modifiers_lis"
+  },
+  {
+   "id": "MOC-014",
+   "app": "modelcraft",
+   "module": "openings",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 205.0,
+   "feature": "Components cut their own opening (def.stands.cut, def.cuts): syncOpenings 47 (after every change; hole in wall face + parallel face with jam"
+  },
+  {
+   "id": "MOC-015",
+   "app": "modelcraft",
+   "module": "infer",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 200.0,
+   "feature": "localOfMesh 46 (mesh definitions in the snap scene), pickWindowTrees 66 + pickWindowAll 45 (tree-accelerated window pick over defs/edges/mes"
+  },
+  {
+   "id": "MOC-016",
+   "app": "modelcraft",
+   "module": "render-tools",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 197.0,
+   "feature": "Assistant render tools: renderTools 175 (registers render_still/render_queue + renderSettings/renderSize + prepare hooks: scene/viewSize/set"
+  },
+  {
+   "id": "MOC-017",
+   "app": "modelcraft",
+   "module": "support-rib",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 197.0,
+   "feature": "Support rib: ribSolid 75 (closed solid wall+foot+teeth, no boolean), wallTop 40, ribLine 34 (principal direction/shift), ribs 18, ribProfile"
+  },
+  {
+   "id": "MOC-018",
+   "app": "modelcraft",
+   "module": "scale-zones",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 196.0,
+   "feature": "Protected zones (group placement zone:true): mapVerts 61 (zone block moves rigidly, edges cut at box), scaleSel 31, mapInst 27, findZones 21"
+  },
+  {
+   "id": "MOC-019",
+   "app": "modelcraft",
+   "module": "four-views",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 191.0,
+   "feature": "0.14 MW.282: shadeView 102 (AO from depth + outline/crease from packed normals), planViews 48 (2\u00d72 grid, common parallel scale, corner view,"
+  },
+  {
+   "id": "MOC-020",
+   "app": "modelcraft",
+   "module": "shapes-shelf-nametag",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 190.0,
+   "feature": "Name tag logo: darkRuns 30, svgLogo 26 (SVG filled paths, white cuts out), logoCross 26, subpaths 25, tagPieces 24, imageLogo 17 (PNG/JPEG d"
+  },
+  {
+   "id": "MOC-021",
+   "app": "modelcraft",
+   "module": "print-hollow",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 188.0,
+   "feature": "Hollow to wall thickness: fieldCavity 83 (SDF grid + marching tetrahedra), offsetCavity 31 (exact inward corner offset with spike/flip/cross"
+  },
+  {
+   "id": "MOC-022",
+   "app": "modelcraft",
+   "module": "mesh-parts-mc",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 182.0,
+   "feature": "mountMeshParts 175 installs ModelCraft's Separate loose pieces / Separate selection / Combine meshes: look/takes/meshes validation (stacked/"
+  },
+  {
+   "id": "MOC-023",
+   "app": "modelcraft",
+   "module": "render-mc",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 180.0,
+   "feature": "Missing branches: buildMeshDef 68 (mesh-definition renders; Rust Def has no mesh), animation of mcScene (~50; frameAt/cameraAt/propsAt from "
+  },
+  {
+   "id": "MOC-024",
+   "app": "modelcraft",
+   "module": "sheet-notes",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 174.0,
+   "feature": "sheet-notes.js: sectionMarks 24 (section planes seen edge-on), viewMap 22, chainSvg 22 + chainGeometry/chainOffset/chainDir (dimension chain"
+  },
+  {
+   "id": "MOC-025",
+   "app": "modelcraft",
+   "module": "picture-solid",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 156.0,
+   "feature": "Lithophane / relief solid: pictureSolid 105 (grid \u2192 closed solid, flat or curved round z, frame, foot), pictureGrid 26 (area-average resampl"
+  },
+  {
+   "id": "MOC-026",
+   "app": "modelcraft",
+   "module": "shapes-shelf-brick",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 156.0,
+   "feature": "Brick arch + cap pieces: archPiece 60 (rings of bricks, radial wedge joints, raked faces, cell grid \u2192 solid), archLayout 22, openingPiece 17"
+  },
+  {
+   "id": "MOC-027",
+   "app": "modelcraft",
+   "module": "component-kinds-mc",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 146.0,
+   "feature": "api.components.addKind, Place tool per kind, rebuild from inputs in a worker (BUILD_MS), inputs in Entity info: makeComponentsApi 26, cleanK"
+  },
+  {
+   "id": "MOC-028",
+   "app": "modelcraft",
+   "module": "io",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 72.0,
+   "feature": "dwgEnt0/dxfEnt0 are ported as dxf_ent/dwg_ent. Missing: acisGroup 40 (ACIS bodies inside importDWG; site.rs has no ACIS, lib/io-dwg/src/acis"
+  },
+  {
+   "id": "BIM-001",
+   "app": "bimcraft",
+   "module": "family-model",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 386.0,
+   "feature": "0.6 DC.114 IFC families: IfcGroup ObjectType Family + CadCraft_Family / CadCraft_FamilySize psets, recipe JSON (params/formulas, solids box/"
+  },
+  {
+   "id": "BIM-002",
+   "app": "bimcraft",
+   "module": "family-model",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 386.0,
+   "feature": "0.6 DC.114 IFC families: IfcGroup ObjectType Family + CadCraft_Family / CadCraft_FamilySize psets, recipe JSON (params/formulas, solids box/"
+  },
+  {
+   "id": "BIM-003",
+   "app": "bimcraft",
+   "module": "family-edit",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 312.0,
+   "feature": "0.6 DC.114 family recipe editor: parameters/usesOf, solids/booleans/connectors/points, handles and drag solving through formulas, expression"
+  },
+  {
+   "id": "BIM-004",
+   "app": "bimcraft",
+   "module": "family-edit",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 312.0,
+   "feature": "0.6 DC.114 family recipe editor: parameters/usesOf, solids/booleans/connectors/points, handles and drag solving through formulas, expression"
+  },
+  {
+   "id": "BIM-005",
+   "app": "bimcraft",
+   "module": "drafting",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 290.0,
+   "feature": "0.6 DC.117 drafting lines and hatch regions: IfcAnnotation (ObjectType Drafting, FootPrint curve set), IfcAnnotationFillArea + hatching styl"
+  },
+  {
+   "id": "BIM-006",
+   "app": "bimcraft",
+   "module": "drafting",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 290.0,
+   "feature": "0.6 DC.117 drafting lines and hatch regions: IfcAnnotation (ObjectType Drafting, FootPrint curve set), IfcAnnotationFillArea + hatching styl"
+  },
+  {
+   "id": "BIM-007",
+   "app": "bimcraft",
+   "module": "family-ops",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 285.0,
+   "feature": "0.6 DC.114 family model ops: read families/sizes/elements/starter guesses, openingFamilies/unhostedFamilies, new/import/duplicate/remove fam"
+  },
+  {
+   "id": "BIM-008",
+   "app": "bimcraft",
+   "module": "family-ops",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 285.0,
+   "feature": "0.6 DC.114 family model ops: read families/sizes/elements/starter guesses, openingFamilies/unhostedFamilies, new/import/duplicate/remove fam"
+  },
+  {
+   "id": "BIM-009",
+   "app": "bimcraft",
+   "module": "analysis-bim",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 258.0,
+   "feature": "0.6 LC.4 frame analysis of an IFC model: beam/column/brace reading (single extrusion, profiles I/U/L/T/rect/circle/arbitrary, materials, sec"
+  },
+  {
+   "id": "BIM-010",
+   "app": "bimcraft",
+   "module": "analysis-bim",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 258.0,
+   "feature": "0.6 LC.4 frame analysis of an IFC model: beam/column/brace reading (single extrusion, profiles I/U/L/T/rect/circle/arbitrary, materials, sec"
+  },
+  {
+   "id": "BIM-011",
+   "app": "bimcraft",
+   "module": "agents",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 240.0,
+   "feature": "0.6 DF.25 + 0.12 assistant/control tool definitions: modelTools 396 (tool schemas + handlers for describe/list/add/edit/massing/phases/regul"
+  },
+  {
+   "id": "BIM-012",
+   "app": "bimcraft",
+   "module": "agents",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 240.0,
+   "feature": "0.6 DF.25 + 0.12 assistant/control tool definitions: modelTools 396 (tool schemas + handlers for describe/list/add/edit/massing/phases/regul"
+  },
+  {
+   "id": "BIM-013",
+   "app": "bimcraft",
+   "module": "wall-shape",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 232.0,
+   "feature": "0.9 WT.6 wall Shape tools: CadCraft_Wall Profile JSON, AttachTop/AttachBase, Slant, ShapeKey, shaped body, wall openings (CadCraft_Opening K"
+  },
+  {
+   "id": "BIM-014",
+   "app": "bimcraft",
+   "module": "wall-shape",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 232.0,
+   "feature": "0.9 WT.6 wall Shape tools: CadCraft_Wall Profile JSON, AttachTop/AttachBase, Slant, ShapeKey, shaped body, wall openings (CadCraft_Opening K"
+  },
+  {
+   "id": "BIM-015",
+   "app": "bimcraft",
+   "module": "cost5d",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 222.0,
+   "feature": "0.8 EG.17 5D cost: price rows JSON/CSV and TakeoffCraft rates, priceItems by qty, task costs on the 4D schedule, spread profiles, cash-flow "
+  },
+  {
+   "id": "BIM-016",
+   "app": "bimcraft",
+   "module": "cost5d",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 222.0,
+   "feature": "0.8 EG.17 5D cost: price rows JSON/CSV and TakeoffCraft rates, priceItems by qty, task costs on the 4D schedule, spread profiles, cash-flow "
+  },
+  {
+   "id": "BIM-017",
+   "app": "bimcraft",
+   "module": "analytical-ifc",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 221.0,
+   "feature": "0.14 MW.388 analytical model inside the IFC: IfcStructuralAnalysisModel 'CadCraft analytical model' (LOADING_3D), members/connections via If"
+  },
+  {
+   "id": "BIM-018",
+   "app": "bimcraft",
+   "module": "analytical-ifc",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 221.0,
+   "feature": "0.14 MW.388 analytical model inside the IFC: IfcStructuralAnalysisModel 'CadCraft analytical model' (LOADING_3D), members/connections via If"
+  },
+  {
+   "id": "BIM-019",
+   "app": "bimcraft",
+   "module": "views-model",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 214.0,
+   "feature": "0.6 DF.19 BIM view model: plan views (view range, crop, template, plan regions), sheets + sheet positions, callouts (save/read/delete, callo"
+  },
+  {
+   "id": "BIM-020",
+   "app": "bimcraft",
+   "module": "views-model",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 214.0,
+   "feature": "0.6 DF.19 BIM view model: plan views (view range, crop, template, plan regions), sheets + sheet positions, callouts (save/read/delete, callo"
+  },
+  {
+   "id": "BIM-021",
+   "app": "bimcraft",
+   "module": "wall-adopt",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 207.0,
+   "feature": "Adopting a foreign straight wall: inspect/joinCheck, axisEnds, wall body/profile, wall type + common psets, thickness, halfSpace/extrusion, "
+  },
+  {
+   "id": "BIM-022",
+   "app": "bimcraft",
+   "module": "wall-adopt",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 207.0,
+   "feature": "Adopting a foreign straight wall: inspect/joinCheck, axisEnds, wall body/profile, wall type + common psets, thickness, halfSpace/extrusion, "
+  },
+  {
+   "id": "BIM-023",
+   "app": "bimcraft",
+   "module": "pdf-vector",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 206.0,
+   "feature": "0.7 D7.24 PDF vector content for PDFATTACH/PDFIMPORT: pdf.js page shapes, pattern/line families, cell marks/segments, shading, images, clipp"
+  },
+  {
+   "id": "BIM-024",
+   "app": "bimcraft",
+   "module": "pdf-vector",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 206.0,
+   "feature": "0.7 D7.24 PDF vector content for PDFATTACH/PDFIMPORT: pdf.js page shapes, pattern/line families, cell marks/segments, shading, images, clipp"
+  },
+  {
+   "id": "BIM-025",
+   "app": "bimcraft",
+   "module": "elec-circuits",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 390.0,
+   "feature": "0.12 FX.480 circuits as IFC objects: panels/breakers/cables/devices, read/write/removeCircuits, panel schedule, load/wire-size/voltage-drop "
+  },
+  {
+   "id": "BIM-026",
+   "app": "bimcraft",
+   "module": "libitem",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 370.0,
+   "feature": "Missing 0.6+/0.14 library: check* validators component 67, plant 47, dynamic 42, data block 41, kit 34, type block 30, barrier 16 (~277); va"
+  },
+  {
+   "id": "BIM-027",
+   "app": "bimcraft",
+   "module": "fbx-write",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 348.0,
+   "feature": "0.13 ORS5.2 FBX binary writer 7.4: meshes, materials, node tree; writeFbx 316 is one function + writeProp 26 + 4 tiny helpers."
+  },
+  {
+   "id": "BIM-028",
+   "app": "bimcraft",
+   "module": "model-openings",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 330.0,
+   "feature": "Missing: library openings adoptLibraryOpenings 41 / libraryBody 23 / libraryOf 12 / openingFit 5 (~90); niches readNiches 25 / updateNiche 3"
+  },
+  {
+   "id": "BIM-029",
+   "app": "bimcraft",
+   "module": "place-agents",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 327.0,
+   "feature": "0.12 #1981 building-element placement tools for assistants/scripts (columns, stairs, roofs, ...), spread into agents.js modelTools; DOM-free"
+  },
+  {
+   "id": "BIM-030",
+   "app": "bimcraft",
+   "module": "res-sheets",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 320.0,
+   "feature": "Missing newer sheet content: sheet marks/own blocks/arrangeSheet/sideWidth/handItems/titleRevisions/bubble/northArrow/offeredScales (sheetMa"
+  },
+  {
+   "id": "BIM-031",
+   "app": "bimcraft",
+   "module": "plan-annos",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 318.0,
+   "feature": "0.12.2 FX.717 plan annotations: dimensions between points, chained/angular dims, spot levels, text/leaders; IfcAnnotation + CadCraft_PlanAnn"
+  },
+  {
+   "id": "BIM-032",
+   "app": "bimcraft",
+   "module": "elev-edit",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 314.0,
+   "feature": "0.9 SU.1123 editing in elevation/section views: view plane coordinates, kinds/items, move beams/slabs/openings/walls, column ends, stair top"
+  },
+  {
+   "id": "BIM-033",
+   "app": "bimcraft",
+   "module": "model-trace",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 309.0,
+   "feature": "0.6 DF.23 trace a drawing to walls: DWG/DXF lines/polylines on layers to walls, block inserts to doors/windows, drawing kept as reference un"
+  },
+  {
+   "id": "BIM-034",
+   "app": "bimcraft",
+   "module": "mep-calc",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 300.0,
+   "feature": "0.8 EG.1/2/4 Calculations pane: runsOfSystem/endpointOf model reads, calcPipes 58, calcDucts 69, calcCarriers 23, readLuminaires 24, roomsOf"
+  },
+  {
+   "id": "BIM-035",
+   "app": "bimcraft",
+   "module": "model-ops",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 280.0,
+   "feature": "Missing 0.14/0.16 additions: opening styles save/edit/copy/delete/importOpeningStyles/restyle/restyleIn/usersOf (~100: model-ops + opening-s"
+  },
+  {
+   "id": "BIM-036",
+   "app": "bimcraft",
+   "module": "res-stair",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 200.0,
+   "feature": "Missing 0.6-0.14: spiral 26 + curved 43 kinds (0.14 MW.523), U-turn winders uWinders 44 + winderFigures 15, built modes folded/cantilever/st"
+  },
+  {
+   "id": "BIM-037",
+   "app": "bimcraft",
+   "module": "render-bim",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 150.0,
+   "feature": "Scene assembly (sceneNow, bimDoorScene, paintedGroups, meshesOf, bimColors, bimLamps) is replaced by the egui renderer; domain parts absent:"
+  },
+  {
+   "id": "CIV-001",
+   "app": "civilcraft",
+   "module": "landxml",
+   "class": "PARTIAL",
+   "slice": "1/2",
+   "est_lines": 350.0,
+   "feature": "Missing: coordinate-geometry rounding-fit cluster `fitRoundedCoordGeom`/`readCoordGeom`/`coordGeom*` (~624 ln, new writer-rounding feature);"
+  },
+  {
+   "id": "CIV-002",
+   "app": "civilcraft",
+   "module": "landxml",
+   "class": "PARTIAL",
+   "slice": "2/2",
+   "est_lines": 350.0,
+   "feature": "Missing: coordinate-geometry rounding-fit cluster `fitRoundedCoordGeom`/`readCoordGeom`/`coordGeom*` (~624 ln, new writer-rounding feature);"
+  },
+  {
+   "id": "CIV-003",
+   "app": "civilcraft",
+   "module": "geotech",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 376.0,
+   "feature": "Geotechnical suite (0.8 EG.9): USCS soils, boring logs (clean/SVG/plan/profile), SPT corrections, slope stability (Bishop simplified + ordin"
+  },
+  {
+   "id": "CIV-004",
+   "app": "civilcraft",
+   "module": "parcels",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 330.0,
+   "feature": "Missing: `rightOfWay` strip along alignment (110 ln), `joinRings`/`joinParcels` (52), member handling (`cleanMembers`, `memberLines`, `takeA"
+  },
+  {
+   "id": "CIV-005",
+   "app": "civilcraft",
+   "module": "eg-agent",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 323.0,
+   "feature": "Round-2 AI/MCP tools (0.8 EG.69/70/71/63/12/39). Single function `egTools` = 323 of 327 ln. Needs backing `earthwork.js`, `route.js`, `deten"
+  },
+  {
+   "id": "CIV-006",
+   "app": "civilcraft",
+   "module": "ifc-civil-model",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 310.0,
+   "feature": "IFC export model gatherer (0.7.1 71.24): segments, corridors, track/course solids, walls, plants, mesh surfaces, predefined types."
+  },
+  {
+   "id": "CIV-007",
+   "app": "civilcraft",
+   "module": "erosion",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 270.0,
+   "feature": "Erosion & sediment control measures (0.14 MW.139): kinds, records, quantities, plan/3D drawing, schedule."
+  },
+  {
+   "id": "CIV-008",
+   "app": "civilcraft",
+   "module": "site3d-landscape",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 230.0,
+   "feature": "0.7.1 71.19 3D road body from corridor sections, hardscape meshes, plant instances/protos, pick instances."
+  },
+  {
+   "id": "CIV-009",
+   "app": "civilcraft",
+   "module": "ifc-civil-corridors",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 224.0,
+   "feature": "IFC corridor entities (carriageway/pavement/shoulder/rail/ballast, cut/fill, sidewalk, terrain, vegetation). One function."
+  },
+  {
+   "id": "CIV-010",
+   "app": "civilcraft",
+   "module": "river-structures",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 221.0,
+   "feature": "0.8 SU.957 culverts, bridges, junctions, network solve."
+  },
+  {
+   "id": "CIV-011",
+   "app": "civilcraft",
+   "module": "measure-tools",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 219.0,
+   "feature": "0.12 SU.2032 two-point 3D measure, station/offset/elevation along any line, plan label records and rendering."
+  },
+  {
+   "id": "CIV-012",
+   "app": "civilcraft",
+   "module": "river-solve",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 216.0,
+   "feature": "0.8 SU.957 standard-step method: supercritical/subcritical/mixed profiles, critical/normal depth, losses, Brent solver."
+  },
+  {
+   "id": "CIV-013",
+   "app": "civilcraft",
+   "module": "drawing-arcs",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 215.0,
+   "feature": "0.15 FX.1075 Drawing tab geometry: tangent arc, fillet between elements, circle by radius/2/3 points, conics, trim. Companion `drawing.js` a"
+  },
+  {
+   "id": "CIV-014",
+   "app": "civilcraft",
+   "module": "ifc-native",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 215.0,
+   "feature": "0.7.1 71.27 paired `.ifc` + `.civilcraft.json` save: SHA-256 entity/JSON hashes, gzip+base64 embed, reconcile/diff."
+  },
+  {
+   "id": "CIV-015",
+   "app": "civilcraft",
+   "module": "featureline-pi",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 212.0,
+   "feature": "0.12 SU.2168 control-polygon PI editing: nodes<->vertices, tangent curve creation, radius constraints, broken-back detection."
+  },
+  {
+   "id": "CIV-016",
+   "app": "civilcraft",
+   "module": "ifc-civil",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 211.0,
+   "feature": "0.7.1 71.24 whole-project IFC export through cc-ifc schema table."
+  },
+  {
+   "id": "CIV-017",
+   "app": "civilcraft",
+   "module": "river",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 211.0,
+   "feature": "0.8 SU.957 river centreline, cross sections, zones, levees/ineffective areas, structures data model."
+  },
+  {
+   "id": "CIV-018",
+   "app": "civilcraft",
+   "module": "asbuilt",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 210.0,
+   "feature": "As-built check: surveyed vs design levels/offsets against tolerances, drain/pipe fall checks, CSV and sheets."
+  },
+  {
+   "id": "CIV-019",
+   "app": "civilcraft",
+   "module": "detention",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 189.0,
+   "feature": "0.8 EG.12: SCS/rational hydrographs, stage-storage, outlet structures, Modified Puls routing, checks."
+  },
+  {
+   "id": "CIV-020",
+   "app": "civilcraft",
+   "module": "civil-agent",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 185.0,
+   "feature": "Missing 8 tools (0.7 AS.3): `parcels_list`, `surface_volume`, `profile_sample`, `points_add`, `landxml_export`, `usd_export`, `project_save`"
+  },
+  {
+   "id": "CIV-021",
+   "app": "civilcraft",
+   "module": "parcel-styles",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 180.0,
+   "feature": "0.15 parcel styles: fill/hatch pattern with angle/spacing, line/label settings, ACI/true colour, scene items and swatches."
+  },
+  {
+   "id": "CIV-022",
+   "app": "civilcraft",
+   "module": "site3d",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 130.0,
+   "feature": "Missing the 0.7.1+ scene content: road/hardscape/plant instances (`site3d-landscape`), creased normals + cut-fill meshes (`creaseNormals`, `"
+  },
+  {
+   "id": "DET-001",
+   "app": "detailcraft",
+   "module": "rc-ui",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 219.0,
+   "feature": "Concrete tab, concrete element properties, reinforcement shop drawings window (+ rc/sheets.js logic: elementSheet, bendingSheets)."
+  },
+  {
+   "id": "DET-002",
+   "app": "detailcraft",
+   "module": "rc-ui",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 219.0,
+   "feature": "Concrete tab, concrete element properties, reinforcement shop drawings window (+ rc/sheets.js logic: elementSheet, bendingSheets)."
+  },
+  {
+   "id": "DET-003",
+   "app": "detailcraft",
+   "module": "agents",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 266.0,
+   "feature": "Missing 21 tools (~266 ln): footing_congestion, footing_check, pile_group_check, retaining_wall_check, framing_panels, framing_panel_add, co"
+  },
+  {
+   "id": "DET-004",
+   "app": "detailcraft",
+   "module": "plate-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 263.0,
+   "feature": "Plate by outline (picked or typed points), edit a plate's points, tapered welded I-beam tool and sizes, welding parts into one assembly."
+  },
+  {
+   "id": "DET-005",
+   "app": "detailcraft",
+   "module": "plant-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 259.0,
+   "feature": "Plant panel and dialogs (rack/platform/guard/ladder), model `plant` records, placing plant members with gen tags, Connect it (autopilot)."
+  },
+  {
+   "id": "DET-006",
+   "app": "detailcraft",
+   "module": "foundation-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 240.0,
+   "feature": "Foundation tab: soil description, column loads per footing (typed or from Analysis reactions), foundation checks with clauses and problems."
+  },
+  {
+   "id": "DET-007",
+   "app": "detailcraft",
+   "module": "weld-list",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 190.0,
+   "feature": "Weld list + QC (execution class EXC1-4, treatments per connection/assembly/project), spot welds (state.spotWelds), spot CSV parse, plate sna"
+  },
+  {
+   "id": "DET-008",
+   "app": "detailcraft",
+   "module": "foundation",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 183.0,
+   "feature": "Missing: flexibleMat (mat as plate on springs) 102, checkWallFooting 79, lam0 2 (+ interp used by flexible mat) = the 183 unmatched. gaps D3"
+  },
+  {
+   "id": "DET-009",
+   "app": "detailcraft",
+   "module": "drawings",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 170.0,
+   "feature": "Missing: field sheets (fieldSheets 55, detailView 35, fieldWeld 12, leaderSpot 11) and stair sheets (stairSheet 52, treadDetailOf 5; 0.10 SU"
+  },
+  {
+   "id": "DET-010",
+   "app": "detailcraft",
+   "module": "erection-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 168.0,
+   "feature": "Erection tab: crane and load chart entry, picks table (weight, radius, chart share, minute), save offline HTML erection movie."
+  },
+  {
+   "id": "DET-011",
+   "app": "detailcraft",
+   "module": "weld-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 160.0,
+   "feature": "Welds tab (execution class, treatments, weld list, spot welds from CSV) and the weld blocks of the Properties panel."
+  },
+  {
+   "id": "DET-012",
+   "app": "detailcraft",
+   "module": "viewports-four",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 146.0,
+   "feature": "Multi-view 2x2 (one live 3D view moved into its quadrant + three 2D panes, redraw chaining), layout presets, pane activation."
+  },
+  {
+   "id": "DET-013",
+   "app": "detailcraft",
+   "module": "corbel",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 130.0,
+   "feature": "Concrete corbel checked to ACI 318-19 16.5 (clean/check/drawing; checkCorbel 58, corbelDrawing 43) - MW.1055."
+  },
+  {
+   "id": "DET-014",
+   "app": "detailcraft",
+   "module": "autopilot",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 124.0,
+   "feature": "Connection autopilot (EG.73): propose connections per joint with reasons, apply in one undo step, problems list, EN bolt count (boltFor / si"
+  },
+  {
+   "id": "DET-015",
+   "app": "detailcraft",
+   "module": "prep-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 105.0,
+   "feature": "Plate edge prep UI: pick edge, type/angle/land/gap/side, cones, table, CSV/JSON, NC/DXF note lines."
+  },
+  {
+   "id": "DET-016",
+   "app": "detailcraft",
+   "module": "free-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 102.0,
+   "feature": "Free tools: place a loose bolt (or anchor rod) and a spot weld on a plate face, undo, stored via addBolt/removeBolts/addSpotWelds/removeSpot"
+  },
+  {
+   "id": "DET-017",
+   "app": "detailcraft",
+   "module": "prep",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 102.0,
+   "feature": "0.16 plate edge preps: cleanPrep/cleanCone/coneProblem/prepProblem, edge geometry, partPreps/partCones, mirrorPreps, prepRows, prepCsv, prep"
+  },
+  {
+   "id": "DET-018",
+   "app": "detailcraft",
+   "module": "ifc-outline",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 97.0,
+   "feature": "0.16 IFC outline reader: IfcPolyline, IfcIndexedPolyCurve with line + three-point arc segments, IfcCircle, IfcCompositeCurve; arcs over half"
+  },
+  {
+   "id": "DET-019",
+   "app": "detailcraft",
+   "module": "nest-splice",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 97.0,
+   "feature": "0.16 rebar splicing: spliceZones (safe zones clear of holes/copes/welded parts), spliceBars (limits max/room/min/per/long, tooLong, cut segm"
+  },
+  {
+   "id": "DET-020",
+   "app": "detailcraft",
+   "module": "joint-check-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 87.0,
+   "feature": "Connection check block in connection props (typed forces, component table), Check connections in the Analysis tab (forces from solved frame)"
+  },
+  {
+   "id": "DET-021",
+   "app": "detailcraft",
+   "module": "conn-templates-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 84.0,
+   "feature": "Templates block for one connection or several of one type; plan use; template file/localStorage; the storage half is browser-only."
+  },
+  {
+   "id": "DET-022",
+   "app": "detailcraft",
+   "module": "model",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 60.0,
+   "feature": "Missing (~60 genuine of 74): modelFromImport 37 (built model from an add-on importer's members/holes/cuts - depends on addons), importLossCo"
+  },
+  {
+   "id": "PAR-001",
+   "app": "partcraft",
+   "module": "ws-manufacture",
+   "class": "ABSENT",
+   "slice": "1/6",
+   "est_lines": 380.0,
+   "feature": "Manufacture workspace (CAM): part.studies.manufacture, Operations/Setup/Tools panels, picking, simulation, playback, post"
+  },
+  {
+   "id": "PAR-002",
+   "app": "partcraft",
+   "module": "ws-manufacture",
+   "class": "ABSENT",
+   "slice": "2/6",
+   "est_lines": 380.0,
+   "feature": "Manufacture workspace (CAM): part.studies.manufacture, Operations/Setup/Tools panels, picking, simulation, playback, post"
+  },
+  {
+   "id": "PAR-003",
+   "app": "partcraft",
+   "module": "ws-manufacture",
+   "class": "ABSENT",
+   "slice": "3/6",
+   "est_lines": 380.0,
+   "feature": "Manufacture workspace (CAM): part.studies.manufacture, Operations/Setup/Tools panels, picking, simulation, playback, post"
+  },
+  {
+   "id": "PAR-004",
+   "app": "partcraft",
+   "module": "ws-manufacture",
+   "class": "ABSENT",
+   "slice": "4/6",
+   "est_lines": 380.0,
+   "feature": "Manufacture workspace (CAM): part.studies.manufacture, Operations/Setup/Tools panels, picking, simulation, playback, post"
+  },
+  {
+   "id": "PAR-005",
+   "app": "partcraft",
+   "module": "ws-manufacture",
+   "class": "ABSENT",
+   "slice": "5/6",
+   "est_lines": 380.0,
+   "feature": "Manufacture workspace (CAM): part.studies.manufacture, Operations/Setup/Tools panels, picking, simulation, playback, post"
+  },
+  {
+   "id": "PAR-006",
+   "app": "partcraft",
+   "module": "ws-manufacture",
+   "class": "ABSENT",
+   "slice": "6/6",
+   "est_lines": 380.0,
+   "feature": "Manufacture workspace (CAM): part.studies.manufacture, Operations/Setup/Tools panels, picking, simulation, playback, post"
+  },
+  {
+   "id": "PAR-007",
+   "app": "partcraft",
+   "module": "sheet-mesh",
+   "class": "ABSENT",
+   "slice": "1/5",
+   "est_lines": 346.0,
+   "feature": "sheet metal mesh kernel: sheetbase, sheetflange, sheetcontour, sheetmiter, sheethem, sheetjog, sheetbend, sheetcorner, sheetseam, sheetjoin,"
+  },
+  {
+   "id": "PAR-008",
+   "app": "partcraft",
+   "module": "sheet-mesh",
+   "class": "ABSENT",
+   "slice": "2/5",
+   "est_lines": 346.0,
+   "feature": "sheet metal mesh kernel: sheetbase, sheetflange, sheetcontour, sheetmiter, sheethem, sheetjog, sheetbend, sheetcorner, sheetseam, sheetjoin,"
+  },
+  {
+   "id": "PAR-009",
+   "app": "partcraft",
+   "module": "sheet-mesh",
+   "class": "ABSENT",
+   "slice": "3/5",
+   "est_lines": 346.0,
+   "feature": "sheet metal mesh kernel: sheetbase, sheetflange, sheetcontour, sheetmiter, sheethem, sheetjog, sheetbend, sheetcorner, sheetseam, sheetjoin,"
+  },
+  {
+   "id": "PAR-010",
+   "app": "partcraft",
+   "module": "sheet-mesh",
+   "class": "ABSENT",
+   "slice": "4/5",
+   "est_lines": 346.0,
+   "feature": "sheet metal mesh kernel: sheetbase, sheetflange, sheetcontour, sheetmiter, sheethem, sheetjog, sheetbend, sheetcorner, sheetseam, sheetjoin,"
+  },
+  {
+   "id": "PAR-011",
+   "app": "partcraft",
+   "module": "sheet-mesh",
+   "class": "ABSENT",
+   "slice": "5/5",
+   "est_lines": 346.0,
+   "feature": "sheet metal mesh kernel: sheetbase, sheetflange, sheetcontour, sheetmiter, sheethem, sheetjog, sheetbend, sheetcorner, sheetseam, sheetjoin,"
+  },
+  {
+   "id": "PAR-012",
+   "app": "partcraft",
+   "module": "hardware",
+   "class": "ABSENT",
+   "slice": "1/3",
+   "est_lines": 368.0,
+   "feature": "Printed hardware feature data (0.13 MW.30): standoff/clip/hinge kinds, facts/problems, defaults, readHardware (178), deps"
+  },
+  {
+   "id": "PAR-013",
+   "app": "partcraft",
+   "module": "hardware",
+   "class": "ABSENT",
+   "slice": "2/3",
+   "est_lines": 368.0,
+   "feature": "Printed hardware feature data (0.13 MW.30): standoff/clip/hinge kinds, facts/problems, defaults, readHardware (178), deps"
+  },
+  {
+   "id": "PAR-014",
+   "app": "partcraft",
+   "module": "hardware",
+   "class": "ABSENT",
+   "slice": "3/3",
+   "est_lines": 368.0,
+   "feature": "Printed hardware feature data (0.13 MW.30): standoff/clip/hinge kinds, facts/problems, defaults, readHardware (178), deps"
+  },
+  {
+   "id": "PAR-015",
+   "app": "partcraft",
+   "module": "form",
+   "class": "PARTIAL",
+   "slice": "1/3",
+   "est_lines": 360.0,
+   "feature": "form cage editing/subdivision: subdivide, limitPoint, tangentNormal, quadPatch, patches, edgeLoop, ringWalk, insertEdgeLoop, extrudeFaces, w"
+  },
+  {
+   "id": "PAR-016",
+   "app": "partcraft",
+   "module": "form",
+   "class": "PARTIAL",
+   "slice": "2/3",
+   "est_lines": 360.0,
+   "feature": "form cage editing/subdivision: subdivide, limitPoint, tangentNormal, quadPatch, patches, edgeLoop, ringWalk, insertEdgeLoop, extrudeFaces, w"
+  },
+  {
+   "id": "PAR-017",
+   "app": "partcraft",
+   "module": "form",
+   "class": "PARTIAL",
+   "slice": "3/3",
+   "est_lines": 360.0,
+   "feature": "form cage editing/subdivision: subdivide, limitPoint, tangentNormal, quadPatch, patches, edgeLoop, ringWalk, insertEdgeLoop, extrudeFaces, w"
+  },
+  {
+   "id": "PAR-018",
+   "app": "partcraft",
+   "module": "cam-paths",
+   "class": "ABSENT",
+   "slice": "1/3",
+   "est_lines": 359.0,
+   "feature": "2.5-axis toolpaths: opContour (157), opPocket (71), opDrill (63), opFace (53), opAdaptive, opChamfer, generateProgram (99), canned cycles, t"
+  },
+  {
+   "id": "PAR-019",
+   "app": "partcraft",
+   "module": "cam-paths",
+   "class": "ABSENT",
+   "slice": "2/3",
+   "est_lines": 359.0,
+   "feature": "2.5-axis toolpaths: opContour (157), opPocket (71), opDrill (63), opFace (53), opAdaptive, opChamfer, generateProgram (99), canned cycles, t"
+  },
+  {
+   "id": "PAR-020",
+   "app": "partcraft",
+   "module": "cam-paths",
+   "class": "ABSENT",
+   "slice": "3/3",
+   "est_lines": 359.0,
+   "feature": "2.5-axis toolpaths: opContour (157), opPocket (71), opDrill (63), opFace (53), opAdaptive, opChamfer, generateProgram (99), canned cycles, t"
+  },
+  {
+   "id": "PAR-021",
+   "app": "partcraft",
+   "module": "print-split",
+   "class": "PARTIAL",
+   "slice": "1/3",
+   "est_lines": 310.0,
+   "feature": "splitForPrint (296), connectors peg/key/dovetail/dowel/magnet/jigsaw/teeth, teethMake (83), sampleSection (74), jigsawTry (47), orientForBed"
+  },
+  {
+   "id": "PAR-022",
+   "app": "partcraft",
+   "module": "print-split",
+   "class": "PARTIAL",
+   "slice": "2/3",
+   "est_lines": 310.0,
+   "feature": "splitForPrint (296), connectors peg/key/dovetail/dowel/magnet/jigsaw/teeth, teethMake (83), sampleSection (74), jigsawTry (47), orientForBed"
+  },
+  {
+   "id": "PAR-023",
+   "app": "partcraft",
+   "module": "print-split",
+   "class": "PARTIAL",
+   "slice": "3/3",
+   "est_lines": 310.0,
+   "feature": "splitForPrint (296), connectors peg/key/dovetail/dowel/magnet/jigsaw/teeth, teethMake (83), sampleSection (74), jigsawTry (47), orientForBed"
+  },
+  {
+   "id": "PAR-024",
+   "app": "partcraft",
+   "module": "drawing",
+   "class": "PARTIAL",
+   "slice": "1/3",
+   "est_lines": 300.0,
+   "feature": "0.16 composeSheetIn (multi-sheet, view names, breaks, codes, line colours, rev-table columns, units); meshAddedViews/cutByParts/cutOutline/o"
+  },
+  {
+   "id": "PAR-025",
+   "app": "partcraft",
+   "module": "drawing",
+   "class": "PARTIAL",
+   "slice": "2/3",
+   "est_lines": 300.0,
+   "feature": "0.16 composeSheetIn (multi-sheet, view names, breaks, codes, line colours, rev-table columns, units); meshAddedViews/cutByParts/cutOutline/o"
+  },
+  {
+   "id": "PAR-026",
+   "app": "partcraft",
+   "module": "drawing",
+   "class": "PARTIAL",
+   "slice": "3/3",
+   "est_lines": 300.0,
+   "feature": "0.16 composeSheetIn (multi-sheet, view names, breaks, codes, line colours, rev-table columns, units); meshAddedViews/cutByParts/cutOutline/o"
+  },
+  {
+   "id": "PAR-027",
+   "app": "partcraft",
+   "module": "viewcube",
+   "class": "PARTIAL",
+   "slice": "1/2",
+   "est_lines": 400.0,
+   "feature": "view-cube widget: mountViewCube (452), mountAxisIcon (54), pickTarget, letterAt, keyStep, animateView, viewFromLetter, compass/axis icon, pl"
+  },
+  {
+   "id": "PAR-028",
+   "app": "partcraft",
+   "module": "viewcube",
+   "class": "PARTIAL",
+   "slice": "2/2",
+   "est_lines": 400.0,
+   "feature": "view-cube widget: mountViewCube (452), mountAxisIcon (54), pickTarget, letterAt, keyStep, animateView, viewFromLetter, compass/axis icon, pl"
+  },
+  {
+   "id": "PAR-029",
+   "app": "partcraft",
+   "module": "swmacro",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 393.0,
+   "feature": "SolidWorks VBA macro export: partToSwb, VBA library, sketches/relations/dimensions, equations, suppressed states, rollback bar, notes"
+  },
+  {
+   "id": "PAR-030",
+   "app": "partcraft",
+   "module": "swmacro",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 393.0,
+   "feature": "SolidWorks VBA macro export: partToSwb, VBA library, sketches/relations/dimensions, equations, suppressed states, rollback bar, notes"
+  },
+  {
+   "id": "PAR-031",
+   "app": "partcraft",
+   "module": "ws-script",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 387.0,
+   "feature": "Script workspace: cs-client/cs-worker/cs-vm, editor, console/REPL, Variables, Library, Shown list, dock, part.studies.script reader"
+  },
+  {
+   "id": "PAR-032",
+   "app": "partcraft",
+   "module": "ws-script",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 387.0,
+   "feature": "Script workspace: cs-client/cs-worker/cs-vm, editor, console/REPL, Variables, Library, Shown list, dock, part.studies.script reader"
+  },
+  {
+   "id": "PAR-033",
+   "app": "partcraft",
+   "module": "cs-lib-linalg",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 384.0,
+   "feature": "CraftScript linear algebra builtins: dense/sparse tensors, LU/Cholesky/QR/eig, CSRMUL/solvers, PCG/AMG, symEigen, envelopeCholesky, bicgstab"
+  },
+  {
+   "id": "PAR-034",
+   "app": "partcraft",
+   "module": "cs-lib-linalg",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 384.0,
+   "feature": "CraftScript linear algebra builtins: dense/sparse tensors, LU/Cholesky/QR/eig, CSRMUL/solvers, PCG/AMG, symEigen, envelopeCholesky, bicgstab"
+  },
+  {
+   "id": "PAR-035",
+   "app": "partcraft",
+   "module": "ws-illustrate",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 376.0,
+   "feature": "Illustrate workspace: manuals (illustrate/manual.js, scene3d overlay), annotate, dope sheet, pictures/video, capture, export, manual undo/re"
+  },
+  {
+   "id": "PAR-036",
+   "app": "partcraft",
+   "module": "ws-illustrate",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 376.0,
+   "feature": "Illustrate workspace: manuals (illustrate/manual.js, scene3d overlay), annotate, dope sheet, pictures/video, capture, export, manual undo/re"
+  },
+  {
+   "id": "PAR-037",
+   "app": "partcraft",
+   "module": "brep",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 376.0,
+   "feature": "OpenCascade exact kernel: regenerateBrep, meshBody, edgeFeature, profileCurves, profileFaces, STEP read/export, topology naming"
+  },
+  {
+   "id": "PAR-038",
+   "app": "partcraft",
+   "module": "brep",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 376.0,
+   "feature": "OpenCascade exact kernel: regenerateBrep, meshBody, edgeFeature, profileCurves, profileFaces, STEP read/export, topology naming"
+  },
+  {
+   "id": "PAR-039",
+   "app": "partcraft",
+   "module": "tetmesh",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 370.0,
+   "feature": "tetrahedral meshing by isosurface stuffing: BCC lattice, size field, buildBVH(142), stuffOnce(170), bisectRefine, toT10, finishMesh"
+  },
+  {
+   "id": "PAR-040",
+   "app": "partcraft",
+   "module": "tetmesh",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 370.0,
+   "feature": "tetrahedral meshing by isosurface stuffing: BCC lattice, size field, buildBVH(142), stuffOnce(170), bisectRefine, toT10, finishMesh"
+  },
+  {
+   "id": "PAR-041",
+   "app": "partcraft",
+   "module": "brep-bodies",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 343.0,
+   "feature": "exact-kernel body tools: body tracking, Combine (BRepAlgoAPI Fuse/Cut/Common), Move/Copy body, Scale body, path pattern, body copies, face-n"
+  },
+  {
+   "id": "PAR-042",
+   "app": "partcraft",
+   "module": "brep-bodies",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 343.0,
+   "feature": "exact-kernel body tools: body tracking, Combine (BRepAlgoAPI Fuse/Cut/Common), Move/Copy body, Scale body, path pattern, body copies, face-n"
+  },
+  {
+   "id": "PAR-043",
+   "app": "partcraft",
+   "module": "gear-math",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 336.0,
+   "feature": "gear geometry: gearDims, cycFlank, outline, rackOutline, ringOutline, bevel/crown/worm/wheel outlines & problems, boreLoop, gearReadout, mat"
+  },
+  {
+   "id": "PAR-044",
+   "app": "partcraft",
+   "module": "gear-math",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 336.0,
+   "feature": "gear geometry: gearDims, cycFlank, outline, rackOutline, ringOutline, bevel/crown/worm/wheel outlines & problems, boreLoop, gearReadout, mat"
+  },
+  {
+   "id": "PAR-045",
+   "app": "partcraft",
+   "module": "hardware-mesh",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 308.0,
+   "feature": "hardware solids: installHardwareMesh (556), pocketWalls, castWall, sideBySide (standoff/clip/hinge meshes)"
+  },
+  {
+   "id": "PAR-046",
+   "app": "partcraft",
+   "module": "hardware-mesh",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 308.0,
+   "feature": "hardware solids: installHardwareMesh (556), pocketWalls, castWall, sideBySide (standoff/clip/hinge meshes)"
+  },
+  {
+   "id": "MRK-001",
+   "app": "markupcraft",
+   "module": "base-content",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 280.0,
+   "feature": "Page content tool engine (0.6 DF.14): content-stream read into operator objects (path/clip/text/image/form/shading), objectEdits/transformEd"
+  },
+  {
+   "id": "MRK-002",
+   "app": "markupcraft",
+   "module": "base-content",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 280.0,
+   "feature": "Page content tool engine (0.6 DF.14): content-stream read into operator objects (path/clip/text/image/form/shading), objectEdits/transformEd"
+  },
+  {
+   "id": "MRK-003",
+   "app": "markupcraft",
+   "module": "base-ui",
+   "class": "ABSENT",
+   "slice": "1/2",
+   "est_lines": 270.0,
+   "feature": "Page content tool UI: pick Shapes/Pictures/Text, shift-click/box select, move/resize/recolor/lw/delete, undo/put-back, copy/cut/paste/duplic"
+  },
+  {
+   "id": "MRK-004",
+   "app": "markupcraft",
+   "module": "base-ui",
+   "class": "ABSENT",
+   "slice": "2/2",
+   "est_lines": 270.0,
+   "feature": "Page content tool UI: pick Shapes/Pictures/Text, shift-click/box select, move/resize/recolor/lw/delete, undo/put-back, copy/cut/paste/duplic"
+  },
+  {
+   "id": "MRK-005",
+   "app": "markupcraft",
+   "module": "base-edit",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 344.0,
+   "feature": "Edits to page content as data: cleanBase (untrusted), withMove/Patch/Delete/Added/Nodes/Picture, buildWorking (working copy from original by"
+  },
+  {
+   "id": "MRK-006",
+   "app": "markupcraft",
+   "module": "areacopy-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 232.0,
+   "feature": "Copy area tool UI: rectangle/ellipse/freeform drag, bar (shape, Include markups, resolution screen/150/300 dpi, Copy, Copy as overlay tint/o"
+  },
+  {
+   "id": "MRK-007",
+   "app": "markupcraft",
+   "module": "base-lex",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 178.0,
+   "feature": "Content-stream lexer: tokens num/name/str/hex/bool/null/arr/dict/kw with byte ranges, inline images, parseOps (S/E per op, problems), writeO"
+  },
+  {
+   "id": "MRK-008",
+   "app": "markupcraft",
+   "module": "tasks-ui",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 155.0,
+   "feature": "Missing Notes-tab UI in egui (~155 of 273): redline answers (116\u2013128), permit CSV -> notes (129\u2013147), progress rows -> notes (148\u2013166), HAZO"
+  },
+  {
+   "id": "MRK-009",
+   "app": "markupcraft",
+   "module": "base-fonts",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 155.0,
+   "feature": "Font info for page text editing: base name/subtype/subset/twoByte, codes(bytes), text(bytes), width(code), have(char->code), encode(str)->{b"
+  },
+  {
+   "id": "MRK-010",
+   "app": "markupcraft",
+   "module": "pages",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 118.0,
+   "feature": "Missing 118: replacePages 60 (FX.848: replace a run of pages with another PDF's pages, page-for-page or first-for-first; carry /MarkupCraftS"
+  },
+  {
+   "id": "MRK-011",
+   "app": "markupcraft",
+   "module": "notes-ui",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 110.0,
+   "feature": "Missing in egui (~110 of 287): pasteboard boardBox/showBoard/placeSnapshot (lines 200\u2013238), paintTags note/private tags on the sheet (239\u201329"
+  },
+  {
+   "id": "MRK-012",
+   "app": "markupcraft",
+   "module": "pointer-ui",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 90.0,
+   "feature": "Missing on the MarkupCraft sheet view: the touch path of pointer-ui (lines 15\u2013110: two-finger pinch-zoom about the hands' midpoint, deferred"
+  },
+  {
+   "id": "MRK-013",
+   "app": "markupcraft",
+   "module": "layers-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 79.0,
+   "feature": "Layers panel UI: list in the Sheets panel, show/hide, lock/unlock, rename, colour swatch, make current, No layer; layer colour model (cleanL"
+  },
+  {
+   "id": "MRK-014",
+   "app": "markupcraft",
+   "module": "blank-ui",
+   "class": "ABSENT",
+   "slice": "1/1",
+   "est_lines": 68.0,
+   "feature": "New blank set dialog UI: paper, orientation, grid, pages, name (Untitled-N.pdf), remembers last choices (localStorage markupcraft.blank -> p"
+  },
+  {
+   "id": "MRK-015",
+   "app": "markupcraft",
+   "module": "save-ui",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 20.0,
+   "feature": "Missing: saveClean (188\u2013207, 'Save a clean copy': markups without notes/private notes/pasteboard items, download). Engine `cc_markup::notes:"
+  },
+  {
+   "id": "TAK-001",
+   "app": "takeoffcraft",
+   "module": "agents",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 260.0,
+   "feature": "Missing 18 tools: marks_select, items_add, marks_add, legend_open, legend_count_start/status/result/add, prices_list/prices_apply, supply_ch"
+  },
+  {
+   "id": "TAK-002",
+   "app": "takeoffcraft",
+   "module": "model",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 70.0,
+   "feature": "Missing: openings/junctions/opening-head wall-area chain (wallArea 5 + integration ~29), measurement-method glue readMethod/methodOf/wallRul"
+  },
+  {
+   "id": "TAK-003",
+   "app": "takeoffcraft",
+   "module": "export",
+   "class": "PARTIAL",
+   "slice": "1/1",
+   "est_lines": 55.0,
+   "feature": "Missing leveling worksheet, sign-off text lines, custom columns, newer row-note variants."
+  }
+ ],
+ "summary": [
+  {
+   "app": "cadcraft",
+   "genuine_lines": 10743,
+   "slices": 39
+  },
+  {
+   "app": "modelcraft",
+   "genuine_lines": 6144,
+   "slices": 28
+  },
+  {
+   "app": "bimcraft",
+   "genuine_lines": 10103,
+   "slices": 37
+  },
+  {
+   "app": "civilcraft",
+   "genuine_lines": 5377,
+   "slices": 22
+  },
+  {
+   "app": "detailcraft",
+   "genuine_lines": 3471,
+   "slices": 22
+  },
+  {
+   "app": "partcraft",
+   "genuine_lines": 16443,
+   "slices": 46
+  },
+  {
+   "app": "markupcraft",
+   "genuine_lines": 2649,
+   "slices": 15
+  },
+  {
+   "app": "takeoffcraft",
+   "genuine_lines": 385,
+   "slices": 3
+  }
+ ],
+ "excluded_proprietary": [
+  {
+   "app": "bimcraft",
+   "module": "rvt-reader",
+   "est_lines": 320,
+   "slices": 1
+  },
+  {
+   "app": "takeoffcraft",
+   "module": "rvt-reader",
+   "est_lines": 360,
+   "slices": 1
+  }
+ ]
+}
