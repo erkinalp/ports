@@ -141,7 +141,7 @@ fn landxml_date_and_time_are_local() {
         (cc_clock::Zone::Fixed(825), "date=\"2026-10-13\" time=\"02:47:03\""),
         (cc_clock::Zone::Utc, "date=\"2026-10-12\" time=\"13:02:03\""),
     ] {
-        let x = cc_io_civil::landxml::write_land_xml("P", "ft", &[], &[], &[], &[], zone.local_ms(t), None);
+        let x = cc_io_civil::landxml::write_land_xml("P", "ft", &[], &[], &[], &[], &[], zone.local_ms(t), None);
         assert!(x.contains(want), "{zone:?}: {}", x.lines().nth(1).unwrap_or(""));
     }
 }

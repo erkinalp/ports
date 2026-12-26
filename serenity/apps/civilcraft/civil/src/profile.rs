@@ -62,10 +62,16 @@ pub struct Pvi {
     /// the JS's `L` as given (None = no key); buildProfile writes the length it used back at interior PVIs
     pub l: Option<f64>,
     pub k: Option<f64>,
+    /// 0.11 FX.366: a true circular vertical curve's radius (`R`, 0 = none)
+    pub r: f64,
 }
 impl J for Pvi {
     fn j(&self) -> Value {
-        Obj::new().set("sta", self.sta).set("z", self.z).opt("L", self.l).opt("K", self.k).done()
+        let mut o = Obj::new().set("sta", self.sta).set("z", self.z).opt("L", self.l).opt("K", self.k);
+        if self.r > 0.0 {
+            o = o.set("R", self.r);
+        }
+        o.done()
     }
 }
 pub fn read_pvi(v: &Value) -> Pvi {
@@ -74,6 +80,7 @@ pub fn read_pvi(v: &Value) -> Pvi {
         z: crate::js::numf(v.get("z")),
         l: v.get("L").map(|l| crate::js::number(Some(l))),
         k: v.get("K").filter(|k| !k.is_null()).map(|k| crate::js::number(Some(k))),
+        r: v.get("R").filter(|r| !r.is_null()).map(|r| crate::js::number(Some(r))).unwrap_or(0.0),
     }
 }
 
@@ -107,6 +114,13 @@ pub struct VCurve {
     pub crest: bool,
     /// high (crest) or low (sag) point
     pub hl: Option<(f64, f64)>,
+    /// 0.11 FX.366: a true circular vertical curve (a PVI with radius `R`)
+    pub circ: bool,
+    pub r: f64,
+    pub t: f64,
+    pub cx: f64,
+    pub cz: f64,
+    pub sg: f64,
 }
 impl J for VCurve {
     fn j(&self) -> Value {
@@ -127,6 +141,9 @@ impl J for VCurve {
         if let Some((sta, z)) = self.hl {
             o = o.set(if self.crest { "high" } else { "low" }, crate::jo! { "sta" => sta, "z" => z });
         }
+        if self.circ {
+            o = o.set("R", self.r).set("T", self.t).set("circ", true).set("cx", self.cx).set("cz", self.cz).set("sg", self.sg);
+        }
         o.done()
     }
 }
@@ -140,6 +157,12 @@ pub struct Profile {
     pub errors: Vec<String>,
     pub start: f64,
     pub end: f64,
+}
+
+/// Elevation on a circular vertical curve: the centre (cx, cz), radius R; the circle is above its centre on a
+/// crest, below on a sag.
+fn circle_z(c: &VCurve, sta: f64) -> f64 {
+    c.cz + c.sg * ((c.r * c.r - (sta - c.cx) * (sta - c.cx)).max(0.0)).sqrt()
 }
 
 /// `buildProfile(pvis)`.
@@ -168,6 +191,52 @@ pub fn build_profile(pvis_in: &[Pvi]) -> Profile {
         if l == 0.0 && v.k.is_some_and(|k| k > 0.0) {
             l = v.k.unwrap_or(0.0) * a.abs();
         }
+        // 0.11 FX.366: a PVI with a radius R is a TRUE circle tangent to both grades
+        let r = if v.r > 0.0 { v.r } else { 0.0 };
+        if r > 0.0 && a.abs() >= 1e-9 {
+            let th1 = g1.atan();
+            let th2 = g2.atan();
+            let tt = r * ((th2 - th1).abs() / 2.0).tan();
+            let bvc = v.sta - tt * th1.cos();
+            let evc = v.sta + tt * th2.cos();
+            l = evc - bvc;
+            if let Some(p) = pvis.get_mut(i) {
+                p.l = Some(l);
+            }
+            let sag = g2 > g1;
+            let z_bvc = v.z - g1 * (v.sta - bvc);
+            let z_evc = v.z + g2 * (evc - v.sta);
+            let cx = bvc + (if sag { -1.0 } else { 1.0 }) * r * th1.sin();
+            let cz = z_bvc + (if sag { 1.0 } else { -1.0 }) * r * th1.cos();
+            let mut c = VCurve {
+                i,
+                pvi: v.sta,
+                z_pvi: v.z,
+                bvc,
+                evc,
+                l,
+                g1,
+                g2,
+                a,
+                k: l / a.abs(),
+                z_bvc,
+                z_evc,
+                crest: g2 < g1,
+                hl: None,
+                circ: true,
+                r,
+                t: tt,
+                cx,
+                cz,
+                sg: if sag { -1.0 } else { 1.0 },
+            };
+            if g1 * g2 < 0.0 && cx > bvc && cx < evc {
+                let pt = (cx, if sag { cz - r } else { cz + r });
+                c.hl = Some(pt);
+            }
+            curves.push(c);
+            continue;
+        }
         if let Some(p) = pvis.get_mut(i) {
             p.l = Some(l);
         }
@@ -178,8 +247,28 @@ pub fn build_profile(pvis_in: &[Pvi]) -> Profile {
         let evc = v.sta + l / 2.0;
         let z_bvc = v.z - g1 * l / 2.0;
         let crest = g2 < g1;
-        let mut c =
-            VCurve { i, pvi: v.sta, z_pvi: v.z, bvc, evc, l, g1, g2, a, k: l / a.abs(), z_bvc, z_evc: v.z + g2 * l / 2.0, crest, hl: None };
+        let mut c = VCurve {
+            i,
+            pvi: v.sta,
+            z_pvi: v.z,
+            bvc,
+            evc,
+            l,
+            g1,
+            g2,
+            a,
+            k: l / a.abs(),
+            z_bvc,
+            z_evc: v.z + g2 * l / 2.0,
+            crest,
+            hl: None,
+            circ: false,
+            r: 0.0,
+            t: 0.0,
+            cx: 0.0,
+            cz: 0.0,
+            sg: 0.0,
+        };
         if g1 * g2 < 0.0 {
             let x = -g1 * l / (g2 - g1);
             c.hl = Some((bvc + x, z_bvc + g1 * x + (g2 - g1) * x * x / (2.0 * l)));
@@ -216,6 +305,9 @@ impl Profile {
         }
         for c in &self.curves {
             if sta >= c.bvc && sta <= c.evc {
+                if c.circ {
+                    return Some(circle_z(c, sta));
+                }
                 let x = sta - c.bvc;
                 return Some(c.z_bvc + c.g1 * x + (c.g2 - c.g1) * x * x / (2.0 * c.l));
             }
@@ -230,6 +322,9 @@ impl Profile {
     pub fn grade_at(&self, sta: f64) -> Option<f64> {
         for c in &self.curves {
             if sta >= c.bvc && sta <= c.evc {
+                if c.circ {
+                    return Some(-(sta - c.cx) / (circle_z(c, sta) - c.cz));
+                }
                 return Some(c.g1 + (c.g2 - c.g1) * (sta - c.bvc) / c.l);
             }
         }

@@ -57,8 +57,15 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
                             .and_then(|n| reg.get::<Profile>(n))
                             .map(|p| (cc_civil::js::string_or_empty(e.get("name")), p))
                     }),
+                    cant: a.get("cant").filter(|c| c.is_object()).map(|c| landxml::WCant {
+                        plan: c.get("plan").cloned().unwrap_or(Value::Null),
+                        rail: c.get("rail").cloned().unwrap_or(Value::Null),
+                        speed: c.get("speed").filter(|s| !s.is_null()).map(|s| numf(Some(s))),
+                    }),
                 })
                 .collect();
+            let features: Vec<cc_civil::featureline::Feature> =
+                arr(o.get("features")).iter().map(cc_civil::featureline::read_feature).collect();
             let networks: Vec<WNetwork> = arr(o.get("networks"))
                 .iter()
                 .map(|n| {
@@ -82,7 +89,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
             let zone = o.get("tz").map_or(reg.zone, |v| cc_clock::Zone::from_minutes(Some(numf(Some(v)))));
             let date = zone.local_ms(o.get("date").map_or(0.0, |d| numf(Some(d))));
             let crs = o.get("crs").filter(|c| !c.is_null());
-            let text = landxml::write_land_xml(&name, &units, &points, &surfaces, &alignments, &networks, date, crs);
+            let text = landxml::write_land_xml(&name, &units, &points, &surfaces, &alignments, &networks, &features, date, crs);
             let j = text.j();
             keep(reg, c, text);
             Some(Ok(j))

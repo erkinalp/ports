@@ -194,8 +194,8 @@ fn a_script_corridor_patch_control() {
     );
     reg.put("A", al);
     let prof = cc_civil::profile::build_profile(&[
-        cc_civil::profile::Pvi { sta: 0.0, z: 100.0, l: Some(0.0), k: None },
-        cc_civil::profile::Pvi { sta: 100.0, z: 100.0, l: Some(0.0), k: None },
+        cc_civil::profile::Pvi { sta: 0.0, z: 100.0, l: Some(0.0), k: None, r: 0.0 },
+        cc_civil::profile::Pvi { sta: 100.0, z: 100.0, l: Some(0.0), k: None, r: 0.0 },
     ]);
     reg.put("P", prof);
     let asm = json!({ "lane": 12, "laneSlope": 0.02, "shoulder": 4, "shoulderSlope": 0.04, "cut": 2, "fill": 3, "step": 50,

@@ -1,11 +1,13 @@
 //! landxml.js — LandXML 1.2 in and out: units, coordinate system, CgPoints, surfaces (TIN definition, breaklines,
-//! outer boundary), alignments (lines and arcs; spirals named and skipped), profiles (PVIs, parabolic curves, surface
-//! profiles), pipe networks. LandXML writes northing first ("N E Z"); here x = easting, y = northing. The reader takes
-//! hostile input: nesting is capped by the XML reader, counts by the input's own size, and anything not handled is
-//! named in `notes`, never guessed.
+//! outer boundary), alignments (lines and arcs, read with the coordinate-geometry rounding fit of
+//! `landxml_geom`; spirals named and skipped), profiles (PVIs, parabolic curves, surface profiles), pipe networks.
+//! LandXML writes northing first ("N E Z"); here x = easting, y = northing. The reader takes hostile input: nesting
+//! is capped by the XML reader, counts by the input's own size, and anything not handled is named in `notes`, never
+//! guessed.
 
 use crate::xml::{El, esc, kid, kids, parse_xml, text_of};
-use cc_civil::alignment::{Alignment, Element};
+use cc_civil::alignment::{Alignment, Element, Spiral, spiral_at};
+use cc_civil::featureline::Feature;
 use cc_civil::geo::P2;
 use cc_civil::i18n::t;
 use cc_civil::js::{J, JsMath, hypot, max, min_of, num_to_string, pad_start, slice16, str_to_number, to_fixed};
@@ -45,12 +47,228 @@ pub struct WSurface<'a> {
     pub breaklines: Vec<Breakline>,
     pub boundary: Option<Vec<P2>>,
 }
+/// An alignment's railway cant bundle (`{plan, rail, speed}`: the cant plan, the rail settings and the speed).
+#[derive(Clone, Debug, Default)]
+pub struct WCant {
+    pub plan: Value,
+    pub rail: Value,
+    pub speed: Option<f64>,
+}
 /// An alignment to write.
 pub struct WAlignment<'a> {
     pub name: String,
     pub alignment: Option<&'a Alignment>,
     pub eg: Option<(String, Vec<StaZ>)>,
     pub profile: Option<(String, &'a Profile)>,
+    pub cant: Option<WCant>,
+}
+
+/// `alignmentNum`: the alignment writer's 10-decimal numbers.
+fn alignment_num(v: f64) -> String {
+    num(v, crate::landxml_geom::ALIGNMENT_DECIMALS)
+}
+fn alignment_ne(p: P2) -> String {
+    ne(p, crate::landxml_geom::ALIGNMENT_DECIMALS)
+}
+
+/// `csSpirals(e)`: the `<Spiral>` element(s) of a spiral between two curves (alignment.js io 'cs'): same way
+/// one Spiral with both radii; a reverse one two (radius → INF, INF → radius) cut where the curvature is zero.
+#[allow(clippy::arithmetic_side_effects, clippy::too_many_lines)]
+fn cs_spirals(e: &Spiral) -> Vec<String> {
+    let pieces: Vec<(f64, f64)> = if e.k1 * e.k2 < 0.0 {
+        let cut = e.k1 / (e.k1 - e.k2);
+        vec![(0.0, cut), (cut, 1.0)]
+    } else {
+        vec![(0.0, 1.0)]
+    };
+    let an = |x: f64| -> f64 {
+        let mut x = x % (2.0 * PI);
+        if x <= -PI {
+            x += 2.0 * PI;
+        }
+        if x > PI {
+            x -= 2.0 * PI;
+        }
+        x
+    };
+    let rad = |k: f64| -> String { if k.abs() < 1e-12 { "INF".into() } else { alignment_num(1.0 / k.abs()) } };
+    pieces
+        .iter()
+        .map(|&(f0, f1)| {
+            let (s0, s1) = (e.len * f0, e.len * f1);
+            let a = spiral_at(e, s0);
+            let b = spiral_at(e, s1);
+            let ka = e.k1 + ((e.k2 - e.k1) * s0) / e.len;
+            let kb = e.k1 + ((e.k2 - e.k1) * s1) / e.len;
+            let turn = an(b.dir - a.dir);
+            let sgn = if (if ka.abs() > kb.abs() { ka } else { kb }) > 0.0 { 1.0 } else { -1.0 };
+            let (ux, uy) = (a.dir.jcos(), a.dir.jsin());
+            let (vx, vy) = (b.dir.jcos(), b.dir.jsin());
+            let den = ux * vy - uy * vx;
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let t1 = if den.abs() > 1e-12 { (dx * vy - dy * vx) / den } else { hypot(dx, dy) / 2.0 };
+            let pi = P2 { x: a.x + ux * t1, y: a.y + uy * t1 };
+            let t2 = hypot(b.x - pi.x, b.y - pi.y);
+            let lx = dx * ux + dy * uy;
+            let ly = -(dx * uy - dy * ux) * sgn;
+            let c = if (kb - ka).abs() > 1e-15 { (((s1 - s0) / (kb - ka)).abs()).sqrt() } else { 0.0 };
+            let constant = if c > 0.0 { format!(" constant=\"{}\"", alignment_num(c)) } else { String::new() };
+            format!(
+                "        <Spiral rot=\"{}\" spiType=\"clothoid\" length=\"{}\" radiusStart=\"{}\" radiusEnd=\"{}\" staStart=\"{}\" theta=\"{}\" totalX=\"{}\" totalY=\"{}\" tanLong=\"{}\" tanShort=\"{}\"{constant}><Start>{}</Start><PI>{}</PI><End>{}</End></Spiral>",
+                if sgn > 0.0 { "ccw" } else { "cw" },
+                alignment_num(s1 - s0),
+                rad(ka),
+                rad(kb),
+                alignment_num(e.sta + s0),
+                num(turn.abs() * 180.0 / PI, 8),
+                alignment_num(lx),
+                alignment_num(ly),
+                alignment_num(max(t1, t2)),
+                alignment_num(min_of([t1, t2])),
+                alignment_ne(P2 { x: a.x, y: a.y }),
+                alignment_ne(pi),
+                alignment_ne(P2 { x: b.x, y: b.y })
+            )
+        })
+        .collect()
+}
+
+/// `cantXml({ name, plan, rail, units, speed, speedUnit, alignment })`: a railway alignment's cant as LandXML
+/// 1.2 `<Cant>` (rail.js cantPlan). '' when no curve has cant.
+#[allow(clippy::arithmetic_side_effects, clippy::too_many_lines)]
+pub fn cant_xml(
+    name: &str,
+    plan: &Value,
+    rail: &Value,
+    units: &str,
+    speed: Option<f64>,
+    speed_unit: Option<&str>,
+    alignment: Option<&Alignment>,
+) -> String {
+    let curves = plan.get("curves").and_then(Value::as_array);
+    let cs: Vec<&Value> = curves
+        .map(|a| {
+            a.iter()
+                .filter(|c| {
+                    c.get("cant").and_then(Value::as_f64).is_some_and(|x| x.is_finite() && x != 0.0)
+                        && c.get("rampIn").is_some_and(|v| cc_civil::js::truthy(Some(v)))
+                        && c.get("rampOut").is_some_and(|v| cc_civil::js::truthy(Some(v)))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if cs.is_empty() || !cc_civil::js::truthy(Some(rail)) {
+        return String::new();
+    }
+    let m = units == "m";
+    let mm = |v: f64| num(if m { v } else { v / 25.4 }, 3);
+    let gauge = rail.get("gauge").and_then(Value::as_f64).unwrap_or(0.0);
+    let gauge = if m { gauge / 1000.0 } else { gauge / 1000.0 / (1200.0 / 3937.0) };
+    let lo = alignment.map_or(f64::NEG_INFINITY, |al| al.start);
+    let hi = alignment.map_or(f64::INFINITY, |al| al.end);
+    let mut l: Vec<String> = Vec::new();
+    l.push(format!(
+        "      <Cant name=\"{}\" gauge=\"{}\" rotationPoint=\"{}\">",
+        esc(name),
+        num(gauge, 4),
+        if rail.get("pivot").and_then(Value::as_str) == Some("centre") { "center" } else { "insideRail" }
+    ));
+    if let Some(sp) = speed.filter(|x| *x > 0.0) {
+        let station = if lo.is_finite() {
+            lo
+        } else {
+            cs.first().and_then(|c| c.pointer("/rampIn/from")).and_then(Value::as_f64).unwrap_or(f64::NAN)
+        };
+        let spv = if m || speed_unit == Some("km/h") { sp } else { sp / 1.609344 };
+        l.push(format!("        <SpeedStation station=\"{}\" speed=\"{}\"/>", num(station, 6), num(spv, 2)));
+    }
+    for c in &cs {
+        let rot = if c.get("dir").and_then(Value::as_str) == Some("left") { "ccw" } else { "cw" };
+        let cant = c.get("cant").and_then(Value::as_f64).unwrap_or(0.0);
+        let adverse = if cant < 0.0 { " adverse=\"true\"" } else { "" };
+        let mut st = |sta: f64, e: f64, ramp: &Value, full: bool| {
+            if sta < lo - 1e-9 || sta > hi + 1e-9 {
+                return;
+            }
+            let tr = c.get("tr").and_then(Value::as_str).unwrap_or("");
+            let tt = if ramp.get("onTransition") == Some(&Value::Bool(true)) && !tr.is_empty() && tr != "other" {
+                format!(" transitionType=\"{}\"", crate::landxml_geom::spi_type_of(tr))
+            } else {
+                String::new()
+            };
+            let num_or_null = |k: &str| c.get(k).filter(|v| !v.is_null()).and_then(Value::as_f64);
+            let eq = if full && let Some(eq) = num_or_null("eq") {
+                let def = num_or_null("deficiency").unwrap_or(f64::NAN);
+                let ex = num_or_null("excess").map_or(String::new(), |x| format!(" cantExcess=\"{}\"", mm(x)));
+                format!(" equilibriumCant=\"{}\" cantDeficiency=\"{}\"{ex}", mm(eq), mm(def))
+            } else {
+                String::new()
+            };
+            let grad = if full && let Some(g) = ramp.get("gradient").and_then(Value::as_f64).filter(|x| x.is_finite()) {
+                let gv = if m { g } else { (g / 25.4) * (1200.0 / 3937.0) };
+                let rate = ramp
+                    .get("rate")
+                    .filter(|v| !v.is_null())
+                    .and_then(Value::as_f64)
+                    .map_or(String::new(), |r| format!(" rateOfChangeOfAppliedCantOverTime=\"{}\"", mm(r)));
+                format!(" rateOfChangeOfAppliedCantOverLength=\"{}\"{rate}", num(gv, 4))
+            } else {
+                String::new()
+            };
+            l.push(format!(
+                "        <CantStation station=\"{}\" appliedCant=\"{}\"{eq}{grad}{tt} curvature=\"{rot}\"{adverse}/>",
+                num(sta, 6),
+                mm(e.abs())
+            ));
+        };
+        let rin = c.get("rampIn").unwrap_or(&Value::Null);
+        let rout = c.get("rampOut").unwrap_or(&Value::Null);
+        let f = |r: &Value, k: &str| r.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        st(f(rin, "from"), 0.0, rin, false);
+        st(f(rin, "to"), cant, rin, true);
+        st(f(rout, "from"), cant, rout, true);
+        st(f(rout, "to"), 0.0, rout, false);
+    }
+    l.push("      </Cant>".into());
+    l.join("\n")
+}
+
+/// The arc from a to b with bulge `b` (+ = left), or None (`featureline.js arcOf`, kept here so this module
+/// stands alone): `{ cx, cy, r, sweep, L }`.
+struct ArcGeom {
+    cx: f64,
+    cy: f64,
+    r: f64,
+    sweep: f64,
+    l: f64,
+}
+#[allow(clippy::arithmetic_side_effects)]
+fn arc_geom(a: (f64, f64, f64), b: (f64, f64, f64)) -> Option<ArcGeom> {
+    let (ax, ay, bulge) = a;
+    let (bx, by, _) = b;
+    let bb = if bulge.is_finite() && bulge != 0.0 && bulge.abs() < 100.0 { bulge } else { 0.0 };
+    let (dx, dy) = (bx - ax, by - ay);
+    let c = hypot(dx, dy);
+    if bb == 0.0 || !(c > 1e-12) {
+        return None;
+    }
+    let k = (1.0 - bb * bb) / (4.0 * bb);
+    let r = (c * (1.0 + bb * bb)) / (4.0 * bb.abs());
+    let sweep = 4.0 * bb.atan();
+    Some(ArcGeom { cx: (ax + bx) / 2.0 - k * dy, cy: (ay + by) / 2.0 + k * dx, r, sweep, l: r * sweep.abs() })
+}
+
+/// A LandXML Curve (Start, Center, End, rot cw|ccw) → the bulge of the segment from start to end (`curveBulge`).
+fn curve_bulge(s: P2, c: P2, e: P2, rot: Option<&str>) -> f64 {
+    let a0 = (s.y - c.y).jatan2(s.x - c.x);
+    let a1 = (e.y - c.y).jatan2(e.x - c.x);
+    let ccw = rot != Some("cw");
+    let mut sw = if ccw { a1 - a0 } else { a0 - a1 };
+    sw = ((sw % (2.0 * PI)) + 2.0 * PI) % (2.0 * PI);
+    if sw < 1e-12 {
+        return 0.0;
+    }
+    (if ccw { 1.0 } else { -1.0 }) * (sw / 4.0).jtan()
 }
 /// A structure to write (pipes.js shape plus what the page shows).
 #[derive(Clone, Debug)]
@@ -106,6 +324,7 @@ pub fn write_land_xml(
     surfaces: &[WSurface],
     alignments: &[WAlignment],
     networks: &[WNetwork],
+    features: &[Feature],
     date_ms: f64,
     crs: Option<&Value>,
 ) -> String {
@@ -187,36 +406,82 @@ pub fn write_land_xml(
         l.push(format!("  <Alignments name=\"{}\">", esc(name)));
         for a in alignments {
             let Some(al) = a.alignment.filter(|al| al.ok()) else { continue };
-            l.push(format!("    <Alignment name=\"{}\" length=\"{}\" staStart=\"{}\">", esc(&a.name), num(al.length, 6), num(al.start, 6)));
+            // `ALIGNMENT_DECIMALS`: read back within the printed rounding, so the writer prints 10 decimals.
+            let ad = crate::landxml_geom::ALIGNMENT_DECIMALS;
+            l.push(format!(
+                "    <Alignment name=\"{}\" length=\"{}\" staStart=\"{}\">",
+                esc(&a.name),
+                num(al.length, ad),
+                num(al.start, ad)
+            ));
             l.push("      <CoordGeom>".into());
-            for e in &al.elements {
+            for (i, e) in al.elements.iter().enumerate() {
+                // The model can omit an end tangent below its numerical floor. Write the design anchors.
+                let p0 = if i == 0 { al.pis.first().map_or_else(|| e.p0(), |p| P2 { x: p.x, y: p.y }) } else { e.p0() };
+                let p1 = if i + 1 == al.elements.len() { al.pis.last().map_or_else(|| e.p1(), |p| P2 { x: p.x, y: p.y }) } else { e.p1() };
                 match e {
-                    Element::Line { p0, p1, sta, len, .. } => l.push(format!(
+                    Element::Line { sta, len, .. } => l.push(format!(
                         "        <Line staStart=\"{}\" length=\"{}\"><Start>{}</Start><End>{}</End></Line>",
-                        num(*sta, 6),
-                        num(*len, 6),
-                        ne(*p0, 6),
-                        ne(*p1, 6)
+                        num(*sta, ad),
+                        num(*len, ad),
+                        ne(p0, ad),
+                        ne(p1, ad)
                     )),
                     Element::Arc(e) => l.push(format!(
                         "        <Curve rot=\"{}\" crvType=\"arc\" radius=\"{}\" length=\"{}\" staStart=\"{}\" chord=\"{}\" delta=\"{}\" tangent=\"{}\" external=\"{}\" midOrd=\"{}\"><Start>{}</Start><Center>{}</Center><End>{}</End><PI>{}</PI></Curve>",
                         if e.ccw { "ccw" } else { "cw" },
-                        num(e.r, 6),
-                        num(e.len, 6),
-                        num(e.sta, 6),
-                        num(e.chord, 6),
+                        num(e.r, ad),
+                        num(e.len, ad),
+                        num(e.sta, ad),
+                        num(e.chord, ad),
                         num(e.delta * 180.0 / PI, 8),
-                        num(e.t, 6),
-                        num(e.e, 6),
-                        num(e.m, 6),
-                        ne(e.p0, 6),
-                        ne(e.c, 6),
-                        ne(e.p1, 6),
-                        ne(e.pi, 6)
+                        num(e.t, ad),
+                        num(e.e, ad),
+                        num(e.m, ad),
+                        ne(p0, ad),
+                        ne(e.c, ad),
+                        ne(p1, ad),
+                        ne(e.pi, ad)
                     )),
+                    Element::Spiral(sp) if sp.io == "cs" => {
+                        for x in cs_spirals(sp) {
+                            l.push(x);
+                        }
+                    }
+                    Element::Spiral(sp) => {
+                        let inn = sp.io == "in";
+                        let constant = if sp.tr == "clothoid" {
+                            format!(" constant=\"{}\"", alignment_num((sp.r * sp.ls).max(0.0).sqrt()))
+                        } else {
+                            String::new()
+                        };
+                        l.push(format!(
+                            "        <Spiral rot=\"{}\" spiType=\"{}\" length=\"{}\" radiusStart=\"{}\" radiusEnd=\"{}\" staStart=\"{}\" theta=\"{}\" totalX=\"{}\" totalY=\"{}\" tanLong=\"{}\" tanShort=\"{}\"{constant}><Start>{}</Start><PI>{}</PI><End>{}</End></Spiral>",
+                            if sp.ccw { "ccw" } else { "cw" },
+                            crate::landxml_geom::spi_type_of(sp.tr),
+                            alignment_num(sp.len),
+                            if inn { "INF".to_string() } else { alignment_num(sp.r) },
+                            if inn { alignment_num(sp.r) } else { "INF".to_string() },
+                            alignment_num(sp.sta),
+                            num(sp.theta * 180.0 / PI, 8),
+                            alignment_num(sp.xc),
+                            alignment_num(sp.yc),
+                            alignment_num(sp.tan_long),
+                            alignment_num(sp.tan_short),
+                            alignment_ne(p0),
+                            alignment_ne(sp.pi),
+                            alignment_ne(p1)
+                        ));
+                    }
                 }
             }
             l.push("      </CoordGeom>".into());
+            if let Some(cant) = &a.cant {
+                let cx = cant_xml(&a.name, &cant.plan, &cant.rail, units, cant.speed, None, Some(al));
+                if !cx.is_empty() {
+                    l.push(cx);
+                }
+            }
             let eg_ok = a.eg.as_ref().is_some_and(|(_, p)| !p.is_empty());
             let fg_ok = a.profile.as_ref().is_some_and(|(_, p)| !p.pvis.is_empty());
             if eg_ok || fg_ok {
@@ -248,6 +513,17 @@ pub fn write_land_xml(
                     for (i, v) in prof.pvis.iter().enumerate() {
                         let lv = v.l.unwrap_or(f64::NAN);
                         let curve = i > 0 && i + 1 < n && lv > 0.0;
+                        let cc = if v.r > 0.0 { prof.curves.iter().find(|q| q.circ && q.i == i) } else { None };
+                        if let Some(cc) = cc.filter(|_| curve) {
+                            l.push(format!(
+                                "          <CircCurve length=\"{}\" radius=\"{}\">{} {}</CircCurve>",
+                                num(cc.r * (cc.g2.atan() - cc.g1.atan()).abs(), 6),
+                                num(cc.r, 6),
+                                num(v.sta, 6),
+                                num(v.z, 6)
+                            ));
+                            continue;
+                        }
                         l.push(if curve {
                             format!("          <ParaCurve length=\"{}\">{} {}</ParaCurve>", num(lv, 6), num(v.sta, 6), num(v.z, 6))
                         } else {
@@ -401,6 +677,50 @@ pub fn write_land_xml(
         l.push("    </PipeNetwork>".into());
         l.push("  </PipeNetworks>".into());
     }
+    // 0.6 WL.24: feature lines, arcs and all
+    let fls: Vec<&Feature> = features.iter().filter(|f| f.pts.len() >= 2).collect();
+    if !fls.is_empty() {
+        l.push(format!("  <PlanFeatures name=\"{}\">", esc(name)));
+        for f in fls {
+            l.push(format!("    <PlanFeature name=\"{}\">", esc(&f.name)));
+            l.push("      <CoordGeom>".into());
+            let n = f.pts.len();
+            let m = if f.closed { n } else { n.saturating_sub(1) };
+            for i in 0..m {
+                let Some(a) = f.pts.get(i) else { continue };
+                let Some(b) = f.pts.get((i + 1) % n) else { continue };
+                let bulge = f.bulges.get(i).copied().unwrap_or(0.0);
+                match arc_geom((a.x, a.y, bulge), (b.x, b.y, 0.0)) {
+                    None => l.push(format!(
+                        "        <Line length=\"{}\"><Start>{}</Start><End>{}</End></Line>",
+                        num(hypot(b.x - a.x, b.y - a.y), 6),
+                        nez(a.x, a.y, a.z, 6),
+                        nez(b.x, b.y, b.z, 6)
+                    )),
+                    Some(g) => l.push(format!(
+                        "        <Curve rot=\"{}\" crvType=\"arc\" radius=\"{}\" length=\"{}\" chord=\"{}\" delta=\"{}\"><Start>{}</Start><Center>{}</Center><End>{}</End></Curve>",
+                        if g.sweep > 0.0 { "ccw" } else { "cw" },
+                        num(g.r, 6),
+                        num(g.l, 6),
+                        num(hypot(b.x - a.x, b.y - a.y), 6),
+                        num(g.sweep.abs() * 180.0 / PI, 8),
+                        nez(a.x, a.y, a.z, 6),
+                        ne(P2 { x: g.cx, y: g.cy }, 6),
+                        nez(b.x, b.y, b.z, 6)
+                    )),
+                }
+            }
+            l.push("      </CoordGeom>".into());
+            let use_ = if f.use_.is_empty() { "eg" } else { f.use_.as_str() };
+            l.push(format!(
+                "      <Feature code=\"CivilCraft\"><Property label=\"use\" value=\"{}\"/><Property label=\"closed\" value=\"{}\"/></Feature>",
+                esc(use_),
+                if f.closed { 1 } else { 0 }
+            ));
+            l.push("    </PlanFeature>".into());
+        }
+        l.push("  </PlanFeatures>".into());
+    }
     l.push("</LandXML>".into());
     format!("{}\n", l.join("\n"))
 }
@@ -408,7 +728,7 @@ pub fn write_land_xml(
 // ---------------------------------------------------------------------------
 
 /// `nums(s)`: numbers split on white space and commas (`Number` of each piece).
-fn nums(s: &str) -> Vec<f64> {
+pub(crate) fn nums(s: &str) -> Vec<f64> {
     let t = cc_civil::js::trim(s);
     if t.is_empty() {
         return Vec::new();
@@ -472,6 +792,14 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
             cs_v = json!({ "name": nm, "epsgCode": code.map(|c| c.j()), "ogcWktCode": wkt_v, "desc": desc });
         }
     }
+    let linear_unit: Option<String> = linear.as_str().map(str::to_string);
+    let units_flag: String = units.as_str().map_or_else(|| "null".to_string(), str::to_string);
+    let mpsu = linear_unit.as_deref().and_then(metres_per).unwrap_or(f64::INFINITY);
+    let angular_unit = kid(r, "Units")
+        .and_then(|u| kid(Some(u), "Imperial").or_else(|| kid(Some(u), "Metric")))
+        .and_then(|e| e.attr("angularUnit"))
+        .unwrap_or("radians");
+    let angular_unit = cc_civil::js::trim(angular_unit).to_lowercase();
     // points (CgPoints nest)
     let mut points: Vec<Value> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -636,52 +964,29 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
             };
             let els: Vec<&El> =
                 cg.children.iter().filter(|c| ["Line", "Curve", "Spiral", "IrregularLine", "Chain"].contains(&c.name.as_str())).collect();
-            if els.iter().any(|e| e.name != "Line" && e.name != "Curve") {
+            if els.iter().any(|e| e.name != "Line" && e.name != "Curve" && e.name != "Spiral") {
                 note(&mut notes, tr!("lx.al.spirals", name = aname.as_str()));
                 continue;
             }
-            let pt = |el: &El, tag: &str| -> Option<P2> {
-                let v = nums(&text_of(kid(Some(el), tag)));
-                (v.len() >= 2).then(|| P2 { x: v.get(1).copied().unwrap_or(f64::NAN), y: v.first().copied().unwrap_or(f64::NAN) })
-            };
-            let mut pis: Vec<(f64, f64, f64)> = Vec::new();
-            let mut ok = true;
-            for (i, e) in els.iter().enumerate() {
-                let (Some(s), Some(en)) = (pt(e, "Start"), pt(e, "End")) else {
-                    ok = false;
-                    continue;
-                };
-                if i == 0 {
-                    pis.push((s.x, s.y, 0.0));
-                }
-                if e.name == "Curve" {
-                    let c = pt(e, "Center");
-                    let mut pi = pt(e, "PI");
-                    let rr = cc_civil::js::str_to_number(e.attr("radius").unwrap_or(""));
-                    let rr = if e.attr("radius").is_none() { f64::NAN } else { rr };
-                    let r = if rr != 0.0 && !rr.is_nan() { rr } else { c.map_or(0.0, |c| hypot(s.x - c.x, s.y - c.y)) };
-                    if pi.is_none()
-                        && let Some(c) = c
-                    {
-                        pi = tangents_meet(s, en, c);
-                    }
-                    let Some(pi) = pi else {
-                        ok = false;
-                        continue;
-                    };
-                    pis.push((pi.x, pi.y, r));
-                } else if els.get(i + 1).is_some_and(|n| n.name == "Line") {
-                    pis.push((en.x, en.y, 0.0));
-                }
-                if i + 1 == els.len() {
-                    pis.push((en.x, en.y, 0.0));
-                }
-            }
-            if !ok || pis.len() < 2 {
-                note(&mut notes, tr!("lx.al.unread", name = aname.as_str()));
+            if let Some(odd) = els.iter().find(|e| e.name == "Spiral" && !crate::landxml_geom::spi_type_known(e.attr("spiType"))) {
+                note(&mut notes, tr!("lx.al.spitype", name = aname.as_str(), r#type = odd.attr("spiType").unwrap_or("")));
                 continue;
             }
-            let start = cc_civil::js::number_or0(a.attr("staStart").map(|s| Value::String(s.to_string())).as_ref());
+            if crate::landxml_geom::bad_coord_geom_measure(a) || els.iter().any(|e| crate::landxml_geom::bad_coord_geom_measure(e)) {
+                note(&mut notes, tr!("lx.al.precision", name = aname.as_str()));
+                continue;
+            }
+            let (pis, start, geom_note) =
+                match crate::landxml_geom::read_alignment_geom(a, &els, &aname, &angular_unit, mpsu, &units_flag, linear_unit.as_deref()) {
+                    crate::landxml_geom::AlignOutcome::Ok { pis, start, note } => (pis, start, note),
+                    crate::landxml_geom::AlignOutcome::Note(msg) => {
+                        note(&mut notes, msg);
+                        continue;
+                    }
+                };
+            if let Some(n) = geom_note {
+                note(&mut notes, n);
+            }
             let mut profiles: Vec<Value> = Vec::new();
             let mut surf_profiles: Vec<Value> = Vec::new();
             for pr in kids(Some(a), "Profile") {
@@ -695,6 +1000,10 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
                         } else if c.name == "ParaCurve" && v.len() >= 2 {
                             let lv = cc_civil::js::number_or0(c.attr("length").map(|s| Value::String(s.to_string())).as_ref());
                             pvis.push(json!({ "sta": g(0).j(), "z": g(1).j(), "L": lv.j() }));
+                        } else if c.name == "CircCurve" && v.len() >= 2 && str_to_number(c.attr("radius").unwrap_or("")) > 0.0 {
+                            // 0.11 FX.366: a true circle's PVI carries its radius
+                            let r = str_to_number(c.attr("radius").unwrap_or(""));
+                            pvis.push(json!({ "sta": g(0).j(), "z": g(1).j(), "L": 0, "R": r.j() }));
                         } else if c.name == "CircCurve" || c.name == "UnsymParaCurve" {
                             note(&mut notes, t("lx.vc.other", &[]));
                             if v.len() >= 2 {
@@ -723,8 +1032,89 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
                     }
                 }
             }
-            let pis_v: Vec<Value> = pis.iter().map(|(x, y, r)| json!({ "x": x.j(), "y": y.j(), "r": r.j() })).collect();
-            aligns.push(json!({ "name": aname, "start": start.j(), "pis": pis_v, "profiles": profiles, "surfProfiles": surf_profiles }));
+            let mut pi_list: Vec<cc_civil::alignment::Pi> = pis
+                .iter()
+                .map(|p| cc_civil::alignment::Pi { x: p.x, y: p.y, r: p.r, ls1: p.ls1, ls2: p.ls2, tr: p.tr, ..Default::default() })
+                .collect();
+            // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's
+            // applied cant (the largest CantStation on it) on its PI
+            let mut cant_v = Value::Null;
+            if let Some(cant_el) = kid(Some(a), "Cant") {
+                let metric = units.as_str() != Some("ft");
+                let g = str_to_number(cant_el.attr("gauge").unwrap_or(""));
+                let gmm =
+                    if g.is_finite() && g > 0.0 { Some((if metric { g } else { g * (1200.0 / 3937.0) } * 1000.0).round()) } else { None };
+                let mut sp: Vec<f64> = kids(Some(cant_el), "SpeedStation")
+                    .iter()
+                    .map(|x| str_to_number(x.attr("speed").unwrap_or("")))
+                    .filter(|v| *v > 0.0)
+                    .collect();
+                sp.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                let pivot = if cant_el.attr("rotationPoint").map(|x| x.to_lowercase()) == Some("center".into()) { "centre" } else { "low" };
+                cant_v = json!({
+                    "gauge": gmm.map(|x| x.j()),
+                    "pivot": pivot,
+                    "speed": sp.last().copied().map(|x| x.j()),
+                    "speedUnit": if metric { "km/h" } else { "mph" },
+                });
+                let mut stations: Vec<(f64, f64)> = Vec::new();
+                for x in kids(Some(cant_el), "CantStation") {
+                    let sta = str_to_number(x.attr("station").unwrap_or(""));
+                    let e = str_to_number(x.attr("appliedCant").unwrap_or(""))
+                        * (if metric { 1.0 } else { 25.4 })
+                        * (if x.attr("adverse") == Some("true") { -1.0 } else { 1.0 });
+                    if sta.is_finite() && e.is_finite() {
+                        stations.push((sta, e));
+                    }
+                }
+                let geo = cc_civil::alignment::build_alignment(&pi_list, start);
+                for c in geo.curves() {
+                    let mut best = 0.0f64;
+                    for &(sta, e) in &stations {
+                        if sta >= c.ts - 1e-3 && sta <= c.st + 1e-3 && e.abs() > best.abs() {
+                            best = e;
+                        }
+                    }
+                    if best != 0.0
+                        && best.abs() <= 300.0
+                        && let Some(p) = pi_list.get_mut(c.pi_index)
+                    {
+                        p.cant = (best * 1000.0).round() / 1000.0;
+                    }
+                }
+            }
+            let pis_v: Vec<Value> = pi_list
+                .iter()
+                .map(|p| {
+                    let mut o = Map::new();
+                    o.insert("x".into(), p.x.j());
+                    o.insert("y".into(), p.y.j());
+                    o.insert("r".into(), p.r.j());
+                    if p.ls1 > 0.0 {
+                        o.insert("ls1".into(), p.ls1.j());
+                    }
+                    if p.ls2 > 0.0 {
+                        o.insert("ls2".into(), p.ls2.j());
+                    }
+                    if p.tr != "clothoid" {
+                        o.insert("tr".into(), Value::String(p.tr.into()));
+                    }
+                    if p.cant != 0.0 {
+                        o.insert("cant".into(), p.cant.j());
+                    }
+                    Value::Object(o)
+                })
+                .collect();
+            let mut rec = Map::new();
+            rec.insert("name".into(), Value::String(aname));
+            rec.insert("start".into(), start.j());
+            rec.insert("pis".into(), Value::Array(pis_v));
+            rec.insert("profiles".into(), Value::Array(profiles));
+            rec.insert("surfProfiles".into(), Value::Array(surf_profiles));
+            if !cant_v.is_null() {
+                rec.insert("cant".into(), cant_v);
+            }
+            aligns.push(Value::Object(rec));
         }
     }
     // pipe networks
@@ -855,7 +1245,140 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
             }
         }
     }
-    for k in ["Parcels", "PlanFeatures", "Roadways", "GradeModel", "Survey"] {
+    // 0.6 WL.24: feature lines (PlanFeatures): consecutive Line / Curve / IrregularLine pieces joined into one line
+    let mut features: Vec<Value> = Vec::new();
+    for pfs in kids(r, "PlanFeatures") {
+        for pf in kids(Some(pfs), "PlanFeature") {
+            let pf_name = pf.attr("name").unwrap_or("");
+            let mut pts: Vec<(f64, f64, f64, Option<f64>)> = Vec::new();
+            let mut gaps = 0usize;
+            let mut no_z = false;
+            let parse = |el: Option<&El>, no_z: &mut bool| -> Option<(f64, f64, f64)> {
+                let v = nums(&text_of(el));
+                if v.len() < 2 || !v.iter().all(|x| x.is_finite()) {
+                    return None;
+                }
+                if v.len() < 3 {
+                    *no_z = true;
+                }
+                Some((v[1], v[0], if v.len() >= 3 { v[2] } else { 0.0 }))
+            };
+            let join = |pts: &mut Vec<(f64, f64, f64, Option<f64>)>, a: (f64, f64, f64), gaps: &mut usize| -> usize {
+                if let Some(last) = pts.last() {
+                    if hypot(a.0 - last.0, a.1 - last.1) > 1e-6 {
+                        *gaps += 1;
+                        pts.push((a.0, a.1, a.2, None));
+                    }
+                } else {
+                    pts.push((a.0, a.1, a.2, None));
+                }
+                pts.len().saturating_sub(1)
+            };
+            for cg in kids(Some(pf), "CoordGeom") {
+                for c in &cg.children {
+                    if c.name == "Line" || c.name == "Curve" {
+                        let (Some(a), Some(b)) = (parse(kid(Some(c), "Start"), &mut no_z), parse(kid(Some(c), "End"), &mut no_z)) else {
+                            note(&mut notes, tr!("lx.fl.bad", name = pf_name));
+                            continue;
+                        };
+                        let from_idx = join(&mut pts, a, &mut gaps);
+                        if c.name == "Curve" {
+                            let cc = parse(kid(Some(c), "Center"), &mut no_z);
+                            let bulge = cc.map_or(0.0, |cc| {
+                                let from = pts.get(from_idx).copied().unwrap_or((a.0, a.1, a.2, None));
+                                curve_bulge(
+                                    P2 { x: from.0, y: from.1 },
+                                    P2 { x: cc.0, y: cc.1 },
+                                    P2 { x: b.0, y: b.1 },
+                                    c.attr("rot").map(|r| cc_civil::js::trim(r).to_lowercase()).as_deref(),
+                                )
+                            });
+                            if bulge != 0.0 {
+                                if let Some(p) = pts.get_mut(from_idx) {
+                                    p.3 = Some(bulge);
+                                }
+                            } else {
+                                note(&mut notes, tr!("lx.fl.bad", name = pf_name));
+                            }
+                        }
+                        pts.push((b.0, b.1, b.2, None));
+                    } else if c.name == "IrregularLine" {
+                        let three = kid(Some(c), "PntList3D").is_some();
+                        let list_el = if three { kid(Some(c), "PntList3D") } else { kid(Some(c), "PntList2D") };
+                        let v = nums(&text_of(list_el));
+                        let k = if three { 3 } else { 2 };
+                        if !three {
+                            no_z = true;
+                        }
+                        let mut i = 0usize;
+                        while i + k - 1 < v.len() {
+                            let q = (
+                                v.get(i + 1).copied().unwrap_or(f64::NAN),
+                                v.get(i).copied().unwrap_or(f64::NAN),
+                                if three { v.get(i + 2).copied().unwrap_or(0.0) } else { 0.0 },
+                            );
+                            if i == 0 {
+                                let _ = join(&mut pts, q, &mut gaps);
+                            } else {
+                                pts.push((q.0, q.1, q.2, None));
+                            }
+                            i += k;
+                        }
+                    } else if c.name == "Spiral" {
+                        note(&mut notes, t("lx.fl.spiral", &[]));
+                    }
+                }
+            }
+            if pts.len() < 2 {
+                continue;
+            }
+            let mut props: HashMap<String, String> = HashMap::new();
+            for ft in kids(Some(pf), "Feature") {
+                if ft.attr("code") == Some("CivilCraft") {
+                    for pr in kids(Some(ft), "Property") {
+                        props.insert(pr.attr("label").unwrap_or("").to_string(), pr.attr("value").unwrap_or("").to_string());
+                    }
+                }
+            }
+            let first = pts.first().copied().unwrap_or((0.0, 0.0, 0.0, None));
+            let last = pts.last().copied().unwrap_or((0.0, 0.0, 0.0, None));
+            let mut closed = props.get("closed").is_some_and(|v| v == "1");
+            if pts.len() >= 3 && hypot(first.0 - last.0, first.1 - last.1) < 1e-6 {
+                pts.pop();
+                closed = true;
+            }
+            if gaps > 0 {
+                note(&mut notes, tr!("lx.fl.gaps", name = pf_name, n = gaps));
+            }
+            if no_z {
+                note(&mut notes, tr!("lx.fl.noz", name = pf_name));
+            }
+            let use_ = match props.get("use").map(String::as_str) {
+                Some(u @ ("eg" | "design" | "off")) => Value::String(u.into()),
+                _ => Value::Null,
+            };
+            let pts_v: Vec<Value> = pts
+                .iter()
+                .map(|p| {
+                    let mut o = Map::new();
+                    o.insert("x".into(), p.0.j());
+                    o.insert("y".into(), p.1.j());
+                    o.insert("z".into(), p.2.j());
+                    if let Some(b) = p.3 {
+                        o.insert("b".into(), b.j());
+                    }
+                    Value::Object(o)
+                })
+                .collect();
+            let mut fo = Map::new();
+            fo.insert("name".into(), Value::String(pf_name.to_string()));
+            fo.insert("pts".into(), Value::Array(pts_v));
+            fo.insert("closed".into(), Value::Bool(closed));
+            fo.insert("use".into(), use_);
+            features.push(Value::Object(fo));
+        }
+    }
+    for k in ["Parcels", "Roadways", "GradeModel", "Survey"] {
         if kid(r, k).is_some() {
             note(&mut notes, tr!("lx.notyet", what = k));
         }
@@ -870,6 +1393,7 @@ pub fn read_land_xml(text: &str) -> Result<Read, String> {
     out.insert("notes".into(), Value::Array(notes.into_iter().map(Value::String).collect()));
     out.insert("coordinateSystem".into(), cs_v);
     out.insert("networks".into(), Value::Array(networks));
+    out.insert("features".into(), Value::Array(features));
     let _ = num_to_string;
     Ok(Value::Object(out))
 }
@@ -887,7 +1411,7 @@ fn epsg_code(s: &str) -> Option<f64> {
 }
 
 /// The point where the tangents at a curve's start and end meet (from its centre).
-fn tangents_meet(s: P2, e: P2, c: P2) -> Option<P2> {
+pub(crate) fn tangents_meet(s: P2, e: P2, c: P2) -> Option<P2> {
     let a = P2 { x: -(s.y - c.y), y: s.x - c.x };
     let b = P2 { x: -(e.y - c.y), y: e.x - c.x };
     let den = a.x * b.y - a.y * b.x;
@@ -951,6 +1475,12 @@ pub fn scale_import(mut d: Read, k: f64) -> Read {
                 let mut o = p(q);
                 if let Some(m) = o.as_object_mut() {
                     m.insert("r".into(), mul(q.get("r")));
+                    if cc_civil::js::truthy(q.get("ls1")) {
+                        m.insert("ls1".into(), mul(q.get("ls1")));
+                    }
+                    if cc_civil::js::truthy(q.get("ls2")) {
+                        m.insert("ls2".into(), mul(q.get("ls2")));
+                    }
                 }
                 o
             });
@@ -967,6 +1497,11 @@ pub fn scale_import(mut d: Read, k: f64) -> Read {
                     map_arr(pr.get_mut("pts"), &|v: &Value| serde_json::json!({ "sta": mul(v.get("sta")), "z": mul(v.get("z")) }));
                 }
             }
+        }
+    }
+    if let Some(Value::Array(fs)) = d.get_mut("features") {
+        for f in fs.iter_mut() {
+            map_arr(f.get_mut("pts"), &p);
         }
     }
     if let Some(Value::Array(ns)) = d.get_mut("networks") {

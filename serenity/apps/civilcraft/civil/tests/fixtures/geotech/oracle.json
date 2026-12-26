@@ -1,0 +1,2362 @@
+{
+ "soils": [
+  {
+   "code": "GW",
+   "kind": "coarse",
+   "hatch": "gravel"
+  },
+  {
+   "code": "GP",
+   "kind": "coarse",
+   "hatch": "gravel"
+  },
+  {
+   "code": "GM",
+   "kind": "coarse",
+   "hatch": "gravel"
+  },
+  {
+   "code": "GC",
+   "kind": "coarse",
+   "hatch": "gravel"
+  },
+  {
+   "code": "SW",
+   "kind": "coarse",
+   "hatch": "sand"
+  },
+  {
+   "code": "SP",
+   "kind": "coarse",
+   "hatch": "sand"
+  },
+  {
+   "code": "SM",
+   "kind": "coarse",
+   "hatch": "sand"
+  },
+  {
+   "code": "SC",
+   "kind": "coarse",
+   "hatch": "sand"
+  },
+  {
+   "code": "ML",
+   "kind": "fine",
+   "hatch": "silt"
+  },
+  {
+   "code": "CL",
+   "kind": "fine",
+   "hatch": "clay"
+  },
+  {
+   "code": "OL",
+   "kind": "organic",
+   "hatch": "organic"
+  },
+  {
+   "code": "MH",
+   "kind": "fine",
+   "hatch": "silt"
+  },
+  {
+   "code": "CH",
+   "kind": "fine",
+   "hatch": "clay"
+  },
+  {
+   "code": "OH",
+   "kind": "organic",
+   "hatch": "organic"
+  },
+  {
+   "code": "PT",
+   "kind": "organic",
+   "hatch": "organic"
+  },
+  {
+   "code": "FILL",
+   "kind": "fill",
+   "hatch": "fill"
+  },
+  {
+   "code": "ROCK",
+   "kind": "rock",
+   "hatch": "rock"
+  }
+ ],
+ "soilInfo": [
+  {
+   "code": "CL",
+   "kind": "fine",
+   "hatch": "clay"
+  },
+  null,
+  {
+   "code": "ROCK",
+   "kind": "rock",
+   "hatch": "rock"
+  }
+ ],
+ "typical": [
+  {
+   "c": "CL",
+   "v": {
+    "gamma": 18,
+    "phi": 24,
+    "c": 8,
+    "su": 50
+   }
+  },
+  {
+   "c": "GW",
+   "v": {
+    "gamma": 21,
+    "phi": 38,
+    "c": 0
+   }
+  },
+  {
+   "c": "zz",
+   "v": {
+    "gamma": 18,
+    "phi": 28,
+    "c": 0
+   }
+  },
+  {
+   "c": "PT",
+   "v": {
+    "gamma": 11,
+    "phi": 15,
+    "c": 2,
+    "su": 10
+   }
+  },
+  {
+   "c": "ROCK",
+   "v": {
+    "gamma": 25,
+    "phi": 45,
+    "c": 100
+   }
+  }
+ ],
+ "cleanRef": {
+  "id": "",
+  "name": "B",
+  "x": 0,
+  "y": 0,
+  "z": 100,
+  "units": "m",
+  "depth": 9,
+  "water": 3,
+  "date": "",
+  "driller": "",
+  "layers": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "soil": "CL",
+    "unit": "CL",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   },
+   {
+    "from": 2.5,
+    "to": 5,
+    "soil": "CL",
+    "unit": "CL",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   },
+   {
+    "from": 5,
+    "to": 9,
+    "soil": "SP",
+    "unit": "SP",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 32
+   }
+  ]
+ },
+ "rowsRef": [
+  {
+   "from": 0,
+   "to": 2.5,
+   "soil": "CL",
+   "unit": "CL",
+   "desc": "",
+   "gamma": 18,
+   "c": 8,
+   "phi": 24,
+   "top": 100,
+   "bottom": 97.5,
+   "thickness": 2.5
+  },
+  {
+   "from": 2.5,
+   "to": 5,
+   "soil": "CL",
+   "unit": "CL",
+   "desc": "",
+   "gamma": 18,
+   "c": 8,
+   "phi": 24,
+   "top": 97.5,
+   "bottom": 95,
+   "thickness": 2.5
+  },
+  {
+   "from": 5,
+   "to": 9,
+   "soil": "SP",
+   "unit": "SP",
+   "desc": "",
+   "gamma": 19,
+   "c": 0,
+   "phi": 32,
+   "top": 95,
+   "bottom": 91,
+   "thickness": 4
+  }
+ ],
+ "cleanB0": {
+  "id": "b0",
+  "name": "B0",
+  "x": 0,
+  "y": 0,
+  "z": 100,
+  "units": "m",
+  "depth": 12,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [
+   {
+    "from": 0,
+    "to": 2,
+    "soil": "FILL",
+    "unit": "FILL",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 30
+   },
+   {
+    "from": 2,
+    "to": 8,
+    "soil": "CL",
+    "unit": "clay",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   },
+   {
+    "from": 8,
+    "to": 12,
+    "soil": "SP",
+    "unit": "sand",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 32
+   }
+  ]
+ },
+ "cleanB20": {
+  "id": "b20",
+  "name": "B20",
+  "x": 20,
+  "y": 0,
+  "z": 98,
+  "units": "m",
+  "depth": 12,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [
+   {
+    "from": 0,
+    "to": 4,
+    "soil": "CL",
+    "unit": "clay",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   },
+   {
+    "from": 4,
+    "to": 12,
+    "soil": "SP",
+    "unit": "sand",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 32
+   }
+  ]
+ },
+ "profile": {
+  "length": 35,
+  "probes": [],
+  "borings": [
+   {
+    "id": "b0",
+    "name": "B0",
+    "kind": "boring",
+    "sta": 5,
+    "off": 0,
+    "depth": 12,
+    "z": 100
+   },
+   {
+    "id": "b20",
+    "name": "B20",
+    "kind": "boring",
+    "sta": 25,
+    "off": 0,
+    "depth": 12,
+    "z": 98
+   }
+  ],
+  "strata": [
+   {
+    "unit": "FILL",
+    "soil": "FILL",
+    "polygons": [
+     [
+      {
+       "sta": 5,
+       "z": 100
+      },
+      {
+       "sta": 15,
+       "z": 99
+      },
+      {
+       "sta": 5,
+       "z": 98
+      }
+     ]
+    ]
+   },
+   {
+    "unit": "clay",
+    "soil": "CL",
+    "polygons": [
+     [
+      {
+       "sta": 5,
+       "z": 98
+      },
+      {
+       "sta": 25,
+       "z": 98
+      },
+      {
+       "sta": 25,
+       "z": 94
+      },
+      {
+       "sta": 5,
+       "z": 92
+      }
+     ]
+    ]
+   },
+   {
+    "unit": "sand",
+    "soil": "SP",
+    "polygons": [
+     [
+      {
+       "sta": 5,
+       "z": 92
+      },
+      {
+       "sta": 25,
+       "z": 94
+      },
+      {
+       "sta": 25,
+       "z": 86
+      },
+      {
+       "sta": 5,
+       "z": 88
+      }
+     ]
+    ]
+   }
+  ],
+  "ground": [
+   {
+    "sta": 5,
+    "z": 100
+   },
+   {
+    "sta": 25,
+    "z": 98
+   }
+  ],
+  "water": [],
+  "problems": []
+ },
+ "stack15": [
+  {
+   "unit": "FILL",
+   "soil": "FILL",
+   "top": 99,
+   "bottom": 99
+  },
+  {
+   "unit": "clay",
+   "soil": "CL",
+   "top": 98,
+   "bottom": 93
+  },
+  {
+   "unit": "sand",
+   "soil": "SP",
+   "top": 93,
+   "bottom": 87
+  }
+ ],
+ "stack5": [
+  {
+   "unit": "FILL",
+   "soil": "FILL",
+   "top": 100,
+   "bottom": 98
+  },
+  {
+   "unit": "clay",
+   "soil": "CL",
+   "top": 98,
+   "bottom": 92
+  },
+  {
+   "unit": "sand",
+   "soil": "SP",
+   "top": 92,
+   "bottom": 88
+  }
+ ],
+ "stack25": [
+  {
+   "unit": "clay",
+   "soil": "CL",
+   "top": 98,
+   "bottom": 94
+  },
+  {
+   "unit": "sand",
+   "soil": "SP",
+   "top": 94,
+   "bottom": 86
+  }
+ ],
+ "project": {
+  "sta": 15,
+  "off": 4
+ },
+ "profileSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 300\" width=\"700\" height=\"300\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\"><text x=\"8\" y=\"16\" font-weight=\"bold\"></text><path d=\"M121.4 30.0 L304.3 47.1 L121.4 64.3Z\" fill=\"#cfcfcf\" stroke=\"#444\" stroke-width=\"0.7\"/><path d=\"M121.4 64.3 L487.1 64.3 L487.1 132.9 L121.4 167.1Z\" fill=\"#b9a58f\" stroke=\"#444\" stroke-width=\"0.7\"/><path d=\"M121.4 167.1 L487.1 132.9 L487.1 270.0 L121.4 235.7Z\" fill=\"#f0e0a8\" stroke=\"#444\" stroke-width=\"0.7\"/><line x1=\"121.42857142857142\" x2=\"121.42857142857142\" y1=\"30\" y2=\"235.7142857142857\" stroke=\"#222\" stroke-width=\"2\"/><text x=\"121.42857142857142\" y=\"26\" text-anchor=\"middle\">B0</text><line x1=\"487.14285714285717\" x2=\"487.14285714285717\" y1=\"64.28571428571428\" y2=\"270\" stroke=\"#222\" stroke-width=\"2\"/><text x=\"487.14285714285717\" y=\"60.28571428571428\" text-anchor=\"middle\">B20</text></svg>",
+ "B": {
+  "id": "b1",
+  "name": "B-1",
+  "x": 0,
+  "y": 0,
+  "z": 100,
+  "units": "m",
+  "depth": 3,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [
+   {
+    "from": 0,
+    "to": 1.5,
+    "soil": "FILL",
+    "unit": "FILL",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 30
+   },
+   {
+    "from": 1.5,
+    "to": 3,
+    "soil": "CL",
+    "unit": "CL",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   }
+  ]
+ },
+ "TP": {
+  "id": "p1",
+  "name": "TP-1",
+  "kind": "pit",
+  "x": 20,
+  "y": 10,
+  "z": 99,
+  "units": "m",
+  "depth": 3,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [
+   {
+    "from": 0,
+    "to": 1.5,
+    "soil": "FILL",
+    "unit": "FILL",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 30
+   },
+   {
+    "from": 1.5,
+    "to": 3,
+    "soil": "CL",
+    "unit": "CL",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   }
+  ],
+  "length": 3,
+  "width": 1
+ },
+ "PR": {
+  "id": "r1",
+  "name": "P-1",
+  "kind": "probe",
+  "x": 10,
+  "y": -5,
+  "z": 99.5,
+  "units": "m",
+  "depth": 2,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [],
+  "readings": [
+   {
+    "d": 0.5,
+    "v": 4
+   },
+   {
+    "d": 1,
+    "v": 9
+   },
+   {
+    "d": 1.5,
+    "v": 15
+   },
+   {
+    "d": 2,
+    "v": 22
+   }
+  ],
+  "readingUnit": "MPa"
+ },
+ "probeNoReadings": {
+  "id": "",
+  "name": "B",
+  "kind": "probe",
+  "x": 1,
+  "y": 1,
+  "z": 0,
+  "units": "m",
+  "depth": 1,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [],
+  "readings": [
+   {
+    "d": 1,
+    "v": 3
+   }
+  ],
+  "readingUnit": ""
+ },
+ "pitNeg": {
+  "id": "",
+  "name": "B",
+  "kind": "pit",
+  "x": 1,
+  "y": 1,
+  "z": 0,
+  "units": "m",
+  "depth": 0,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": []
+ },
+ "boringLen": {
+  "id": "",
+  "name": "B",
+  "x": 1,
+  "y": 1,
+  "z": 0,
+  "units": "m",
+  "depth": 3,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": [
+   {
+    "from": 0,
+    "to": 1.5,
+    "soil": "FILL",
+    "unit": "FILL",
+    "desc": "",
+    "gamma": 19,
+    "c": 0,
+    "phi": 30
+   },
+   {
+    "from": 1.5,
+    "to": 3,
+    "soil": "CL",
+    "unit": "CL",
+    "desc": "",
+    "gamma": 18,
+    "c": 8,
+    "phi": 24
+   }
+  ]
+ },
+ "weirdKind": {
+  "id": "",
+  "name": "B",
+  "x": 1,
+  "y": 1,
+  "z": 0,
+  "units": "m",
+  "depth": 0,
+  "water": null,
+  "date": "",
+  "driller": "",
+  "layers": []
+ },
+ "badBoring": null,
+ "svgB": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 168\" width=\"640\" height=\"168\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\"><text x=\"8\" y=\"18\" font-size=\"14\" font-weight=\"bold\">B-1</text><text x=\"8\" y=\"34\">x 0.00  y 0.00  z 100.00</text><text x=\"64\" y=\"50\" text-anchor=\"end\">Depth (m)</text><text x=\"74\" y=\"50\">USCS</text><text x=\"160\" y=\"50\">Description</text><text x=\"600\" y=\"50\">N</text><line x1=\"66\" x2=\"70\" y1=\"56\" y2=\"56\" stroke=\"#555\"/><text x=\"63\" y=\"60\" text-anchor=\"end\">0</text><line x1=\"66\" x2=\"70\" y1=\"80\" y2=\"80\" stroke=\"#555\"/><text x=\"63\" y=\"84\" text-anchor=\"end\">1</text><line x1=\"66\" x2=\"70\" y1=\"104\" y2=\"104\" stroke=\"#555\"/><text x=\"63\" y=\"108\" text-anchor=\"end\">2</text><line x1=\"66\" x2=\"70\" y1=\"128\" y2=\"128\" stroke=\"#555\"/><text x=\"63\" y=\"132\" text-anchor=\"end\">3</text><rect x=\"70\" y=\"56\" width=\"80\" height=\"36\" fill=\"#cfcfcf\" stroke=\"#333\"/><text x=\"74\" y=\"70\">FILL</text><text x=\"160\" y=\"70\"></text><rect x=\"70\" y=\"92\" width=\"80\" height=\"36\" fill=\"#b9a58f\" stroke=\"#333\"/><text x=\"74\" y=\"106\">CL</text><text x=\"160\" y=\"106\"></text></svg>",
+ "svgTP": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 168\" width=\"640\" height=\"168\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\" data-kind=\"pit\"><text x=\"8\" y=\"18\" font-size=\"14\" font-weight=\"bold\">TP-1</text><text x=\"8\" y=\"34\">Trial pit 3 \u00d7 1  x 20.00  y 10.00  z 99.00</text><text x=\"64\" y=\"50\" text-anchor=\"end\">Depth (m)</text><text x=\"74\" y=\"50\">USCS</text><text x=\"152\" y=\"50\">Description</text><text x=\"600\" y=\"50\">N</text><line x1=\"66\" x2=\"70\" y1=\"56\" y2=\"56\" stroke=\"#555\"/><text x=\"63\" y=\"60\" text-anchor=\"end\">0</text><line x1=\"66\" x2=\"70\" y1=\"80\" y2=\"80\" stroke=\"#555\"/><text x=\"63\" y=\"84\" text-anchor=\"end\">1</text><line x1=\"66\" x2=\"70\" y1=\"104\" y2=\"104\" stroke=\"#555\"/><text x=\"63\" y=\"108\" text-anchor=\"end\">2</text><line x1=\"66\" x2=\"70\" y1=\"128\" y2=\"128\" stroke=\"#555\"/><text x=\"63\" y=\"132\" text-anchor=\"end\">3</text><rect x=\"70\" y=\"56\" width=\"72\" height=\"36\" fill=\"#cfcfcf\" stroke=\"#333\"/><text x=\"74\" y=\"70\">FILL</text><text x=\"152\" y=\"70\"></text><rect x=\"70\" y=\"92\" width=\"72\" height=\"36\" fill=\"#b9a58f\" stroke=\"#333\"/><text x=\"74\" y=\"106\">CL</text><text x=\"152\" y=\"106\"></text><path d=\"M70 46 V128 M142 46 V128\" stroke=\"#333\" stroke-width=\"3\" fill=\"none\" data-pit-wall=\"\"/></svg>",
+ "svgPR": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 144\" width=\"640\" height=\"144\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\" data-kind=\"probe\"><text x=\"8\" y=\"18\" font-size=\"14\" font-weight=\"bold\">P-1</text><text x=\"8\" y=\"34\">Probe  x 10.00  y -5.00  z 99.50</text><text x=\"64\" y=\"50\" text-anchor=\"end\">Depth (m)</text><text x=\"74\" y=\"38\">Value (MPa)</text><rect x=\"70\" y=\"56\" width=\"350\" height=\"48\" fill=\"none\" stroke=\"#333\"/><line x1=\"66\" x2=\"70\" y1=\"56\" y2=\"56\" stroke=\"#555\"/><text x=\"63\" y=\"60\" text-anchor=\"end\">0</text><line x1=\"70\" x2=\"420\" y1=\"56\" y2=\"56\" stroke=\"#ddd\"/><line x1=\"66\" x2=\"70\" y1=\"80\" y2=\"80\" stroke=\"#555\"/><text x=\"63\" y=\"84\" text-anchor=\"end\">1</text><line x1=\"70\" x2=\"420\" y1=\"80\" y2=\"80\" stroke=\"#ddd\"/><line x1=\"66\" x2=\"70\" y1=\"104\" y2=\"104\" stroke=\"#555\"/><text x=\"63\" y=\"108\" text-anchor=\"end\">2</text><line x1=\"70\" x2=\"420\" y1=\"104\" y2=\"104\" stroke=\"#ddd\"/><line x1=\"70\" x2=\"70\" y1=\"56\" y2=\"104\" stroke=\"#ddd\"/><text x=\"70\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">0</text><line x1=\"140\" x2=\"140\" y1=\"56\" y2=\"104\" stroke=\"#ddd\"/><text x=\"140\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">5</text><line x1=\"210\" x2=\"210\" y1=\"56\" y2=\"104\" stroke=\"#ddd\"/><text x=\"210\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">10</text><line x1=\"280\" x2=\"280\" y1=\"56\" y2=\"104\" stroke=\"#ddd\"/><text x=\"280\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">15</text><line x1=\"350\" x2=\"350\" y1=\"56\" y2=\"104\" stroke=\"#ddd\"/><text x=\"350\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">20</text><line x1=\"420\" x2=\"420\" y1=\"56\" y2=\"104\" stroke=\"#ddd\"/><text x=\"420\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">25</text><path d=\"M126.0 68.0 L196.0 80.0 L280.0 92.0 L378.0 104.0\" fill=\"none\" stroke=\"#b3122e\" stroke-width=\"1.5\"/><circle cx=\"126.0\" cy=\"68.0\" r=\"3\" fill=\"#b3122e\" data-reading=\"\"/><circle cx=\"196.0\" cy=\"80.0\" r=\"3\" fill=\"#b3122e\" data-reading=\"\"/><circle cx=\"280.0\" cy=\"92.0\" r=\"3\" fill=\"#b3122e\" data-reading=\"\"/><circle cx=\"378.0\" cy=\"104.0\" r=\"3\" fill=\"#b3122e\" data-reading=\"\"/></svg>",
+ "svgBProbeEmpty": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 120\" width=\"640\" height=\"120\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\" data-kind=\"probe\"><text x=\"8\" y=\"18\" font-size=\"14\" font-weight=\"bold\">B</text><text x=\"8\" y=\"34\">Probe  x 0.00  y 0.00  z 0.00</text><text x=\"64\" y=\"50\" text-anchor=\"end\">Depth (m)</text><text x=\"74\" y=\"38\">Value</text><rect x=\"70\" y=\"56\" width=\"350\" height=\"24\" fill=\"none\" stroke=\"#333\"/><line x1=\"66\" x2=\"70\" y1=\"56\" y2=\"56\" stroke=\"#555\"/><text x=\"63\" y=\"60\" text-anchor=\"end\">0</text><line x1=\"70\" x2=\"420\" y1=\"56\" y2=\"56\" stroke=\"#ddd\"/><line x1=\"66\" x2=\"70\" y1=\"80\" y2=\"80\" stroke=\"#555\"/><text x=\"63\" y=\"84\" text-anchor=\"end\">1</text><line x1=\"70\" x2=\"420\" y1=\"80\" y2=\"80\" stroke=\"#ddd\"/><line x1=\"70\" x2=\"70\" y1=\"56\" y2=\"80\" stroke=\"#ddd\"/><text x=\"70\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">0</text><line x1=\"420\" x2=\"420\" y1=\"56\" y2=\"80\" stroke=\"#ddd\"/><text x=\"420\" y=\"50\" text-anchor=\"middle\" font-size=\"10\">2e-10</text></svg>",
+ "plan": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 480\" width=\"640\" height=\"480\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\" data-plan=\"\"><path d=\"M60.0 385.0 L460.0 385.0 L460.0 65.0 L60.0 65.0Z\" fill=\"#f4f1ea\" stroke=\"#999\" stroke-dasharray=\"6 3\" data-outline=\"\"/><g data-point=\"B-1\" data-kind=\"boring\"><circle cx=\"140\" cy=\"305\" r=\"6\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><path d=\"M134 305 h12 M140 299 v12\" stroke=\"#222\"/><text x=\"151\" y=\"303\" font-weight=\"bold\">B-1</text><text x=\"151\" y=\"315\" font-size=\"10\">level 100 \u00b7 depth 3</text></g><g data-point=\"TP-1\" data-kind=\"pit\"><rect x=\"292\" y=\"220\" width=\"16\" height=\"10\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"311\" y=\"223\" font-weight=\"bold\">TP-1</text><text x=\"311\" y=\"235\" font-size=\"10\">level 99 \u00b7 depth 3</text></g><g data-point=\"P-1\" data-kind=\"probe\"><path d=\"M220 338 L227 350 L213 350Z\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"231\" y=\"343\" font-weight=\"bold\">P-1</text><text x=\"231\" y=\"355\" font-size=\"10\">level 99.5 \u00b7 depth 2</text></g><g data-north=\"\"><path d=\"M600 70 V40 M600 36 l-5 12 l10 0z\" stroke=\"#222\" fill=\"#222\"/><text x=\"600\" y=\"84\" text-anchor=\"middle\" font-weight=\"bold\">N</text></g><g data-scalebar=\"\"><path d=\"M60 450 h80.0 M60 446 v8 M140 446 v8\" stroke=\"#222\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"60\" y=\"466\">0</text><text x=\"140.0\" y=\"466\" text-anchor=\"middle\">10 m</text></g><g data-legend=\"\"><text x=\"490\" y=\"370\" font-weight=\"bold\">Legend</text><circle cx=\"500\" cy=\"390\" r=\"6\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><path d=\"M494 390 h12 M500 384 v12\" stroke=\"#222\"/><text x=\"516\" y=\"394\">Boring</text><rect x=\"492\" y=\"405\" width=\"16\" height=\"10\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"516\" y=\"414\">Trial pit</text><path d=\"M500 423 L507 435 L493 435Z\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"516\" y=\"434\">Probe</text></g></svg>",
+ "planOne": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 480\" width=\"640\" height=\"480\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\" data-plan=\"\"><g data-point=\"B-1\" data-kind=\"boring\"><circle cx=\"260\" cy=\"225\" r=\"6\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><path d=\"M254 225 h12 M260 219 v12\" stroke=\"#222\"/><text x=\"271\" y=\"223\" font-weight=\"bold\">B-1</text><text x=\"271\" y=\"235\" font-size=\"10\">level 100 \u00b7 depth 3</text></g><g data-north=\"\"><path d=\"M600 70 V40 M600 36 l-5 12 l10 0z\" stroke=\"#222\" fill=\"#222\"/><text x=\"600\" y=\"84\" text-anchor=\"middle\" font-weight=\"bold\">N</text></g><g data-scalebar=\"\"><path d=\"M60 450 h100.0 M60 446 v8 M160 446 v8\" stroke=\"#222\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"60\" y=\"466\">0</text><text x=\"160.0\" y=\"466\" text-anchor=\"middle\">0.0001 m</text></g><g data-legend=\"\"><text x=\"490\" y=\"370\" font-weight=\"bold\">Legend</text><circle cx=\"500\" cy=\"390\" r=\"6\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><path d=\"M494 390 h12 M500 384 v12\" stroke=\"#222\"/><text x=\"516\" y=\"394\">Boring</text><rect x=\"492\" y=\"405\" width=\"16\" height=\"10\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"516\" y=\"414\">Trial pit</text><path d=\"M500 423 L507 435 L493 435Z\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"516\" y=\"434\">Probe</text></g></svg>",
+ "planNone": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 480\" width=\"640\" height=\"480\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\" data-plan=\"\"><g data-north=\"\"><path d=\"M600 70 V40 M600 36 l-5 12 l10 0z\" stroke=\"#222\" fill=\"#222\"/><text x=\"600\" y=\"84\" text-anchor=\"middle\" font-weight=\"bold\">N</text></g><g data-scalebar=\"\"><path d=\"M60 450 h185.0 M60 446 v8 M245 446 v8\" stroke=\"#222\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"60\" y=\"466\">0</text><text x=\"245.0\" y=\"466\" text-anchor=\"middle\">0.5 m</text></g><g data-legend=\"\"><text x=\"490\" y=\"370\" font-weight=\"bold\">Legend</text><circle cx=\"500\" cy=\"390\" r=\"6\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><path d=\"M494 390 h12 M500 384 v12\" stroke=\"#222\"/><text x=\"516\" y=\"394\">Boring</text><rect x=\"492\" y=\"405\" width=\"16\" height=\"10\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"516\" y=\"414\">Trial pit</text><path d=\"M500 423 L507 435 L493 435Z\" fill=\"#fff\" stroke=\"#222\" stroke-width=\"1.5\"/><text x=\"516\" y=\"434\">Probe</text></g></svg>",
+ "pf": {
+  "length": 35,
+  "probes": [
+   {
+    "id": "r1",
+    "name": "P-1",
+    "sta": 15,
+    "off": 5,
+    "depth": 2,
+    "z": 99.5
+   }
+  ],
+  "borings": [
+   {
+    "id": "b1",
+    "name": "B-1",
+    "kind": "boring",
+    "sta": 5,
+    "off": 0,
+    "depth": 3,
+    "z": 100
+   },
+   {
+    "id": "p1",
+    "name": "TP-1",
+    "kind": "pit",
+    "sta": 25,
+    "off": 10,
+    "depth": 3,
+    "z": 99
+   }
+  ],
+  "strata": [
+   {
+    "unit": "FILL",
+    "soil": "FILL",
+    "polygons": [
+     [
+      {
+       "sta": 5,
+       "z": 100
+      },
+      {
+       "sta": 25,
+       "z": 99
+      },
+      {
+       "sta": 25,
+       "z": 97.5
+      },
+      {
+       "sta": 5,
+       "z": 98.5
+      }
+     ]
+    ]
+   },
+   {
+    "unit": "CL",
+    "soil": "CL",
+    "polygons": [
+     [
+      {
+       "sta": 5,
+       "z": 98.5
+      },
+      {
+       "sta": 25,
+       "z": 97.5
+      },
+      {
+       "sta": 25,
+       "z": 96
+      },
+      {
+       "sta": 5,
+       "z": 97
+      }
+     ]
+    ]
+   }
+  ],
+  "ground": [
+   {
+    "sta": 5,
+    "z": 100
+   },
+   {
+    "sta": 25,
+    "z": 99
+   }
+  ],
+  "water": [],
+  "problems": []
+ },
+ "pfSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 300\" width=\"700\" height=\"300\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\"><text x=\"8\" y=\"16\" font-weight=\"bold\"></text><path d=\"M121.4 30.0 L487.1 90.0 L487.1 180.0 L121.4 120.0Z\" fill=\"#cfcfcf\" stroke=\"#444\" stroke-width=\"0.7\"/><path d=\"M121.4 120.0 L487.1 180.0 L487.1 270.0 L121.4 210.0Z\" fill=\"#b9a58f\" stroke=\"#444\" stroke-width=\"0.7\"/><line x1=\"121.42857142857142\" x2=\"121.42857142857142\" y1=\"30\" y2=\"210\" stroke=\"#222\" stroke-width=\"2\"/><text x=\"121.42857142857142\" y=\"26\" text-anchor=\"middle\">B-1</text><line x1=\"487.14285714285717\" x2=\"487.14285714285717\" y1=\"90\" y2=\"270\" stroke=\"#222\" stroke-width=\"2\"/><text x=\"487.14285714285717\" y=\"86\" text-anchor=\"middle\">TP-1</text><line x1=\"304.2857142857143\" x2=\"304.2857142857143\" y1=\"60\" y2=\"180\" stroke=\"#b3122e\" stroke-width=\"1.5\" stroke-dasharray=\"3 2\" data-probe-tick=\"\"/><path d=\"M300.2857142857143 180 h8\" stroke=\"#b3122e\" stroke-width=\"1.5\"/><text x=\"304.2857142857143\" y=\"56\" text-anchor=\"middle\" fill=\"#b3122e\">P-1 2</text></svg>",
+ "pfStack15": [
+  {
+   "unit": "FILL",
+   "soil": "FILL",
+   "top": 99.5,
+   "bottom": 98
+  },
+  {
+   "unit": "CL",
+   "soil": "CL",
+   "top": 98,
+   "bottom": 96.5
+  }
+ ],
+ "pfProbeOnly": {
+  "length": 35,
+  "borings": [],
+  "probes": [
+   {
+    "id": "r1",
+    "name": "P-1",
+    "sta": 15,
+    "off": 5,
+    "depth": 2,
+    "z": 99.5
+   }
+  ],
+  "strata": [],
+  "ground": [],
+  "problems": [
+   {
+    "code": "geo.profile.none"
+   }
+  ]
+ },
+ "spt": [
+  {
+   "n60": 24,
+   "cn": 1.423551895787435,
+   "n160": 34.165245498898436
+  },
+  {
+   "n60": 10,
+   "cn": 1.0066031988822606,
+   "n160": 10.066031988822605
+  },
+  {
+   "n60": 4.59,
+   "cn": 1.7,
+   "n160": 7.803
+  }
+ ],
+ "influence": [
+  0.17522148257029865,
+  0.25000000000000006,
+  0.08402689517339922,
+  0.10707292897620999
+ ],
+ "stressRect": [
+  99.99999999992497,
+  8.00888395294975,
+  10.341161473083835
+ ],
+ "stress2to1": 25,
+ "elastic": [
+  0.5610998523391801,
+  1.1221997046783603,
+  0.05818305668838196
+ ],
+ "degree": [
+  0.5003381228248266,
+  0.899978924187683,
+  0,
+  0.9799819293411827
+ ],
+ "timeFactor": [
+  0.196730739523705,
+  0.8480854080460254,
+  0.07068584122686022,
+  0,
+  "$Inf"
+ ],
+ "timeFor": 3.3923416321841016,
+ "timeCurve": [
+  {
+   "t": 0,
+   "U": 0,
+   "s": 0
+  },
+  {
+   "t": 0.5,
+   "U": 0.3989279898845679,
+   "s": 0.04212679573181037
+  },
+  {
+   "t": 1,
+   "U": 0.5622335417621368,
+   "s": 0.05937186201008165
+  },
+  {
+   "t": 1.5,
+   "U": 0.6786504724634044,
+   "s": 0.0716654898921355
+  },
+  {
+   "t": 2,
+   "U": 0.7639503307438489,
+   "s": 0.08067315492655044
+  },
+  {
+   "t": 2.5,
+   "U": 0.8265981299884243,
+   "s": 0.0872887625267776
+  },
+  {
+   "t": 3,
+   "U": 0.8726185325551461,
+   "s": 0.09214851703782342
+  },
+  {
+   "t": 3.5,
+   "U": 0.906425202501739,
+   "s": 0.09571850138418364
+  },
+  {
+   "t": 4,
+   "U": 0.9312596784633337,
+   "s": 0.09834102204572803
+  }
+ ],
+ "secondary": 0.031578947368421054,
+ "setNC": {
+  "consolidation": 0.23568022141177591,
+  "immediate": 0,
+  "total": 0.23568022141177591,
+  "rows": [
+   {
+    "layer": 0,
+    "z": -2,
+    "depth": 2,
+    "sigma0": 34,
+    "dsigma": 50,
+    "s": 0.23568022141177591,
+    "kind": "consolidation"
+   }
+  ]
+ },
+ "setOC": {
+  "consolidation": 0.028230860469979514,
+  "immediate": 0,
+  "total": 0.028230860469979514,
+  "rows": [
+   {
+    "layer": 0,
+    "z": -1,
+    "depth": 1,
+    "sigma0": 18,
+    "dsigma": 40,
+    "s": 0.028230860469979514,
+    "kind": "consolidation"
+   }
+  ]
+ },
+ "setMix": {
+  "consolidation": 0.08927947838692568,
+  "immediate": 0.005095308336374347,
+  "total": 0.09437478672330003,
+  "rows": [
+   {
+    "layer": 0,
+    "z": 1.5,
+    "depth": 0.5,
+    "sigma0": 9,
+    "dsigma": 78.57258858551046,
+    "s": 0.042192996606211605,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 0,
+    "z": 0.5,
+    "depth": 1.5,
+    "sigma0": 27,
+    "dsigma": 60.66830329301627,
+    "s": 0.024702237184309563,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 0,
+    "z": -0.5,
+    "depth": 2.5,
+    "sigma0": 41.095,
+    "dsigma": 39.915339338530565,
+    "s": 0.011662490886277695,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 0,
+    "z": -1.5,
+    "depth": 3.5,
+    "sigma0": 51.285,
+    "dsigma": 26.243561554148403,
+    "s": 0.006612102972596311,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 0,
+    "z": -2.5,
+    "depth": 4.5,
+    "sigma0": 61.474999999999994,
+    "dsigma": 18.002866476644158,
+    "s": 0.004109650737530499,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 1,
+    "z": -3.5,
+    "depth": 5.5,
+    "sigma0": 72.16499999999999,
+    "dsigma": 12.926646969981663,
+    "s": 0.0016158308712477078,
+    "kind": "immediate"
+   },
+   {
+    "layer": 1,
+    "z": -4.5,
+    "depth": 6.5,
+    "sigma0": 83.35499999999999,
+    "dsigma": 9.658275787327087,
+    "s": 0.0012072844734158858,
+    "kind": "immediate"
+   },
+   {
+    "layer": 1,
+    "z": -5.5,
+    "depth": 7.5,
+    "sigma0": 94.54499999999999,
+    "dsigma": 7.458184046550459,
+    "s": 0.0009322730058188073,
+    "kind": "immediate"
+   },
+   {
+    "layer": 1,
+    "z": -6.5,
+    "depth": 8.5,
+    "sigma0": 105.73499999999999,
+    "dsigma": 5.9176044030833,
+    "s": 0.0007397005503854125,
+    "kind": "immediate"
+   },
+   {
+    "layer": 1,
+    "z": -7.5,
+    "depth": 9.5,
+    "sigma0": 116.92499999999998,
+    "dsigma": 4.801755484052269,
+    "s": 0.0006002194355065336,
+    "kind": "immediate"
+   }
+  ]
+ },
+ "setMix21": {
+  "consolidation": 0.07180394282050996,
+  "immediate": 0.005207323829569809,
+  "total": 0.07701126665007978,
+  "rows": [
+   {
+    "layer": 0,
+    "z": 1.1666666666666665,
+    "depth": 0.8333333333333335,
+    "sigma0": 15.000000000000004,
+    "dsigma": 51.81409295352323,
+    "s": 0.03983717302815618,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 0,
+    "z": -0.5,
+    "depth": 2.5,
+    "sigma0": 45,
+    "dsigma": 26.853146853146853,
+    "s": 0.012479236448718505,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 0,
+    "z": -2.166666666666667,
+    "depth": 4.166666666666667,
+    "sigma0": 75,
+    "dsigma": 16.402467963929755,
+    "s": 0.019487533343635274,
+    "kind": "consolidation"
+   },
+   {
+    "layer": 1,
+    "z": -3.8333333333333335,
+    "depth": 5.833333333333334,
+    "sigma0": 106.66666666666667,
+    "dsigma": 11.05212663895107,
+    "s": 0.0023025263831148064,
+    "kind": "immediate"
+   },
+   {
+    "layer": 1,
+    "z": -5.5,
+    "depth": 7.5,
+    "sigma0": 140,
+    "dsigma": 7.950310559006211,
+    "s": 0.0016563146997929609,
+    "kind": "immediate"
+   },
+   {
+    "layer": 1,
+    "z": -7.166666666666667,
+    "depth": 9.166666666666668,
+    "sigma0": 173.33333333333334,
+    "dsigma": 5.9927171839778035,
+    "s": 0.0012484827466620425,
+    "kind": "immediate"
+   }
+  ]
+ },
+ "checks": [
+  [
+   {
+    "code": "geo.settle.total",
+    "value": 0.03,
+    "limit": 0.025
+   }
+  ],
+  [],
+  [
+   {
+    "code": "geo.settle.diff",
+    "value": 0.015,
+    "limit": 0.01
+   }
+  ],
+  [
+   {
+    "code": "geo.slope.low",
+    "value": 1.4,
+    "limit": 1.5
+   }
+  ],
+  [],
+  []
+ ],
+ "fsTargets": {
+  "long": 1.5,
+  "short": 1.3,
+  "seismic": 1.1
+ },
+ "faceRight": [
+  true,
+  false
+ ],
+ "mirror": {
+  "ground": [
+   {
+    "x": -85.77350269189625,
+    "z": 0
+   },
+   {
+    "x": -5.773502691896259,
+    "z": 0
+   },
+   {
+    "x": 0,
+    "z": 10
+   },
+   {
+    "x": 60,
+    "z": 10
+   }
+  ],
+  "layers": [
+   {
+    "top": 10,
+    "gamma": 18,
+    "cu": 50,
+    "c": 0,
+    "phi": 0
+   }
+  ],
+  "water": null,
+  "floor": -30,
+  "surcharge": [],
+  "mirrored": true
+ },
+ "vcut": {
+  "fs": 1.0461361520317265,
+  "hand": 1.0471975511965976
+ },
+ "bishopSmall": {
+  "fs": 1.025259956420132,
+  "ok": true,
+  "slices": [
+   {
+    "x": -9.984586643216854,
+    "b": 0.03082671356624367,
+    "zb": 9.444995888217402,
+    "zg": 10,
+    "W": 0.3079611500761732,
+    "sinA": 0.9984586643216854,
+    "cosA": 0.055500411178259844,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.722497944108701
+   },
+   {
+    "x": -9.92302829812248,
+    "b": 0.09228997662250649,
+    "zb": 8.761650536132677,
+    "zg": 10,
+    "W": 2.0571703752745556,
+    "sinA": 0.992302829812248,
+    "cosA": 0.12383494638673166,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.380825268066339
+   },
+   {
+    "x": -9.800291189144824,
+    "b": 0.15318424133280573,
+    "zb": 8.011459679068505,
+    "zg": 10,
+    "W": 5.483034727588532,
+    "sinA": 0.9800291189144824,
+    "cosA": 0.1988540320931495,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.005729839534252
+   },
+   {
+    "x": -9.617132031309206,
+    "b": 0.21313407433843068,
+    "zb": 7.259421321624487,
+    "zg": 10,
+    "W": 10.513992595809686,
+    "sinA": 0.9617132031309206,
+    "cosA": 0.2740578678375513,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.629710660812243
+   },
+   {
+    "x": -9.374680061632153,
+    "b": 0.27176986501567413,
+    "zb": 6.51928545524966,
+    "zg": 10,
+    "W": 17.027159795728082,
+    "sinA": 0.9374680061632154,
+    "cosA": 0.3480714544750339,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.25964272762483
+   },
+   {
+    "x": -9.074430077000288,
+    "b": 0.3287301042480557,
+    "zb": 5.7982481299305,
+    "zg": 10,
+    "W": 24.862361944903377,
+    "sinA": 0.9074430077000288,
+    "cosA": 0.42017518700695,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.89912406496525
+   },
+   {
+    "x": -8.718233218251255,
+    "b": 0.3836636132500111,
+    "zb": 5.10179527253297,
+    "zg": 10,
+    "W": 33.82673263520916,
+    "sinA": 0.8718233218251255,
+    "cosA": 0.4898204727467031,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.550897636266485
+   },
+   {
+    "x": -8.30828555727588,
+    "b": 0.43623170870073835,
+    "zb": 4.434715541972627,
+    "zg": 10,
+    "W": 43.699563873556976,
+    "sinA": 0.8308285557275881,
+    "cosA": 0.5565284458027371,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.217357770986314
+   },
+   {
+    "x": -7.847114557505872,
+    "b": 0.48611029083927804,
+    "zb": 3.8013878068248683,
+    "zg": 10,
+    "W": 54.237765168436646,
+    "sinA": 0.7847114557505872,
+    "cosA": 0.6198612193175131,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.900693903412435
+   },
+   {
+    "x": -7.337563491262654,
+    "b": 0.5329918416471582,
+    "zb": 3.205872976482599,
+    "zg": 10,
+    "W": 65.18185694368677,
+    "sinA": 0.7337563491262654,
+    "cosA": 0.67941270235174,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.6029364882412995
+   },
+   {
+    "x": -6.78277391003954,
+    "b": 0.576587320799069,
+    "zb": 2.6519405224721453,
+    "zg": 10,
+    "W": 76.26236268995987,
+    "sinA": 0.678277391003954,
+    "cosA": 0.7348059477527855,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.325970261236073
+   },
+   {
+    "x": -6.1861662757937905,
+    "b": 0.6166279476924306,
+    "zb": 2.1430701410645403,
+    "zg": 10,
+    "W": 87.20644561341751,
+    "sinA": 0.6186166275793791,
+    "cosA": 0.785692985893546,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.071535070532271
+   },
+   {
+    "x": -5.55141887266306,
+    "b": 0.6528668585690305,
+    "zb": 1.6824433575574371,
+    "zg": 10,
+    "W": 97.74462737018608,
+    "sinA": 0.555141887266306,
+    "cosA": 0.8317556642442563,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.8412216787787195
+   },
+   {
+    "x": -4.882445129122509,
+    "b": 0.6850806285120727,
+    "zb": 1.2729312159747543,
+    "zg": 10,
+    "W": 107.6174238173059,
+    "sinA": 0.4882445129122509,
+    "cosA": 0.8727068784025246,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.636465607987377
+   },
+   {
+    "x": -4.183369490398992,
+    "b": 0.7130706489349596,
+    "zb": 0.917080881853078,
+    "zg": 10,
+    "W": 116.58173453641398,
+    "sinA": 0.41833694903989926,
+    "cosA": 0.9082919118146923,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.458540440926539
+   },
+   {
+    "x": -3.4585019898969422,
+    "b": 0.7366643520691398,
+    "zb": 0.6171025804456924,
+    "zg": 10,
+    "W": 124.4168288659292,
+    "sinA": 0.3458501989896942,
+    "cosA": 0.9382897419554308,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.308551290222846
+   },
+   {
+    "x": -2.7123116764115025,
+    "b": 0.7557162749017405,
+    "zb": 0.3748576441695253,
+    "zg": 10,
+    "W": 130.92978107784904,
+    "sinA": 0.27123116764115024,
+    "cosA": 0.9625142355830475,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.187428822084763
+   },
+   {
+    "x": -1.9493990609589857,
+    "b": 0.7701089560032925,
+    "zb": 0.1918481200007811,
+    "zg": 10,
+    "W": 135.96022088330272,
+    "sinA": 0.19493990609589856,
+    "cosA": 0.980815187999922,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.0959240600003906
+   },
+   {
+    "x": -1.1744677530991057,
+    "b": 0.7797536597164676,
+    "zb": 0.06920821399772059,
+    "zg": 10,
+    "W": 139.38428230231523,
+    "sinA": 0.11744677530991057,
+    "cosA": 0.9930791786002279,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.03460410699886
+   },
+   {
+    "x": -0.39229546162044704,
+    "b": 0.7845909232408497,
+    "zb": 0.0076977492275585035,
+    "zg": 10,
+    "W": 141.11765366823306,
+    "sinA": 0.0392295461620447,
+    "cosA": 0.9992302250772441,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.003848874613779
+   }
+  ],
+  "moment": 600.7464782073578,
+  "problems": [
+   {
+    "code": "geo.slope.ma"
+   }
+  ],
+  "xl": -9.999999999999977,
+  "xr": -2.273736754432353e-14,
+  "mirrored": false
+ },
+ "bishopOrd": {
+  "fs": 1.025259956420132,
+  "ok": true,
+  "slices": [
+   {
+    "x": -9.984586643216854,
+    "b": 0.03082671356624367,
+    "zb": 9.444995888217402,
+    "zg": 10,
+    "W": 0.3079611500761732,
+    "sinA": 0.9984586643216854,
+    "cosA": 0.055500411178259844,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.722497944108701
+   },
+   {
+    "x": -9.92302829812248,
+    "b": 0.09228997662250649,
+    "zb": 8.761650536132677,
+    "zg": 10,
+    "W": 2.0571703752745556,
+    "sinA": 0.992302829812248,
+    "cosA": 0.12383494638673166,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.380825268066339
+   },
+   {
+    "x": -9.800291189144824,
+    "b": 0.15318424133280573,
+    "zb": 8.011459679068505,
+    "zg": 10,
+    "W": 5.483034727588532,
+    "sinA": 0.9800291189144824,
+    "cosA": 0.1988540320931495,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.005729839534252
+   },
+   {
+    "x": -9.617132031309206,
+    "b": 0.21313407433843068,
+    "zb": 7.259421321624487,
+    "zg": 10,
+    "W": 10.513992595809686,
+    "sinA": 0.9617132031309206,
+    "cosA": 0.2740578678375513,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.629710660812243
+   },
+   {
+    "x": -9.374680061632153,
+    "b": 0.27176986501567413,
+    "zb": 6.51928545524966,
+    "zg": 10,
+    "W": 17.027159795728082,
+    "sinA": 0.9374680061632154,
+    "cosA": 0.3480714544750339,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.25964272762483
+   },
+   {
+    "x": -9.074430077000288,
+    "b": 0.3287301042480557,
+    "zb": 5.7982481299305,
+    "zg": 10,
+    "W": 24.862361944903377,
+    "sinA": 0.9074430077000288,
+    "cosA": 0.42017518700695,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.89912406496525
+   },
+   {
+    "x": -8.718233218251255,
+    "b": 0.3836636132500111,
+    "zb": 5.10179527253297,
+    "zg": 10,
+    "W": 33.82673263520916,
+    "sinA": 0.8718233218251255,
+    "cosA": 0.4898204727467031,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.550897636266485
+   },
+   {
+    "x": -8.30828555727588,
+    "b": 0.43623170870073835,
+    "zb": 4.434715541972627,
+    "zg": 10,
+    "W": 43.699563873556976,
+    "sinA": 0.8308285557275881,
+    "cosA": 0.5565284458027371,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.217357770986314
+   },
+   {
+    "x": -7.847114557505872,
+    "b": 0.48611029083927804,
+    "zb": 3.8013878068248683,
+    "zg": 10,
+    "W": 54.237765168436646,
+    "sinA": 0.7847114557505872,
+    "cosA": 0.6198612193175131,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.900693903412435
+   },
+   {
+    "x": -7.337563491262654,
+    "b": 0.5329918416471582,
+    "zb": 3.205872976482599,
+    "zg": 10,
+    "W": 65.18185694368677,
+    "sinA": 0.7337563491262654,
+    "cosA": 0.67941270235174,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.6029364882412995
+   },
+   {
+    "x": -6.78277391003954,
+    "b": 0.576587320799069,
+    "zb": 2.6519405224721453,
+    "zg": 10,
+    "W": 76.26236268995987,
+    "sinA": 0.678277391003954,
+    "cosA": 0.7348059477527855,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.325970261236073
+   },
+   {
+    "x": -6.1861662757937905,
+    "b": 0.6166279476924306,
+    "zb": 2.1430701410645403,
+    "zg": 10,
+    "W": 87.20644561341751,
+    "sinA": 0.6186166275793791,
+    "cosA": 0.785692985893546,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.071535070532271
+   },
+   {
+    "x": -5.55141887266306,
+    "b": 0.6528668585690305,
+    "zb": 1.6824433575574371,
+    "zg": 10,
+    "W": 97.74462737018608,
+    "sinA": 0.555141887266306,
+    "cosA": 0.8317556642442563,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.8412216787787195
+   },
+   {
+    "x": -4.882445129122509,
+    "b": 0.6850806285120727,
+    "zb": 1.2729312159747543,
+    "zg": 10,
+    "W": 107.6174238173059,
+    "sinA": 0.4882445129122509,
+    "cosA": 0.8727068784025246,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.636465607987377
+   },
+   {
+    "x": -4.183369490398992,
+    "b": 0.7130706489349596,
+    "zb": 0.917080881853078,
+    "zg": 10,
+    "W": 116.58173453641398,
+    "sinA": 0.41833694903989926,
+    "cosA": 0.9082919118146923,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.458540440926539
+   },
+   {
+    "x": -3.4585019898969422,
+    "b": 0.7366643520691398,
+    "zb": 0.6171025804456924,
+    "zg": 10,
+    "W": 124.4168288659292,
+    "sinA": 0.3458501989896942,
+    "cosA": 0.9382897419554308,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.308551290222846
+   },
+   {
+    "x": -2.7123116764115025,
+    "b": 0.7557162749017405,
+    "zb": 0.3748576441695253,
+    "zg": 10,
+    "W": 130.92978107784904,
+    "sinA": 0.27123116764115024,
+    "cosA": 0.9625142355830475,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.187428822084763
+   },
+   {
+    "x": -1.9493990609589857,
+    "b": 0.7701089560032925,
+    "zb": 0.1918481200007811,
+    "zg": 10,
+    "W": 135.96022088330272,
+    "sinA": 0.19493990609589856,
+    "cosA": 0.980815187999922,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.0959240600003906
+   },
+   {
+    "x": -1.1744677530991057,
+    "b": 0.7797536597164676,
+    "zb": 0.06920821399772059,
+    "zg": 10,
+    "W": 139.38428230231523,
+    "sinA": 0.11744677530991057,
+    "cosA": 0.9930791786002279,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.03460410699886
+   },
+   {
+    "x": -0.39229546162044704,
+    "b": 0.7845909232408497,
+    "zb": 0.0076977492275585035,
+    "zg": 10,
+    "W": 141.11765366823306,
+    "sinA": 0.0392295461620447,
+    "cosA": 0.9992302250772441,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.003848874613779
+   }
+  ],
+  "moment": 600.7464782073578,
+  "problems": [],
+  "xl": -9.999999999999977,
+  "xr": -2.273736754432353e-14,
+  "mirrored": false
+ },
+ "bishopNoCut": {
+  "fs": "$NaN",
+  "ok": false,
+  "slices": [],
+  "problems": [
+   {
+    "code": "geo.slope.nocut"
+   }
+  ]
+ },
+ "bishopInside": {
+  "fs": "$NaN",
+  "ok": false,
+  "slices": [],
+  "problems": [
+   {
+    "code": "geo.slope.nocut"
+   }
+  ]
+ },
+ "bishopMirrored": {
+  "fs": 1.025259956420132,
+  "ok": true,
+  "slices": [
+   {
+    "x": -9.984586643216854,
+    "b": 0.03082671356624367,
+    "zb": 9.444995888217402,
+    "zg": 10,
+    "W": 0.3079611500761732,
+    "sinA": 0.9984586643216854,
+    "cosA": 0.055500411178259844,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.722497944108701
+   },
+   {
+    "x": -9.92302829812248,
+    "b": 0.09228997662250649,
+    "zb": 8.761650536132677,
+    "zg": 10,
+    "W": 2.0571703752745556,
+    "sinA": 0.992302829812248,
+    "cosA": 0.12383494638673166,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.380825268066339
+   },
+   {
+    "x": -9.800291189144824,
+    "b": 0.15318424133280573,
+    "zb": 8.011459679068505,
+    "zg": 10,
+    "W": 5.483034727588532,
+    "sinA": 0.9800291189144824,
+    "cosA": 0.1988540320931495,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.005729839534252
+   },
+   {
+    "x": -9.617132031309206,
+    "b": 0.21313407433843068,
+    "zb": 7.259421321624487,
+    "zg": 10,
+    "W": 10.513992595809686,
+    "sinA": 0.9617132031309206,
+    "cosA": 0.2740578678375513,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.629710660812243
+   },
+   {
+    "x": -9.374680061632153,
+    "b": 0.27176986501567413,
+    "zb": 6.51928545524966,
+    "zg": 10,
+    "W": 17.027159795728082,
+    "sinA": 0.9374680061632154,
+    "cosA": 0.3480714544750339,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.25964272762483
+   },
+   {
+    "x": -9.074430077000288,
+    "b": 0.3287301042480557,
+    "zb": 5.7982481299305,
+    "zg": 10,
+    "W": 24.862361944903377,
+    "sinA": 0.9074430077000288,
+    "cosA": 0.42017518700695,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.89912406496525
+   },
+   {
+    "x": -8.718233218251255,
+    "b": 0.3836636132500111,
+    "zb": 5.10179527253297,
+    "zg": 10,
+    "W": 33.82673263520916,
+    "sinA": 0.8718233218251255,
+    "cosA": 0.4898204727467031,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.550897636266485
+   },
+   {
+    "x": -8.30828555727588,
+    "b": 0.43623170870073835,
+    "zb": 4.434715541972627,
+    "zg": 10,
+    "W": 43.699563873556976,
+    "sinA": 0.8308285557275881,
+    "cosA": 0.5565284458027371,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.217357770986314
+   },
+   {
+    "x": -7.847114557505872,
+    "b": 0.48611029083927804,
+    "zb": 3.8013878068248683,
+    "zg": 10,
+    "W": 54.237765168436646,
+    "sinA": 0.7847114557505872,
+    "cosA": 0.6198612193175131,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.900693903412435
+   },
+   {
+    "x": -7.337563491262654,
+    "b": 0.5329918416471582,
+    "zb": 3.205872976482599,
+    "zg": 10,
+    "W": 65.18185694368677,
+    "sinA": 0.7337563491262654,
+    "cosA": 0.67941270235174,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.6029364882412995
+   },
+   {
+    "x": -6.78277391003954,
+    "b": 0.576587320799069,
+    "zb": 2.6519405224721453,
+    "zg": 10,
+    "W": 76.26236268995987,
+    "sinA": 0.678277391003954,
+    "cosA": 0.7348059477527855,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.325970261236073
+   },
+   {
+    "x": -6.1861662757937905,
+    "b": 0.6166279476924306,
+    "zb": 2.1430701410645403,
+    "zg": 10,
+    "W": 87.20644561341751,
+    "sinA": 0.6186166275793791,
+    "cosA": 0.785692985893546,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.071535070532271
+   },
+   {
+    "x": -5.55141887266306,
+    "b": 0.6528668585690305,
+    "zb": 1.6824433575574371,
+    "zg": 10,
+    "W": 97.74462737018608,
+    "sinA": 0.555141887266306,
+    "cosA": 0.8317556642442563,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.8412216787787195
+   },
+   {
+    "x": -4.882445129122509,
+    "b": 0.6850806285120727,
+    "zb": 1.2729312159747543,
+    "zg": 10,
+    "W": 107.6174238173059,
+    "sinA": 0.4882445129122509,
+    "cosA": 0.8727068784025246,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.636465607987377
+   },
+   {
+    "x": -4.183369490398992,
+    "b": 0.7130706489349596,
+    "zb": 0.917080881853078,
+    "zg": 10,
+    "W": 116.58173453641398,
+    "sinA": 0.41833694903989926,
+    "cosA": 0.9082919118146923,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.458540440926539
+   },
+   {
+    "x": -3.4585019898969422,
+    "b": 0.7366643520691398,
+    "zb": 0.6171025804456924,
+    "zg": 10,
+    "W": 124.4168288659292,
+    "sinA": 0.3458501989896942,
+    "cosA": 0.9382897419554308,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.308551290222846
+   },
+   {
+    "x": -2.7123116764115025,
+    "b": 0.7557162749017405,
+    "zb": 0.3748576441695253,
+    "zg": 10,
+    "W": 130.92978107784904,
+    "sinA": 0.27123116764115024,
+    "cosA": 0.9625142355830475,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.187428822084763
+   },
+   {
+    "x": -1.9493990609589857,
+    "b": 0.7701089560032925,
+    "zb": 0.1918481200007811,
+    "zg": 10,
+    "W": 135.96022088330272,
+    "sinA": 0.19493990609589856,
+    "cosA": 0.980815187999922,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.0959240600003906
+   },
+   {
+    "x": -1.1744677530991057,
+    "b": 0.7797536597164676,
+    "zb": 0.06920821399772059,
+    "zg": 10,
+    "W": 139.38428230231523,
+    "sinA": 0.11744677530991057,
+    "cosA": 0.9930791786002279,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.03460410699886
+   },
+   {
+    "x": -0.39229546162044704,
+    "b": 0.7845909232408497,
+    "zb": 0.0076977492275585035,
+    "zg": 10,
+    "W": 141.11765366823306,
+    "sinA": 0.0392295461620447,
+    "cosA": 0.9992302250772441,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.003848874613779
+   }
+  ],
+  "moment": 600.7464782073578,
+  "problems": [
+   {
+    "code": "geo.slope.ma"
+   }
+  ],
+  "xl": -9.999999999999977,
+  "xr": -2.273736754432353e-14,
+  "mirrored": false
+ },
+ "bishopMirroredOrig": {
+  "fs": 1.025259956420132,
+  "ok": true,
+  "slices": [
+   {
+    "x": -9.984586643216854,
+    "b": 0.03082671356624367,
+    "zb": 9.444995888217402,
+    "zg": 10,
+    "W": 0.3079611500761732,
+    "sinA": 0.9984586643216854,
+    "cosA": 0.055500411178259844,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.722497944108701
+   },
+   {
+    "x": -9.92302829812248,
+    "b": 0.09228997662250649,
+    "zb": 8.761650536132677,
+    "zg": 10,
+    "W": 2.0571703752745556,
+    "sinA": 0.992302829812248,
+    "cosA": 0.12383494638673166,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.380825268066339
+   },
+   {
+    "x": -9.800291189144824,
+    "b": 0.15318424133280573,
+    "zb": 8.011459679068505,
+    "zg": 10,
+    "W": 5.483034727588532,
+    "sinA": 0.9800291189144824,
+    "cosA": 0.1988540320931495,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 9.005729839534252
+   },
+   {
+    "x": -9.617132031309206,
+    "b": 0.21313407433843068,
+    "zb": 7.259421321624487,
+    "zg": 10,
+    "W": 10.513992595809686,
+    "sinA": 0.9617132031309206,
+    "cosA": 0.2740578678375513,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.629710660812243
+   },
+   {
+    "x": -9.374680061632153,
+    "b": 0.27176986501567413,
+    "zb": 6.51928545524966,
+    "zg": 10,
+    "W": 17.027159795728082,
+    "sinA": 0.9374680061632154,
+    "cosA": 0.3480714544750339,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 8.25964272762483
+   },
+   {
+    "x": -9.074430077000288,
+    "b": 0.3287301042480557,
+    "zb": 5.7982481299305,
+    "zg": 10,
+    "W": 24.862361944903377,
+    "sinA": 0.9074430077000288,
+    "cosA": 0.42017518700695,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.89912406496525
+   },
+   {
+    "x": -8.718233218251255,
+    "b": 0.3836636132500111,
+    "zb": 5.10179527253297,
+    "zg": 10,
+    "W": 33.82673263520916,
+    "sinA": 0.8718233218251255,
+    "cosA": 0.4898204727467031,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.550897636266485
+   },
+   {
+    "x": -8.30828555727588,
+    "b": 0.43623170870073835,
+    "zb": 4.434715541972627,
+    "zg": 10,
+    "W": 43.699563873556976,
+    "sinA": 0.8308285557275881,
+    "cosA": 0.5565284458027371,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 7.217357770986314
+   },
+   {
+    "x": -7.847114557505872,
+    "b": 0.48611029083927804,
+    "zb": 3.8013878068248683,
+    "zg": 10,
+    "W": 54.237765168436646,
+    "sinA": 0.7847114557505872,
+    "cosA": 0.6198612193175131,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.900693903412435
+   },
+   {
+    "x": -7.337563491262654,
+    "b": 0.5329918416471582,
+    "zb": 3.205872976482599,
+    "zg": 10,
+    "W": 65.18185694368677,
+    "sinA": 0.7337563491262654,
+    "cosA": 0.67941270235174,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.6029364882412995
+   },
+   {
+    "x": -6.78277391003954,
+    "b": 0.576587320799069,
+    "zb": 2.6519405224721453,
+    "zg": 10,
+    "W": 76.26236268995987,
+    "sinA": 0.678277391003954,
+    "cosA": 0.7348059477527855,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.325970261236073
+   },
+   {
+    "x": -6.1861662757937905,
+    "b": 0.6166279476924306,
+    "zb": 2.1430701410645403,
+    "zg": 10,
+    "W": 87.20644561341751,
+    "sinA": 0.6186166275793791,
+    "cosA": 0.785692985893546,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 6.071535070532271
+   },
+   {
+    "x": -5.55141887266306,
+    "b": 0.6528668585690305,
+    "zb": 1.6824433575574371,
+    "zg": 10,
+    "W": 97.74462737018608,
+    "sinA": 0.555141887266306,
+    "cosA": 0.8317556642442563,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.8412216787787195
+   },
+   {
+    "x": -4.882445129122509,
+    "b": 0.6850806285120727,
+    "zb": 1.2729312159747543,
+    "zg": 10,
+    "W": 107.6174238173059,
+    "sinA": 0.4882445129122509,
+    "cosA": 0.8727068784025246,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.636465607987377
+   },
+   {
+    "x": -4.183369490398992,
+    "b": 0.7130706489349596,
+    "zb": 0.917080881853078,
+    "zg": 10,
+    "W": 116.58173453641398,
+    "sinA": 0.41833694903989926,
+    "cosA": 0.9082919118146923,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.458540440926539
+   },
+   {
+    "x": -3.4585019898969422,
+    "b": 0.7366643520691398,
+    "zb": 0.6171025804456924,
+    "zg": 10,
+    "W": 124.4168288659292,
+    "sinA": 0.3458501989896942,
+    "cosA": 0.9382897419554308,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.308551290222846
+   },
+   {
+    "x": -2.7123116764115025,
+    "b": 0.7557162749017405,
+    "zb": 0.3748576441695253,
+    "zg": 10,
+    "W": 130.92978107784904,
+    "sinA": 0.27123116764115024,
+    "cosA": 0.9625142355830475,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.187428822084763
+   },
+   {
+    "x": -1.9493990609589857,
+    "b": 0.7701089560032925,
+    "zb": 0.1918481200007811,
+    "zg": 10,
+    "W": 135.96022088330272,
+    "sinA": 0.19493990609589856,
+    "cosA": 0.980815187999922,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.0959240600003906
+   },
+   {
+    "x": -1.1744677530991057,
+    "b": 0.7797536597164676,
+    "zb": 0.06920821399772059,
+    "zg": 10,
+    "W": 139.38428230231523,
+    "sinA": 0.11744677530991057,
+    "cosA": 0.9930791786002279,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.03460410699886
+   },
+   {
+    "x": -0.39229546162044704,
+    "b": 0.7845909232408497,
+    "zb": 0.0076977492275585035,
+    "zg": 10,
+    "W": 141.11765366823306,
+    "sinA": 0.0392295461620447,
+    "cosA": 0.9992302250772441,
+    "c": 40,
+    "phi": 0,
+    "u": 0,
+    "zcg": 5.003848874613779
+   }
+  ],
+  "moment": 600.7464782073578,
+  "problems": [
+   {
+    "code": "geo.slope.ma"
+   }
+  ],
+  "xl": -9.999999999999977,
+  "xr": -2.273736754432353e-14,
+  "mirrored": false
+ },
+ "taylor": [
+  {
+   "beta": 60,
+   "critical": {
+    "circle": {
+     "xc": 5.6443422156256435,
+     "zc": 14.793595679012347,
+     "R": 14.779365348308884
+    },
+    "fs": 1.4595917553200888,
+    "xl": -8.336039773610082,
+    "xr": 5.765002433190448,
+    "problems": []
+   },
+   "tried": 11463,
+   "floor": -30,
+   "gridLen": 110,
+   "grid0": {
+    "xc": -32.667468245269454,
+    "zc": 10,
+    "fs": 835210981429.6304
+   },
+   "hand": 1.4543339150668992
+  },
+  {
+   "beta": 75,
+   "critical": {
+    "circle": {
+     "xc": 8.25694932267769,
+     "zc": 17.918595679012345,
+     "R": 18.747802167676554
+    },
+    "fs": 1.2715415263117544,
+    "xl": -8.736459063831,
+    "xr": 2.6737451134634247,
+    "problems": []
+   },
+   "tried": 11478,
+   "floor": -30,
+   "gridLen": 117,
+   "grid0": {
+    "xc": -33.247595264191645,
+    "zc": 10,
+    "fs": 720123524888.4374
+   },
+   "hand": 1.2683916793505834
+  },
+  {
+   "beta": 90,
+   "critical": {
+    "circle": {
+     "xc": 16.451416015625,
+     "zc": 24.68942901234568,
+     "R": 29.63878270280451
+    },
+    "fs": 1.0686708000894705,
+    "xl": -9.291119123621169,
+    "xr": -4.591456556182354e-14,
+    "problems": []
+   },
+   "tried": 11494,
+   "floor": -30,
+   "gridLen": 121,
+   "grid0": {
+    "xc": -42.5,
+    "zc": 10,
+    "fs": 1530985820186.3215
+   },
+   "hand": 1.0642826734780757
+  }
+ ],
+ "infinite": {
+  "fs": 1.1548166969403764,
+  "ord": 1.1547582784010364
+ },
+ "waterCase": {
+  "dry": 2.354905733381377,
+  "wet": 1.7490226978466876,
+  "sur": 2.0144641498079965,
+  "mir": 2.354905733381377,
+  "kh": 1.5826501591835305,
+  "ru": 1.8876890483443864
+ },
+ "slopeSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 380\" width=\"700\" height=\"380\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\"><path d=\"M24.0 86.2 L347.7 86.2 L347.7 140.2 L671.4 140.2 L671.4 356.0 L24.0 356.0Z\" fill=\"#e8e0cf\" stroke=\"#333\"/><path d=\"M298.5 86.2 L299.0 87.3 L299.6 88.4 L300.2 89.5 L300.8 90.6 L301.4 91.7 L302.0 92.7 L302.6 93.8 L303.3 94.8 L303.9 95.9 L304.5 96.9 L305.2 98.0 L305.9 99.0 L306.6 100.0 L307.2 101.1 L307.9 102.1 L308.6 103.1 L309.4 104.1 L310.1 105.1 L310.8 106.1 L311.6 107.1 L312.3 108.0 L313.1 109.0 L313.8 110.0 L314.6 110.9 L315.4 111.9 L316.2 112.8 L317.0 113.7 L317.8 114.7 L318.6 115.6 L319.5 116.5 L320.3 117.4 L321.1 118.3 L322.0 119.2 L322.9 120.1 L323.7 121.0 L324.6 121.8 L325.5 122.7 L326.4 123.5 L327.3 124.4 L328.2 125.2 L329.1 126.0 L330.0 126.8 L331.0 127.7 L331.9 128.5 L332.8 129.2 L333.8 130.0 L334.7 130.8 L335.7 131.6 L336.7 132.3 L337.7 133.1 L338.6 133.8 L339.6 134.5 L340.6 135.3 L341.6 136.0 L342.6 136.7 L343.7 137.4 L344.7 138.1 L345.7 138.7 L346.7 139.4 L347.8 140.1\" fill=\"none\" stroke=\"#c0392b\" stroke-width=\"2\"/><circle cx=\"420.4251724137931\" cy=\"24\" r=\"3\" fill=\"#c0392b\"/><text x=\"24\" y=\"16\" font-weight=\"bold\">FS 0.85</text></svg>",
+ "slopeSvgNoCircle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 380\" width=\"700\" height=\"380\" role=\"img\" font-family=\"sans-serif\" font-size=\"11\"><path d=\"M24.0 24.0 L350.0 24.0 L350.0 78.3 L676.0 78.3 L676.0 295.7 L24.0 295.7Z\" fill=\"#e8e0cf\" stroke=\"#333\"/></svg>",
+ "weak": {
+  "weakFs": 0.45991487315073465,
+  "strongFs": 1.917809482714163
+ }
+}

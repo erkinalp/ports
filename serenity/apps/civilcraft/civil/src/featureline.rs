@@ -389,6 +389,7 @@ fn cross_element(e: &Element, a: &P3, b: &P3) -> Vec<(f64, f64)> {
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     match e {
+        Element::Spiral(_) => out,
         Element::Line { p0, p1, sta, len, .. } => {
             let ex = p1.x - p0.x;
             let ey = p1.y - p0.y;
@@ -717,6 +718,11 @@ fn flatten_pts_b(pts: &[P3], bulges: &[f64], closed: bool) -> Vec<FlatPt> {
 /// `flatten(f)` of a Feature.
 pub fn flatten_feature(f: &Feature) -> Vec<FlatPt> {
     flatten_pts_b(&f.pts, &f.bulges, f.closed)
+}
+
+/// `flatten(f)` with the bulges passed separately (a state line resolved without a Feature: erosion.js).
+pub fn flatten_bulged(pts: &[P3], bulges: &[f64], closed: bool) -> Vec<FlatPt> {
+    flatten_pts_b(pts, bulges, closed)
 }
 
 /// `strokeDefault(units)`: 10 ft, or 3 m.

@@ -1651,6 +1651,35 @@ impl Project {
         Some(pipes::analyze_network(&net, s, self.units()))
     }
 
+    // ---- erosion and sediment control (0.14 MW.139) ----
+
+    /// Runs `f` with the ground the quantities lie on (`groundOf(project)`): the proposed surface when there is one,
+    /// else the existing ground.
+    fn erosion_ground<T>(&mut self, f: impl FnOnce(&Value, Option<&dyn Fn(f64, f64) -> Option<f64>>) -> T) -> T {
+        let g = self.graded();
+        let eg = self.eg();
+        let surf = g.surface.as_deref().or(eg.surface.as_ref());
+        match surf {
+            Some(s) => {
+                let z = |x: f64, y: f64| s.z_at(x, y).filter(|v| v.is_finite());
+                f(&self.state, Some(&z))
+            }
+            None => f(&self.state, None),
+        }
+    }
+    /// `erosionSchedule(project, { zAt: groundOf(project) })`.
+    pub fn erosion_schedule(&mut self) -> crate::erosion::Schedule {
+        self.erosion_ground(|state, z| crate::erosion::erosion_schedule(state, z))
+    }
+    /// `measureErosion(project, rec, kind, { zAt: groundOf(project) })`.
+    pub fn erosion_measure(&mut self, rec: &crate::erosion::Erosion, kind: &crate::erosion::Kind) -> crate::erosion::Measure {
+        self.erosion_ground(|state, z| crate::erosion::measure_erosion(state, rec, kind, z))
+    }
+    /// `erosionItems(project, { mm, phase, words })`.
+    pub fn erosion_items(&self, mm: f64, phase: &str, words: &crate::erosion::Words) -> Vec<Value> {
+        crate::erosion::erosion_items(&self.state, mm, phase, words)
+    }
+
     // ---- point edits (point-edit.js editPoint) ----
 
     /// `editPoint(project, n, patch, { label })` → the check JSON + followed + message.
@@ -1792,6 +1821,16 @@ impl Project {
             }
             if self.state.get("merge").is_some_and(|m| crate::js::truthy(Some(m))) {
                 o.insert("merge".into(), g("merge"));
+            }
+            // 0.14 MW.139: erosion and sediment control (older builds ignore the three keys)
+            if !arr(self.state.get("erosion")).is_empty() {
+                o.insert("erosion".into(), g("erosion"));
+            }
+            if !arr(self.state.get("erosionKinds")).is_empty() {
+                o.insert("erosionKinds".into(), g("erosionKinds"));
+            }
+            if self.state.get("erosionPlace").is_some_and(|p| crate::js::truthy(Some(p))) {
+                o.insert("erosionPlace".into(), g("erosionPlace"));
             }
         }
         out
@@ -2369,6 +2408,70 @@ impl Project {
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
         }
+        // 0.14 MW.139: erosion and sediment control measures (untrusted; ids kept when ours, else new from seq)
+        {
+            let mut ec: Vec<crate::erosion::Erosion> =
+                arr(obj.get("erosion")).iter().take(crate::erosion::MAX_MEASURES).filter_map(crate::erosion::clean_erosion).collect();
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in &mut ec {
+                if x.id.is_empty() || seen.contains(&x.id) {
+                    x.id.clear();
+                } else {
+                    seen.insert(x.id.clone());
+                }
+            }
+            for x in &mut ec {
+                if x.id.is_empty() {
+                    let mut n;
+                    loop {
+                        n = p.next_id("ec");
+                        if !seen.contains(&n) {
+                            break;
+                        }
+                    }
+                    x.id = n.clone();
+                    seen.insert(n);
+                }
+            }
+            let mut ek: Vec<crate::erosion::Kind> = arr(obj.get("erosionKinds"))
+                .iter()
+                .take(crate::erosion::MAX_KINDS)
+                .filter_map(crate::erosion::clean_erosion_kind)
+                .collect();
+            let mut seen_k: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in &mut ek {
+                if x.id.is_empty() || seen_k.contains(&x.id) {
+                    x.id.clear();
+                } else {
+                    seen_k.insert(x.id.clone());
+                }
+            }
+            for x in &mut ek {
+                if x.id.is_empty() {
+                    let mut n;
+                    loop {
+                        n = p.next_id("ek");
+                        if !seen_k.contains(&n) {
+                            break;
+                        }
+                    }
+                    x.id = n.clone();
+                    seen_k.insert(n);
+                }
+            }
+            let at = crate::erosion::clean_erosion_place(obj.get("erosionPlace").unwrap_or(&Value::Null));
+            if let Some(s) = p.state.as_object_mut() {
+                if !ec.is_empty() {
+                    s.insert("erosion".into(), Value::Array(ec.iter().map(|x| x.j()).collect()));
+                }
+                if !ek.is_empty() {
+                    s.insert("erosionKinds".into(), Value::Array(ek.iter().map(|x| x.j()).collect()));
+                }
+                if let Some(pl) = at {
+                    s.insert("erosionPlace".into(), pl.j());
+                }
+            }
+        }
         p.xtins = extra_tins;
         p.gis_features = gis_features;
         p.gis_version = p.gis_version.saturating_add(1);
@@ -2399,6 +2502,8 @@ impl Project {
         all_ids.extend(arr(state.get("featureTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("terrainTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("volSurfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("erosion")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("erosionKinds")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(sget(state, &["merge", "clips"])).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {

@@ -28,7 +28,10 @@ fn straight() -> cc_civil::alignment::Alignment {
     build_alignment(&[Pi { x: 0.0, y: 0.0, r: 0.0, ..Default::default() }, Pi { x: 1000.0, y: 0.0, r: 0.0, ..Default::default() }], 0.0)
 }
 fn prof() -> cc_civil::profile::Profile {
-    build_profile(&[Pvi { sta: 0.0, z: 100.0, l: Some(0.0), k: None }, Pvi { sta: 1000.0, z: 110.0, l: Some(0.0), k: None }])
+    build_profile(&[
+        Pvi { sta: 0.0, z: 100.0, l: Some(0.0), k: None, r: 0.0 },
+        Pvi { sta: 1000.0, z: 110.0, l: Some(0.0), k: None, r: 0.0 },
+    ])
 }
 fn arc_left() -> cc_civil::alignment::Alignment {
     build_alignment(

@@ -24,9 +24,9 @@ fn fixture() -> (cc_civil::alignment::Alignment, cc_civil::profile::Profile, ser
         0.0,
     );
     let prof = build_profile(&[
-        Pvi { sta: 0.0, z: 100.0, l: Some(0.0), k: None },
-        Pvi { sta: 800.0, z: 112.0, l: Some(120.0), k: None },
-        Pvi { sta: 1600.0, z: 100.0, l: Some(0.0), k: None },
+        Pvi { sta: 0.0, z: 100.0, l: Some(0.0), k: None, r: 0.0 },
+        Pvi { sta: 800.0, z: 112.0, l: Some(120.0), k: None, r: 0.0 },
+        Pvi { sta: 1600.0, z: 100.0, l: Some(0.0), k: None, r: 0.0 },
     ]);
     let rail = clean_rail(Some(&json!({ "on": true })), "m");
     let plan = cant_plan(&al, &rail, Some(120.0), None, "m", "a1", "Main");
@@ -145,7 +145,7 @@ fn the_refusals_and_the_no_profile_note() {
     assert_eq!(np["grades"], json!([]));
     assert_eq!(np["elements"].as_array().map(Vec::len), Some(1), "the horizontal elements survive the early answer");
     // a profile with fewer than two PVIs: the same note
-    let one = build_profile(&[Pvi { sta: 0.0, z: 1.0, l: None, k: None }]);
+    let one = build_profile(&[Pvi { sta: 0.0, z: 1.0, l: None, k: None, r: 0.0 }]);
     let p1 = track_checks(&al, Some(&one), &rail, None, "m", "a1", "Main", None);
     assert_eq!(p1["warnings"][0]["code"], json!("rail.vert.none"));
     // rail off: the empty answer

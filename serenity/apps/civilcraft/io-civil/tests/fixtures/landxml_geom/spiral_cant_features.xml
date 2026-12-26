@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="2026-01-02" time="03:04:05">
+  <Units>
+    <Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/>
+  </Units>
+  <Project name="P"/>
+  <Application name="CivilCraft" manufacturer="CadCraft" version="lab" manufacturerURL="https://getcadcraft.com"/>
+  <Alignments name="P">
+    <Alignment name="A" length="995.0351685432" staStart="100">
+      <CoordGeom>
+        <Line staStart="100" length="403.7996589031"><Start>0 0</Start><End>0 403.7996589031</End></Line>
+        <Spiral rot="ccw" spiType="clothoid" length="60" radiusStart="INF" radiusEnd="200" staStart="503.7996589031" theta="8.59436693" totalX="59.865140552" totalY="2.9951820218" tanLong="40.047244629" tanShort="20.042956722" constant="109.544511501"><Start>0 403.7996589031</Start><PI>0 443.8469035321</PI><End>2.9951820218 463.6647994551</End></Spiral>
+        <Curve rot="ccw" crvType="arc" radius="200" length="78.7002217587" staStart="563.7996589031" chord="78.1934458014" delta="22.54595277" tangent="39.8658561518" external="3.9345151923" midOrd="3.8586064635"><Start>2.9951820218 463.6647994551</Start><Center>200.749397609 433.7771729604</Center><End>29.5687211669 537.2043261302</End><PI>8.9526611146 503.0830050152</PI></Curve>
+        <Spiral rot="ccw" spiType="clothoid" length="40" radiusStart="200" radiusEnd="INF" staStart="642.4998806617" theta="5.72957795" totalX="39.9600185142" totalY="1.3323812554" tanLong="26.6806483059" tanShort="13.3460448426" constant="89.4427191"><Start>29.5687211669 537.2043261302</Start><PI>36.4704382876 548.6272510502</PI><End>52.4788272711 569.9717696949</End></Spiral>
+        <Line staStart="682.4998806617" length="412.5352878814"><Start>52.4788272711 569.9717696949</Start><End>300 900</End></Line>
+      </CoordGeom>
+      <Cant name="A" gauge="1.435" rotationPoint="insideRail">
+        <SpeedStation station="100" speed="80"/>
+        <CantStation station="503.799659" appliedCant="0" transitionType="clothoid" curvature="ccw"/>
+        <CantStation station="563.799659" appliedCant="80" equilibriumCant="379.306" cantDeficiency="299.306" cantExcess="26.66" rateOfChangeOfAppliedCantOverLength="1.3333" rateOfChangeOfAppliedCantOverTime="29.63" transitionType="clothoid" curvature="ccw"/>
+        <CantStation station="642.499881" appliedCant="80" equilibriumCant="379.306" cantDeficiency="299.306" cantExcess="26.66" rateOfChangeOfAppliedCantOverLength="2" rateOfChangeOfAppliedCantOverTime="44.444" transitionType="clothoid" curvature="ccw"/>
+        <CantStation station="682.499881" appliedCant="0" transitionType="clothoid" curvature="ccw"/>
+      </Cant>
+      <Profile name="A">
+        <ProfAlign name="FG">
+          <PVI>0 10</PVI>
+          <CircCurve length="19.997334" radius="500">100 12</CircCurve>
+          <PVI>200 10</PVI>
+        </ProfAlign>
+      </Profile>
+    </Alignment>
+  </Alignments>
+  <PlanFeatures name="P">
+    <PlanFeature name="F">
+      <CoordGeom>
+        <Curve rot="ccw" crvType="arc" radius="11.7" length="9.238112" chord="9" delta="45.2397299"><Start>2 1 3</Start><Center>12.8 5.5</Center><End>2 10 3</End></Curve>
+        <Line length="10"><Start>2 10 3</Start><End>12 10 5</End></Line>
+      </CoordGeom>
+      <Feature code="CivilCraft"><Property label="use" value="eg"/><Property label="closed" value="0"/></Feature>
+    </PlanFeature>
+  </PlanFeatures>
+</LandXML>

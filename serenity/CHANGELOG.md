@@ -956,6 +956,335 @@ tested against the 0.16.0 JavaScript run under node. Library level only: no comm
   `footprint` / `familyDetail` / `projectMaterial` / `readInstance` / `writeInstance`), the script preludes and
   `family-starters`; then `family-edit`, `family-ops` and the family UI.
 
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft measure-tools (CIV-011)
+
+- `CIV-011` (CivilCraft `measure-tools`, slice 1/1): **measure-tools.js 0.12 SU.2032 ported** in new
+  `cc_civil::measure_tools`: the two-point 3D measure (`two_point`: horizontal and slope distance, dx / dy / dz,
+  grade %, ratio H:1 with Infinity when flat, direction; `ratio_text`, `grade_text`, `two_point_text`), the lines a
+  station can be measured along (`linear_elements`: alignments with their solved `Alignment`, feature lines
+  flattened through `featureline::flatten_feature`, breaklines, pads, parcels, masses, section lines;
+  `find_element`), station / offset / elevation along any line (`station_offset` with the polyline fallback and an
+  alignment's own stations, `nearest_element`), the untrusted label cleaner (`clean_labels` for soe / point /
+  slope / bearing / curve: finite coordinates under 1e10, show flags, dec 0-4, mm 1-6, the kind's geometry,
+  cleaned refs and piece numbers, names with controls to spaces trimmed to 80, valid ids or `lb0`, duplicate ids
+  dropped, the 5000 cap applied before the filter), the straight and circular pieces of a line for picking and
+  live labels (`segment_of` over alignments' line elements and the raw point lists with bulges skipped,
+  `straight_pieces`, `nearest_piece`, `curve_of` over alignment arcs and `featureline::arc_of` bulges,
+  `curve_pieces`, `nearest_curve`), and the label text and plan items (`label_curve`, `label_segment`,
+  `label_station` live or as placed, `label_lines` in ft / m and dms / deg / gon / rad, `label_items` on
+  `C-ANNO-LABL`: crosses, the downhill slope arrow, oriented bearing text and stacked field blocks with `flip`,
+  per paper mm and `mmPerUnit`). The survey-tools.js subset the module imports is new in
+  `cc_civil::survey_tools`: `direction_text`, `azimuth_of`, `angle_format`, `angle_text`, `line_label_text`,
+  `line_placement`, `curve_facts`, `curve_lines`, `line_lines`, `stack_placement`, `clean_fields`,
+  `LINE_FIELDS`, `CURVE_FIELDS`, `DEFAULT_CURVE_FIELDS`. Tests: `apps/civilcraft/civil/tests/measure_tools.rs`
+  (13 tests) against `tests/fixtures/measure_tools/scenario.json` + `oracle.json`, generated from the 0.16.0 JS
+  module run under Node (twoPoint 12, ratioGrade / twoPointText 7 / 8, linearElements 5, findElement 16,
+  stationOffset 34, nearestElement 11, cleanLabels 6, segmentOf 43, straightPieces 3, nearestPiece 9, curveOf 20,
+  curvePieces 3, nearestCurve 11, labelStation 11, labelLines 91, labelItems 6), plus independent known answers:
+  the 3-4-12 triangle, flat / vertical / no-z measures, the decimal texts, a square and open line's station /
+  offset, an alignment's stations, label id / cleaning rules, point / soe / slope / bearing / curve text, the
+  downhill arrow and text stack of the plan items, and the survey-tools helpers. Open: the rest of survey-tools.js
+  (`inverse`, `fitLine`, `fitCircle`, `arcAlignment`, `PRESETS`), measure-tools-ui.js / the label dialogs (egui),
+  and the `state.labels` project-model / `cadcraft-cli civil` script-op wiring; the Rust API is the entry point.
+
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft river-structures (CIV-010)
+
+- `CIV-010` (CivilCraft `river-structures`, slice 1/1): **river-structures.js 0.8 SU.957 ported** in new
+  `cc_civil::river_structures`: culverts, bridges and junctions in the 1D steady river model, reusing
+  `cc_civil::river` (structures data model, `ordered`, `flow_at`, `n_zones_for`, `unit_const`) and
+  `cc_civil::river_solve` (`geometry`, `hydraulics`, `critical_ws`, `brent`, `solve_profile`). Defaults:
+  `struct_defaults` (`STRUCT_DEFAULTS` for m and ft: culvert shape / rise / span / barrels / length / n / ke / cd /
+  cw / roadCw / roadLength, bridge cd / cw / cc / ce / deckWidth). Culvert: `culvert_headwater` ports
+  `culvertHeadwater` — the box / circle barrel geometry (flow area and top width at depth y, full-barrel hydraulic
+  radius), critical depth from `Q²T = gA³` (capped at the rise, `brent`), inlet control as the weir / orifice blend
+  `(1 − φ)·(Q/(Cw·B))^(2/3) + φ·(Q²/(Cd²·A²·2g) + D/2)` with φ clamped from `(HW/D − 1)/0.5`, outlet control
+  `(1 + Ke + Kf)·V²/2g + max(tw, (dc + D)/2) − L·S0` with `Kf = 2g·n²·L/(k²·R^(4/3))`, the larger as the control,
+  the road's weir share `Q = Cr·Lr·(HW − crest)^1.5` bisected with the barrels' flow so both sum to Q, and the
+  flags overtop / submerged / fast (`CulvertHeadwater`). Bridge: `opening_section` (`openingSection`: the
+  downstream section clipped to the abutments, endpoints interpolated, banks clamped, piers as ineffective areas
+  with null triggers, n zones shifted and clipped, id `-bridge`, levees and fixed α cleared) and `bridge_upstream`
+  (`bridgeUpstream`: energy through the opening with the tailwater's expansion `ce` and reach length `rsB − rsD`,
+  critical depth and `choked` when the opening cannot pass Q at the tailwater, then up to the upstream section with
+  the contraction `cc` and `rsU − rsB`, then above the low chord the pressure flow
+  `Cd·An·√(2g(EGL − (zb + Z/2)))` or drowned `Cd·An·√(2g(EGL − WSd))` plus the deck's weir flow
+  `Cw·L·(EGL − deck)^1.5`, with the upstream surface never lower than the energy answer, modes low / pressure /
+  weir and flags choked / noconv / pressure / overtop, `openingArea` at `min(WS, lowChord)`). A model with
+  structures: `solve_structures` (`solveStructures`: structures sorted by rs, `between` placement, one reach per
+  segment between cuts, a subcritical `solve_profile` per reach, the structure's headwater as the next reach's `ws`
+  boundary — `invUp + hw` for a culvert, `wsU` for a bridge — rows concatenated, flags counted, structure records
+  with q / tw / hwWse / control / qCulvert / qRoad / v / dc / flags) and the issue codes structsub, structplace,
+  structreach. Junctions: `solve_network` (`solveNetwork`: reaches as a map, joinmissing / oneoutlet / joincycle
+  checks, flows summed up the tree with `changes` cleared on a reach that others join, the head water surface of
+  the downstream reach as the downstream boundary of each reach that joins it, junctions with into / ups / profiles
+  { name, q, wse, parts }, the structure branch returning `structures` on each profile) and `network_of`
+  (`networkOf`: the `joinsTo` tree group in set insertion order, its reaches and `profilecount` issues, None when
+  the river is alone or unknown). Tests: `apps/civilcraft/civil/tests/river_structures.rs` (13 tests) against
+  `tests/fixtures/river_structures/scenario.json` + `oracle.json`, generated from the 0.16.0 JS module run under
+  Node: structDefaults (3: m, ft, default), culvertHeadwater (15: box / circle, barrels, inlet and outlet control,
+  road overtopping, submerged, fast, ft), openingSection (8: abutments inside / outside the section, piers in and
+  out, n zones, banks, levees / alpha cleared), bridgeUpstream (14: low, pressure drained and drowned, weir,
+  choked, finite and default weir length, piers, ft), solveStructures (18: culvert and bridge, both kinds sorted,
+  flow changes, super / mixed regime issue, no structures, placement and reach issues, ft, no profiles) and
+  solveNetwork / networkOf (8 / 9: Y junction, chain, multi-profile, structures, changes, two outlets, missing
+  join, cycle; groups from root / mid / leaf / reordered / isolated / missing / profile mismatch), plus
+  independent known answers: the culvert inlet / outlet formulas, flow split and flags by hand, box and circular
+  critical depth against `Q²T = gA³`, the opening's clipping and interpolation, the bridge's pressure / weir flow
+  formulas, choked critical depth and low-flow energy closure, the carried-up water surface and row counts through
+  structures, and the network's added flows / cleared changes / issue codes. Open: `river-extent`, `river-report`,
+  `river-ui` / `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river`; the river cluster is
+  not wired into the project state or `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
+
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft river-solve (CIV-012)
+
+- `CIV-012` (CivilCraft `river-solve`, slice 1/1): **river-solve.js 0.8 SU.957 ported** in new
+  `cc_civil::river_solve`: steady 1D water surface profiles by the standard step method. Section geometry
+  (`geometry`: banks, n zones and ineffective areas inserted as element boundaries, the elements' n and LOB /
+  channel / ROB region, each point piece bound to its element with a vertical wall assigned to the piece whose bed
+  it bounds); hydraulics (`hydraulics`: A, P, T per element, `M1`, end walls above the section ends flagged
+  `walls` unless cut, overbank conveyance at each n change and one composite-n channel
+  `(ΣPi·ni^1.5 / P)^(2/3)`, `K = Σ (k/n)·A·R^(2/3)`, α from the conveyance split or the fixed section α);
+  `brent` (bracket root finder, `{ x, ok, iter }`), the golden-section minimiser behind `critical_ws`
+  (specific-energy minimum: 200-point scan, walls by doubling, golden section), and `normal_ws` (Manning normal
+  depth, None for a non-positive slope). The standard step: `solve_profile` / `solve` run the `sub` (upstream
+  from the downstream boundary), `super` (downstream from the upstream boundary) and `mixed` (both runs, the
+  larger specific force kept, `jump` between super and sub) regimes with discharge-weighted reach lengths,
+  average-conveyance friction slope, contraction / expansion coefficients, flow changes, `ws` / `critical` /
+  `normal` boundaries, rows with every JS field, flag counts and all six flag codes (critical, walls, froude,
+  kratio, noconv, jump) and the eight blocking issue codes (nomodel, fewsections, noprofile, samers, banks,
+  nodown, noup, reach). Tests: `apps/civilcraft/civil/tests/river_solve.rs` (9 tests) against
+  `tests/fixtures/river_solve/scenario.json` + `oracle.json`, generated from the 0.16.0 JS module run under Node:
+  geometry (9 sections), hydraulics (48 cases, m and ft), Brent (9 cases), critical / normal depth (37 / 41),
+  solve (14 models: subcritical with changes and normal / critical / low boundaries, supercritical, mixed jump,
+  ineffective areas and levees, ft, fixed α, blocking), `solveProfile` (6), plus independent known answers
+  (rectangular critical depth, Manning normal depth by hand, energy balance closure, mixed jump, supercritical
+  Froude > 1). Open: `river-extent`, `river-report`, the river UI modules,
+  `river-unsteady` and `problems-river`; no project-state or `cadcraft-cli civil` wiring yet.
+
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft river model (CIV-017)
+
+- `CIV-017` (CivilCraft `river`, slice 1/1): **river.js 0.8 SU.957 ported** in new `cc_civil::river`: the data model of
+  the 1D river cluster. `UNIT_CONST` (`unit_const`: m `{1, 9.80665}`, ft `{1.486, 32.174}`), `RIVER_DEFAULTS`
+  (`river_defaults`), the caps (`MAX_SECTIONS` 500, `MAX_POINTS` 1000, `MAX_PROFILES` 20, `MAX_CHANGES` 100,
+  `BOUNDARY_TYPES`), and typed records for a river (`River`, `Section`, `NZ`, `Zone`, `Ineff`, `Levee` / `Levees`,
+  `Reach`, `Profile`, `Change`, `Boundary`, `Settings`, `Culvert`, `Bridge`, `Pier`, `Structure`, `Issue`,
+  `RiverStation`). Clean-up of untrusted project data: `clean_river` (units, centreline, sections with non-decreasing
+  offsets, bank clamp / fallback, n zones filtered and sorted / default three zones, reach lengths, cc / ce / alpha
+  ranges, strict `gaps`, ineffective areas clipped to the section and filtered, levees at the section ends, duplicate
+  ids, profiles with changes and boundaries, settings, `joinsTo`, structures; every list capped), `clean_structures`
+  (culverts: box / circle, span / rise, `barrels | 0 || 1` clamped 1..20, n / ke / cd / cw / road crest / road length /
+  road cw with m / ft defaults; bridges: abutment / low chord / deck top checks, piers, cd / cw / cc / ce / weir
+  length; duplicate and default ids, including the seen ids of dropped structures) and `new_river`. Plan queries:
+  `river_station` (rs from the downstream end, off right positive), `section_from_line` (crossing, reversal to left
+  to right looking downstream, cut, longest run, banks ± bank around the thalweg, n zones, `gaps`, rounded offsets)
+  and `sections_along` (square cut lines every spacing plus both ends, max 500, ids). Model queries: `ordered`,
+  `set_reach_lengths` (channel = rs difference, overbanks = the plan distance between overbank midpoints when the cut
+  lines are there), `flow_at`, `n_zones_for`, `ineffective_of` (own areas plus levee cut-off ground) and `check` (all
+  12 codes: nomodel, fewsections, noprofile, samers, banks, emptychannel, gaps, levee, ineffchannel, reach, nodown,
+  noup). Tests: `apps/civilcraft/civil/tests/river.rs` (6 oracle tests) against `tests/fixtures/river/scenario.json`
+  and `oracle.json`, generated from the 0.16.0 JS module run under Node over TINs built with the
+  `cc_civil::tin::Surface` grid / elevation semantics: cleanRiver cases (defaults, full model with structures, hostile
+  input, array / null inputs, list caps, joinsTo), cleanStructures (m and ft, barrels, invalid entries, duplicate and
+  seen ids), newRiver, riverStation, sectionFromLine / sectionsAlong over the valley TIN and a two-patch TIN (gaps),
+  ordered, setReachLengths (with lines, without, mixed, short / missing lines), flowAt, nZonesFor, ineffectiveOf and
+  check. Open: `river-solve` (standard-step solver, CIV-012), `river-extent`, `river-report`, `river-ui` /
+  `river-section-ui` / `river-struct-ui`, `river-unsteady` and `problems-river` are their own slices; no
+  `cadcraft-cli civil` script ops yet (the Rust API is the entry point).
+
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft IFC corridor writer (CIV-009)
+
+- `CIV-009` (CivilCraft `ifc-civil-corridors`, slice 1/1): **ifc-civil-corridors.js 0.7.1 71.24 / 71.26 B / 0.13 PERF.79
+  ported** in new `cc_civil::ifc_civil_corridors`: `write_ifc_corridors(ctx, model)` — the whole per-feature writer as
+  one function, through the `CivilIfcCtx` writer context trait (the closures `writeCivilIfc` hands it): surfaces
+  (existing ground `eg`, graded `fg`, extra TINs; typed meshes and legacy `pts`/`faces`, empty ones skipped; `TERRAIN`
+  `IfcGeographicElement` with `CadCraft_Surface`), roads (`IfcRoad` > `IfcRoadPart` CARRIAGEWAY / SHOULDER / ROADSIDE /
+  SIDEWALK in 4.3, or one `IfcGroup` in IFC4 / 2x3; `Pset_RoadDesignCriteriaCommon` with the design speed in m/s,
+  `CadCraft_Corridor`; the `PART` table: lane / shoulder / gutter / curb / planting strip / sidewalk as
+  `IfcPavement` / `IfcKerb` / `IfcGeographicElement` with `Qto_PavementBaseQuantities` / `Qto_KerbBaseQuantities` and
+  `CadCraft_CorridorPart`; the `COURSE` table: `IfcCourse` solids per part with `Qto_CourseBaseQuantities`,
+  `CadCraft_Course`, `IfcRelAssociatesMaterial` + the shared `IfcMaterial` cache and the part's
+  `IfcMaterialLayerSet` top down, one code per set), railways (`IfcRailway` > TRACK / SUBSTRUCTURE with
+  `Pset_RailwayTrackStructurePart` and `CadCraft_Track`, or `IfcGroup`; rails `IfcRail` RAIL with
+  `Qto_RailBaseQuantities` length and weight and `CadCraft_Rail`; sleepers `IfcTrackElement` SLEEPER with one shared
+  `IfcRepresentationMap` box in `sleeperMaps` (dimensions key), each sleeper an `IfcMappedItem` over the section
+  across / slope / local origin axes, `Qto_SleeperBaseQuantities` and `CadCraft_Sleepers`; ballast `IfcCourse`
+  BALLASTBED and sub-ballast USERDEFINED with the track quantities), pads (graded `TERRAIN` top with `CadCraft_Pad`,
+  the retaining walls `IfcWall` RETAININGWALL with `Qto_WallBaseQuantities` and `CadCraft_RetainingWall`), the
+  earthworks helper (`cut` / `fill`: `IfcEarthworksCut` / `IfcEarthworksFill`, `Qto_EarthworksCutBaseQuantities` /
+  `FillBaseQuantities`, `CadCraft_Earthworks` with the grid-method `VolumeMethod`; in 4.3 a cut voids the existing
+  ground through `IfcRelVoidsElement`, needs it, and is never contained), the alignment reference and
+  `IfcRelPositions`, and the `counts` fields it bumps. The Part 21 token helpers it needs are ported here too
+  (`step_string`, `step_list`, `real` = `R`, `enum_tok` = `E`). Tests:
+  `apps/civilcraft/civil/tests/ifc_civil_corridors.rs` (3 oracle tests + 4 unit tests) against
+  `tests/fixtures/ifc_civil_corridors/oracle.json`, generated from the 0.16.0 JS `writeIfcCorridors` run under Node
+  with a recording writer context over the same `model` JSON (IFC4X3, IFC4, IFC4X3 without existing ground): every
+  root / `w.ent` class, tag and attribute, every pset / qto row, element spec, body mesh, shape, place, containment
+  write, `isCut`, the containment map, the site children and the final counts match. Open: the writer context itself —
+  the `ifc-civil` slice: the schema-aware STEP writer (`ifc/writer.js`, `ifc/schema.js` tables: attribute order,
+  derived `*`, required-attribute checks, USERDEFINED fallback), `writeCivilIfc` (`ifc-civil.js`), `element` /
+  `body` / `shape` / `place` / `pset` / `qto` / `root`, and `designProps` / `alOut` / `MPS` from `ifc/align-write.js`;
+  `ifc-civil-site` and `ifc-civil-networks` writers are their own slices.
+
+## 2026-12-25 — 0.16.0 re-plan: CivilCraft 3D site landscape (CIV-008)
+
+- `CIV-008` (CivilCraft `site3d-landscape`, slice 1/1): **the self-contained part of site3d-landscape.js (0.7.1 71.19,
+  0.7.1 71.22, 0.7.1 71.26, 0.8 LA.7, 0.10.1 #1977, 0.12 SU.1937c) ported** in new
+  `cc_civil::site3d_landscape`: `MAX_PLANTS_3D` (100000), `LANDSCAPE_COLORS` (17 physical colours), `Palette` /
+  `rgb_of` (`parseInt(…, 16) || 0`), the `Builder` / `LandscapeMesh` mesh builder (`meshBuilder()` semantics: f64 sums
+  until `done()`, f32 positions / normals / colours, owners and `tri_owner`), `road_mesh` (corridor sections from
+  `det` codes or the plain `[CL, EOP, SH, DL]` assembly: lanes / EOP asphalt, shoulders, FL / TOC / BOC / BC concrete,
+  STRIP, WALK, DL left to the ground; road-mouth openings as asphalt; standing curb faces; tie zones of two tied
+  sections skipped; junction `cornerFill` fans), `hard_mesh` (paving slabs with their falls, paths as strips, ramps
+  from `offset_line` and `ramp_profile` with landings and the ground callback, `el` prism / prisms bodies for walls,
+  kerbs and steps), `ramp_profile` / `RampLay` (`breaks`, `z_at` with the level landings between sloped runs),
+  `wall_mesh` (closed and open retaining walls, pads' and platforms'), the process-global `proto` cache and
+  `proto_shape` (sphere, dome, cone, cyl and the cone-like fallback), `own_proto` and `normalize_model` (from
+  landscape/symbols.js: flat-shaded unit-box model, 50 000-triangle cap), `plant_parts` (palm / conifer / columnar /
+  upright / round trees, grass, climber, perennial, shrub / hedge / groundcover, simple and own models),
+  `plant_instances` (FNV-1a over UTF-16 seeds for the size / colour variation, one set per shape, owner
+  de-duplication, `max` / `groundZ`, the `count` / `cut` fields), `expand_instances` (the instances as triangles with
+  the quaternion `rot` of railway sleepers; `scene.exag || 1`) and `pick_instances` (slab box test, nearest, t clamped
+  at 0). Tests: `apps/civilcraft/civil/tests/site3d_landscape.rs` (9 tests) against
+  `tests/fixtures/site3d_landscape/oracle.json` from the 0.16.0 JS module under Node. Open: `landscapeInput` (needs
+  landscape/planting.js `placed` / `speciesIndex` / `unitM`, plants.js `sizeOf` / `displayName`, hardscape.js
+  `pavingSurface` / `pathStrip` / `rampLayout` / `hardElements`, and the project's `state.landscape`, which the Rust
+  project model does not keep yet); the `site3d.rs` wiring (`SiteInput` with corridor sections and landscape,
+  `Scene.instances`, road / hardscape / wall meshes, `pickSite`'s plant branch, plant boxes in `bboxOf`,
+  `DEFAULT_COLORS` merging `LANDSCAPE_COLORS`) is the site3d slice; `site3d-rail`'s `boxProto` is not ported.
+
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft IFC export model gatherer (CIV-006)
+
+- `CIV-006` (CivilCraft `ifc-civil-model`, slice 1/1): **ifc-civil-model.js 0.7.1 71.24 ported** in new
+  `cc_civil::ifc_civil_model`: `mesh_of` / `mesh_area` / `mesh_surface` (welded vertices, quad split, outward
+  orientation, the typed-array surface form), `TRANSITION_KINDS` / `transition_types`, `horizontal_segments` (line,
+  circular arc, clothoid / cubic / bloss / helmert / sinehalf / sine, the compound `cs` spiral, signed radii),
+  `vertical_segments` (grades and parabolic arcs split at PVI grade breaks, clipped to the alignment), `part_of`,
+  `rail_outline`, `track_solids` (rails, sleepers, ballast, sub-ballast, quantities, base), `corridor_of` (parts
+  meshes, cut / fill daylight, volumes, lanes / lane run, assembly text, design, `course_solids` closed meshes with
+  outward faces, facility / track), `pad_of` with `wall_meshes` (triangulated top, cut / fill slopes, retaining
+  walls as closed solids), and `civil_ifc_model` / `model_empty`: alignments with PIs / PVIs, polyline, superelevation
+  transition stations, design and cant plan; corridors graded into the existing ground with their volumes and
+  superEvents; EG / FG / extra-TIN surfaces; pads; the network with `typeOf` / `structGeom` (structure types,
+  predefined MANHOLE / SUMP / INSPECTIONCHAMBER / USERDEFINED, pipe slope / cover / diaText); parcels (curves as
+  short chords, exact area); masses (`z0` from the ground); water mains (`water-objects::layout`) and utilities
+  (`utilnet::ifc_model`) when the state holds them. Tests: `apps/civilcraft/civil/tests/ifc_civil_model.rs` (4 tests)
+  against `tests/fixtures/ifc_civil_model/oracle.json` and `rail_oracle.json` from the 0.16.0 JS module under Node.
+  Open: Landscape (plants / hardscape / freeform) and fences are not in the Rust project model; the no-EG stand-in
+  corridor is not ported; the Rust corridor builder does not yet emit `info.rail`; the shared `superelev` predates the
+  0.16 spiral stations (the gatherer's plain-arc `superEvents` match the oracle); the IFC writer is the later
+  `ifc-civil` / `ifc-civil-corridors` / `ifc-native` slices.
+
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft erosion and sediment control (CIV-007)
+
+- `CIV-007` (CivilCraft `erosion`, slice 1/1): **erosion.js 0.14 MW.139 completed** in new `cc_civil::erosion`:
+  `PHASES`, `TYPES`, `patterns` (`PATTERNS` for line / point / area), `MAX_MEASURES` (5000), `MAX_KINDS` (100),
+  `MAX_PTS` (2000), `NUM` (2) and the 13 built-in `kinds` (`KINDS`: silt fence, fibre roll, diversion berm, limit
+  of disturbance, inlet protection, stabilised entrance, check dam, sediment trap, concrete washout, erosion
+  matting, seeding, mulch, stockpile — colours, ACI numbers, patterns, the letters and long-box flags);
+  `clean_erosion` (untrusted records: kind / geom shape, point cap, ±1e9 coordinates, controls, 80 / 400 text
+  limits, phase, on, angle), `clean_erosion_kind`, `clean_erosion_place`; `kinds_of`, `kind_by_id`, `kind_name`,
+  `kind_tag`, `layer_of` (EC-<KIND> with the own-name collisions and non-printable fallback), `aci_of`; the geometry
+  `plan_length`, `plan_area`, `resolve_geom` (drawn points / point, feature line with arcs and its own 3D length and
+  curved area, parcel, pad, alignment polyline by `cc_civil::alignment`), `draped_length` (ground drape every 0.25 m
+  or 1 ft, any sample off the surface → None); `measure_erosion` (own 3D length `line`, draped `ground` or `plan`,
+  plan / own area, the `gone` / `open` problems, closed limit of disturbance area); `erosion_schedule` (rows by
+  phase and kind, mixed basis, problems, disturbed total, per-measure items); `schedule_rows`, `disturbed_text`,
+  `schedule_csv` (formula guarded); the plan and schedule drawings (`line_pattern` solid / dash / ticks / circles /
+  thick / longdash with lettering and thinning, `point_symbol` circle / box and the long entrance, `area_fill` dots
+  / dashes / lines / cross with thinning, `draw_measure`, `erosion_items` with the phase filter, `legend_items`,
+  `schedule_items`); a `Words` helper over the 0.14.0 `ec.*` language keys (no new keys are needed). The project
+  file keeps `erosion`, `erosionKinds` and `erosionPlace` (`to_json` only when used; `from_json` cleans, de-dupes
+  ids as `ec<n>` / `ek<n>` from `seq`, and bumps `seq` past them), and `Project` gains `erosion_schedule`,
+  `erosion_measure` and `erosion_items` over `groundOf(project)` (the proposed surface else the existing ground);
+  `featureline::flatten_bulged` exposes the arc-aware flatten for a state line. Tests:
+  `apps/civilcraft/civil/tests/erosion.rs` (7 tests) against `tests/fixtures/erosion/oracle.json` generated from
+  the 0.16.0 JS module run under Node: the constants / kinds and every cleaner, `kindsOf` / `kindById` / kind name,
+  tag, layer and ACI; plan length / area, draped length, `resolveGeom` for drawn, feature (straight, closed, arcs),
+  parcel, pad and alignment lines; the measures (own 3D, ground, plan, no surface, metric, area, open / gone, limit
+  of disturbance, the circle from two arcs); 12 schedule states (site, off, limit of disturbance on a parcel, open
+  and closed, gone / open problems, curves, own kinds, alignment, metric, pad, no surface) with rows, disturbed
+  text and CSV; the plan items for every pattern, the huge-area and very-long-line thinning bounds, legends and
+  schedule tables; and the project file round trip (measures, kinds, places, a repeated id, an older file without
+  the keys). Open: `erosion-ui.js` (the Erosion control panel and drawing / placing tools) stays replaced by egui;
+  no new `cadcraft-cli civil` script ops.
+
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft parcels (CIV-004)
+
+- `CIV-004` (CivilCraft `parcels`, slice 1/1): **parcels.js 0.16.0 completed** in `cc_civil::parcels`: the right of
+  way along a built alignment (`rightOfWay`: straight courses, circular curves of R − width inside and R + width
+  outside, spiral chords within `tol` by recursive splitting, mitred angle points, square ends, the `alignment` /
+  `width` / `tol` / `range` / `empty` / `radius` / `kink` / `tight` / `corners` / `cross` refusals with their
+  fields); `signedParcelArea` and `flattenOutline`; the lot-number model (`splitNumber`, `lotLabel`, `prefixInUse`,
+  `namesAfter`, `nextNames`, `renumberPlan` with `list` / `lr` / `line` order, ids and step); corner and side
+  editing (`addCorner`, `removeCorner`, `removeSide`, `nearestSide`, `nearestCorner`, the edge cut / split / tidy
+  helpers and the crossing / direction soundness check); joined parcels (`joinParcels` / `joinRings`, `takeApart`,
+  `memberLines`, `cleanMembers`, `reverseRing`) with the member, style and element-style fields in `cleanParcel`; and
+  `parcelLabels` widened for a joined parcel (the count label, the dashed inner lines and the member names). The
+  parcel clean-up keeps the `style` (lot / row / ease / open / psN), `es` and `existing` keys the JS reads, and
+  joined parcels survive a save and a read. `i18n` layers `assets/lang/civilcraft/0.16.0/` (the 1,163 keys the
+  0.16.0 English and es-MX catalogs add to or change from 0.14.0's, `pc.joined.count` among them) over 0.14.0 and
+  0.5. Tests: `apps/civilcraft/civil/tests/parcels.rs` (4 tests) against `tests/fixtures/parcels/oracle.json`
+  generated from the 0.16.0 JS modules run under Node (18 rightOfWay cases over straight, reverse-curve and spiral
+  alignments, an angle point and a crossing loop; lot numbers and renumbering; corner / side edits, nearest
+  queries, flattenOutline and signed area; joined parcels, member lines, labels and clean-up). Open: `parcels-ui.js`
+  (the Parcels panel and edit / join dialogs) stays replaced by egui; no new `cadcraft-cli civil` script ops.
+
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft geotechnical suite (CIV-003)
+
+- `CIV-003` (CivilCraft `geotech`, slice 1/1): **geotechnical suite (0.8 EG.9)** in new `cc_civil::geotech`, the
+  Rust form of geotech.js with the JS object shapes kept as JSON values: `SOILS` / `soilInfo` / `typicalSoil` (the
+  `su` placeholders included); `cleanBoring` (hostile-input rules, layer gap / overlap closure, 80-layer cap,
+  kind boring / pit / probe, pit length and width, 2,000-reading cap, sorted readings and depth, `pointKind`,
+  `boringRows`); `sptCorrect` (N60, CN ≤ 1.7, (N1)60); the log drawings (`boringSvg`: boring, trial pit and probe
+  graphics with `data-kind` / `data-pit-wall` / `data-reading`, labels and units); `projectToLine`,
+  `sectionProfile` (unit order by first appearance, pinch-out half way, probes as ticks, `geo.profile.none`),
+  `stackAt`, `profileSvg` (`data-probe-tick`); `investigationPlanSvg` (outline, three symbols, north arrow, scale
+  bar, legend); `mirrorGeom`, `faceRight`, `bishop` (Bishop simplified with `mα` iteration and the ordinary method
+  of slices; water table / `ru`, surcharge, `cu` run as `c = cu`, `φ = 0`, `kh`; `geo.slope.nocut` / `floor` /
+  `ma` / `nodrive` and the mirrored circle), `searchSlip` (centre grid × radius fan with the corner radii, four
+  refinement rounds, `entry`, `tried`, `grid`, `floor`, `geo.slope.nocircle`), `slopeSvg`, `FS_TARGETS`;
+  `influenceCorner`, `stressRect`, `stress2to1`, `elasticCorner`, `elasticCentre`; `settlement` (sub-layers of at
+  most `step`, Boussinesq / 2:1, water table and effective stress, NC / OC / straddling `sigmaC`, the strain
+  method), `degreeOfConsolidation`, `timeFactor`, `timeFor`, `timeCurve`, `secondary`, `checkSettlement`,
+  `checkSlope`. Tests: `apps/civilcraft/civil/tests/geotech.rs` (7 tests) against
+  `tests/fixtures/geotech/oracle.json` generated from the 0.16.0 JS module under Node — exact JSON for the soils,
+  cleaned borings, rows, profile, stacks and checks, exact SVG strings for the boring / pit / probe logs, the
+  profile, the plan and the slope drawing, tolerance comparisons for settlement and slope numbers, and the
+  reference's published checks (Taylor 60° / 75° / 90° toe circles, the quarter-circle vertical cut, the infinite
+  slope, water / surcharge / `ru` / `kh`, the weak seam, the critical-circle `tried` / grid). Open: `geo-run.js`
+  and `geo-ui.js` (the Soils window) are other 0.16.0 modules; no `cadcraft-cli civil` script op is registered for
+  geotech yet (the Rust API is the entry point).
+
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft LandXML alignment precision (CIV-001)
+
+- `CIV-001` (CivilCraft `landxml`, slice 1/2): **alignment coordinate-geometry rounding fit** (landxml.js
+  `coordGeomMeasure` / `coordGeomStep` / `writtenCoordGeomMeasure`, `coordGeomJoins`, `coordGeomBound`,
+  `coordGeomDeclarationsAgree`, `coordGeomTotalReachesEndpoints`, `standaloneCurveIndex`, `coordGeomResidual`,
+  `refineCoordGeom`, `refineSourceCells`, `solveCoordGeomFit`, `coordGeomFits`, `readCoordGeom` and
+  `fitRoundedCoordGeom` for Line / Curve elements) in `cc_io_civil::landxml_geom`, with the reader's
+  `lx.al.precision` / `lx.al.gap` / `lx.al.joinFit` / `lx.al.rounded` / `lx.al.adjusted` / `lx.al.spitype` notes and
+  the file's `angularUnit` and linear unit; the writer prints alignment values to 10 decimals and writes the design
+  anchors. JS-oracle test `apps/civilcraft/io-civil/tests/landxml_geom.rs` (8 tests, expected values from the 0.16.0
+  JS module under Node; two rounded fixtures). Open for `CIV-002` (slice 2/2): Spiral elements and their read /
+  write, cant (`csSpirals`, `cantXml`, `SPI_TYPES`), and `PlanFeatures` write / read.
+
+## 2026-12-24 — 0.16.0 re-plan: CivilCraft LandXML spirals, cant, PlanFeatures and CircCurve (CIV-002)
+
+- `CIV-002` (CivilCraft `landxml`, slice 2/2): **spirals, cant, PlanFeatures and `CircCurve`** in
+  `cc_civil::alignment` (alignment.js's transition model: `clothoid`, `transitionAt` / `transitionLength` /
+  `cubicParamFor` / `spiralConstants` / `transitionShape` for clothoid, cubic parabola, bloss, helmert, sinehalf
+  and sine; `Element::Spiral` in / out / cs, `spiralAt`, spiral `stationOffset`, `polyline` / `keyStations` TS-SC-
+  CS-ST, PI `ls1` / `ls2` / `ls` / `lsc` / `tr`, curve records, the compound block), `cc_civil::profile` (true
+  circular vertical curve: `R` on a PVI, circle elevation / grade), `cc_io_civil::landxml_geom` (Spiral elements in
+  `readCoordGeom` / `coordGeomFits` / `coordGeomResidual`, `SPI_READ`, `ls1` / `ls2` fit variables and cubic
+  lengths) and `cc_io_civil::landxml` (writer: Spiral elements via `csSpirals`, `<Cant>` via `cantXml`, PlanFeatures
+  via `arcGeom`, `CircCurve`; reader: Spiral alignments without `lx.al.spirals`, pis' `ls1` / `ls2` / `tr` / `cant`,
+  the alignment `cant`, `CircCurve`'s `R` without `lx.vc.other`, and `out.features` with its `lx.fl.*` notes;
+  `scaleImport` scales features and spiral lengths). Tests:
+  `apps/civilcraft/civil/tests/alignment_spiral.rs` (3 tests) and
+  `apps/civilcraft/io-civil/tests/landxml_spiral.rs` (5 tests), expected values from the 0.16.0 JS modules under
+  Node; fixtures `spiral_cant_features.xml` and `cant_spiral.xml`. Open: `WAlignment`'s `a.profiles` list (the JS
+  writer's every-profile loop).
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

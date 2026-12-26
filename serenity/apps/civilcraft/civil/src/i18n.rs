@@ -16,10 +16,16 @@ pub static CATALOG_0140: cc_lang::Catalog = cc_lang::Catalog::new(
     include_str!("../../../../assets/lang/civilcraft/0.14.0/en.json"),
     include_str!("../../../../assets/lang/civilcraft/0.14.0/es-MX.json"),
 );
+/// The strings CivilCraft 0.16.0's catalogs add to 0.14.0's or change (`assets/lang/civilcraft/0.16.0/`, keys and
+/// texts unchanged from the 0.16.0 `app/lang/` catalogs), laid over the earlier ones when a key is looked up.
+pub static CATALOG_0160: cc_lang::Catalog = cc_lang::Catalog::new(
+    include_str!("../../../../assets/lang/civilcraft/0.16.0/en.json"),
+    include_str!("../../../../assets/lang/civilcraft/0.16.0/es-MX.json"),
+);
 
-/// The value behind a key: the 0.14.0 additions first (a key 0.5 lacked), then the 0.5 catalog.
+/// The value behind a key: the 0.16.0 additions first, then the 0.14.0 additions, then the 0.5 catalog.
 fn entry(key: &str) -> Option<&'static Value> {
-    CATALOG_0140.get(key).or_else(|| CATALOG.get(key))
+    CATALOG_0160.get(key).or_else(|| CATALOG_0140.get(key)).or_else(|| CATALOG.get(key))
 }
 
 /// A fill value: a JS number or a string (`String(v)` is what lands in the text).
@@ -161,7 +167,7 @@ pub fn t0(key: &str) -> String {
 
 /// `has(key)`.
 pub fn has(key: &str) -> bool {
-    CATALOG_0140.has(key) || CATALOG.has(key)
+    CATALOG_0160.has(key) || CATALOG_0140.has(key) || CATALOG.has(key)
 }
 
 /// `tr!("key", n = 3, name = s)` → `t("key", &[("n", F::from(3)), ("name", F::from(s))])`.
