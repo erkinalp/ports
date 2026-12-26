@@ -850,6 +850,7 @@ fn alignment(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, a: &Value, acts
             let dir = match e {
                 cc_civil::alignment::Element::Line { dir, .. } => *dir,
                 cc_civil::alignment::Element::Arc(c) => c.dir_in,
+                cc_civil::alignment::Element::Spiral(s) => s.dir_in,
             };
             note(ui, tk, &tr!("cv.al.tangent", b = bearing(dir)));
         }

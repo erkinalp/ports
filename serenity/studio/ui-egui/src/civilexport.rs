@@ -263,9 +263,16 @@ pub fn landxml(p: &mut Project, now_ms: f64, zone: cc_clock::Zone) -> Outcome {
                 profile: pr.as_ref().map(|pp| (tr!("cv.lx.design", name = name.as_str()), pp.as_ref())),
                 name,
                 alignment: Some(al.as_ref()),
+                cant: a.get("cant").filter(|c| c.is_object()).map(|c| cc_io_civil::landxml::WCant {
+                    plan: c.get("plan").cloned().unwrap_or(Value::Null),
+                    rail: c.get("rail").cloned().unwrap_or(Value::Null),
+                    speed: c.get("speed").filter(|s| !s.is_null()).map(|s| numf(Some(s))),
+                }),
             }
         })
         .collect();
+    let features: Vec<cc_civil::featureline::Feature> =
+        arr(p.state.get("features")).iter().map(cc_civil::featureline::read_feature).collect();
     let network = p.state.get("network").filter(|n| cc_civil::js::truthy(Some(n))).cloned();
     let check = if network.is_some() { p.network_check() } else { None };
     let networks: Vec<WNetwork> = network
@@ -294,7 +301,17 @@ pub fn landxml(p: &mut Project, now_ms: f64, zone: cc_clock::Zone) -> Outcome {
     let units = units_of(p);
     let name = p.state.get("name").and_then(Value::as_str).unwrap_or("CivilCraft project").to_string();
     let crs = p.state.get("crs").filter(|c| !c.is_null());
-    let xml = cc_io_civil::landxml::write_land_xml(&name, &units, &p.points, &surfaces, &alignments, &networks, zone.local_ms(now_ms), crs);
+    let xml = cc_io_civil::landxml::write_land_xml(
+        &name,
+        &units,
+        &p.points,
+        &surfaces,
+        &alignments,
+        &networks,
+        &features,
+        zone.local_ms(now_ms),
+        crs,
+    );
     let skipped = built.iter().filter(|(al, _, _)| !al.ok()).count();
     let als_t = tr!("cv.als.n", n = als.len().saturating_sub(skipped));
     let n_pts = p.points.len();
