@@ -332,6 +332,11 @@ pub struct PdfView {
     pub(crate) stamp_press: Option<([f64; 2], [f64; 2])>,
     /// where the pointer is over the sheet (PDF user space), None when it is elsewhere (Ctrl+V pastes there)
     pub pointer: Option<[f64; 2]>,
+    /// the touch path on the sheet (`pointer-ui.js`, MRK-012): the fingers down, the pinch, the deferred tap, the
+    /// held-still finger and `touchMode`
+    pub touch: crate::markup_touch::Touch,
+    /// `PadDetector` of the wheel handler: a trackpad's two-finger swipe pans, a wheel or a pinch zooms
+    wheel_pad: cc_markup::wheel_pad::PadDetector,
     /// the view's size (points) the last time it was drawn (None before that)
     pub(crate) view_size: Option<Vec2>,
     /// the right panel's tab: props, list, punch, chest, compare
@@ -412,6 +417,18 @@ pub fn render_scale(zoom_px: f64, page_w: f64, page_h: f64) -> f64 {
     s.min(cap).min(budget).max(0.05)
 }
 
+/// `view.zoomAt(f, x, y)`: zoom by `f` about the stage point `at`, keeping that point where it is (the pan is the
+/// page's top-left, the same stage pixels).
+fn zoom_about(pan: &mut Vec2, zoom: &mut f64, at: Vec2, f: f64) {
+    if !(f.is_finite() && f > 0.0) || (f - 1.0).abs() < 1e-12 {
+        return;
+    }
+    let nz = (*zoom * f).clamp(ZOOM_MIN, ZOOM_MAX);
+    let k = (nz / *zoom) as f32;
+    *pan = at - (at - *pan) * k;
+    *zoom = nz;
+}
+
 impl PdfView {
     /// Open the bytes as a PDF (no scripts, no forms: the page tree and content only).
     pub fn open(name: &str, bytes: &[u8]) -> Result<PdfView, String> {
@@ -458,6 +475,8 @@ impl PdfView {
             base_pick_key: None,
             stamp_press: None,
             pointer: None,
+            touch: crate::markup_touch::Touch::default(),
+            wheel_pad: cc_markup::wheel_pad::PadDetector::new(),
             view_size: None,
             tab: "props",
             list: crate::markupedit::ListState::default(),
@@ -738,6 +757,23 @@ impl PdfView {
         self.tools.down(&mut self.store, &key, badge, q, s, shift, dbl);
         if dbl {
             self.tools.dblclick(&mut self.store, &key);
+            // pointer-ui.js dblclick: with Select an unlocked markup under the double-click opens its editor (the
+            // mouse form of the touch long press); the JS form-field branch has no 'fill' tool here (Forms panel)
+            if self.tools.tool == "select" && self.tools.editing.is_none() {
+                let hit = {
+                    let list: Vec<&cc_markup::model::Markup> =
+                        self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
+                    cc_markup::geom::pick(&list, q, self.tools.tolerance(), &|m| self.env_of(m)).filter(|m| !m.locked).map(|m| m.id.clone())
+                };
+                if let Some(id) = hit
+                    && let Some(m) = self.store.get(&id).cloned()
+                {
+                    // what the second press began is dropped, as onUp would have (the dblclick fires after pointerup)
+                    self.tools.cancel_drag();
+                    self.tools.sel = vec![id];
+                    self.tools.start_edit(m, false);
+                }
+            }
         }
     }
 
@@ -770,6 +806,207 @@ impl PdfView {
             [x, y]
         };
         self.tools.up(&mut self.store, &key, badge, q, s, shift, &to_user);
+    }
+
+    /// The per-frame touch handling of the sheet view (`pointer-ui.js`'s touch listeners, MRK-012): every
+    /// `egui::Event::Touch` in order (Start / Move / End / Cancel), the mouse press that turns `touchMode` off, the
+    /// long-press timer and the repaint it asks for. Returns what the pointer handling below must skip this frame.
+    fn touch_frame(
+        &mut self,
+        ctx: &egui::Context,
+        events: &[egui::Event],
+        time: f64,
+        shift: bool,
+        rect: Rect,
+    ) -> crate::markup_touch::Consumed {
+        use crate::markup_touch::{Consumed, Down};
+        let mut consumed = Consumed::default();
+        self.tools.px = 1.0 / self.zoom;
+        self.tools.rot = self.page_rot();
+        let mut touch_start = false;
+        for ev in events {
+            match ev {
+                egui::Event::Touch { id, phase, pos, .. } => {
+                    // localXY(e): the stage's own pixels
+                    let p = [f64::from(pos.x - rect.min.x), f64::from(pos.y - rect.min.y)];
+                    match phase {
+                        egui::TouchPhase::Start => {
+                            touch_start = true;
+                            let down = Down {
+                                has_page: !self.cur.pages.is_empty(),
+                                // pressTool(): the view's record placing is the JS 'record' tool
+                                press_tool: self.tools.press_tool() || self.field.placing.is_some(),
+                                editing: self.tools.editing.is_some(),
+                                aligning: self.cmp.aligning.is_some(),
+                            };
+                            let (step, c) = self.touch.down(id.0, p, time, shift, down);
+                            consumed.merge(c);
+                            self.sync_touch_mode();
+                            if let Some(s) = step {
+                                self.touch_act(s);
+                            }
+                        }
+                        egui::TouchPhase::Move => {
+                            let (step, c) = self.touch.mov(id.0, p);
+                            consumed.merge(c);
+                            if let Some(s) = step {
+                                self.touch_act(s);
+                            }
+                        }
+                        egui::TouchPhase::End | egui::TouchPhase::Cancel => {
+                            let cancel = matches!(phase, egui::TouchPhase::Cancel);
+                            let (steps, c) = self.touch.up(id.0, time, cancel);
+                            consumed.merge(c);
+                            for s in steps {
+                                self.touch_act(s);
+                            }
+                        }
+                    }
+                }
+                egui::Event::PointerButton { pressed: true, pos, .. } => {
+                    // ST.touchMode = e.pointerType === 'touch': a real mouse press on the stage turns it off (the
+                    // pointer events egui-winit emulates for the first finger follow that finger's Start event)
+                    if !touch_start && rect.contains(*pos) {
+                        self.touch.touch_mode = false;
+                        self.sync_touch_mode();
+                    }
+                    touch_start = false;
+                }
+                _ => {}
+            }
+        }
+        // the long press (LONG_PRESS_MS after the finger went down, still the only one and no gesture)
+        if let Some((x, y)) = self.touch.long_press_due(time) {
+            self.touch_long_press(x, y);
+        }
+        if let Some(left) = self.touch.long_press_left(time) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
+        // touchMode widens the pick/grip tolerances and draws bigger pins (`ST.touchMode` / the root's is-touch)
+        self.sync_touch_mode();
+        consumed
+    }
+
+    /// `ST.touchMode` / the root's `is-touch` class: a finger in use widens markup picking and grips (`MarkupTools`)
+    /// and the Content tool's tolerances, and draws the Field tab's pins bigger.
+    fn sync_touch_mode(&mut self) {
+        self.baseui.touch = self.touch.touch_mode;
+        self.tools.touch = self.touch.touch_mode;
+        self.field.touch = self.touch.touch_mode;
+    }
+
+    /// What one touch step does to the view (`pointer-ui.js`'s listeners and `longPress`).
+    fn touch_act(&mut self, step: crate::markup_touch::Step) {
+        match step {
+            crate::markup_touch::Step::SecondFinger => {
+                // "the second finger: drop whatever the first one started and move the view instead" (ST.drag = null)
+                self.tools.cancel_drag();
+                self.stamp_press = None;
+            }
+            crate::markup_touch::Step::Pinch { at, f, dx, dy } => {
+                // view.zoomAt(g.d / ST.gesture.d, g.mid[0], g.mid[1]); view.panBy(g.mid - ST.gesture.mid)
+                zoom_about(&mut self.pan, &mut self.zoom, Vec2::new(at[0] as f32, at[1] as f32), f);
+                self.pan += Vec2::new(dx as f32, dy as f32);
+                self.tools.px = 1.0 / self.zoom;
+                self.takeoff.px = 1.0 / self.zoom;
+            }
+            crate::markup_touch::Step::Tap { x, y, shift, dbl } => {
+                // onDown({...t.e, button: 0, detail: dbl ? 2 : 1})
+                let s = [x - f64::from(self.pan.x), y - f64::from(self.pan.y)];
+                let q = self.user_of(s);
+                self.gesture_down(q, s, shift, dbl);
+            }
+            crate::markup_touch::Step::LongPress { x, y } => self.touch_long_press(x, y),
+            crate::markup_touch::Step::Cancel => {
+                // pointercancel: baseUi.cancel(), ST.drag = null, view.hidden = null
+                self.baseui.cancel();
+                self.tools.cancel_drag();
+                self.stamp_press = None;
+            }
+        }
+    }
+
+    /// `longPress(x, y)` (pointer-ui.js): the touch form of Enter / double-click. An outline under way ends; with
+    /// the Select tool a text, callout or note opens its editor, and any other markup would open the finger's context
+    /// menu (not in the egui shell: right-click pans, so the markup is selected instead).
+    fn touch_long_press(&mut self, x: f64, y: f64) {
+        if self.tools.editing.is_some() {
+            return;
+        }
+        self.tick();
+        let key = self.sheet_key();
+        if self.tools.pending_poly() {
+            // ST.tap = null; finishPoly()
+            self.touch.tap = None;
+            self.tools.enter(&mut self.store, &key);
+            return;
+        }
+        if self.tools.tool != "select" {
+            return;
+        }
+        // ST.drag = null; view.hidden = null: what the pressed finger began is dropped
+        self.tools.cancel_drag();
+        self.stamp_press = None;
+        let s = [x - f64::from(self.pan.x), y - f64::from(self.pan.y)];
+        let q = self.user_of(s);
+        let hit = {
+            let list: Vec<&cc_markup::model::Markup> = self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
+            cc_markup::geom::pick(&list, q, self.tools.tolerance(), &|m| self.env_of(m)).map(|m| (m.id.clone(), m.kind.clone(), m.locked))
+        };
+        let Some((id, kind, locked)) = hit else { return };
+        if locked {
+            return;
+        }
+        if crate::markuptools::text_type(&kind) || kind == "note" {
+            self.tools.sel = vec![id.clone()];
+            if let Some(m) = self.store.get(&id).cloned() {
+                self.tools.start_edit(m, false);
+            }
+        } else {
+            self.tools.sel = vec![id];
+        }
+    }
+
+    /// The wheel on the MarkupCraft sheet (`pointer-ui.js`'s wheel listener): a trackpad's two-finger swipe pans the
+    /// sheet with the fingers (`PadDetector`), a mouse wheel or a trackpad pinch zooms about the pointer. The DOM's
+    /// sheet style (`wheelFactor`) is 1 (the egui shell has no input profile for MarkupCraft) and the scroll-mode
+    /// column (`view.strip`) is not built here; the event's `deltaMode` multipliers and ctrl pinch are as the JS.
+    fn wheel_frame(&mut self, hover: Option<Pos2>, rect: Rect, events: &[egui::Event], time: f64) {
+        // the listener is on the stage: a wheel with the pointer elsewhere is not ours
+        let Some(hover) = hover.filter(|p| rect.contains(*p)) else { return };
+        let at = Vec2::new(hover.x - rect.min.x, hover.y - rect.min.y);
+        let mut had_ctrl_wheel = false;
+        let mut zoomed = false;
+        for ev in events {
+            match ev {
+                egui::Event::MouseWheel { unit, delta, modifiers, .. } => {
+                    let ctrl = modifiers.ctrl || modifiers.command;
+                    if ctrl {
+                        had_ctrl_wheel = true;
+                    }
+                    if crate::markup_touch::is_swipe(&mut self.wheel_pad, *delta, *unit, ctrl, time) {
+                        // D7.56: two fingers pan (the sheet follows them): view.panBy(-e.deltaX, -e.deltaY)
+                        self.pan += *delta;
+                        continue;
+                    }
+                    let f = crate::markup_touch::wheel_zoom(delta.y, *unit, ctrl, 1.0);
+                    zoom_about(&mut self.pan, &mut self.zoom, at, f);
+                    zoomed = true;
+                }
+                egui::Event::Zoom(f) => {
+                    // a platform pinch gesture (macOS's Trackpad pinch; elsewhere a ctrl wheel arrives as a wheel)
+                    if !had_ctrl_wheel {
+                        zoom_about(&mut self.pan, &mut self.zoom, at, f64::from(*f));
+                        zoomed = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if zoomed {
+            self.tools.px = 1.0 / self.zoom;
+            self.takeoff.px = 1.0 / self.zoom;
+        }
     }
 
     fn size(&self) -> (f64, f64) {
@@ -1085,9 +1322,34 @@ impl PdfView {
         if !self.fitted {
             self.fit_to(rect.size());
         }
-        let origin = rect.min + self.pan;
         self.view_size = Some(rect.size());
-        self.pointer = resp.hover_pos().map(|p| self.to_pdf(origin, p));
+        // Touch on the MarkupCraft sheet (`pointer-ui.js`, MRK-012) and its wheel: the pinch, deferred tap and long
+        // press run here; the pointer handling below skips what the touch path consumed (`stopImmediatePropagation`).
+        let mut touch = crate::markup_touch::Consumed::default();
+        if self.mode != "takeoff" {
+            let (events, time, shift) = ui.input(|i| {
+                let ev: Vec<egui::Event> = i
+                    .events
+                    .iter()
+                    .filter(|e| {
+                        matches!(
+                            e,
+                            egui::Event::Touch { .. }
+                                | egui::Event::PointerButton { pressed: true, .. }
+                                | egui::Event::MouseWheel { .. }
+                                | egui::Event::Zoom(_)
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                (ev, i.time, i.modifiers.shift)
+            });
+            touch = self.touch_frame(ui.ctx(), &events, time, shift, rect);
+            self.wheel_frame(ui.input(|i| i.pointer.hover_pos()), rect, &events, time);
+        }
+        let origin = rect.min + self.pan;
+        // pointer-ui.js pointermove: a finger has no pointer to show (null while it is down)
+        self.pointer = if self.touch.busy() { None } else { resp.hover_pos().map(|p| self.to_pdf(origin, p)) };
         self.poll_autocount(ui.ctx());
         self.areacopy.dpr = f64::from(ui.ctx().pixels_per_point());
         if self.mode == "takeoff" && self.autocount_busy() {
@@ -1295,6 +1557,7 @@ impl PdfView {
         self.base_sync();
         self.area_sync();
         let pan_drag = self.mode != "takeoff"
+            && !(touch.press || touch.release || touch.mov)
             && (resp.dragged_by(egui::PointerButton::Middle)
                 || resp.dragged_by(egui::PointerButton::Secondary)
                 || (resp.dragged_by(egui::PointerButton::Primary) && self.tools.tool == "pan"));
@@ -1308,15 +1571,21 @@ impl PdfView {
             // the tools take raw pointer events, as markupcraft.js's pointerdown / move / up / dblclick
             let (pressed, released, pos, shift, time) = ui
                 .input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.latest_pos(), i.modifiers.shift, i.time));
+            // what the touch path consumed this frame is not the mouse's (a deferred tap's press, a pinch's moves)
+            let (pressed, released) = (pressed && !touch.press, released && !touch.release);
+            let moving = !touch.mov && !touch.press && !touch.release;
             if self.tools.tool == "areacopy" {
                 // areacopy-ui.js: down / move / up take screen pixels from the page's top-left
                 if let Some(pos) = pos {
                     let s = [f64::from(pos.x - origin.x), f64::from(pos.y - origin.y)];
+                    let mut went_down = false;
                     if pressed && resp.hovered() {
                         self.area_down(s);
-                    } else if released {
+                        went_down = true;
+                    }
+                    if released && (!(pressed && resp.hovered()) || went_down) {
                         self.area_up(s);
-                    } else if resp.hovered() || self.areacopy.dragging() {
+                    } else if moving && (resp.hovered() || self.areacopy.dragging()) {
                         self.area_move(s);
                     }
                 }
@@ -1329,20 +1598,23 @@ impl PdfView {
                         let key = self.sheet_key();
                         let list: Vec<&cc_markup::model::Markup> =
                             self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
-                        cc_markup::geom::pick(&list, q, 5.0 / self.zoom, &|m| self.env_of(m))
+                        cc_markup::geom::pick(&list, q, self.tools.tolerance(), &|m| self.env_of(m))
                             .filter(|m| !m.link.is_empty())
                             .map(|m| m.id.clone())
                     })
                     .flatten();
+                let mut went_down = false;
                 if let Some(id) = link_hit {
                     let _ = self.follow_link(&id);
                 } else if pressed && resp.hovered() {
                     let dbl = self.last_press.is_some_and(|(t0, s0)| time - t0 < 0.4 && (s0[0] - s[0]).hypot(s0[1] - s[1]) < 5.0);
                     self.last_press = Some((time, s));
                     self.gesture_down(q, s, shift, dbl);
-                } else if released {
+                    went_down = true;
+                }
+                if released && (!(pressed && resp.hovered()) || went_down) {
                     self.gesture_up(q, s, shift);
-                } else if resp.hovered() || self.tools.busy() {
+                } else if moving && !pressed && !released && (resp.hovered() || self.tools.busy()) {
                     if self.tools.tool == "content" {
                         self.base_move(q, s, shift);
                     } else {
@@ -1648,7 +1920,9 @@ impl PdfView {
                 }
             }
         }
-        if let Some(p) = resp.hover_pos() {
+        if self.mode == "takeoff"
+            && let Some(p) = resp.hover_pos()
+        {
             let (scroll, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let f = f64::from(zoom_delta) * (f64::from(scroll) / 400.0).exp();
             if (f - 1.0).abs() > 1e-6 {
@@ -2656,6 +2930,248 @@ mod tests {
         // on an A0 sheet at the renderer's pixel budget first (it refuses bigger rasters: "raster too large")
         let s = render_scale(40.0, 3370.0, 2384.0);
         assert!(3370.0 * s <= MAX_SIDE && (3370.0 * s).ceil() * (2384.0 * s).ceil() <= cc_takeoff::matcher::MAX_PIXELS as f64, "{s}");
+    }
+
+    fn sheet_rect() -> Rect {
+        Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))
+    }
+
+    fn touch_ev(id: u64, phase: egui::TouchPhase, x: f32, y: f32) -> egui::Event {
+        egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(id), phase, pos: egui::pos2(x, y), force: None }
+    }
+
+    fn touch_view() -> (PdfView, egui::Context) {
+        let blank = cc_io_markup::pages::blank_pdf(Some(&serde_json::json!({ "paper": "letter", "grid": "none", "pages": 1 })), "", 0.0);
+        let mut v = PdfView::open("a.pdf", &blank).unwrap();
+        v.set_zoom(1.0);
+        v.clock = Some(1_791_806_400_000.0);
+        (v, egui::Context::default())
+    }
+
+    /// One headless frame of the sheet view with the events egui-winit reports for a finger.
+    fn run_show(v: &mut PdfView, ctx: &egui::Context, events: Vec<egui::Event>, time: f64) {
+        let tok = crate::theme::Preset::Light;
+        let tok = crate::theme::Tokens::preset(tok);
+        let rect = sheet_rect();
+        let raw = egui::RawInput { screen_rect: Some(rect), events, time: Some(time), ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| v.show(ui, rect, &tok));
+        out.textures_delta.clear();
+    }
+
+    fn pointer_button(pos: Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
+    #[test]
+    fn the_sheet_view_defers_a_touch_press_until_the_finger_lifts() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        let pos = Pos2::new(100.0, 100.0);
+        // prime egui's hit test with the frame before (the widget must exist to be hovered)
+        run_show(&mut v, &ctx, vec![egui::Event::PointerMoved(pos)], 0.0);
+        // a finger down: egui-winit reports the Touch and the pointer press it emulates for the first finger
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::Start, 100.0, 100.0), egui::Event::PointerMoved(pos), pointer_button(pos, true)],
+            1.0,
+        );
+        assert!(v.store.on_sheet("f1:0").is_empty(), "the count waits for the lift");
+        assert!(v.touch.touch_mode && v.tools.touch);
+        // the lift: Touch End, the emulated release, and PointerGone
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::End, 100.0, 100.0), pointer_button(pos, false), egui::Event::PointerGone],
+            1.1,
+        );
+        assert_eq!(v.store.on_sheet("f1:0").len(), 1, "the deferred tap pressed the count");
+    }
+
+    #[test]
+    fn the_sheet_view_pinches_with_two_fingers_and_leaves_no_mark() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        let p1 = Pos2::new(100.0, 200.0);
+        run_show(&mut v, &ctx, vec![egui::Event::PointerMoved(p1)], 0.0);
+        // the first finger on a press tool defers its press
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::Start, 100.0, 200.0), egui::Event::PointerMoved(p1), pointer_button(p1, true)],
+            1.0,
+        );
+        assert!(v.touch.tap.is_some());
+        // the second finger drops the deferred press and starts the pinch (no emulated pointer press for it)
+        run_show(&mut v, &ctx, vec![touch_ev(2, egui::TouchPhase::Start, 200.0, 200.0)], 1.01);
+        assert!(v.touch.tap.is_none() && v.touch.gesture.is_some());
+        // spread: distance 100 → 200 (×2) about the new midpoint (200, 200), then pan by (+50, 0)
+        run_show(&mut v, &ctx, vec![touch_ev(2, egui::TouchPhase::Move, 300.0, 200.0)], 1.02);
+        assert!((v.zoom - 2.0).abs() < 1e-9, "zoom {}", v.zoom);
+        assert!((v.pan.x - (-150.0)).abs() < 1e-3 && (v.pan.y - (-200.0)).abs() < 1e-3, "pan {:?}", v.pan);
+        // the first finger lifts: ending, the emulated release is consumed
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::End, 100.0, 200.0), pointer_button(p1, false), egui::Event::PointerGone],
+            1.03,
+        );
+        // the second lifts: the gesture is over
+        run_show(&mut v, &ctx, vec![touch_ev(2, egui::TouchPhase::End, 300.0, 200.0)], 1.04);
+        assert!(!v.touch.busy());
+        assert!(v.store.on_sheet("f1:0").is_empty(), "the pinch left no mark");
+    }
+
+    #[test]
+    fn a_finger_on_a_press_tool_places_its_mark_when_it_lifts() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        // the finger goes down: the count waits for the lift (the first finger of a pinch leaves no mark)
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, 100.0, 100.0)], 10.0, false, sheet_rect());
+        assert!(c.press, "the pointer press is consumed");
+        assert!(v.store.on_sheet("f1:0").is_empty());
+        assert!(v.touch.touch_mode && v.tools.touch, "touchMode is on");
+        // its lift: the deferred tap presses at the finger's place
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, 100.0, 100.0)], 10.1, false, sheet_rect());
+        assert!(c.release);
+        assert_eq!(v.store.on_sheet("f1:0").len(), 1);
+        // a real mouse press on the stage turns touchMode off (the next frame's tools are mouse-sized again)
+        let c = v.touch_frame(
+            &ctx,
+            &[egui::Event::PointerButton {
+                pos: egui::pos2(200.0, 200.0),
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            11.0,
+            false,
+            sheet_rect(),
+        );
+        assert!(!c.press && !c.release && !c.mov);
+        assert!(!v.touch.touch_mode && !v.tools.touch);
+    }
+
+    #[test]
+    fn two_fingers_pinch_about_their_midpoint_and_the_first_leaves_no_mark() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        // the first finger on a count tool defers its press
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, 100.0, 100.0)], 1.0, false, sheet_rect());
+        assert!(c.press);
+        // the second finger drops that press and starts the pinch
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::Start, 200.0, 100.0)], 1.01, false, sheet_rect());
+        assert!(c.press && v.touch.tap.is_none());
+        assert!(v.touch.gesture.is_some());
+        // spread them: distance 100 → 200 (f 2) about the new midpoint (200, 100), then pan by (+50, 0)
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::Move, 300.0, 100.0)], 1.02, false, sheet_rect());
+        assert!(c.mov);
+        assert!((v.zoom - 2.0).abs() < 1e-9, "zoom {}", v.zoom);
+        assert!((v.pan.x - (-150.0)).abs() < 1e-3 && (v.pan.y - (-100.0)).abs() < 1e-3, "pan {:?}", v.pan);
+        // lifts are consumed while the gesture ends; nothing was drawn
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, 100.0, 100.0)], 1.03, false, sheet_rect());
+        assert!(c.release);
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::End, 300.0, 100.0)], 1.04, false, sheet_rect());
+        assert!(c.release);
+        assert!(!v.touch.busy());
+        assert!(v.store.on_sheet("f1:0").is_empty(), "the pinch left no mark");
+    }
+
+    #[test]
+    fn a_held_finger_ends_an_outline_and_opens_a_text_for_editing() {
+        let (mut v, ctx) = touch_view();
+        // an outline under way (two corners): a long press finishes it (2 points: a polyline is enough)
+        v.tools.set_tool(&mut v.store, "f1:0", "polyline");
+        for (i, p) in [[100.0f32, 100.0f32], [200.0, 100.0]].into_iter().enumerate() {
+            let t = 1.0 + 0.3 * i as f64;
+            v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, p[0], p[1])], t, false, sheet_rect());
+            let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, p[0], p[1])], t + 0.05, false, sheet_rect());
+            assert!(c.release);
+        }
+        assert!(v.tools.pending_poly());
+        v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, 300.0, 150.0)], 2.0, false, sheet_rect());
+        assert!(v.tools.pending_poly(), "the third press waits for its lift");
+        // held still: 500 ms later the outline ends
+        v.touch_frame(&ctx, &[], 2.6, false, sheet_rect());
+        assert!(!v.tools.pending_poly());
+        assert_eq!(v.store.on_sheet("f1:0").len(), 1);
+        v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, 300.0, 150.0)], 2.7, false, sheet_rect());
+        // a text markup with the Select tool: a held finger is the touch form of a double-click, it opens the editor
+        v.tools.set_tool(&mut v.store, "f1:0", "select");
+        let fields = serde_json::json!({"sheet": "f1:0", "type": "text", "rect": [100.0, 600.0, 200.0, 640.0], "text": "hello"});
+        let fields = fields.as_object().cloned().unwrap_or_default();
+        let id = v.store.change("add", |tx| Ok(tx.add_fields(&fields)?.id)).unwrap();
+        let pt = v.screen_of([150.0, 620.0]);
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::Start, pt[0] as f32, pt[1] as f32)], 3.0, false, sheet_rect());
+        assert!(!c.press, "Select is not a press tool: the press runs through the pointer path");
+        assert!(v.tools.editing.is_none());
+        v.touch_frame(&ctx, &[], 3.6, false, sheet_rect());
+        let ed = v.tools.editing.as_ref().expect("the long press opened the text");
+        assert_eq!(ed.m.id, id);
+        assert_eq!(v.tools.sel, vec![id]);
+    }
+
+    #[test]
+    fn a_trackpad_swipe_pans_and_a_wheel_or_pinch_zooms_about_the_pointer() {
+        let (mut v, _ctx) = touch_view();
+        let hover = Some(Pos2::new(300.0, 200.0));
+        let wheel = |unit, dx: f32, dy: f32, ctrl: bool| egui::Event::MouseWheel {
+            unit,
+            delta: Vec2::new(dx, dy),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: egui::Modifiers { ctrl, ..egui::Modifiers::NONE },
+        };
+        // a trackpad's two-finger swipe (small fractional deltas): the sheet follows the fingers, no zoom
+        let ev = vec![wheel(egui::MouseWheelUnit::Point, 2.5, 30.25, false)];
+        v.wheel_frame(hover, sheet_rect(), &ev, 1.0);
+        assert_eq!(v.zoom, 1.0);
+        assert_eq!((v.pan.x, v.pan.y), (2.5, 30.25));
+        // a mouse wheel's line step: zooms in about the pointer (30/16 down... a line notch is ×16)
+        let ev = vec![wheel(egui::MouseWheelUnit::Line, 0.0, 1.0, false)];
+        v.wheel_frame(hover, sheet_rect(), &ev, 2.0);
+        let f = (16.0 * 0.0018f64).exp();
+        assert!((v.zoom - f).abs() < 1e-9, "zoom {} vs {f}", v.zoom);
+        // zoom about the pointer keeps the point under it at the same place: pan = at - (at - pan) * k
+        let at = Vec2::new(300.0, 200.0);
+        let k = f as f32;
+        assert!((v.pan.x - (at.x - (at.x - 2.5) * k)).abs() < 1e-3);
+        assert!((v.pan.y - (at.y - (at.y - 30.25) * k)).abs() < 1e-3);
+        // a ctrl wheel (a trackpad pinch): zooms by exp(0.01 * dy) relative to the DOM's sign
+        let z = v.zoom;
+        let ev = vec![wheel(egui::MouseWheelUnit::Point, 0.0, 2.0, true)];
+        v.wheel_frame(hover, sheet_rect(), &ev, 3.0);
+        assert!((v.zoom - z * (2.0 * 0.01f64).exp()).abs() < 1e-9, "zoom {}", v.zoom);
+        // a wheel with the pointer off the sheet is not the stage's
+        let z = v.zoom;
+        v.wheel_frame(Some(Pos2::new(900.0, 700.0)), sheet_rect(), &[wheel(egui::MouseWheelUnit::Line, 0.0, 1.0, false)], 4.0);
+        assert_eq!(v.zoom, z);
+    }
+
+    #[test]
+    fn a_double_click_with_select_opens_the_markups_editor_like_the_long_press() {
+        let (mut v, _ctx) = touch_view();
+        let fields = serde_json::json!({"sheet": "f1:0", "type": "text", "rect": [100.0, 600.0, 200.0, 640.0], "text": "hello"});
+        let fields = fields.as_object().cloned().unwrap_or_default();
+        let id = v.store.change("add", |tx| Ok(tx.add_fields(&fields)?.id)).unwrap();
+        let s = v.screen_of([150.0, 620.0]);
+        let q = v.user_of(s);
+        // the second press of a double-click (e.detail 2) on the text
+        v.gesture_down(q, s, false, true);
+        let ed = v.tools.editing.as_ref().expect("the double-click opened the text");
+        assert_eq!(ed.m.id, id);
+        assert_eq!(v.tools.sel, vec![id]);
+        assert!(!v.tools.busy(), "the press's drag is dropped before editing");
+        // a locked markup is not editable
+        let locked =
+            serde_json::json!({"sheet": "f1:0", "type": "text", "locked": true, "rect": [300.0, 600.0, 400.0, 640.0], "text": "no"});
+        let locked = locked.as_object().cloned().unwrap_or_default();
+        v.tools.editing = None;
+        let _locked = v.store.change("add", |tx| Ok(tx.add_fields(&locked)?.id)).unwrap();
+        let s = v.screen_of([350.0, 620.0]);
+        let q = v.user_of(s);
+        v.gesture_down(q, s, false, true);
+        assert!(v.tools.editing.is_none(), "a locked markup does not open");
     }
 }
 

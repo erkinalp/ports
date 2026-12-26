@@ -108,8 +108,8 @@ What landed, and what each item leaves open:
   (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
   touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
   tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
-  (below); MRK-008 landed the Notes-tab tools UI (below); MRK-011 landed the Notes UI (below); still open: the
-  other UI slices (MRK-012/013/014/015). Spec gaps: content
+  (below); MRK-008 landed the Notes-tab tools UI (below); MRK-011 landed the Notes UI (below); MRK-012 landed the
+  touch pointer and wheel pad (below); still open: the other UI slices (MRK-013/014/015). Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -331,7 +331,7 @@ What landed, and what each item leaves open:
     `pnotes.send.note` (no project store is announced); the PDF writer/reader does not yet write or read
     `/MarkupCraftNotes`, so Save neither packs plain notes nor their sealed blobs, recovery's `stateFor`/`restore`
     are not wired, and `packFor`'s delete-on-save of private notes is not called; the pnotes block's Save a clean
-    copy button (`pnotes.clean`) belongs to MRK-012 (save-ui `saveClean`); a sealed blob is adopted onto the current
+    copy button (`pnotes.clean`) belongs to the later save-ui slice (`saveClean`); a sealed blob is adopted onto the current
     file's pages (exact for one file, approximate when blobs of several files share one sealed list); the off-page
     half of `isShared` is applied by `PdfView` (drawing/picking/notes), while `Store::on_sheet`/`all` filter by scope
     only, so a scope-less markup drawn wholly beside the sheet can still appear in a list/export; the tag font is
@@ -339,6 +339,44 @@ What landed, and what each item leaves open:
     sealed blob directly (no uid write for a file with no uid yet) and `seal`/`adopt`/`file` keep English status
     lines where the JS has the save-driven paths; `UiRng` is a deterministic xorshift seeded from the store's clock
     and counters, not an OS random source.
+- **MarkupCraft pointer-ui touch path and wheel pad (MRK-012; 0.16.0 `pointer-ui.js` lines 15–110 and the wheel
+  listener, over `cc_markup::wheel_pad`).** `studio/ui-egui/src/markup_touch.rs` is the touch state machine of
+  `pointer-ui.js`: `Touch` (`touches` in the order the fingers went down, `gesture` = `{mid, d}` or `Ending`,
+  `tap`, `lastTap`, `press`, `touchMode`), `Down` (`view.page`, `pressTool()`, editing, aligning), `Consumed` (what
+  each event's `stopImmediatePropagation` takes from the pointer stream) and `Step` (`SecondFinger`, `Tap` with
+  `dbl`, `LongPress`, `Pinch`, `Cancel`); `pinch()` reads the first two fingers; `LONG_PRESS_MS` 500, press/tap slop
+  10/12 px, double tap 400 ms / 24 px, the browser's cancelled-finger long press 350 ms; `is_swipe` / `wheel_zoom`
+  map egui's wheel event (content-movement sign, line ×16, page ×400, ctrl pinch) to `PadDetector::is_swipe` and
+  `exp(-dy * (ctrl ? 0.01 : 0.0018))`. `PdfView::show` drives it every frame from `egui::Event::Touch` (Start /
+  Move / End / Cancel in order, ids tracked) plus the `Event::PointerButton` press that turns `touchMode` off; a
+  `Touch` Start on a press tool (`MarkupTools::press_tool`: count, note, poly, three-click angle, Arc, a pending
+  two-point second click, or the Field placing — the JS 'record' tool) defers the press to the lift (`Step::Tap` →
+  `gesture_down`, `detail` 2 for a double tap) and consumes the pointer press; the second finger clears the first's
+  deferred tap and drag (`MarkupTools::cancel_drag`, `PdfView::stamp_press`) and starts the pinch; moves and ends
+  of a gesture or a pending tap consume the pointer stream, so the first finger of a pinch never leaves a mark; the
+  pinch does `zoom_about(d / gesture.d, mid)` then pans by the midpoint's move; the long press (timer, or a
+  cancelled finger held ≥350 ms) ends a pending outline (`finishPoly`), opens a text / callout / note's editor
+  with Select, and selects any other unlocked markup; `Step::Cancel` runs the pointercancel listener (`baseui.cancel`,
+  drag dropped); `PdfView::pointer` is null while a finger is down. `touchMode` (`ST.touchMode` and the root's
+  `is-touch`) sets `MarkupTools::touch` (pick tolerance 14 px vs 5, grip 16 vs 6, Ctrl+click link pick),
+  `BaseUi::touch` and the Field tab's pin size/reach (30 + 6 vs 22 + 2) and big pin drawing. `PdfView::wheel_frame`
+  is the sheet's wheel listener for MarkupCraft: `PadDetector::is_swipe` → pan with the fingers; else zoom about the
+  pointer; platform `Event::Zoom` pinches zoom too. The Select branch of the `dblclick` handler is wired into
+  `gesture_down` (the mouse form of the long press; Content already had `base_down`'s double-click). Tests:
+  `markup_touch` 9 unit tests and `pdfview` 7 (press-tool mark on lift + touchMode on a mouse press, two-finger
+  pinch about the midpoint with no mark, long-press outline end and text edit, wheel/swipe/pinch zooms about the
+  pointer, double-click Select edit + locked refusal, and two headless `show()` frames with egui-winit-like Touch
+  and emulated pointer events: deferred count press on lift, pinch leaving no mark). Spec gaps: the egui shell has no
+  desktop touch-input mode setting (`touchMode` is automatic from the pointer type, as the JS); the JS right-click /
+  finger context menu is not in the egui app (right-click pans), so a long press on a non-text markup selects it
+  instead of opening it; the JS form-field branch of the double-click is the Forms panel here (no 'fill' tool);
+  `wheelFactor` / `panButton` / the input profile are the defaults (the egui shell has no MarkupCraft input
+  profile), and the scroll-mode sheet column (`view.strip`) is not built, so a wheel always zooms (or a swipe pans)
+  rather than scrolling a column; egui's wheel event has no `wheelDeltaY`, so the detector's legacy 120-step rule
+  is only the integer-|dy| ≥ 50 one; egui-winit emulates the pointer only for the first finger, so a second
+  finger's press never reaches the pointer path anyway (the touch state machine still consumes it, as the JS does);
+  the swipe pan uses egui's logical points rather than CSS pixels; markup hover/cursor and grip handles painting
+  stay as the port had them (`paint-ui`'s grips were simplified), so only picking and grips honour `touch`.
 
 ## Against 0.15.0
 

@@ -38,6 +38,8 @@ pub struct FieldState {
     pub pending_author: Option<String>,
     /// the reply text waiting for the author prompt
     pub pending_reply: Option<String>,
+    /// `root.classList.contains('is-touch')`: a finger is in use, so the pins are drawn and hit larger
+    pub touch: bool,
 }
 
 enum Act {
@@ -332,13 +334,15 @@ impl PdfView {
     /// The record whose pin is under screen point `s` (from the page's top-left), nearest first.
     pub fn field_pin_hit(&self, s: [f64; 2]) -> Option<String> {
         let key = self.sheet_key();
-        let size = 22.0;
+        // field-ui.js: pinSize() is 30 with a finger, 22 otherwise; the reach is size * 0.75 + (6 or 2)
+        let size = if self.field.touch { 30.0 } else { 22.0 };
+        let reach = size * 0.75 + if self.field.touch { 6.0 } else { 2.0 };
         let mut best: Option<(String, f64)> = None;
         for r in self.store.on_sheet_records(&key) {
             let Some([x, y]) = r.at else { continue };
             let pin = self.screen_of([x, y]);
             let d = (s[0] - pin[0]).hypot(s[1] - (pin[1] - size * 0.95));
-            if d <= size * 0.75 + 2.0 && best.as_ref().is_none_or(|(_, bd)| d < *bd) {
+            if d <= reach && best.as_ref().is_none_or(|(_, bd)| d < *bd) {
                 best = Some((r.id.clone(), d));
             }
         }
@@ -351,7 +355,7 @@ impl PdfView {
         let tr = info.transform;
         let z = self.zoom;
         let today = self.field_today();
-        let size = 22.0f32;
+        let size = if self.field.touch { 30.0f32 } else { 22.0f32 };
         let _ = key;
         let key = self.sheet_key();
         for r in self.store.on_sheet_records(&key) {

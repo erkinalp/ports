@@ -4,6 +4,46 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: pointer-ui touch path and wheel pad (MRK-012)
+
+- `MRK-012`: **pointer-ui touch path and wheel pad** (0.16.0 `pointer-ui.js` lines 15–110 and the wheel listener, over
+  `cc_markup::wheel_pad`):
+  - **`studio/ui-egui/src/markup_touch.rs`** (new): the touch state machine of `pointer-ui.js` — `Touch` (`touches`
+    in the order the fingers went down, `gesture` = `{mid, d}` or `Ending`, `tap`, `lastTap`, `press`, `touchMode`),
+    `Down` (`view.page`, `pressTool()`, editing, aligning), `Consumed` (each event's `stopImmediatePropagation`) and
+    `Step` (`SecondFinger`, `Tap` with `dbl`, `LongPress`, `Pinch`, `Cancel`); the pinch reads the first two fingers;
+    `LONG_PRESS_MS` 500, press/tap slop 10/12 px, double tap 400 ms / 24 px, the browser's cancelled-finger long
+    press 350 ms; `is_swipe` / `wheel_zoom` map egui's wheel event (content-movement sign, line ×16, page ×400,
+    ctrl pinch) to `PadDetector::is_swipe` and `exp(-dy * (ctrl ? 0.01 : 0.0018))`.
+  - **`PdfView::show`** (MarkupCraft mode) processes every frame's `egui::Event::Touch` in order (Start / Move / End /
+    Cancel, ids tracked) plus the `Event::PointerButton` press that turns `touchMode` off. A press tool's finger
+    (`MarkupTools::press_tool`: count, note, poly, three-click angle, Arc, a pending two-point second click, or the
+    Field placing — the JS 'record' tool) has its press deferred to the lift (`Step::Tap` → `gesture_down`, `detail`
+    2 for a double tap) and consumes the pointer press; the second finger clears the deferred tap and whatever the
+    first began (`MarkupTools::cancel_drag`, `stamp_press`) and starts the pinch; gesture or tap moves/ends consume
+    the pointer stream, so the first finger of a pinch never leaves a mark. The pinch does `zoom_about(d /
+    gesture.d, mid)` then pans by the midpoint's move. A held-still finger (500 ms, or a cancelled finger held
+    ≥350 ms) ends a pending outline (`finishPoly`), opens a text / callout / note's editor with Select, and selects
+    any other unlocked markup; `Step::Cancel` runs the pointercancel listener (`baseui.cancel`, drag dropped);
+    `PdfView::pointer` is null while a finger is down. `touchMode` (`ST.touchMode` / is-touch) drives
+    `MarkupTools::touch` (pick tolerance 14 vs 5 px, grips 16 vs 6, Ctrl+click link pick), `BaseUi::touch` and
+    `FieldState::touch` (pins 30 + 6 vs 22 + 2, drawn bigger). The Select double-click branch of the `dblclick`
+    handler is wired too (an unlocked markup opens its editor; Content already had `base_down`'s double-click).
+  - **Wheel** (`PdfView::wheel_frame`): the sheet's wheel listener — `PadDetector::is_swipe` pans with the fingers;
+    otherwise `zoomAt(exp(-dy …))` about the pointer (egui's delta sign, line/page multipliers, ctrl pinch), and
+    platform `Event::Zoom` pinches zoom too. TakeoffCraft's sheet keeps its earlier wheel handler.
+  - Tests: `markup_touch` 9 unit tests and `pdfview` 7 (press-tool mark on lift + touchMode on a mouse press,
+    two-finger pinch about the midpoint with no mark, long-press outline end and text edit, wheel/swipe/pinch zooms
+    about the pointer, double-click Select edit + locked refusal, and two headless `show()` frames with
+    egui-winit-like Touch and emulated pointer events: deferred count press on lift, pinch leaving no mark).
+    cc-ui-egui: 503 passed, 2 ignored (lib), `lang_keys` 3 passed.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no desktop touch-input mode setting (`touchMode` is automatic
+    from the pointer type, as the JS); no finger / right-click context menu (a long press selects a non-text markup
+    instead); no MarkupCraft input profile (`wheelFactor` 1, panButton defaults) and no scroll-mode sheet column
+    (`view.strip`); egui's wheel event has no `wheelDeltaY` (the legacy 120-step rule is the integer-|dy| ≥ 50 one);
+    the JS form-field branch of the double-click is the Forms panel here (no 'fill' tool); markup hover/cursor and
+    grip painting stay as the port had them.
+
 ## 2026-12-26 — MarkupCraft 0.16.0: Notes UI (MRK-011)
 
 - `MRK-011`: **Notes UI** (0.16.0 `notes-ui.js`, over `cc_markup::{notes,private_notes}` and the model's note semantics):

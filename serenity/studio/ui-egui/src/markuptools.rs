@@ -180,6 +180,9 @@ pub struct MarkupTools {
     pub message: String,
     /// PDF units per screen pixel (`1 / view.z`), set by the view each frame
     pub px: f64,
+    /// `ctx.touch()`: the last pointer down was a finger, so picking and grips take a bigger target
+    /// (`ST.touchMode`, pointer-ui.js)
+    pub touch: bool,
     /// the page's rotation as seen (`view.seenRotate`)
     pub rot: f64,
     /// the measuring line of the calibrate tool: its length in PDF units, waiting for the real distance
@@ -263,6 +266,7 @@ impl Default for MarkupTools {
             sel: Vec::new(),
             message: String::new(),
             px: 1.0,
+            touch: false,
             rot: 0.0,
             cal_len: None,
             cal_text: String::new(),
@@ -446,6 +450,31 @@ impl MarkupTools {
         self.space_draw = false;
         self.arc_pending = None;
         self.arc_typed = None;
+    }
+
+    /// `pressTool()` (pointer-ui.js): the tools whose press waits for the finger to lift on a touch screen — a
+    /// record, a count, a note, an outline, a three-click angle, the Arc tool, or the second click of a two-point tool.
+    pub fn press_tool(&self) -> bool {
+        self.tool != "select"
+            && (self.tool == "record"
+                || matches!(kind(&self.tool), "count" | "note" | "poly" | "three" | "arcm")
+                || matches!(self.pending, Some(Pending::Two { .. })))
+    }
+
+    /// An outline is under way (`ST.pending?.kind === 'poly'`): a long press ends it.
+    pub fn pending_poly(&self) -> bool {
+        matches!(self.pending, Some(Pending::Poly { .. }))
+    }
+
+    /// Drops only the drag under way (`ST.drag = null`, the second finger of a pinch; pointer-ui.js), keeping any
+    /// pending corners.
+    pub fn cancel_drag(&mut self) {
+        self.drag = None;
+    }
+
+    /// `tolerance()`: how near the pointer must be to pick a markup (5 px, or 14 with a finger).
+    pub fn tolerance(&self) -> f64 {
+        (if self.touch { 14.0 } else { 5.0 }) / self.z()
     }
 
     /// `constrain(from, p, e)`.
@@ -729,7 +758,8 @@ impl MarkupTools {
         if let Some(id) = self.selected().map(str::to_string)
             && let Some(m) = store.get(&id).filter(|m| m.sheet() == sheet)
         {
-            let tol = 6.0 / z;
+            // pointer-ui.js: with a finger the grips take a bigger target (16 px against 6)
+            let tol = (if self.touch { 16.0 } else { 6.0 }) / z;
             let mut gs = grips(m);
             gs.sort_by_key(|g| g.kind == "box");
             if let Some(g) = gs.into_iter().find(|g| (g.x - p[0]).abs() <= tol && (g.y - p[1]).abs() <= tol) {
@@ -739,7 +769,7 @@ impl MarkupTools {
         }
         let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
         let env = Self::env_of(store, badge);
-        let hit = pick(&list, p, 5.0 / z, &env).map(|m| m.id.clone());
+        let hit = pick(&list, p, self.tolerance(), &env).map(|m| m.id.clone());
         if let Some(id) = hit {
             if shift {
                 if let Some(i) = self.sel.iter().position(|x| *x == id) {

@@ -114,6 +114,7 @@ pub mod lispdlg;
 pub mod live;
 pub mod liveapps;
 pub mod livestate;
+pub mod markup_touch;
 pub mod markuparc;
 pub mod markuparea;
 pub mod markupbatch;
