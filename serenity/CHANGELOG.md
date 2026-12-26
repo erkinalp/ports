@@ -4,6 +4,48 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: Layers UI (MRK-013)
+
+- `MRK-013`: **Layers panel UI** (0.16.0 `layers-ui.js`, over `cc_markup::model` and the layer colour model of 0.15 VX.9):
+  - **Engine** (`apps/markupcraft/markup/src/model.rs`): `clean_layer_color` / `clean_layer_color_str` (`#rrggbb`
+    trimmed and lowercased, anything else `''`), `LAYER_PALETTE` (the eight hues), `LayerState.color` (own colour,
+    else `''`), `Store::layer_color` (own colour, else the palette's by the layer's place in `layer_names`, `''` for
+    no layer), `Store::set_layer(name, hidden, locked, color)` (a `None` field is left as it was, `color = Some(c)`
+    sets or clears the own colour), `Store::load` reading a layer's `color`; `layer_state` returns a clone (the state
+    is no longer `Copy`); `script.rs` `setLayer` passes the patch's `color`.
+  - **Save** (`apps/markupcraft/io-markup/src/write.rs`, `studio/ui-egui/src/pdfview.rs`,
+    `studio/cadcraft-cli/src/markup.rs`): `LayerIn.color`; the `/MarkupCraftLayers` entries carry `color` only when it
+    is a valid `#rrggbb` (lowercased, as `pdf-write.js`), so reopening a set keeps each layer's colour; the OCG list
+    is unchanged.
+  - **UI** (`studio/ui-egui/src/markuplayers.rs`, new): the Layers fold row in the Sheets panel after Spaces
+    (`PdfView::layers_panel`), its summary carrying the current layer (`layer.current`) via `shell::fold_row_note`;
+    the "No layer" row and each layer in name order — eye (show/hide), lock (lock/unlock), colour swatch
+    (`color_edit_button_srgb`), the name button that makes it current (`layer_current`, unhiding a hidden layer), the
+    markup count (`store.all()`), the pencil rename button — and the New layer button.
+    `layer_toggle_hidden`/`layer_hide`/`layer_toggle_locked`/`layer_lock` filter the selection by `store.open` when
+    hiding or locking (an unknown id stays, as `open({})` is true); `layer_new`; `layer_set_color`; `layer_rename`
+    moves the layer's state to the new name, drops the old entry, moves its markups in one undo step
+    `undo.layer.rename` with `touch: false`, follows the current layer and sets `layer.renamed`. The layer name
+    dialog (`LayerDlg`, `layers_dialog`, `layer_dlg_submit`): `layer.name.need` on an empty name, title and OK text
+    by rename/new, closing on cancel; `layer_select` is `layerSelect` (No layer, each layer, New layer…) and
+    `markupprops` now uses it for one markup in place of its inline New layer field (New layer… opens the dialog and
+    puts the selected markup on it). The dialog is drawn from `lib.rs` beside `find_dialogs`; `markup.layers` =
+    `new:NAME | rename:FROM|TO | current:NAME (empty = No layer) | hide:NAME | show:NAME | lock:NAME | unlock:NAME |
+    color:NAME|#rrggbb`.
+  - **i18n**: `layer.color` is new in 0.15.0's catalog — `assets/lang/markupcraft/0.15.0/{en,es-MX}.json` hold the
+    37 keys 0.15.0 adds to the 0.5 and 0.14.0 catalogs, layered in `cc_markup::i18n::LATER_0150` and
+    `lang::MARKUPCRAFT_0150` (and the key check).
+  - Tests: `markuplayers` 6 unit tests (layer list/count/current layer/No layer; hide/lock selection filtering;
+    colour clean/palette/patch; rename state/markups/undo/dates/current layer; dialog check and applies; panel,
+    select and dialog drawing under egui in `sheets_and_spaces`), the model `layers` test (colour helpers, palette,
+    `set_layer`, `load`) and `frozen_pdf`'s layer round trip with a colour and an invalid one. cc-markup and
+    cc-io-markup suites pass; cc-ui-egui: 509 passed, 2 ignored (lib), `lang_keys` 3 passed.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no multi-selection layer select in Properties (props-ui.js
+    FX.1338); the 0.15 VX.9 layer-coloured selection handles (`handles-layer.js`/`handlecolor.js`) remain unported;
+    the hide/lock filter follows `Store::open` (no off-page half); the 43 keys 0.16.0's MarkupCraft catalog adds to
+    0.15.0's are not laid over; egui's colour button stands in for `<input type="color">`; the dialog's OK button
+    submits (no Enter binding).
+
 ## 2026-12-26 — MarkupCraft 0.16.0: pointer-ui touch path and wheel pad (MRK-012)
 
 - `MRK-012`: **pointer-ui touch path and wheel pad** (0.16.0 `pointer-ui.js` lines 15–110 and the wheel listener, over

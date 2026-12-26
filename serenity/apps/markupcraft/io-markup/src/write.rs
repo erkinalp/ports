@@ -373,6 +373,8 @@ pub struct LayerIn {
     pub name: Value,
     pub hidden: bool,
     pub locked: bool,
+    /// its own colour `#rrggbb` when set by hand (0.15 VX.9); empty = none
+    pub color: String,
 }
 
 /// `writeMarkedUp` options.
@@ -471,17 +473,26 @@ pub fn write_marked_up(bytes: &[u8], opts: &WriteOpts) -> Result<(Vec<u8>, Repor
     let refo = |r: Ref| Obj::Ref(r.0, r.1);
 
     // layers → optional content groups
-    let mut layer_list: Vec<(String, bool, bool)> = Vec::new();
+    let mut layer_list: Vec<(String, bool, bool, String)> = Vec::new();
     let markup_layers: Vec<LayerIn> = opts
         .pages
         .iter()
-        .flat_map(|p| p.markups.iter().map(|m| LayerIn { name: Value::String(m.layer.clone()), hidden: false, locked: false }))
+        .flat_map(|p| {
+            p.markups.iter().map(|m| LayerIn { name: Value::String(m.layer.clone()), hidden: false, locked: false, color: String::new() })
+        })
         .collect();
     for l in opts.layers.iter().chain(markup_layers.iter()) {
         let nm = if cc_markup::js::truthy(Some(&l.name)) { cc_markup::js::to_js_string(&l.name) } else { String::new() };
         let nm = cc_markup::js::trim(&nm).to_string();
-        if !nm.is_empty() && !layer_list.iter().any(|(x, _, _)| *x == nm) {
-            layer_list.push((nm, l.hidden, l.locked));
+        if !nm.is_empty() && !layer_list.iter().any(|(x, _, _, _)| *x == nm) {
+            // pdf-write.js: /^#[0-9a-f]{6}$/i over String(l.color || ''), lowercased; anything else is dropped
+            let c = l.color.as_str();
+            let color = if c.len() == 7 && c.starts_with('#') && c.get(1..).is_some_and(|h| h.chars().all(|x| x.is_ascii_hexdigit())) {
+                c.to_ascii_lowercase()
+            } else {
+                String::new()
+            };
+            layer_list.push((nm, l.hidden, l.locked, color));
         }
     }
     let mut ocg_of: Vec<(String, Ref)> = Vec::new();
@@ -512,7 +523,7 @@ pub fn write_marked_up(bytes: &[u8], opts: &WriteOpts) -> Result<(Vec<u8>, Repor
         let has_order = d0.as_ref().and_then(|d| d.get("Order")).map(|o| matches!(doc.lookup(o), Obj::Arr(_))).unwrap_or(false);
         let mut order = if has_order { keep_arr(&doc, d0.as_ref().and_then(|d| d.get("Order"))) } else { ocgs.clone() };
         let mut off = d0.as_ref().map(|d| keep_arr(&doc, d.get("OFF"))).unwrap_or_default();
-        for (name, hidden, _) in &layer_list {
+        for (name, hidden, _, _) in &layer_list {
             let r = doc
                 .register(Obj::Dict(Dict::new().with("Type", Obj::name("OCG")).with("Name", txt(name)).with(PRIVATE_KEY, Obj::Bool(true))));
             ocg_of.push((name.clone(), r));
@@ -1066,7 +1077,21 @@ pub fn write_marked_up(bytes: &[u8], opts: &WriteOpts) -> Result<(Vec<u8>, Repor
         if layer_list.is_empty() {
             info.delete(PRIVATE_LAYERS_KEY);
         } else {
-            let v = Value::Array(layer_list.iter().map(|(nm, h, l)| serde_json::json!({ "name": nm, "hidden": h, "locked": l })).collect());
+            let v = Value::Array(
+                layer_list
+                    .iter()
+                    .map(|(nm, h, l, c)| {
+                        let mut o = serde_json::Map::new();
+                        o.insert("name".into(), Value::String(nm.clone()));
+                        o.insert("hidden".into(), Value::Bool(*h));
+                        o.insert("locked".into(), Value::Bool(*l));
+                        if !c.is_empty() {
+                            o.insert("color".into(), Value::String(c.clone()));
+                        }
+                        Value::Object(o)
+                    })
+                    .collect(),
+            );
             info.set(PRIVATE_LAYERS_KEY, txt(&cc_markup::json::stringify(&v)));
         }
         if let Some(rec) = &opts.records {

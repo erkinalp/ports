@@ -239,6 +239,8 @@ pub struct MarkupTools {
     /// the Forms panel (`markup.forms`) and the values being edited there
     pub forms_open: bool,
     pub form_edit: std::collections::BTreeMap<String, String>,
+    /// the layer name dialog (`askLayerName`, layers-ui.js)
+    pub layer_dlg: Option<crate::markuplayers::LayerDlg>,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -305,6 +307,7 @@ impl Default for MarkupTools {
             pages_open: false,
             forms_open: false,
             form_edit: Default::default(),
+            layer_dlg: None,
         }
     }
 }

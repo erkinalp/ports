@@ -385,6 +385,19 @@ pub fn clean_layer_str(s: &str) -> String {
     let s: String = s.chars().filter(|c| !is_c0(*c)).collect();
     slice16(trim(&s), 60)
 }
+/// `cleanLayerColor(v)`: '#rrggbb' lowercased, or '' (none) for anything else.
+pub fn clean_layer_color(v: Option<&Value>) -> String {
+    clean_layer_color_str(&str_or_empty(v))
+}
+/// `cleanLayerColor(s)` for text.
+pub fn clean_layer_color_str(s: &str) -> String {
+    let t = trim(s);
+    let hex = t.strip_prefix('#').unwrap_or("");
+    if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) { format!("#{}", hex.to_ascii_lowercase()) } else { String::new() }
+}
+/// The fixed palette a layer without its own color takes from, by its place in the layer list (0.15 VX.9): eight hues
+/// that show on white and on dark.
+pub const LAYER_PALETTE: [&str; 8] = ["#1e48c8", "#b3122e", "#17703a", "#9a1f86", "#b85c00", "#00778b", "#6a4bc4", "#5c6b00"];
 
 /// `[+p[0], +p[1]]` for each point of a JSON list (non-arrays read as `[NaN, NaN]`).
 pub fn pts_of(v: &Value) -> Vec<P> {
@@ -609,10 +622,12 @@ pub struct SheetName {
 }
 
 /// A layer's view state.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct LayerState {
     pub hidden: bool,
     pub locked: bool,
+    /// its own colour '#rrggbb' when set by hand, else '' (the palette's by its place stands in)
+    pub color: String,
 }
 
 /// One recorded edit of an undo step.
@@ -951,10 +966,21 @@ impl Store {
     }
     /// `layerState(name)`.
     pub fn layer_state(&self, name: &str) -> LayerState {
-        self.layers.get(name).copied().unwrap_or_default()
+        self.layers.get(name).cloned().unwrap_or_default()
     }
-    /// `setLayer(name, patch)`.
-    pub fn set_layer(&mut self, name: &str, hidden: Option<bool>, locked: Option<bool>) {
+    /// `layerColor(name)`: its own when set, else the palette's by its place in the layer list; '' for no layer.
+    pub fn layer_color(&self, name: &str) -> String {
+        if name.is_empty() {
+            return String::new();
+        }
+        if let Some(own) = self.layers.get(name).map(|s| s.color.as_str()).filter(|c| !c.is_empty()) {
+            return own.to_string();
+        }
+        let i = self.layer_names().iter().position(|n| n == name).unwrap_or(0);
+        LAYER_PALETTE[i % LAYER_PALETTE.len()].to_string()
+    }
+    /// `setLayer(name, patch)`: `None` leaves a field as it was; `color = Some(c)` sets its own colour (cleaned, '' removes it).
+    pub fn set_layer(&mut self, name: &str, hidden: Option<bool>, locked: Option<bool>, color: Option<&str>) {
         let n = clean_layer_str(name);
         if n.is_empty() {
             return;
@@ -965,6 +991,9 @@ impl Store {
         }
         if let Some(l) = locked {
             st.locked = l;
+        }
+        if let Some(c) = color {
+            st.color = clean_layer_color_str(c);
         }
         self.layers.insert(n, st);
         self.emit();
@@ -1200,9 +1229,14 @@ impl Store {
                 let n = clean_layer_name(name);
                 if !n.is_empty() && !self.layers.contains_key(&n) {
                     let o = l.as_object();
+                    let color = clean_layer_color(o.and_then(|o| o.get("color")));
                     self.layers.insert(
                         n,
-                        LayerState { hidden: truthy(o.and_then(|o| o.get("hidden"))), locked: truthy(o.and_then(|o| o.get("locked"))) },
+                        LayerState {
+                            hidden: truthy(o.and_then(|o| o.get("hidden"))),
+                            locked: truthy(o.and_then(|o| o.get("locked"))),
+                            color,
+                        },
                     );
                 }
             }

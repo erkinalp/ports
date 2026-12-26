@@ -118,7 +118,7 @@ fn keys_used_in_code_are_in_english() {
                 ]
                 .iter()
                 .any(|c| c.en().contains_key(key)))
-            || (app == "markupcraft" && lang::MARKUPCRAFT_0140.en().contains_key(key))
+            || (app == "markupcraft" && [&lang::MARKUPCRAFT_0140, &lang::MARKUPCRAFT_0150].iter().any(|c| c.en().contains_key(key)))
             || (app == "takeoffcraft" && lang::TAKEOFFCRAFT_0140.en().contains_key(key))
     };
     let mut missing: BTreeMap<String, Vec<String>> = BTreeMap::new();

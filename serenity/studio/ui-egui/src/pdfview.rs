@@ -230,7 +230,7 @@ impl PdfFile {
             .into_iter()
             .map(|n| {
                 let st = store.layer_state(&n);
-                cc_io_markup::write::LayerIn { name: serde_json::Value::String(n), hidden: st.hidden, locked: st.locked }
+                cc_io_markup::write::LayerIn { name: serde_json::Value::String(n), hidden: st.hidden, locked: st.locked, color: st.color }
             })
             .collect();
         // the records of this file's sheets, by page index (records.js packRecords; another file's records are left out)
@@ -1297,6 +1297,8 @@ impl PdfView {
                 None,
                 |ui| self.spaces_list(ui, t),
             );
+            // layers-ui.js: the Layers row, then the Sheets head
+            self.layers_panel(ui, t);
             ui.add_space(12.0);
             crate::shell::h_plain(ui, t, &cc_markup::i18n::t0("sheets.h"));
             self.sheets(ui, t);

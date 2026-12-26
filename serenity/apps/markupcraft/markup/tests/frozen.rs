@@ -609,13 +609,37 @@ fn layers() {
         a.layer == "Mechanical" && st.layer_names() == vec!["Architect", "Electrical", "Mechanical"],
         "layer names are cleaned and listed"
     );
-    st.set_layer("Architect", None, Some(true));
-    st.set_layer("Mechanical", Some(true), None);
+    st.set_layer("Architect", None, Some(true), None);
+    st.set_layer("Mechanical", Some(true), None, None);
     let g = |id: &str| st.get(id).unwrap().clone();
     assert!(
         !st.shown(&g(&a.id)) && st.shown(&g(&b.id)) && !st.open(&g(&b.id)) && st.open(&g(&c.id)),
         "hidden layers do not show; locked layers do not pick"
     );
+    // 0.15 VX.9: a layer's own colour, else the palette's by its place in the layer list; '' for no layer
+    assert_eq!(cc_markup::model::clean_layer_color(Some(&json!(" #B3122E "))), "#b3122e", "trimmed, lowercased");
+    assert_eq!(cc_markup::model::clean_layer_color(Some(&json!("#12345"))), "", "five digits is none");
+    assert_eq!(cc_markup::model::clean_layer_color(Some(&json!("red"))), "");
+    assert_eq!(cc_markup::model::clean_layer_color(None), "");
+    assert_eq!(st.layer_color(""), "");
+    assert_eq!(st.layer_color("Architect"), "#1e48c8");
+    assert_eq!(st.layer_color("Electrical"), "#b3122e");
+    assert_eq!(st.layer_color("Mechanical"), "#17703a");
+    assert_eq!(st.layer_color("Elsewhere"), "#1e48c8", "a name not in the list takes the first");
+    st.set_layer("Architect", None, None, Some("#9A1F86"));
+    assert_eq!(st.layer_color("Architect"), "#9a1f86");
+    assert!(st.layer_state("Architect").color == "#9a1f86");
+    st.set_layer("Architect", Some(false), None, None);
+    assert_eq!(st.layer_state("Architect").color, "#9a1f86", "a patch without a colour keeps it");
+    st.set_layer("Architect", None, None, Some("not a colour"));
+    assert_eq!(st.layer_color("Architect"), "#1e48c8", "an invalid colour drops its own");
+    let with_color = json!([{ "name": "Electrical", "hidden": true, "color": "#B85C00" }, { "name": "Mechanical", "color": "#12" }]);
+    let mut st2 = Store::new();
+    st2.env = env();
+    st2.load(Vec::new(), Vec::new(), Vec::new(), Some(&with_color), None);
+    assert_eq!(st2.layer_state("Electrical").color, "#b85c00", "a loaded layer keeps its colour");
+    assert_eq!(st2.layer_state("Mechanical").color, "", "an invalid loaded colour is dropped");
+    assert_eq!(st2.layer_color("Mechanical"), "#b3122e", "and falls back to the palette");
     let clip = make_clip(&st.env, &[&a], "", "").unwrap();
     assert_eq!(
         place_clip(&mut e, &clip, &PlaceOpts { sheet: "L:1".into(), ..PlaceOpts::default() })[0].layer,

@@ -310,6 +310,22 @@ pub fn fold_row<R>(
     force: Option<bool>,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> Option<R> {
+    fold_row_note(ui, t, id, icon, title, "", tip, force, add)
+}
+
+/// [`fold_row`] with a muted note after the title (MarkupCraft's `data-layer-current` in the Layers summary).
+#[allow(clippy::too_many_arguments)]
+pub fn fold_row_note<R>(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    icon: &str,
+    title: &str,
+    note: &str,
+    tip: &str,
+    force: Option<bool>,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> Option<R> {
     let id = ui.make_persistent_id(id);
     let mut st = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
     if let Some(o) = force {
@@ -317,6 +333,7 @@ pub fn fold_row<R>(
     }
     ui.add_space(5.0);
     let g = galley(ui, title, semi(14.0), t.text_strong);
+    let title_w = g.size().x;
     let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
     let mut resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     if !tip.is_empty() {
@@ -340,6 +357,10 @@ pub fn fold_row<R>(
         x += 17.0;
     }
     ui.painter().galley(Pos2::new(x, r.center().y - g.size().y / 2.0), g, t.text_strong);
+    if !note.is_empty() {
+        let ng = galley(ui, note, semi(12.0), t.text_dim);
+        ui.painter().galley(Pos2::new(x + title_w + 6.0, r.center().y - ng.size().y / 2.0), ng, t.text_dim);
+    }
     if resp.clicked() {
         st.toggle(ui);
     }

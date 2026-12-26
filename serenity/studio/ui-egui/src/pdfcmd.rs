@@ -109,6 +109,11 @@
 //! - `markup.notes` (MRK-011) name = open | close | toggle | shown:on|off | board | scope:regular|note|private |
 //!   new:regular|note|private | seal | adopt | file: the Notes UI (notes-ui.js) — the Notes tab, the Show notes switch,
 //!   the pasteboard view, the selection's scope and what new markups are, plus the port's direct seal/adopt/file.
+//! - `markup.layers` (MRK-013) name = new:NAME | rename:FROM|TO | current:NAME (empty = No layer) | hide:NAME |
+//!   show:NAME | lock:NAME | unlock:NAME | color:NAME|#rrggbb: the Layers panel (layers-ui.js) — a new layer made
+//!   current, a rename (its state moves and its markups follow in one undo step `undo.layer.rename`), the current
+//!   layer (`layer_current`: a hidden one shows), hiding/showing and locking/unlocking (the selection keeps only what
+//!   is still open), and a layer's own colour (`cleanLayerColor`, or the palette's by its place).
 //! - `markup.issues` (M.8) name = open | issue | issue:{json} | issue-cancel | changes:ID | changes-close | record |
 //!   record:ID | record-cancel | record-save:{json} | record-remove:ID | issue-remove:ID | mark | export | csv |
 //!   import-json:TEXT | import:PATH: the Issues panel and issues-markup glue over `cc_markup::issuelog` (the history
@@ -994,6 +999,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "markup.issues" => crate::markupissues::run(p, &name),
         "markup.units" => p.units_act(&name),
         "markup.notes" => p.notes_act(&name),
+        "markup.layers" => p.layers_act(&name),
         "markup.settings" => p.settings_act(&name),
         "markup.pagesizes" => p.pages_size_act(&name),
         "markup.forms" => p.forms_act(&name),

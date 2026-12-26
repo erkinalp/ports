@@ -128,6 +128,7 @@ pub mod markupfind;
 pub mod markupfollow;
 pub mod markupforms;
 pub mod markupissues;
+pub mod markuplayers;
 pub mod markuplive;
 pub mod markupmyobj;
 pub mod markupnotes;
@@ -3184,6 +3185,7 @@ impl UiApp {
             pdf.take_space();
             pdf.dialogs(ui.ctx(), &t);
             pdf.find_dialogs(ui.ctx(), &t);
+            pdf.layers_dialog(ui.ctx());
             pdf.tasks_dialog(ui.ctx());
             pdf.batch_dialogs(ui.ctx(), &t);
             pdf.units_dialog(ui.ctx());

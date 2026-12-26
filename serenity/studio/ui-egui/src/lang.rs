@@ -49,6 +49,13 @@ pub static MARKUPCRAFT_0140: Catalog = Catalog::new(
     include_str!("../../../assets/lang/markupcraft/0.14.0/en.json"),
     include_str!("../../../assets/lang/markupcraft/0.14.0/es-MX.json"),
 );
+/// The words MarkupCraft 0.15.0's catalog adds to the ones above (its `app/lang/en.json` and `es-MX.json` of
+/// `getcadcraft/markupcraft` at `markupcraft-v0.15.0`, only the keys the 0.5 file and 0.14.0 file lack), laid over at
+/// run time (0.15 VX.9's `layer.color` and the other 0.15 additions).
+pub static MARKUPCRAFT_0150: Catalog = Catalog::new(
+    include_str!("../../../assets/lang/markupcraft/0.15.0/en.json"),
+    include_str!("../../../assets/lang/markupcraft/0.15.0/es-MX.json"),
+);
 /// The words TakeoffCraft 0.14.0's catalogs add to the frozen 0.5 ones (`app/lang/en.json` and `es-MX.json` of
 /// `getcadcraft/takeoffcraft` at `takeoffcraft-v0.14.0`), laid over at run time.
 pub static TAKEOFFCRAFT_0140: Catalog = Catalog::new(
@@ -83,7 +90,7 @@ pub fn t(cat: &Catalog, key: &str, vars: &[(&str, String)]) -> String {
         if std::ptr::eq(cat, &CADCRAFT) {
             cadcraft_later(key)
         } else if std::ptr::eq(cat, &MARKUPCRAFT) {
-            MARKUPCRAFT_0140.get(key)
+            MARKUPCRAFT_0140.get(key).or_else(|| MARKUPCRAFT_0150.get(key))
         } else if std::ptr::eq(cat, &cc_takeoff::i18n::CATALOG) {
             TAKEOFFCRAFT_0140.get(key)
         } else {

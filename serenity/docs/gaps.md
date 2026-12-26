@@ -109,7 +109,8 @@ What landed, and what each item leaves open:
   touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
   tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
   (below); MRK-008 landed the Notes-tab tools UI (below); MRK-011 landed the Notes UI (below); MRK-012 landed the
-  touch pointer and wheel pad (below); still open: the other UI slices (MRK-013/014/015). Spec gaps: content
+  touch pointer and wheel pad (below); MRK-013 landed the Layers UI (below); still open: the other UI slices
+  (MRK-014/015). Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -377,6 +378,47 @@ What landed, and what each item leaves open:
   finger's press never reaches the pointer path anyway (the touch state machine still consumes it, as the JS does);
   the swipe pan uses egui's logical points rather than CSS pixels; markup hover/cursor and grip handles painting
   stay as the port had them (`paint-ui`'s grips were simplified), so only picking and grips honour `touch`.
+- **MarkupCraft Layers UI (MRK-013; 0.16.0 `layers-ui.js`, over `cc_markup::model` and `cc_io_markup::write`).**
+  `cc_markup::model` gains the layer colour model (0.15 VX.9): `clean_layer_color`/`clean_layer_color_str`
+  (`#rrggbb`, trimmed and lowercased; anything else `''`), `LAYER_PALETTE` (the eight hues), `LayerState.color`
+  (own colour or `''`), `Store::layer_color` (own colour, else the palette's by the layer's place in `layer_names`,
+  `''` for no layer), `set_layer(name, hidden, locked, color)` (a `None` field stays as it was; `color = Some(c)`
+  sets or clears the own colour) and `load` reading a layer's colour. `pdf-write.js`'s colour persistence is in
+  `cc_io_markup::write`: `LayerIn.color`, and the `/MarkupCraftLayers` entries carry `color` only when it is a valid
+  `#rrggbb` (lowercased, as the JS regex); the OCG list itself is unchanged. `studio/ui-egui/src/markuplayers.rs`
+  is the panel and its wiring:
+  - **The Layers row** (`PdfView::layers_panel`, in the Sheets panel after Spaces): `shell::fold_row_note` puts the
+    current layer's `layer.current` sentence in the summary; `render_layers` draws the "No layer" row and each
+    layer in name order — eye / lock icon buttons (`layer.show`/`hide`, `layer.lock`/`unlock` tooltips), the colour
+    swatch (`color_edit_button_srgb`; `cleanLayerColor`, an invalid value changes nothing), the name button making
+    it current (`layer.current.title`), the markup count (`store.all()`), the pencil rename button — and the New
+    layer button (`LayerDlg` on `MarkupTools::layer_dlg`).
+  - **The actions** (`PdfView::layer_toggle_hidden`/`layer_hide`, `layer_toggle_locked`/`layer_lock`: the state
+    change and, when hiding or locking, the selection filtered by `store.open`, keeping an id the store does not
+    know as `open({})` is true; `layer_current` sets the current layer and unhides it; `layer_new`;
+    `layer_set_color`; `layer_rename` moves the layer's state to the new name, drops the old entry, moves its
+    markups in one undo step `undo.layer.rename` with `touch: false`, follows the current layer and sets
+    `layer.renamed`).
+  - **The dialog and the select**: `layer_dlg_submit` is `askLayerName`'s check (`layer.name.need` for an empty
+    name) and apply for rename / New layer / `layerSelect`'s New layer… (`LayerThen`); `layers_dialog` draws it
+    (called from `lib.rs` beside `find_dialogs`); `layer_select` is the `layerSelect` select (No layer, each layer,
+    New layer…) now used by `markupprops` for one markup in place of its inline New layer field.
+  - **Commands**: `markup.layers` = `new:NAME | rename:FROM|TO | current:NAME (empty = No layer) | hide:NAME |
+    show:NAME | lock:NAME | unlock:NAME | color:NAME|#rrggbb`.
+  - **i18n**: `layer.color` is new in 0.15.0's catalog, so `assets/lang/markupcraft/0.15.0/{en,es-MX}.json` hold the
+    37 keys 0.15.0 adds to the 0.5 and 0.14.0 catalogs, layered in `cc_markup::i18n::LATER_0150` and
+    `lang::MARKUPCRAFT_0150`.
+  - Tests: `markuplayers` 6 unit tests (the layer list/count, new markups on the current layer and No layer;
+    hide/lock selection filtering; the colour clean and palette fallback; rename state/markups/undo/dates/current
+    layer; the name dialog's check and both applies; the panel, select and dialog drawing under egui inside
+    `sheets_and_spaces`), `frozen_pdf`'s layer test round-tripping a colour and dropping an invalid one, and the
+    model layer test for the colour helpers, palette, `set_layer` patches and `load`.
+  - Spec gaps: the Properties panel's layer select is only for one markup (the JS `multiProps` layer row, FX.1338,
+    is not ported); layer-coloured selection handles (`handles-layer.js` / `handlecolor.js`) are still not ported
+    ("Left for later" in docs/forward-port-0.15.0.md); a scope-less off-page markup counts as shared in
+    `Store::open` (the MRK-011 gap), so the hide/lock selection filter follows `Store::open`; the 43 keys 0.16.0's
+    MarkupCraft catalog adds to 0.15.0's are not laid over yet; egui's `color_edit_button_srgb` stands in for the
+    JS `<input type="color">` and the egui dialog's OK button submits (no Enter binding).
 
 ## Against 0.15.0
 

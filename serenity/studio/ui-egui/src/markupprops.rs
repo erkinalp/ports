@@ -224,7 +224,7 @@ impl MarkupTools {
             }
             "layer" => {
                 if !v.is_empty() {
-                    store.set_layer(v, None, None);
+                    store.set_layer(v, None, None, None);
                 }
                 patch.insert("layer".into(), json!(v));
                 t0("undo.layer")
@@ -472,24 +472,15 @@ impl crate::pdfview::PdfView {
             }
             let l = ui.label(RichText::new(t0("props.layer")).small());
             let shown = if m.layer.is_empty() { t0("layer.none") } else { m.layer.clone() };
-            egui::ComboBox::from_id_salt("mc-p-layer")
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    if ui.selectable_label(m.layer.is_empty(), t0("layer.none")).clicked() && !m.layer.is_empty() {
-                        prop_set.push(("layer", String::new()));
-                    }
-                    for n in self.store.layer_names() {
-                        if ui.selectable_label(m.layer == n, &n).clicked() && m.layer != n {
-                            prop_set.push(("layer", n));
-                        }
-                    }
-                })
-                .response
-                .labelled_by(l.id);
-            if let Some(v) = field(&mut self.edits, ui, "new-layer", "", &t0("layer.new_option"), false)
-                && !v.trim().is_empty()
-            {
-                prop_set.push(("layer", v));
+            // layerSelect: No layer, each layer, New layer… (which asks for its name first)
+            let (resp, pick) = crate::markuplayers::layer_select(ui, "mc-p-layer", &self.store, &m.layer, &shown);
+            resp.labelled_by(l.id);
+            if let Some(v) = pick {
+                if v == crate::markuplayers::LAYER_NEW {
+                    self.tools.layer_dlg = Some(crate::markuplayers::LayerDlg::new(crate::markuplayers::LayerThen::SetSelection));
+                } else {
+                    prop_set.push(("layer", v));
+                }
             }
             if m.kind == "count"
                 && let Some(v) = field(&mut self.edits, ui, &format!("{}:label", m.id), &m.label, &t0("props.group"), false)
