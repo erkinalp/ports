@@ -354,8 +354,17 @@ pub fn call_in(f: &str, a: &[Value], labels: &Value, zone: cc_clock::Zone) -> Re
         "cleanAddonData" => ok(model::clean_addon_data(a.first()).unwrap_or(Value::Null)),
         "csiOk" => ok(Value::Bool(model::csi_ok(a.first()))),
         "readProject" => ok(res_json(model::read_project(&argv(a, 0)), |r| json!({ "ok": true, "state": r.state, "warnings": r.warnings }))),
-        "measureMark" => ok(model::measure_mark(&argv(a, 0), num_arg(a, 1, f64::NAN), arg(a, 2)).map_or(Value::Null, |m| m.to_json())),
+        "measureMark" => ok(model::measure_mark_rule(&argv(a, 0), num_arg(a, 1, f64::NAN), arg(a, 2), arg(a, 3)).map_or(Value::Null, |m| m.to_json())),
         "markExtras" => ok(Value::Object(model::mark_extras(&argv(a, 0)))),
+        "readMethod" => ok(model::read_method(a.first()).unwrap_or(Value::Null)),
+        "methodOf" => {
+            let (method, missing) = model::method_of(&argv(a, 0));
+            ok(json!({ "method": method, "missing": missing }))
+        }
+        "wallRule" => ok(model::wall_rule(&argv(a, 0)).unwrap_or(Value::Null)),
+        "methodNote" => ok(s(model::method_note(&argv(a, 0)))),
+        "olderCopy" => model::older_copy(&argv(a, 0)),
+        "varHelp" => ok(s(model::var_help(&str_arg(a, 0), &str_arg(a, 1)))),
         "unitOf" => ok(s(model::unit_of(&argv(a, 0), &str_arg(a, 1)))),
         "kindsOf" => ok(json!(model::kinds_of(arg(a, 0)))),
         "projectJson" => ok(model::project_json(&argv(a, 0), &str_arg(a, 1))),
@@ -929,7 +938,8 @@ fn query(t: &Takeoff, st: &Value, labels: &Value, zone: cc_clock::Zone) -> Optio
             let sheet = jv::to_string(m.get("sheet"));
             let fpu = t.scale_of(&sheet).map_or(f64::NAN, |s| jv::to_number(s.get("ftPerUnit")));
             let it = t.item(&jv::to_string(m.get("item")));
-            Ok(model::measure_mark(m, fpu, it).map_or(Value::Null, |x| x.to_json()))
+            let rule = model::wall_rule(state);
+            Ok(model::measure_mark_rule(m, fpu, it, rule.as_ref()).map_or(Value::Null, |x| x.to_json()))
         }
         "state" => Ok(state.clone()),
         "exports" => {

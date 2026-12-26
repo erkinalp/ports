@@ -636,6 +636,7 @@ impl MkLive<'_> {
                 Ok(mut p) => {
                     p.mode = "markup";
                     p.zone = self.0.zone;
+                    p.takeoff.prices_attach(self.0.services.store.clone());
                     if let Some(h) = self.0.live_hold_mk.take() {
                         p.store.markups = h.markups;
                         p.store.calibrations = h.calibrations;

@@ -578,6 +578,9 @@ pub struct Index {
     pub spaces: Vec<Value>,
     pub xrefs: Vec<Value>,
     pub override_map: Map<String, Value>,
+    /// FX.1124: the legend boxes found (the smallest rectangle round each LEGEND / KEY word); insert refs drawn
+    /// inside one carry `legend: true` and counts leave them out unless the query says `legend: "include"`.
+    pub legend: Vec<Value>,
     xref_layers: HashMap<String, HashMap<String, (bool, bool)>>,
 }
 
@@ -659,6 +662,9 @@ struct Walker {
     override_map: Map<String, Value>,
     caps: Caps,
     seq: usize,
+    /// FX.1124: the top-level words that head a legend and the top-level rectangles drawn round them
+    legend_texts: Vec<(String, f64, f64)>,
+    rects: Vec<Value>,
 }
 
 impl Walker {
@@ -739,6 +745,16 @@ impl Walker {
             let (px, py) = at(&m, p0x, p0y);
             let hidden = self.hidden_layer(&self.hidden_name(&src, ctx));
             let handle: Value = get(Some(e), "handle").filter(|h| truthy(Some(h))).cloned().unwrap_or_else(|| Value::String(String::new()));
+            // FX.1124: a legend is the smallest rectangle round the word LEGEND (or KEY, SYMBOL KEY ...); the block
+            // references drawn inside it are samples of the symbols, not things in the building
+            if ctx.depth == 0 && ctx.xp.is_empty() {
+                if !txt.is_empty() && matches!(ty, "TEXT" | "MTEXT" | "MULTILEADER") && legend_word(&txt) {
+                    self.legend_texts.push((ctx.space.clone(), px, py));
+                }
+                if let Some((x0, y0, x1, y1)) = rect_of(e, &m) {
+                    self.rects.push(rect_json(x0, y0, x1, y1, &ctx.space));
+                }
+            }
             let base_id = self.seq;
             self.seq += 1;
             let base = |id: usize| -> Map<String, Value> {
@@ -966,6 +982,64 @@ impl Walker {
     }
 }
 
+/// FX.1124: the words that head a legend. Whole text only: "LEGEND", "KEY", "SYMBOL LEGEND", "SYMBOLS", "SYMBOL KEY".
+fn legend_word(txt: &str) -> bool {
+    let lc = txt.trim().to_lowercase();
+    let lc = lc.strip_suffix(':').map(str::trim_end).unwrap_or(lc.as_str());
+    let w: Vec<&str> = lc.split_whitespace().collect();
+    let base_ok = |x: &str| matches!(x, "legend" | "key" | "symbol" | "symbols");
+    let rest_ok = |rest: &[&str]| rest.is_empty() || (rest.len() == 1 && matches!(rest[0], "key" | "legend"));
+    let Some(first) = w.first().copied() else { return false };
+    let prefix = matches!(first, "symbol" | "symbols" | "drawing" | "map" | "plan");
+    if prefix && w.len() >= 2 && base_ok(w[1]) && rest_ok(&w[2..]) {
+        return true;
+    }
+    base_ok(first) && rest_ok(&w[1..])
+}
+
+/// The box of a closed rectangle polyline (every corner on the box), in the drawing's own space; None for any other
+/// shape (`rectOf` in cadcount.js).
+fn rect_of(e: &Value, m: &M6) -> Option<(f64, f64, f64, f64)> {
+    let ty = get(Some(e), "type").and_then(Value::as_str).unwrap_or("");
+    if ty != "LWPOLYLINE" && ty != "POLYLINE_2D" {
+        return None;
+    }
+    let closed = if ty == "LWPOLYLINE" {
+        truthy(get(Some(e), "closed"))
+    } else {
+        js_flag(get(Some(e), "flags"), 1) || truthy(get(Some(e), "closed"))
+    };
+    let vs: Vec<(f64, f64)> = arr(Some(e), "vertices").iter().filter_map(|v| is_pt(Some(v))).collect();
+    if !closed || !(4..=5).contains(&vs.len()) {
+        return None;
+    }
+    let ps: Vec<(f64, f64)> = vs.iter().map(|(x, y)| at(m, *x, *y)).collect();
+    let xs: Vec<f64> = ps.iter().map(|q| q.0).collect();
+    let ys: Vec<f64> = ps.iter().map(|q| q.1).collect();
+    let (x0, x1) = xs.iter().copied().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+    let (y0, y1) = ys.iter().copied().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+    let tol = 1e-6 * 1f64.max(x1 - x0).max(y1 - y0);
+    if !(x1 > x0 && y1 > y0) {
+        return None;
+    }
+    let on_box = |q: &(f64, f64)| (q.0 - x0).abs() < tol || (q.0 - x1).abs() < tol;
+    let on_box_y = |q: &(f64, f64)| (q.1 - y0).abs() < tol || (q.1 - y1).abs() < tol;
+    if !ps.iter().all(|q| on_box(q) && on_box_y(q)) {
+        return None;
+    }
+    Some((x0, y0, x1, y1))
+}
+
+fn rect_json(x0: f64, y0: f64, x1: f64, y1: f64, space: &str) -> Value {
+    let mut o = Map::new();
+    o.insert("x0".into(), ff(x0));
+    o.insert("y0".into(), ff(y0));
+    o.insert("x1".into(), ff(x1));
+    o.insert("y1".into(), ff(y1));
+    o.insert("space".into(), Value::String(space.to_string()));
+    Value::Object(o)
+}
+
 const SHAPE_SKIP: [&str; 7] = ["INSERT", "MINSERT", "VIEWPORT", "ATTDEF", "ATTRIB", "SEQEND", "POINT_CLOUD"];
 
 /// `indexDrawing(model, { xrefs, limits, override })`: walk the drawing once and index what can be counted.
@@ -1025,6 +1099,8 @@ pub fn index_drawing(model: &Value, opts: Option<&IndexOpts<'_>>) -> Index {
         override_map,
         caps,
         seq: 0,
+        legend_texts: Vec::new(),
+        rects: Vec::new(),
     };
     if let Some(ms) = main_blocks.model_space {
         w.spaces.push(json!({ "key": "model", "name": "Model" }));
@@ -1089,7 +1165,55 @@ pub fn index_drawing(model: &Value, opts: Option<&IndexOpts<'_>>) -> Index {
         };
         w.walk(&xdata, entities_of(Some(rec)), &c);
     }
+    // FX.1124: a legend is the smallest rectangle round the word LEGEND (or KEY, SYMBOL KEY ...); the block references
+    // drawn inside it are samples of the symbols, not things in the building, and are left out of a count (`legend:
+    // "include"` counts them)
+    let mut legend: Vec<Value> = Vec::new();
+    for (space, lx, ly) in &w.legend_texts {
+        let mut best: Option<(f64, Value)> = None;
+        for r in &w.rects {
+            if get(Some(r), "space").and_then(Value::as_str) != Some(space.as_str()) {
+                continue;
+            }
+            let x0 = get(Some(r), "x0").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let y0 = get(Some(r), "y0").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let x1 = get(Some(r), "x1").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let y1 = get(Some(r), "y1").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            if *lx >= x0 && *lx <= x1 && *ly >= y0 && *ly <= y1 {
+                let area = (x1 - x0) * (y1 - y0);
+                if best.as_ref().is_none_or(|(a, _)| area < *a) {
+                    best = Some((area, r.clone()));
+                }
+            }
+        }
+        if let Some((_, b)) = best
+            && !legend.iter().any(|x| jv::stringify(x) == jv::stringify(&b))
+        {
+            legend.push(b);
+        }
+    }
+    if !legend.is_empty() {
+        for r in &mut w.refs {
+            if get(Some(r), "kind").and_then(Value::as_str) != Some("insert") {
+                continue;
+            }
+            let space = get(Some(r), "space").and_then(Value::as_str).unwrap_or("");
+            let x = get(Some(r), "x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let y = get(Some(r), "y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let inside = legend.iter().any(|g| {
+                get(Some(g), "space").and_then(Value::as_str) == Some(space)
+                    && x >= get(Some(g), "x0").and_then(Value::as_f64).unwrap_or(f64::NAN)
+                    && x <= get(Some(g), "x1").and_then(Value::as_f64).unwrap_or(f64::NAN)
+                    && y >= get(Some(g), "y0").and_then(Value::as_f64).unwrap_or(f64::NAN)
+                    && y <= get(Some(g), "y1").and_then(Value::as_f64).unwrap_or(f64::NAN)
+            });
+            if inside && let Some(o) = r.as_object_mut() {
+                o.insert("legend".into(), Value::Bool(true));
+            }
+        }
+    }
     Index {
+        legend,
         refs: w.refs,
         units: drawing_units(model),
         layers,
@@ -1300,10 +1424,17 @@ fn hidden_ok(ix: &Index, r: &Value, query: &Value) -> bool {
     !ix.is_hidden(layer)
 }
 
-/// Pick the refs the query is about, counting the ones left out for being on hidden layers.
-fn select(ix: &Index, refs: &[Value], query: &Value, layers: Option<&[Value]>, test: &dyn Fn(&Value) -> bool) -> (Vec<Value>, f64) {
+/// FX.1124: a symbol drawn inside the drawing's legend box is a sample, not an object of the drawing; `legend:
+/// "include"` counts it.
+fn legend_ok(r: &Value, query: &Value) -> bool {
+    get(Some(query), "legend").and_then(Value::as_str) == Some("include") || !truthy(get(Some(r), "legend"))
+}
+
+/// Pick the refs the query is about, counting the ones left out for being on hidden layers or in the legend box.
+fn select(ix: &Index, refs: &[Value], query: &Value, layers: Option<&[Value]>, test: &dyn Fn(&Value) -> bool) -> (Vec<Value>, f64, f64) {
     let mut found = Vec::new();
     let mut hidden_skipped = 0.0f64;
+    let mut legend_skipped = 0.0f64;
     for r in refs {
         if !test(r) {
             continue;
@@ -1315,9 +1446,13 @@ fn select(ix: &Index, refs: &[Value], query: &Value, layers: Option<&[Value]>, t
             hidden_skipped += 1.0;
             continue;
         }
+        if !legend_ok(r, query) {
+            legend_skipped += 1.0;
+            continue;
+        }
         found.push(r.clone());
     }
-    (found, hidden_skipped)
+    (found, hidden_skipped, legend_skipped)
 }
 
 fn tally_sorted(map: &Map<String, Value>) -> Vec<Value> {
@@ -1380,7 +1515,7 @@ pub fn count_blocks(ix: &Index, refs: &[Value], query: &Value) -> Value {
         }
         true
     };
-    let (found, hidden_skipped) = select(ix, refs, query, layers, &test);
+    let (found, hidden_skipped, legend_skipped) = select(ix, refs, query, layers, &test);
     let mut by_variant: Map<String, Value> = Map::new();
     let mut by_layer: Map<String, Value> = Map::new();
     for r in &found {
@@ -1399,6 +1534,7 @@ pub fn count_blocks(ix: &Index, refs: &[Value], query: &Value) -> Value {
         "byVariant": tally_sorted(&by_variant),
         "byLayer": tally_sorted(&by_layer),
         "hiddenSkipped": ff(hidden_skipped),
+        "legendSkipped": ff(legend_skipped),
     })
 }
 
@@ -1431,7 +1567,7 @@ pub fn count_shapes_with(ix: &mut Index, refs: &[Value], query: &Value, accept: 
         }
         true
     };
-    let (mut found, mut hidden_skipped) = select(ix, refs, query, None, &test);
+    let (mut found, mut hidden_skipped, _) = select(ix, refs, query, None, &test);
     let inside_model = get(Some(query), "inside").and_then(|i| get(Some(i), "model")).filter(|m| truthy(Some(m))).cloned();
     if let Some(model) = inside_model {
         let layers = ix.layers.clone();
@@ -1607,6 +1743,10 @@ pub fn catalog(ix: &Index, refs: &[Value]) -> Value {
     for r in refs {
         let kind = get(Some(r), "kind").and_then(Value::as_str).unwrap_or("");
         if kind == "insert" {
+            // FX.1124: a symbol drawn in the legend is a sample, not an object of the drawing
+            if truthy(get(Some(r), "legend")) {
+                continue;
+            }
             let key_s = jv::to_string(get(Some(r), "key"));
             let i = match block_idx.get(&key_s) {
                 Some(&i) => i,

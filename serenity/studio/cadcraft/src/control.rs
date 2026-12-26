@@ -441,6 +441,248 @@ fn cc_io_cad_save(doc: &cc_cad::Doc, fmt: &str) -> Result<(Vec<u8>, &'static str
     cc_io_cad::save_bytes(doc, fmt, None).map_err(|e| e.0)
 }
 
+/// The open sheets as `app.sheets()` lists them (every open PDF, in the order opened), for a TakeoffCraft tool.
+fn takeoff_live_sheets(p: &cc_ui_egui::pdfview::PdfView) -> Vec<cc_mcp::takeoff::LiveSheet> {
+    let files = p.files();
+    let multi = files.len() > 1;
+    let mut v = Vec::new();
+    for f in files {
+        for (i, pg) in f.pages.iter().enumerate() {
+            let key = format!("{}:{i}", f.hash());
+            let title = f.takeoff_title(&p.store, i, multi);
+            v.push(cc_mcp::takeoff::LiveSheet { key, title, view: Some(pg.view) });
+        }
+    }
+    v
+}
+
+/// Count everything's tools (agents.js `legend_open`, `legend_count_start`, `legend_count_status`,
+/// `legend_count_result`, `legend_count_add`) on the window's plan set: the session is `CountAllUi` in the
+/// TakeoffMode, the legend read and the search are `cc_ui_egui::countall_ui` (countall-ui.js).
+fn legend_run(p: &mut cc_ui_egui::pdfview::PdfView, name: &str, a: &Value) -> Result<Value, String> {
+    use cc_ui_egui::countall_ui::Phase;
+    let need = |p: &cc_ui_egui::pdfview::PdfView, want: Option<Phase>| -> Result<(), String> {
+        let Some(ca) = p.takeoff.ca.as_ref() else { return Err("No legend has been read yet.".into()) };
+        if let Some(want) = want
+            && ca.phase != want
+        {
+            let what = if ca.phase == Phase::Run { "still running" } else { "not finished" };
+            return Err(format!("The count is {what}."));
+        }
+        Ok(())
+    };
+    p.poll_countall();
+    match name {
+        "legend_open" => {
+            let sheets = takeoff_live_sheets(p);
+            let current = p.takeoff.sheet(p.page);
+            let sh = cc_mcp::takeoff::find_sheet(&sheets, Some(&current), a.get("sheet").unwrap_or(&Value::Null))?.clone();
+            let v = sh.view.ok_or_else(|| "This sheet's page box is not known (it is not a PDF page).".to_string())?;
+            let b = a.get("box").ok_or("legend_open: box is required")?;
+            let f = |k: &str| b.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let (left, bottom, right, top) = (f("left"), f("bottom"), f("right"), f("top"));
+            if right <= left || top <= bottom {
+                return Err("The box is empty: right must be larger than left and top larger than bottom.".into());
+            }
+            let pt = |fx: f64, fy: f64| [v[0] + fx * (v[2] - v[0]), v[1] + fy * (v[3] - v[1])];
+            let (a0, b0) = (pt(left, bottom), pt(right, top));
+            p.countall_read_box(&sh.key, a0, b0)?;
+            let ca = p.takeoff.ca.as_ref().ok_or("No legend has been read yet.")?;
+            Ok(json!({
+                "sheet": sh.title,
+                "symbols": ca.symbols(),
+                "next": "legend_count_start counts them on every open sheet.",
+            }))
+        }
+        "legend_count_start" => {
+            need(p, Some(Phase::Review))?;
+            if let Some(list) = a.get("symbols").and_then(Value::as_array)
+                && let Some(ca) = p.takeoff.ca.as_mut()
+            {
+                ca.choose(list);
+            }
+            if let Some(level) = a.get("level").and_then(Value::as_f64)
+                && let Some(ca) = p.takeoff.ca.as_mut()
+            {
+                ca.set_level(level);
+            }
+            if let Some(any) = a.get("anyAngle").and_then(Value::as_bool)
+                && let Some(ca) = p.takeoff.ca.as_mut()
+            {
+                ca.any_angle = any;
+            }
+            let sheets = p.takeoff.sheet_order().len();
+            if !p.start_countall(true) {
+                return Err(if sheets == 0 { "No sheet is open.".into() } else { "A count is already running.".into() });
+            }
+            Ok(json!({
+                "started": true,
+                "sheets": sheets,
+                "next": "Poll legend_count_status until state is done, then call legend_count_result.",
+            }))
+        }
+        "legend_count_status" => {
+            let Some(ca) = p.takeoff.ca.as_ref() else { return Err("No legend has been read yet.".into()) };
+            let state = match ca.phase {
+                Phase::Run => "running",
+                Phase::Results => "done",
+                Phase::Review => "ready",
+            };
+            Ok(json!({
+                "state": state,
+                "progress": (ca.progress * 100.0).round() / 100.0,
+                "sheets": p.takeoff.sheet_order().len(),
+            }))
+        }
+        "legend_count_result" => {
+            need(p, Some(Phase::Results))?;
+            if let Some(level) = a.get("level").and_then(Value::as_f64)
+                && let Some(ca) = p.takeoff.ca.as_mut()
+            {
+                ca.set_level(level);
+            }
+            let limit = a.get("limit").and_then(Value::as_u64).map_or(50usize, |n| usize::try_from(n).unwrap_or(50).clamp(1, 500));
+            let sheets = takeoff_live_sheets(p);
+            let order: Vec<String> = sheets.iter().map(|s| s.key.clone()).collect();
+            let titles: std::collections::HashMap<String, String> = sheets.iter().map(|s| (s.key.clone(), s.title.clone())).collect();
+            let title_of = |k: &str| titles.get(k).cloned().unwrap_or_else(|| k.to_string());
+            let ca = p.takeoff.ca.as_ref().ok_or("No legend has been read yet.")?;
+            let mut r = ca.summary(&order, &title_of).ok_or("The count is not finished.")?;
+            if let Value::Object(o) = &mut r
+                && let Some(Value::Array(syms)) = o.get_mut("symbols")
+            {
+                for x in syms.iter_mut() {
+                    let list = x.get("sheets").and_then(Value::as_array).cloned().unwrap_or_default();
+                    let len = list.len();
+                    let keep: Vec<Value> = list.into_iter().take(limit).collect();
+                    if let Some(xo) = x.as_object_mut() {
+                        xo.insert("sheetsWithThis".into(), json!(len));
+                        xo.insert("sheets".into(), Value::Array(keep));
+                    }
+                }
+            }
+            Ok(r)
+        }
+        "legend_count_add" => {
+            need(p, Some(Phase::Results))?;
+            let label = "Assistant: count everything (legend)";
+            let Some(r) = p.takeoff.accept_countall_label(Some(label)) else {
+                return Err("Nothing to add: no symbol was found, or the marks are already there.".into());
+            };
+            Ok(json!({
+                "added": r.get("n").cloned().unwrap_or(Value::Null),
+                "items": r.get("items").cloned().unwrap_or(Value::Null),
+                "undo": label,
+            }))
+        }
+        other => Err(format!("{other} is not a Count everything tool.")),
+    }
+}
+
+impl Win<'_> {
+    /// TakeoffCraft's live tools (0.16 agents.js `installAgents`): the pure answers and edits in `cc_mcp::takeoff` with
+    /// the window's sheets, Sheet views, drawings and price memory; `takeoff_export` and `marks_select` are the window's own.
+    fn takeoff_run(&mut self, name: &str, args: &Value, groups: &[String]) -> Result<Value, String> {
+        let p = self.app.pdf.as_mut().ok_or("No plan set is open.")?;
+        // Count everything (countall-ui.js, 0.8 EG.67): the window's own glue reads the legend's box from the PDF's
+        // positioned text and ink and runs the search on every open sheet; the answers are agents.js's
+        if matches!(name, "legend_open" | "legend_count_start" | "legend_count_status" | "legend_count_result" | "legend_count_add") {
+            return legend_run(p, name, args);
+        }
+        if name == "takeoff_export" {
+            if p.takeoff.tk.items().is_empty() {
+                return Err("The takeoff has no items yet.".into());
+            }
+            let fmt = args.get("format").and_then(Value::as_str).unwrap_or("xlsx").to_string();
+            if fmt == "sheets" {
+                return Ok(cc_mcp::takeoff::export_sheets(&p.takeoff.tk.state));
+            }
+            let id = if fmt == "csv" { "csv" } else { "xlsx" };
+            return self
+                .app
+                .run("takeoff.export", &cc_ui_egui::Params { name: Some(id.into()), ..Default::default() })
+                .map(|()| json!({"exported": fmt}));
+        }
+        if name == "marks_select" {
+            // item-list-ui.js `selectMarks(id)`: the item's marks on the sheet shown (opening the sheet that holds them)
+            let st = p.takeoff.tk.state.clone();
+            let item_arg = args.get("item").and_then(Value::as_str).unwrap_or("");
+            let want = item_arg.to_lowercase();
+            let items = st.get("items").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+            let it = items
+                .iter()
+                .find(|i| i.get("id").and_then(Value::as_str) == Some(item_arg))
+                .or_else(|| {
+                    items.iter().find(|i| i.get("name").and_then(Value::as_str).map(str::to_lowercase).as_deref() == Some(want.as_str()))
+                })
+                .cloned();
+            let Some(it) = it else {
+                return Err(format!("No item \"{item_arg}\"."));
+            };
+            let id = it.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            let item_name = it.get("name").cloned().unwrap_or(Value::Null);
+            let marks: Vec<Value> = st
+                .get("marks")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .iter()
+                .filter(|m| m.get("item").and_then(Value::as_str) == Some(id.as_str()))
+                .cloned()
+                .collect();
+            let total = marks.len();
+            let note = "This item has no marks on an open sheet (a typed quantity has none).";
+            if total == 0 {
+                return Ok(json!({"item": item_name, "selected": 0, "total": 0, "note": note}));
+            }
+            let on_sheet = |key: &str| -> Vec<String> {
+                marks
+                    .iter()
+                    .filter(|m| m.get("sheet").and_then(Value::as_str) == Some(key))
+                    .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_string))
+                    .collect()
+            };
+            if on_sheet(&format!("{}:{}", p.cur.hash(), p.page)).is_empty() {
+                let mut target: Option<(String, usize)> = None;
+                for f in p.files() {
+                    for i in 0..f.pages.len() {
+                        let key = format!("{}:{i}", f.hash());
+                        if marks.iter().any(|m| m.get("sheet").and_then(Value::as_str) == Some(key.as_str())) {
+                            target = Some((f.id.clone(), i));
+                            break;
+                        }
+                    }
+                    if target.is_some() {
+                        break;
+                    }
+                }
+                if let Some((fid, i)) = target {
+                    p.go_file(&fid, i);
+                }
+            }
+            let ids = on_sheet(&format!("{}:{}", p.cur.hash(), p.page));
+            let n = ids.len();
+            p.takeoff.item = Some(id);
+            let _ = p.takeoff.set_tool("select");
+            p.takeoff.set_selection(&ids);
+            if n == 0 {
+                return Ok(json!({"item": item_name, "selected": 0, "total": total, "note": note}));
+            }
+            return Ok(json!({"item": item_name, "selected": n, "total": total}));
+        }
+        // the open sheets as app.sheets() lists them (every open PDF, in the order opened) and the open drawings
+        let sheets: Vec<cc_mcp::takeoff::LiveSheet> = takeoff_live_sheets(p);
+        let cad_sets: Vec<Value> = p.files().iter().filter_map(|f| f.cad.clone()).collect();
+        let current = p.takeoff.sheet(p.page);
+        let allowed = groups.to_vec();
+        let tk = &mut p.takeoff.tk;
+        let prices = &mut p.takeoff.prices;
+        let mut live =
+            cc_mcp::takeoff::Live { tk, sheets: &sheets, current: Some(&current), allowed: &allowed, cad_sets: &cad_sets, prices };
+        cc_mcp::takeoff::live_run(&mut live, name, args)
+    }
+}
+
 impl Tools for Win<'_> {
     fn tools(&self) -> Vec<ToolDef> {
         let slug = self.app.active_app();
@@ -476,25 +718,7 @@ impl Tools for Win<'_> {
                     r
                 }
             },
-            "takeoffcraft" => {
-                let p = self.app.pdf.as_ref().ok_or("No plan set is open.")?;
-                let st = p.takeoff.tk.state.clone();
-                let sheets: Vec<(String, String)> =
-                    (0..p.cur.pages.len()).map(|i| (p.takeoff.sheet(i), cc_mcp::takeoff::sheet_label(&st, &p.takeoff.sheet(i)))).collect();
-                let current = p.takeoff.sheet(p.page);
-                if name == "takeoff_export" {
-                    if p.takeoff.tk.items().is_empty() {
-                        return Err(ToolError::new("The takeoff has no items yet."));
-                    }
-                    let fmt = args.get("format").and_then(Value::as_str).unwrap_or("xlsx").to_string();
-                    let id = if fmt == "csv" { "csv" } else { "xlsx" };
-                    self.app
-                        .run("takeoff.export", &cc_ui_egui::Params { name: Some(id.into()), ..Default::default() })
-                        .map(|()| json!({"exported": fmt}))
-                } else {
-                    cc_mcp::takeoff::live_run(&st, &sheets, Some(&current), name, &args, &groups)
-                }
-            }
+            "takeoffcraft" => self.takeoff_run(name, &args, &groups),
             "markupcraft" => {
                 let sheets = self.pdf_sheets();
                 let p = self.app.pdf.as_mut().ok_or("No plan set is open.")?;
@@ -625,6 +849,78 @@ mod tests {
         r["result"].clone()
     }
 
+    /// A one-page, no-text PDF (the plan set a drawing joins in these tests).
+    fn tiny_pdf() -> Vec<u8> {
+        let objs: Vec<&[u8]> = vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            b"<< /Length 0 >>\nstream\n\nendstream",
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend_from_slice(o);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n", objs.len() + 1).as_bytes());
+        out.extend_from_slice(b"0000000000 65535 f \n");
+        for off in offsets {
+            out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+        out
+    }
+
+    /// 0.16 sheetTitle names a drawing's sheets by their layout ("Model", "K-101"), and the new CAD tools look sheets
+    /// up by that name: sheets_list and cad_catalog resolve "Model" on the sample drawing.
+    #[test]
+    fn takeoff_tools_name_drawing_sheets_like_js_and_find_them_by_name() {
+        let all: Vec<String> = ["read", "edit", "save", "export"].iter().map(|s| s.to_string()).collect();
+        let mut c = Control::new(all, "t");
+        let mut app = UiApp::default();
+        app.pdf = Some(cc_ui_egui::pdfview::PdfView::open("blank.pdf", &tiny_pdf()).expect("the blank plan set opens"));
+        app.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        app.open_bytes("plan.dxf", include_bytes!("../../../apps/cadcraft/cadcraft-serenity/sample/plan.dxf"));
+        assert!(app.error.is_none(), "{:?}", app.error);
+        let sheets = call(&mut c, &mut app, "sheets_list", json!({}));
+        let list = sheets["structuredContent"]["sheets"].as_array().cloned().unwrap_or_default();
+        let titles: Vec<&str> = list.iter().filter_map(|s| s["sheet"].as_str()).collect();
+        // two files are open, so pdfset.js `sheetTitle` appends " — <file>": the drawing's layout is "Model — plan",
+        // not "plan.dxf, page 2" (the PDF's own page has no label, so it keeps "<file>, page N")
+        assert_eq!(titles, ["blank, page 1", "Model — plan"], "the drawing's sheet is named by its layout: {sheets}");
+        // by name, lowercase, by part of the title, and by number: cad_catalog resolves and names the sheet like 0.16
+        for q in [json!({"sheet": "Model"}), json!({"sheet": "model — plan"}), json!({"sheet": "model"}), json!({"sheet": 2})] {
+            let cat = call(&mut c, &mut app, "cad_catalog", q.clone());
+            assert_eq!(cat["structuredContent"]["sheet"], "Model — plan", "{q}: {cat}");
+            assert!(cat["structuredContent"]["blocks"].is_array(), "{q}: {cat}");
+        }
+        // marks_add finds the drawing's sheet by its name too and answers with that title
+        let added = call(&mut c, &mut app, "items_add", json!({"items":[{"name":"Run","type":"linear","unit":"LF","material":2}]}));
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        let marks = call(&mut c, &mut app, "marks_add", json!({"item":"Run","sheet":"Model","marks":[{"pts":[[0,0],[10,0]]}]}));
+        assert_eq!(marks["structuredContent"]["sheet"], "Model — plan", "{marks}");
+        assert_eq!(marks["structuredContent"]["undo"], "Assistant: add 1 linear mark", "{marks}");
+        // marks_select selects that mark on the sheet shown (the window's own tool)
+        let sel = call(&mut c, &mut app, "marks_select", json!({"item":"Run"}));
+        assert_eq!(sel["structuredContent"]["item"], "Run", "{sel}");
+        assert_eq!(
+            (sel["structuredContent"]["selected"].as_u64(), sel["structuredContent"]["total"].as_u64()),
+            (Some(1), Some(1)),
+            "{sel}"
+        );
+        // takeoff_export {format:"sheets"}: the estimate as tab-separated text, in the answer
+        let ex = call(&mut c, &mut app, "takeoff_export", json!({"format":"sheets"}));
+        assert_eq!(ex["structuredContent"]["exported"], "sheets", "{ex}");
+        let text = ex["structuredContent"]["text"].as_str().unwrap_or("");
+        assert!(text.contains("Run") && text.contains('\t'), "{ex}");
+        assert!(ex["structuredContent"]["how"].as_str().unwrap_or("").contains("Google"), "{ex}");
+    }
+
     /// The live tools on the real window state: CadCraft's on the sample drawing, ModelCraft's on the sample model.
     #[test]
     fn live_tools_act_on_the_window() {
@@ -722,5 +1018,207 @@ mod tests {
         let one = call(&mut c, &mut app, "points_select", json!({"numbers": ["1"]}));
         assert_eq!(one["structuredContent"]["selected"], 1);
         assert_eq!(app.civil.as_ref().unwrap().picked_numbers().len(), 1, "one point stays selected");
+    }
+
+    /// A two-page PDF for Count everything: page 1 is a legend (a square beside "Fire door", a triangle beside
+    /// "Window"), page 2 a plan sheet with two copies of the square.
+    fn legend_pdf() -> Vec<u8> {
+        let legend = "0 0 0 RG 1 w 25 143 20 20 re S\nBT /F1 10 Tf 60 150 Td (Fire door) Tj ET\n25 103 m 45 103 l 35 123 l h S\nBT /F1 10 Tf 60 110 Td (Window) Tj ET\n";
+        let plan = "0 0 0 RG 1 w 150 100 20 20 re S\n150 40 20 20 re S\n";
+        let contents = [legend, plan];
+        let mut objs: Vec<Vec<u8>> = vec![Vec::new(); 3];
+        objs[2] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec();
+        let mut kids = Vec::new();
+        for content in contents {
+            let mut st = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+            st.extend_from_slice(content.as_bytes());
+            st.extend_from_slice(b"\nendstream");
+            objs.push(st);
+            let c = objs.len();
+            objs.push(
+                format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 3 0 R >> >> /Contents {c} 0 R >>")
+                    .into_bytes(),
+            );
+            kids.push(objs.len());
+        }
+        objs[1] = format!(
+            "<< /Type /Pages /Kids [{}] /Count {} >>",
+            kids.iter().map(|k| format!("{k} 0 R")).collect::<Vec<_>>().join(" "),
+            kids.len()
+        )
+        .into_bytes();
+        objs[0] = b"<< /Type /Catalog /Pages 2 0 R >>".to_vec();
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend_from_slice(o);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n", objs.len() + 1).as_bytes());
+        out.extend_from_slice(b"0000000000 65535 f \n");
+        for off in offsets {
+            out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+        out
+    }
+
+    /// Count everything's tools (agents.js `legend_open`, `legend_count_start/status/result/add`) on a plan set with a
+    /// legend: the window's glue reads the legend's box from the page's text and ink, counts its symbols on every open
+    /// sheet, and adds them as one "Assistant: count everything (legend)" undo step.
+    #[test]
+    fn count_everything_tools_read_the_legend_and_add_one_undo_step() {
+        let all: Vec<String> = ["read", "edit", "save", "export"].iter().map(|s| s.to_string()).collect();
+        let mut c = Control::new(all, "t");
+        let mut app = UiApp::default();
+        app.pdf = Some(cc_ui_egui::pdfview::PdfView::open("legend.pdf", &legend_pdf()).expect("the legend plan set opens"));
+        app.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        // an existing count item of the same name as the first symbol is reused, not duplicated
+        let added = call(&mut c, &mut app, "items_add", json!({"items":[{"name":"Fire door","type":"count"}]}));
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        // not read yet
+        let none = call(&mut c, &mut app, "legend_count_status", json!({}));
+        assert_eq!(none["content"][0]["text"], "No legend has been read yet.", "{none}");
+        // an empty box is refused with the JS words
+        let bad = call(&mut c, &mut app, "legend_open", json!({"box": {"left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5}}));
+        assert_eq!(bad["content"][0]["text"], "The box is empty: right must be larger than left and top larger than bottom.", "{bad}");
+        // the legend is the left column of page 1 (user box 15..150 × 95..175 of a 300 × 200 page)
+        let open =
+            call(&mut c, &mut app, "legend_open", json!({"sheet": 1, "box": {"left": 0.05, "bottom": 0.475, "right": 0.5, "top": 0.875}}));
+        let oc = &open["structuredContent"];
+        assert_eq!(oc["sheet"], "legend, page 1", "{open}");
+        let syms = oc["symbols"].as_array().cloned().unwrap_or_default();
+        let names: Vec<&str> = syms.iter().filter_map(|s| s["name"].as_str()).collect();
+        assert_eq!(names, ["Fire door", "Window"], "{open}");
+        assert!(syms.iter().all(|s| s["searchable"] == true), "{open}");
+        assert_eq!(syms[0]["id"], "s1");
+        // the result before the run is refused ("The count is not finished.")
+        let early = call(&mut c, &mut app, "legend_count_result", json!({}));
+        assert_eq!(early["content"][0]["text"], "The count is not finished.", "{early}");
+        // count only the first symbol; the status starts at ready, then runs, then is done
+        let started = call(&mut c, &mut app, "legend_count_start", json!({"symbols": [{"id": "s2", "on": false}]}));
+        assert_eq!(started["structuredContent"]["started"], true, "{started}");
+        assert_eq!(started["structuredContent"]["sheets"], 2, "{started}");
+        let mut state = String::new();
+        let t0 = std::time::Instant::now();
+        while t0.elapsed() < Duration::from_secs(30) {
+            let st = call(&mut c, &mut app, "legend_count_status", json!({}));
+            state = st["structuredContent"]["state"].as_str().unwrap_or("").to_string();
+            if state == "done" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(state, "done", "the count finishes");
+        let res = call(&mut c, &mut app, "legend_count_result", json!({}));
+        let rc = &res["structuredContent"];
+        assert_eq!(rc["total"].as_f64(), Some(2.0), "{res}");
+        assert_eq!(rc["sheetsWithCounts"].as_f64(), Some(1.0), "{res}");
+        assert_eq!(rc["skippedLarge"].as_f64(), Some(0.0), "{res}");
+        let rs = rc["symbols"].as_array().cloned().unwrap_or_default();
+        assert_eq!(rs.len(), 1, "Window was unticked: {res}");
+        assert_eq!(rs[0]["name"], "Fire door", "{res}");
+        assert_eq!(rs[0]["total"].as_f64(), Some(2.0), "{res}");
+        assert_eq!(rs[0]["sheetsWithThis"].as_f64(), Some(1.0), "{res}");
+        let links = rs[0]["sheets"].as_array().cloned().unwrap_or_default();
+        assert_eq!(links[0]["sheet"], "legend, page 2", "the two squares are on the plan sheet: {res}");
+        assert_eq!(links[0]["count"].as_f64(), Some(2.0), "{res}");
+        // moving the level does not need a new search; at 0.99 the score (about 0.96) is under it
+        let hi = call(&mut c, &mut app, "legend_count_result", json!({"level": 0.99}));
+        assert_eq!(hi["structuredContent"]["total"].as_f64(), Some(0.0), "{hi}");
+        let lo = call(&mut c, &mut app, "legend_count_result", json!({"level": 0.75}));
+        assert_eq!(lo["structuredContent"]["total"].as_f64(), Some(2.0), "{lo}");
+        // add: one undo step, the existing "Fire door" item reused, two count marks on page 2
+        let add = call(&mut c, &mut app, "legend_count_add", json!({}));
+        assert_eq!(add["structuredContent"], json!({"added": 2, "items": 1, "undo": "Assistant: count everything (legend)"}), "{add}");
+        let p = app.pdf.as_mut().expect("the plan set is open");
+        assert_eq!(p.takeoff.tk.marks().len(), 2);
+        assert_eq!(p.takeoff.tk.marks()[0]["item"], "i1", "the existing count item by name: {:?}", p.takeoff.tk.marks());
+        assert_eq!(p.takeoff.tk.marks()[0]["sheet"].as_str().map(|s| s.ends_with(":1")), Some(true), "on page 2");
+        assert_eq!(p.takeoff.tk.items().len(), 1, "no duplicate item");
+        assert_eq!(p.takeoff.tk.undo().as_deref(), Some("Assistant: count everything (legend)"));
+        assert!(p.takeoff.tk.marks().is_empty());
+    }
+
+    /// Price memory (`prices-ui.js` `saved()`): a saved takeoff's priced, used items become the job's prices in the
+    /// window's shared store (the page's localStorage `takeoffcraft.prices`), and the assistant's `prices_list` and
+    /// `prices_apply` see them instead of an empty list — also in a fresh window that loads the memory from the store.
+    #[test]
+    fn price_memory_saved_with_the_project_is_seen_by_the_prices_tools() {
+        let all: Vec<String> = ["read", "edit", "save", "export"].iter().map(|s| s.to_string()).collect();
+        let mut c = Control::new(all, "t");
+        let (svc, _mem) = cc_recovery::memory();
+        let shared = cc_ui_egui::SharedStore::new(svc);
+        let mut app = UiApp::default();
+        app.services.store = Some(shared.clone());
+        app.pdf = Some(cc_ui_egui::pdfview::PdfView::open("blank.pdf", &tiny_pdf()).expect("the blank plan set opens"));
+        app.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        let store = app.services.store.clone();
+        if let Some(p) = app.pdf.as_mut() {
+            p.takeoff.prices_attach(store);
+        }
+        // an assistant-added takeoff: Door is priced and used (one count mark on the sheet)
+        let added = call(
+            &mut c,
+            &mut app,
+            "items_add",
+            json!({"items":[{"name":"Door","type":"count","unit":"EA","material":"$10.00","labor":"$5.00"}]}),
+        );
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        let marked = call(&mut c, &mut app, "marks_add", json!({"item":"Door","sheet":"blank, page 1","marks":[{"pts":[[100,100]]}]}));
+        assert_eq!(marked["structuredContent"]["undo"], "Assistant: add 1 count mark", "{marked}");
+        let list = call(&mut c, &mut app, "prices_list", json!({}));
+        assert_eq!(list["structuredContent"]["remembered"].as_u64(), Some(0), "nothing is remembered before a save: {list}");
+        // the project save (project-ui.js saveProject → ST.pricesUi?.saved())
+        let saved = app.pdf.as_mut().expect("the plan set is open").takeoff.prices_saved();
+        assert_eq!(saved, 1, "Door's rates are remembered");
+        assert!(shared.get("takeoffcraft.prices").is_some_and(|t| t.contains("\"door\"")), "the memory is saved to the shared store");
+        let list = call(&mut c, &mut app, "prices_list", json!({}));
+        let lc = &list["structuredContent"];
+        assert_eq!(lc["remembered"].as_u64(), Some(1), "{list}");
+        let items = lc["items"].as_array().cloned().unwrap_or_default();
+        assert_eq!(items.len(), 1, "{list}");
+        assert_eq!(items[0]["name"], "Door", "{list}");
+        assert_eq!(items[0]["exact"], true, "{list}");
+        assert_eq!(items[0]["jobs"].as_f64(), Some(1.0), "{list}");
+        assert_eq!(items[0]["last"]["mat"].as_f64(), Some(100000.0), "{list}");
+        assert_eq!(items[0]["last"]["lab"].as_f64(), Some(50000.0), "{list}");
+        // clear Door's own rates and let the assistant price it from memory: one undo step, the remembered rates
+        let id = {
+            let p = app.pdf.as_mut().expect("the plan set is open");
+            let id = p.takeoff.tk.items().first().and_then(|it| it.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+            let mut patch = serde_json::Map::new();
+            patch.insert("mat".into(), json!(0.0));
+            patch.insert("lab".into(), json!(0.0));
+            p.takeoff.tk.update_item(&id, &patch, Some("test: clear the rates")).unwrap();
+            id
+        };
+        assert!(!id.is_empty());
+        let applied = call(&mut c, &mut app, "prices_apply", json!({"mode":"last","only":"unpriced"}));
+        assert_eq!(applied["structuredContent"]["priced"].as_u64(), Some(1), "{applied}");
+        assert_eq!(applied["structuredContent"]["undo"], "Assistant: price 1 item from memory", "{applied}");
+        let it = app.pdf.as_mut().expect("the plan set is open").takeoff.tk.items().first().cloned().unwrap_or(Value::Null);
+        assert_eq!((it.get("mat").and_then(Value::as_f64), it.get("lab").and_then(Value::as_f64)), (Some(100000.0), Some(50000.0)));
+        // a fresh window loads the memory from the shared store: the same job is still remembered and can be used
+        let mut app2 = UiApp::default();
+        app2.services.store = Some(shared.clone());
+        app2.pdf = Some(cc_ui_egui::pdfview::PdfView::open("blank.pdf", &tiny_pdf()).expect("the blank plan set opens"));
+        app2.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        let store2 = app2.services.store.clone();
+        if let Some(p) = app2.pdf.as_mut() {
+            p.takeoff.prices_attach(store2);
+        }
+        let added = call(&mut c, &mut app2, "items_add", json!({"items":[{"name":"Door","type":"count","unit":"EA"}]}));
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        let list = call(&mut c, &mut app2, "prices_list", json!({}));
+        assert_eq!(list["structuredContent"]["remembered"].as_u64(), Some(1), "the memory came from the store: {list}");
+        assert_eq!(list["structuredContent"]["items"][0]["jobs"].as_f64(), Some(1.0), "{list}");
+        let applied = call(&mut c, &mut app2, "prices_apply", json!({"mode":"last","only":"unpriced"}));
+        assert_eq!(applied["structuredContent"]["priced"].as_u64(), Some(1), "{applied}");
+        let it = app2.pdf.as_mut().expect("the plan set is open").takeoff.tk.items().first().cloned().unwrap_or(Value::Null);
+        assert_eq!((it.get("mat").and_then(Value::as_f64), it.get("lab").and_then(Value::as_f64)), (Some(100000.0), Some(50000.0)));
     }
 }

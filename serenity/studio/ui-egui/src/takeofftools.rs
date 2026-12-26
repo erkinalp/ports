@@ -138,6 +138,15 @@ pub struct TakeoffMode {
     /// a search running on its own thread (desktop): its result arrives here
     #[cfg(not(target_arch = "wasm32"))]
     pub ac_job: Option<std::sync::mpsc::Receiver<Result<crate::autocount::AutoCount, String>>>,
+    /// Count everything (countall-ui.js): the tool is on (a drag boxes a legend), the box being dragged, the session
+    /// (the legend read, the run, the finds), whether the view should start its search next frame, and the running
+    /// search's messages (desktop)
+    pub ca_tool: bool,
+    pub ca_box: Option<([f64; 2], [f64; 2])>,
+    pub ca: Option<crate::countall_ui::CountAllUi>,
+    pub ca_start: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub ca_job: Option<crate::countall_ui::Job>,
     /// the tool: "draw" (marks of the current item), "select" (pick a mark), "cutout" (a hole in the selected area)
     pub tool: &'static str,
     /// the selected mark
@@ -162,6 +171,15 @@ pub struct TakeoffMode {
     pub bids: cc_takeoff::bids_ui::BidsUi,
     pub bids_level: bool,
     pub bids_msg: String,
+    /// The assistant's price memory (`prices-ui.js`'s store; kept in this window, never in the takeoff's file)
+    pub prices: Value,
+    /// the Prices dialog (`prices-ui.js`, `pricesui.rs`)
+    pub prices_ui: crate::pricesui::PricesUi,
+    /// where the price memory is kept between runs (the page's `localStorage` `takeoffcraft.prices`; desktop: the
+    /// config folder's shared store). None = the in-window memory only.
+    pub prices_store: Option<crate::SharedStore>,
+    /// What TakeoffCraft learned (learn-ui.js): the Learned dialog, the offer bar and its ask dialogs
+    pub learn: crate::takeofflearn::LearnUi,
 }
 
 impl std::fmt::Debug for TakeoffMode {
@@ -194,6 +212,39 @@ fn qty(x: f64) -> String {
     }
     let s = format!("{x:.2}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// A symbol's ink as a small picture in the Count everything panel (countall-ui.js `thumb`): the template's darkness
+/// drawn in the text colour, fitted in a 28 px square.
+pub(crate) fn ca_thumb(ui: &mut egui::Ui, t: &Tokens, tpl: &Value) {
+    let w = tpl.get("w").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let h = tpl.get("h").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let data = tpl.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
+    let side = 28.0f32;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 2.0, t.panel_darker);
+    if w == 0 || h == 0 {
+        return;
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let scale = (side / w as f32).min(side / h as f32);
+    #[allow(clippy::cast_precision_loss)]
+    let (ox, oy) = ((side - w as f32 * scale) / 2.0, (side - h as f32 * scale) / 2.0);
+    let col = t.text;
+    for y in 0..h {
+        for x in 0..w {
+            let v = data.get(y * w + x).and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 1.0) as f32;
+            if v <= 0.0 {
+                continue;
+            }
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let (x, y, a) = (x as f32, y as f32, (v * 255.0) as u8);
+            let min = rect.min + egui::vec2(ox + x * scale, oy + y * scale);
+            let r = egui::Rect::from_min_size(min, egui::vec2(scale, scale));
+            p.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), a));
+        }
+    }
 }
 
 /// ui-util.js `safeName`: path and control characters become spaces, runs of space one, at most 120 characters.
@@ -241,7 +292,7 @@ impl TakeoffMode {
 
     /// A new takeoff of the file whose SHA-256 is `hash`.
     pub fn new(hash: &str) -> TakeoffMode {
-        TakeoffMode {
+        let mut m = TakeoffMode {
             tk: Takeoff::default(),
             hash: hash.to_string(),
             open_files: Vec::new(),
@@ -302,6 +353,12 @@ impl TakeoffMode {
             ac: None,
             #[cfg(not(target_arch = "wasm32"))]
             ac_job: None,
+            ca_tool: false,
+            ca_box: None,
+            ca: None,
+            ca_start: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            ca_job: None,
             tool: "draw",
             sel: None,
             deduct: false,
@@ -316,7 +373,14 @@ impl TakeoffMode {
             bids: cc_takeoff::bids_ui::BidsUi::new(cc_clock::Zone::System, "en-US"),
             bids_level: false,
             bids_msg: String::new(),
-        }
+            prices: cc_takeoff::prices::empty_store(),
+            prices_ui: crate::pricesui::PricesUi::default(),
+            prices_store: None,
+            learn: crate::takeofflearn::LearnUi::default(),
+        };
+        // every takeoff carries a learn section (not an undo step, like opening a PDF)
+        m.learn_ensure();
+        m
     }
 
     /// A PDF joins the project's file list (not an undo step, as in the JS): its name labels its sheets.
@@ -332,6 +396,7 @@ impl TakeoffMode {
         self.ded.clear();
         self.ac = None;
         self.ac_box = None;
+        self.ca_box = None;
     }
 
     /// Whether any mark is on one of the file's sheets.
@@ -1272,6 +1337,8 @@ impl TakeoffMode {
                     Tool::new("tagqty", "tag", tr("eg915.tool")).tip(tr("eg915.tool.title")),
                     Tool::new("cadcount", "collection", tr("input.lbl.ribbon.cadcount")).tip(tr("cad.count.needs")),
                     Tool::new("cadgeom", "bounding-box", tr("input.lbl.ribbon.cadgeom")).tip(tr("help.cadgeom")).on(self.tool == "cadgeom"),
+                    Tool::new("learned", "lightbulb", tr("sx.su811.tool")).tip(self.learn_tool_tip()),
+                    Tool::new("prices", "currency-dollar", tr("eg68.tool")).tip(self.prices_tool_tip()),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -1327,6 +1394,8 @@ impl TakeoffMode {
             "cadgeom" => {
                 self.set_tool("cadgeom");
             }
+            "learned" => self.learn.open = true,
+            "prices" => self.prices_open(),
             "live" => self.want_live = true,
             _ => {}
         }
@@ -1511,6 +1580,8 @@ impl TakeoffMode {
                 }
             });
         self.autocount_panel(ui, t);
+        self.countall_panel(ui, t);
+        self.learn_offer_bar(ui, t, sheet);
         self.area_windows(ui.ctx());
         // Export and Edit are in the toolbar over the sheet (0.7's groups: `toolbar_groups`)
         if !self.message.is_empty() {
@@ -1606,14 +1677,283 @@ impl TakeoffMode {
     /// Add the kept matches (one undo step) and end the review.
     pub fn accept_autocount(&mut self) {
         let Some(ac) = self.ac.take() else { return };
+        // 0.8 SU.811: a learned symbol's search adds its marks (and its item) through `acceptLearned`
+        if ac.learned.is_some() {
+            self.learn_accept_learned(&ac);
+            return;
+        }
         let name = self.tk.item(&ac.item).and_then(|it| it.get("name")).and_then(Value::as_str).unwrap_or("").to_string();
         match ac.accept(&mut self.tk) {
             Ok(0) => {}
             Ok(n) => {
                 let fills = [("n", F::N(n as f64)), ("item", F::S(name)), ("mod", F::S("Ctrl".into()))];
                 self.message = tf("ac.added", &fills);
+                // 0.8 SU.811: remember the symbol the person just confirmed
+                self.learn_confirmed(&ac, n);
             }
             Err(e) => self.message = e,
+        }
+    }
+
+    /// Whether an Auto count search is running on its own thread (desktop).
+    pub fn autocount_running(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.ac_job.is_some();
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
+    /// Whether a Count everything search is running on its own thread (desktop).
+    pub fn ca_job_active(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.ca_job.is_some();
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
+    /// Drop the running Count everything search's messages (the thread finishes on its own; its result is ignored).
+    pub fn ca_stop(&mut self) {
+        self.ca = None;
+        self.ca_box = None;
+        self.ca_start = false;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.ca_job = None;
+        }
+    }
+
+    /// `app.sheets()`' keys in the order opened (each file's pages): the sheet order Count everything counts in.
+    pub fn sheet_order(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Some(files) = self.tk.state.get("files").and_then(Value::as_array) {
+            for f in files {
+                let hash = f.get("hash").and_then(Value::as_str).unwrap_or("");
+                let pages = f.get("pages").and_then(Value::as_f64).unwrap_or(0.0).max(0.0) as usize;
+                for i in 0..pages {
+                    out.push(format!("{hash}:{i}"));
+                }
+            }
+        }
+        out
+    }
+
+    /// `accept(label)`: the counted symbols become count marks in ONE undo step (`addCountedMany`), the session
+    /// closes; → `{n, items}` or `None` when nothing was added (the JS `accept`).
+    pub fn accept_countall(&mut self) -> Option<Value> {
+        self.accept_countall_label(None)
+    }
+
+    /// The same Add with an undo label (the assistant's `legend_count_add` says "Assistant: count everything (legend)").
+    pub fn accept_countall_label(&mut self, label: Option<&str>) -> Option<Value> {
+        let mut ca = self.ca.take()?;
+        let area = self.cur_area.clone();
+        // learn-ui.js `ctx.learn(...)`: the accepted legend symbols teach Auto count's local memory
+        let ft = self.ft_per_unit(&ca.legend_sheet);
+        match ca.accept(&mut self.tk, label, area.as_deref()) {
+            Ok(Some(r)) => {
+                let n = r.get("n").and_then(Value::as_u64).unwrap_or(0);
+                let items = r.get("items").and_then(Value::as_u64).unwrap_or(0);
+                if let Some(runs) = r.get("runs") {
+                    self.learn_from_countall(runs, ft);
+                }
+                if let Some(id) =
+                    r.get("out").and_then(Value::as_array).and_then(|a| a.first()).and_then(|x| x.get("item")).and_then(Value::as_str)
+                {
+                    self.item = Some(id.to_string());
+                }
+                self.message = tf("eg67.added", &[("n", F::N(n as f64)), ("items", F::N(items as f64)), ("mod", F::S("Ctrl".into()))]);
+                self.ca_stop();
+                Some(json!({"n": n, "items": items}))
+            }
+            Ok(None) => {
+                self.ca_stop();
+                None
+            }
+            Err(e) => {
+                self.message = e;
+                self.ca = Some(ca);
+                None
+            }
+        }
+    }
+
+    /// Count everything's part of the panel (countall-ui.js `render`): the tool, the legend read (symbols with their
+    /// names and problems, any angle, Start / Cancel), then the finds (summary, match level, look-alikes, counts per
+    /// symbol with links to their sheets, Add / Discard).
+    fn countall_panel(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        use cc_takeoff::i18n::{t as tr, tf as trf, tn as trn};
+        ui.separator();
+        let b = ui.selectable_label(self.ca_tool, tr("eg67.tool")).on_hover_text(tr("eg67.tool.title"));
+        if b.clicked() {
+            self.ca_tool = !self.ca_tool;
+            self.ca_box = None;
+        }
+        let Some(mut ca) = self.ca.take() else { return };
+        let order = self.sheet_order();
+        let n_sheets = order.len();
+        let phase = ca.phase;
+        let running = phase == crate::countall_ui::Phase::Run || self.ca_job_active();
+        let (mut start, mut close, mut accept, mut discard) = (false, false, false, false);
+        let mut goto: Option<String> = None;
+        ui.label(RichText::new(tr("eg67.h")).strong().family(crate::theme::bold_family()));
+        if phase == crate::countall_ui::Phase::Review || phase == crate::countall_ui::Phase::Run {
+            let sheets_word = trn("ac.sheets", n_sheets as f64);
+            ui.label(RichText::new(trf("eg67.lead", &[("sheets", F::S(sheets_word))])).small().color(t.text_dim));
+            for e in ca.entries.iter_mut() {
+                let problem = e.get("problem").cloned().unwrap_or(Value::Null);
+                let bad = !(problem.is_null() || problem == Value::Bool(false));
+                ui.horizontal(|ui| {
+                    let mut on = e.get("on").and_then(Value::as_bool).unwrap_or(true);
+                    if ui.add_enabled(!bad && !running, egui::Checkbox::new(&mut on, "")).changed() {
+                        e["on"] = Value::Bool(on);
+                    }
+                    if let Some(tpl) = e.get("tpl") {
+                        ca_thumb(ui, t, tpl);
+                    }
+                    ui.vertical(|ui| {
+                        let mut name = e.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+                        let edit = egui::TextEdit::singleline(&mut name).desired_width(140.0).char_limit(80);
+                        if ui.add_enabled(!bad && !running, edit).changed() {
+                            e["name"] = Value::String(cc_m3d::js::trim(&name).to_string());
+                        }
+                        if bad {
+                            let why = trf("eg67.problem", &[("why", F::S(jv::to_string(Some(&problem))))]);
+                            ui.label(RichText::new(why).small().color(t.text_dim));
+                        }
+                    });
+                });
+            }
+            let mut any = ca.any_angle;
+            if ui.add_enabled(!running, egui::Checkbox::new(&mut any, tr("eg67.any"))).changed() {
+                ca.any_angle = any;
+            }
+            if ca.any_angle {
+                ui.label(RichText::new(tr("eg67.any.hint")).small().color(t.text_dim));
+            }
+            if running {
+                let i = ((ca.progress * n_sheets as f64).round() + 1.0).min(n_sheets as f64);
+                ui.add(egui::ProgressBar::new(ca.progress.clamp(0.0, 1.0) as f32).show_percentage());
+                let where_ = trf("eg67.running", &[("i", F::N(i)), ("n", F::N(n_sheets as f64))]);
+                ui.label(RichText::new(where_).small().color(t.text_dim));
+                if ui.add(crate::shell::Btn::new(tr("btn.cancel"))).clicked() {
+                    close = true;
+                }
+            } else {
+                let n_on = ca
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.get("on").and_then(Value::as_bool) == Some(true)
+                            && e.get("problem").is_none_or(|p| p.is_null() || p == &Value::Bool(false))
+                    })
+                    .count();
+                let label = trf("eg67.start", &[("n", F::S(trn("ac.sheets", n_sheets as f64)))]);
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(n_on > 0 && n_sheets > 0, crate::shell::Btn::new(label)).clicked() {
+                        start = true;
+                    }
+                    if ui.add(crate::shell::Btn::new(tr("btn.cancel"))).clicked() {
+                        close = true;
+                    }
+                });
+            }
+        } else {
+            let n_live = ca.tal.get("all").and_then(Value::as_u64).unwrap_or(0);
+            let sheets_with = ca.tal.get("sheets").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
+            let seconds = ((ca.ms / 100.0).round() / 10.0).max(0.1);
+            let mut summary = trf(
+                "eg67.found",
+                &[("n", F::N(n_live as f64)), ("sheets", F::S(trn("ac.sheets", sheets_with as f64))), ("s", F::N(seconds))],
+            );
+            if ca.skipped > 0 {
+                summary = format!("{summary} {}", trn("eg67.skipped", ca.skipped as f64));
+            }
+            ui.label(RichText::new(summary).small().color(t.text_dim));
+            let mut th = ca.th;
+            let l = ui.label(trf("eg67.level", &[("pct", F::N((ca.th * 100.0).round()))]));
+            let slider = egui::Slider::new(&mut th, crate::countall_ui::FLOOR..=1.0)
+                .step_by(0.01)
+                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0));
+            if ui.add(slider).labelled_by(l.id).changed() {
+                ca.set_level(th);
+            }
+            let mixed: Vec<String> = ca
+                .mixed
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .iter()
+                .map(|m| {
+                    let key = m.get(0).and_then(Value::as_str).unwrap_or("");
+                    let mut parts = key.split('|');
+                    let a = parts.next().unwrap_or("");
+                    let b = parts.next().unwrap_or("");
+                    let n = m.get(1).and_then(Value::as_u64).unwrap_or(0);
+                    trf("eg67.mixed", &[("a", F::S(ca.name_of(a))), ("b", F::S(ca.name_of(b))), ("n", F::N(n as f64))])
+                })
+                .collect();
+            if !mixed.is_empty() {
+                ui.label(RichText::new(mixed.join(" ")).small().color(t.text_dim));
+            }
+            let title_of = |k: &str| self.sheet_label(k);
+            let total = ca.tal.get("total").cloned().unwrap_or_else(|| json!({}));
+            for e in ca.entries.iter() {
+                let problem = e.get("problem").cloned().unwrap_or(Value::Null);
+                let bad = !(problem.is_null() || problem == Value::Bool(false));
+                if e.get("on").and_then(Value::as_bool) != Some(true) || bad {
+                    continue;
+                }
+                let id = e.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let name = e.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
+                let tot = total.get(&id).and_then(Value::as_u64).unwrap_or(0);
+                ui.horizontal(|ui| {
+                    if let Some(tpl) = e.get("tpl") {
+                        ca_thumb(ui, t, tpl);
+                    }
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(name).strong());
+                            ui.label(RichText::new(tot.to_string()).strong());
+                        });
+                        ui.horizontal_wrapped(|ui| {
+                            for l in crate::countall_ui::links_for(&id, &ca.tal, &order, &title_of) {
+                                let title = l.get("title").and_then(Value::as_str).unwrap_or("").to_string();
+                                let n = l.get("n").and_then(Value::as_u64).unwrap_or(0);
+                                let text = trf("eg67.sheetn", &[("title", F::S(title.clone())), ("n", F::N(n as f64))]);
+                                if ui.link(text).on_hover_text(trf("eg67.go", &[("sheet", F::S(title))])).clicked() {
+                                    goto = l.get("sheet").and_then(Value::as_str).map(str::to_string);
+                                }
+                            }
+                        });
+                    });
+                });
+            }
+            ui.horizontal(|ui| {
+                let label = trf("eg67.add", &[("n", F::N(n_live as f64))]);
+                if ui.add_enabled(n_live > 0, crate::shell::Btn::new(label)).clicked() {
+                    accept = true;
+                }
+                if ui.add(crate::shell::Btn::new(tr("ac.discard"))).clicked() {
+                    discard = true;
+                }
+            });
+        }
+        self.ca = Some(ca);
+        if let Some(g) = goto {
+            self.goto = Some(g);
+        }
+        if start {
+            self.ca_start = true;
+        }
+        if accept {
+            self.accept_countall();
+        }
+        if discard {
+            self.ca_stop();
+            self.message = tr("ac.discarded");
+        }
+        if close {
+            self.ca_stop();
         }
     }
 
@@ -1955,10 +2295,57 @@ impl TakeoffMode {
             let ring = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
             painter.add(egui::Shape::dashed_line(&ring, stroke, 5.0, 3.0));
         }
-        if let Some(ac) = self.ac.as_ref().filter(|ac| ac.sheet == sheet) {
+        if let Some((a, b)) = self.ca_box {
+            let r = egui::Rect::from_two_pos(at(a[0], a[1]), at(b[0], b[1]));
+            let stroke = egui::Stroke::new(1.5, Color32::from_rgb(0x2f, 0x6f, 0xde));
+            let ring = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+            painter.add(egui::Shape::dashed_line(&ring, stroke, 5.0, 3.0));
+        }
+        // Count everything's finds on this sheet (countall-ui.js `draw`): a filled box in the matching item's colour,
+        // or a dashed grey one when the person turned it off
+        if let Some(ca) = self.ca.as_ref().filter(|ca| ca.phase == crate::countall_ui::Phase::Results) {
+            for h in &ca.kept {
+                if h.get("sheet").and_then(Value::as_str) != Some(sheet) {
+                    continue;
+                }
+                let (x, y, w, hh) = (
+                    h.get("x").and_then(Value::as_f64).unwrap_or(0.0),
+                    h.get("y").and_then(Value::as_f64).unwrap_or(0.0),
+                    h.get("w").and_then(Value::as_f64).unwrap_or(0.0),
+                    h.get("h").and_then(Value::as_f64).unwrap_or(0.0),
+                );
+                let ring: Vec<Pos2> = [(x, y), (x + w, y), (x + w, y + hh), (x, y + hh), (x, y)].iter().map(|q| at(q.0, q.1)).collect();
+                let off = ca.off.contains(&crate::countall_ui::hit_key(h));
+                if off {
+                    painter.add(egui::Shape::dashed_line(&ring, egui::Stroke::new(1.5, Color32::from_rgb(0x80, 0x80, 0x80)), 4.0, 3.0));
+                } else {
+                    let entry_id = h.get("entry").and_then(Value::as_str).unwrap_or("");
+                    let name = ca.name_of(entry_id);
+                    let item = self
+                        .tk
+                        .items()
+                        .iter()
+                        .find(|it| it.get("name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(&name)));
+                    let col = item
+                        .and_then(|it| it.get("color"))
+                        .and_then(Value::as_str)
+                        .and_then(|c| crate::pdfview::hex_color(c, 1.0))
+                        .unwrap_or(action);
+                    if ring.len() >= 4 {
+                        painter.add(egui::Shape::convex_polygon(ring[..4].to_vec(), col.gamma_multiply(0.15), egui::Stroke::NONE));
+                    }
+                    painter.add(egui::Shape::line(ring, egui::Stroke::new(2.0, col)));
+                }
+            }
+        }
+        if let Some(ac) = self.ac.as_ref() {
             let c = color_of(&ac.item);
             for i in ac.visible() {
                 let Some(m) = ac.matches.get(i) else { continue };
+                // a learned symbol's search has matches on several sheets (learn-ui.js `c.sheet !== ST.cur.key`)
+                if m.sheet != sheet {
+                    continue;
+                }
                 let mut ring: Vec<Pos2> = m.corners.iter().map(|q| at(q[0], q[1])).collect();
                 if let Some(f) = ring.first().copied() {
                     ring.push(f);

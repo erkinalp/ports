@@ -1746,7 +1746,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 1
+   "hiddenSkipped": 1,
+   "legendSkipped": 0
   },
   {
    "total": 4,
@@ -1856,7 +1857,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 3,
@@ -1941,7 +1943,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 1
+   "hiddenSkipped": 1,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -1977,7 +1980,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 2,
@@ -2036,7 +2040,8 @@
      2
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 3,
@@ -2118,7 +2123,8 @@
      3
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 2,
@@ -2181,14 +2187,16 @@
      2
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 0,
    "found": [],
    "byVariant": [],
    "byLayer": [],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 2,
@@ -2243,7 +2251,8 @@
      2
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 8,
@@ -2446,7 +2455,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 2,
@@ -2506,14 +2516,16 @@
      2
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 0,
    "found": [],
    "byVariant": [],
    "byLayer": [],
-   "hiddenSkipped": 1
+   "hiddenSkipped": 1,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -2547,14 +2559,16 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 0,
    "found": [],
    "byVariant": [],
    "byLayer": [],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 3,
@@ -2636,7 +2650,8 @@
      3
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 3,
@@ -2725,7 +2740,8 @@
      3
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -2764,7 +2780,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -2803,7 +2820,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -2842,14 +2860,16 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 0,
    "found": [],
    "byVariant": [],
    "byLayer": [],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 2,
@@ -2909,7 +2929,8 @@
      2
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -2948,7 +2969,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 8,
@@ -3151,7 +3173,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 1,
@@ -3185,7 +3208,8 @@
      1
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   },
   {
    "total": 20,
@@ -3827,7 +3851,8 @@
      20
     ]
    ],
-   "hiddenSkipped": 0
+   "hiddenSkipped": 0,
+   "legendSkipped": 0
   }
  ],
  "countShapes": [

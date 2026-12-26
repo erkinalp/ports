@@ -24,6 +24,8 @@ const MAX_CANDS: usize = 20_000;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Match {
     pub score: f64,
+    /// the sheet the match is on (learn-ui.js `c.sheet`: a learned symbol's search spans sheets)
+    pub sheet: String,
     /// x, y, w, h of the box around its corners
     pub bx: [f64; 4],
     pub center: [f64; 2],
@@ -31,6 +33,14 @@ pub struct Match {
     /// already counted: a mark of the item sits inside it
     pub dup: bool,
     pub rejected: bool,
+}
+
+/// A search started from the Learned dialog (learn-ui.js `find`): the learned symbol being looked for, and the
+/// symbol's item to make on Add when this takeoff has no count item of that name yet (`ac.learned`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LearnedFind {
+    pub id: String,
+    pub create: Option<Value>,
 }
 
 /// A finished search waiting for review.
@@ -43,6 +53,21 @@ pub struct AutoCount {
     pub skipped: usize,
     /// how long the search took (ms), for the status line
     pub ms: f64,
+    /// the trimmed template the search took, as `{ w, h, data }` (learn-ui.js `ac.learn.tpl`): kept so an accepted
+    /// Auto count teaches the symbol
+    pub tpl: Value,
+    /// the working scale the template was taken at (`ac.learn.px`)
+    pub px: f64,
+    /// every open sheet was searched (`ac.all`: the summary says how many sheets the matches are on)
+    pub all: bool,
+    /// a learned symbol's search; None for Auto count's own box
+    pub learned: Option<LearnedFind>,
+}
+
+/// A template as the learn store keeps it: `{ w, h, data }` with ink 0…1 (learn.js `template`).
+pub fn tpl_value(t: &cc_takeoff::matcher::Img) -> Value {
+    let data: Vec<f64> = t.data.iter().map(|v| f64::from(*v)).collect();
+    json!({ "w": t.w as f64, "h": t.h as f64, "data": data })
 }
 
 fn iou(a: &[f64; 4], b: &[f64; 4]) -> f64 {
@@ -70,7 +95,18 @@ pub fn run(
     let (min_x, max_x) = ds.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
     let (min_y, max_y) = ds.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
     let w = matcher::work_scale(max_x - min_x, max_y - min_y, 40.0);
-    let mut out = AutoCount { item: item.into(), sheet: sheet.into(), threshold: THRESHOLD, matches: Vec::new(), skipped: 0, ms: 0.0 };
+    let mut out = AutoCount {
+        item: item.into(),
+        sheet: sheet.into(),
+        threshold: THRESHOLD,
+        matches: Vec::new(),
+        skipped: 0,
+        ms: 0.0,
+        tpl: Value::Null,
+        px: w,
+        all: false,
+        learned: None,
+    };
     if info.width * info.height * w * w > MAX_PIXELS {
         out.skipped = 1;
         return Ok(out);
@@ -80,6 +116,8 @@ pub fn run(
     if let Some(why) = matcher::template_problem(&tpl) {
         return Err(why);
     }
+    // learn-ui.js `ac.learn = { tpl, px: w, ft }`: kept so an accepted Auto count teaches the symbol
+    out.tpl = tpl_value(&tpl);
     let rotations: Vec<f64> = if any_angle { (0..24).map(|i| f64::from(i) * 15.0).collect() } else { vec![0.0, 90.0, 180.0, 270.0] };
     let found = matcher::find_symbol(&src, &tpl, &rotations, FLOOR, matcher::BLUR, None, None).unwrap_or_default();
     let to_user = |x: f64, y: f64| {
@@ -94,6 +132,7 @@ pub fn run(
         let (bx1, by1) = corners.iter().fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |(x, y), q| (x.max(q[0]), y.max(q[1])));
         out.matches.push(Match {
             score: c.score,
+            sheet: sheet.to_string(),
             bx: [bx0, by0, bx1 - bx0, by1 - by0],
             center: to_user(c.x + c.w / 2.0, c.y + c.h / 2.0),
             corners,
@@ -131,10 +170,14 @@ impl AutoCount {
         self.visible().into_iter().filter(|&i| self.matches.get(i).is_some_and(|m| !m.rejected)).collect()
     }
 
-    /// A click at `p` (PDF user space) rejects or restores the visible match under it (`toggleCandidate`).
-    pub fn toggle(&mut self, p: [f64; 2]) -> bool {
+    /// A click at `p` (PDF user space) on `sheet` rejects or restores the visible match under it
+    /// (`toggleCandidate`; a learned symbol's search has matches on several sheets).
+    pub fn toggle(&mut self, sheet: &str, p: [f64; 2]) -> bool {
         let hit = self.visible().into_iter().find(|&i| {
             self.matches.get(i).is_some_and(|m| {
+                if m.sheet != sheet {
+                    return false;
+                }
                 let poly: Vec<P> = m.corners.iter().map(|q| P::new(q[0], q[1])).collect();
                 point_in_polygon(&P::new(p[0], p[1]), &poly)
             })
@@ -148,7 +191,8 @@ impl AutoCount {
         }
     }
 
-    /// The review line (`renderAcBar`'s summary, this sheet).
+    /// The review line (`renderAcBar`'s summary): across sheets when every sheet was searched, the sheet count
+    /// included as the JS does (`ac.found.sheets`).
     pub fn summary(&self) -> String {
         let vis = self.visible();
         let on = self.adding().len();
@@ -158,7 +202,16 @@ impl AutoCount {
         } else {
             tf("ac.adding", &[("n", F::N(on as f64))])
         };
-        let mut s = format!("{}, {adding} {}", tn("ac.found", vis.len() as f64), t("ac.review"));
+        let found = if self.all {
+            let mut sheets: Vec<&str> = vis.iter().filter_map(|&i| self.matches.get(i).map(|m| m.sheet.as_str())).collect();
+            sheets.sort_unstable();
+            sheets.dedup();
+            let sheets_word = tn("ac.sheets", sheets.len() as f64);
+            tf("ac.found.sheets", &[("n", F::N(vis.len() as f64)), ("sheets", F::S(sheets_word))])
+        } else {
+            tn("ac.found", vis.len() as f64)
+        };
+        let mut s = format!("{found}, {adding} {}", t("ac.review"));
         if self.skipped > 0 {
             s = format!("{s} {}", tn("ac.skipped", self.skipped as f64));
         }
@@ -175,7 +228,7 @@ impl AutoCount {
         let list: Vec<Value> = on
             .iter()
             .filter_map(|&i| self.matches.get(i))
-            .map(|m| json!({ "sheet": self.sheet, "pts": [{ "x": m.center[0], "y": m.center[1] }] }))
+            .map(|m| json!({ "sheet": m.sheet, "pts": [{ "x": m.center[0], "y": m.center[1] }] }))
             .collect();
         let label = tf("undo.ac", &[("n", F::N(on.len() as f64)), ("item", F::S(name))]);
         tk.add_marks(&self.item, &list, Some(&label), Some("count"))?;
@@ -189,19 +242,27 @@ mod tests {
 
     fn m(score: f64, x: f64) -> Match {
         let corners = [[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 10.0], [x, 10.0]];
-        Match { score, bx: [x, 0.0, 10.0, 10.0], center: [x + 5.0, 5.0], corners, dup: false, rejected: false }
+        Match { score, sheet: "s".into(), bx: [x, 0.0, 10.0, 10.0], center: [x + 5.0, 5.0], corners, dup: false, rejected: false }
+    }
+
+    fn ac(item: &str, sheet: &str, matches: Vec<Match>) -> AutoCount {
+        AutoCount {
+            item: item.into(),
+            sheet: sheet.into(),
+            threshold: 0.75,
+            matches,
+            skipped: 0,
+            ms: 0.0,
+            tpl: Value::Null,
+            px: 1.0,
+            all: false,
+            learned: None,
+        }
     }
 
     #[test]
     fn overlapping_matches_keep_the_best_and_the_threshold_hides_weak_ones() {
-        let ac = AutoCount {
-            item: "i".into(),
-            sheet: "s".into(),
-            threshold: 0.75,
-            matches: vec![m(0.8, 0.0), m(0.9, 1.0), m(0.7, 50.0), m(0.95, 100.0)],
-            skipped: 0,
-            ms: 0.0,
-        };
+        let ac = ac("i", "s", vec![m(0.8, 0.0), m(0.9, 1.0), m(0.7, 50.0), m(0.95, 100.0)]);
         assert_eq!(ac.visible(), vec![3, 1]);
         let mut low = ac.clone();
         low.threshold = 0.6;
@@ -212,21 +273,31 @@ mod tests {
     fn a_click_rejects_then_restores_and_accept_adds_one_step() {
         let mut tk = Takeoff::default();
         let id = tk.add_item(&serde_json::from_value(json!({ "name": "Outlets", "type": "count" })).unwrap()).unwrap().unwrap();
-        let mut ac = AutoCount {
-            item: id.clone(),
-            sheet: "h:0".into(),
-            threshold: 0.75,
-            matches: vec![m(0.9, 0.0), m(0.9, 100.0)],
-            skipped: 0,
-            ms: 0.0,
-        };
-        assert!(ac.toggle([5.0, 5.0]));
+        let mut ac = ac(&id, "h:0", vec![m(0.9, 0.0), m(0.9, 100.0)]);
+        ac.matches[0].sheet = "h:0".into();
+        ac.matches[1].sheet = "h:0".into();
+        assert!(ac.toggle("h:0", [5.0, 5.0]));
         assert_eq!(ac.adding(), vec![1]);
-        assert!(ac.toggle([5.0, 5.0]));
-        assert!(!ac.toggle([500.0, 500.0]));
+        assert!(!ac.toggle("h:1", [5.0, 5.0])); // another sheet's match is not under the click
+        assert!(ac.toggle("h:0", [5.0, 5.0]));
+        assert!(!ac.toggle("h:0", [500.0, 500.0]));
         assert_eq!(ac.accept(&mut tk).unwrap(), 2);
         assert_eq!(tk.marks().len(), 2);
         assert_eq!(tk.undo().as_deref(), Some("Auto count: 2 Outlets"));
         assert!(tk.marks().is_empty());
+    }
+
+    #[test]
+    fn every_sheet_searched_says_how_many_sheets_the_matches_are_on() {
+        let mut list = vec![m(0.9, 0.0), m(0.95, 100.0)];
+        list[0].sheet = "h:0".into();
+        list[1].sheet = "h:1".into();
+        let mut a = ac("i", "h:0", list);
+        assert!(a.summary().contains("2 matches"), "{}", a.summary());
+        assert!(!a.summary().contains("2 sheets"), "{}", a.summary());
+        a.all = true;
+        assert!(a.summary().contains("2 matches on 2 sheets"), "{}", a.summary());
+        a.skipped = 3;
+        assert!(a.summary().contains("3 sheets were too large"), "{}", a.summary());
     }
 }

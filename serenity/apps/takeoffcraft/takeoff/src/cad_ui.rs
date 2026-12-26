@@ -196,6 +196,56 @@ impl CountDialog {
     }
 }
 
+/// `agents.js drawingScales(set, model)` / `files-ui.js applyDrawingScales`: the scales a drawing gives its sheets, for
+/// the sheets that have none yet in the takeoff → `{ '<hash>:<i>': scale record }`. A sheet with no usable units gets
+/// none ("No scale"), never zero.
+pub fn drawing_scales(set: &Value, state: &Value) -> Value {
+    let mut map = Map::new();
+    let hash = jv::to_string(set.get("hash"));
+    let has_scale =
+        |key: &str| state.get("sheets").and_then(|s| s.get(key)).and_then(|s| s.get("scale")).is_some_and(|s| jv::truthy(Some(s)));
+    let record = |method: &str, fpu: f64, preset: Value, label: String| -> Value {
+        let mut o = Map::new();
+        o.insert("method".into(), json!(method));
+        o.insert("ftPerUnit".into(), jv::n(fpu));
+        o.insert("preset".into(), preset);
+        o.insert("label".into(), json!(label));
+        o.insert("cal".into(), Value::Null);
+        Value::Object(o)
+    };
+    let sheets = set.get("cad").and_then(|c| c.get("sheets")).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+    for sh in sheets {
+        let index = sh.get("index").and_then(Value::as_f64).unwrap_or(0.0);
+        let key = crate::model::sheet_key(&hash, index);
+        let Some(sc) = sh.get("scale").filter(|s| jv::truthy(Some(s))) else { continue };
+        if has_scale(&key) {
+            continue;
+        }
+        let fpu = sc.get("ftPerUnit").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        if !fpu.is_finite() {
+            continue;
+        }
+        let rec = if jv::str(sh.get("kind")) == Some("model") {
+            record("drawing", fpu, Value::Null, jv::to_string(sc.get("label")))
+        } else {
+            match crate::units::match_preset(fpu, 1.0, 0.005) {
+                Some((pm, _)) => {
+                    let pf = crate::units::preset_ft_per_unit(pm.key, 1.0).unwrap_or(fpu);
+                    record("preset", pf, json!(pm.key), pm.label.to_string())
+                }
+                None => record(
+                    "drawing",
+                    fpu,
+                    Value::Null,
+                    crate::i18n::tf("cad.scale.viewport", &[("scale", crate::i18n::F::S(crate::units::describe_scale(fpu, 1.0)))]),
+                ),
+            }
+        };
+        map.insert(key, rec);
+    }
+    Value::Object(map)
+}
+
 /// `cad-geom-ui.js`'s state for "Pick lines" (0.7 TD.4): the sheet's own geometry items, the picked ids, the active
 /// item's measure kind, the marks a commit would add, and adding them to the takeoff (one undo step).
 #[derive(Clone, Debug, Default)]

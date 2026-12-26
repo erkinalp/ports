@@ -5,6 +5,7 @@
 
 use cc_io_takeoff::pdfread::{self, Doc, PageInfo};
 use egui::{Color32, Pos2, Rect, Sense, Vec2};
+use serde_json::{Value, json};
 
 use cc_markup::i18n::t0;
 
@@ -126,6 +127,30 @@ impl PdfFile {
         let rec = self.recs.get(i);
         let manual = store.sheet_names.get(&self.key_of(i)).map(|n| (n.number.clone(), n.title.clone()));
         cc_io_markup::read::sheet_info(rec.map(|r| r.info.label.as_str()), &self.name, i, rec.and_then(|r| r.tb.as_ref()), manual.as_ref())
+    }
+
+    /// The sheet number TakeoffCraft's `sheetTitle` (pdfset.js) shows for page `i`: a drawing's sheet label
+    /// (`cadset.js` sets `page.number = label`; open_cad_file kept it in the store's sheet names), else the PDF
+    /// page's own /PageLabels number (`page.number`; empty when the page has none).
+    pub fn sheet_number(&self, store: &cc_markup::model::Store, i: usize) -> String {
+        if self.cad.is_some()
+            && let Some(n) = store.sheet_names.get(&self.key_of(i)).map(|n| n.number.clone()).filter(|n| !n.is_empty())
+        {
+            return n;
+        }
+        self.pages.get(i).map(|p| p.number.clone()).unwrap_or_default()
+    }
+
+    /// The name TakeoffCraft's sheet list gives page `i` (pdfset.js `sheetTitle`): the sheet number when it has one
+    /// ("K-101" for a drawing's layout, the PDF's own page label), else "<file>, page N" (with the file's name when
+    /// several files are open).
+    pub fn takeoff_title(&self, store: &cc_markup::model::Store, i: usize, multi_file: bool) -> String {
+        let number = self.sheet_number(store, i);
+        let page = serde_json::json!({
+            "index": i,
+            "number": if number.is_empty() { serde_json::Value::Null } else { serde_json::Value::String(number) },
+        });
+        cc_io_takeoff::pdf::sheet_title(&self.name, &page, multi_file)
     }
 
     /// Page `i`'s title (`s.page.title`).
@@ -556,6 +581,26 @@ impl PdfView {
         for (i, label) in labels.iter().enumerate() {
             if let Some(key) = f.page_keys.get(i) {
                 self.store.sheet_names.insert(key.clone(), cc_markup::model::SheetName { number: label.clone(), title: String::new() });
+            }
+        }
+        // files-ui.js applyDrawingScales (agents.js drawingScales): the scales the drawing gives its sheets, one undo
+        // step; opening a drawing leaves a clean takeoff clean
+        if let Some(set) = f.cad.as_ref() {
+            let map = cc_takeoff::cad_ui::drawing_scales(set, &self.takeoff.tk.state);
+            if let Some(o) = map.as_object().filter(|m| !m.is_empty()) {
+                let was_clean = !self.takeoff.tk.dirty();
+                let file_name = set.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+                let label = cc_takeoff::i18n::tf("cad.scale.undo", &[("file", cc_takeoff::i18n::F::S(file_name))]);
+                // files-ui.js applyDrawingScales is a UI action with no error path; here the refusal (a read-only
+                // takeoff, a cap) is typed, so it is shown where the window shows a takeoff's message, never swallowed
+                match self.takeoff.tk.set_scales(o, Some(label.as_str())) {
+                    Ok(_) => {
+                        if was_clean && self.takeoff.tk.dirty() {
+                            self.takeoff.tk.mark_saved();
+                        }
+                    }
+                    Err(e) => self.takeoff.message = e,
+                }
             }
         }
         self.others.push(f);
@@ -1357,7 +1402,18 @@ impl PdfView {
         self.pointer = if self.touch.busy() { None } else { resp.hover_pos().map(|p| self.to_pdf(origin, p)) };
         self.poll_autocount(ui.ctx());
         self.areacopy.dpr = f64::from(ui.ctx().pixels_per_point());
-        if self.mode == "takeoff" && self.autocount_busy() {
+        self.poll_countall();
+        if self.takeoff.ca_job_active() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if std::mem::take(&mut self.takeoff.ca_start) && self.mode == "takeoff" {
+            self.start_countall(true);
+        }
+        if self.mode == "takeoff" && self.ca_busy() {
+            if resp.dragged() {
+                self.pan += resp.drag_delta();
+            }
+        } else if self.mode == "takeoff" && self.autocount_busy() {
             if resp.dragged() {
                 self.pan += resp.drag_delta();
             }
@@ -1388,8 +1444,9 @@ impl PdfView {
                 && let Some(p) = resp.interact_pointer_pos()
             {
                 let q = self.to_pdf(origin, p);
+                let key = self.takeoff.sheet(self.page);
                 if let Some(ac) = self.takeoff.ac.as_mut() {
-                    ac.toggle(q);
+                    ac.toggle(&key, q);
                 }
             }
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -1397,6 +1454,46 @@ impl PdfView {
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.takeoff.ac = None;
+            }
+        } else if self.mode == "takeoff" && self.takeoff.ca.as_ref().is_some_and(|c| c.phase == crate::countall_ui::Phase::Results) {
+            // Count everything's review: a click turns a find off (or on again), Esc closes the session
+            if resp.dragged() {
+                self.pan += resp.drag_delta();
+            } else if resp.clicked()
+                && let Some(p) = resp.interact_pointer_pos()
+            {
+                let q = self.to_pdf(origin, p);
+                let key = self.takeoff.sheet(self.page);
+                if let Some(ca) = self.takeoff.ca.as_mut() {
+                    ca.toggle_at(&key, q);
+                }
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.takeoff.ca_stop();
+            }
+        } else if self.mode == "takeoff" && self.takeoff.ca_tool && self.takeoff.ca.is_none() {
+            // Count everything: a primary drag boxes the legend, release reads it on this sheet
+            let key = self.takeoff.sheet(self.page);
+            if resp.drag_started_by(egui::PointerButton::Primary)
+                && let Some(p) = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos())
+            {
+                let q = self.to_pdf(origin, p);
+                self.takeoff.ca_box = Some((q, q));
+            } else if resp.dragged_by(egui::PointerButton::Primary)
+                && let (Some(p), Some((a, _))) = (resp.interact_pointer_pos(), self.takeoff.ca_box)
+            {
+                self.takeoff.ca_box = Some((a, self.to_pdf(origin, p)));
+            } else if resp.drag_stopped()
+                && let Some((a, b)) = self.takeoff.ca_box.take()
+            {
+                let _ = self.countall_read_box(&key, a, b);
+            } else if resp.dragged() {
+                self.pan += resp.drag_delta();
+            }
+        } else if self.mode == "takeoff" && self.takeoff.ca.is_some() {
+            // the legend's symbols (review) or a run under way: pan only, the panel drives the rest
+            if resp.dragged() {
+                self.pan += resp.drag_delta();
             }
         } else if self.mode == "takeoff" {
             self.sync_takeoff();
@@ -2206,6 +2303,20 @@ impl PdfView {
         self.takeoff.supply_dialog(ui.ctx(), t);
         self.takeoff.tagqty_dialog(ui.ctx(), t);
         self.takeoff_cad_dialog(ui.ctx(), t);
+        self.takeoff.learn_dialog(ui.ctx(), t);
+        self.takeoff.prices_dialog(ui.ctx(), t);
+        // a learned symbol's search the dialog or the offer bar asked for
+        if let Some((id, all)) = self.takeoff.learn.find_want.take() {
+            self.run_learn_find(&id, all, true);
+        }
+        if self.takeoff.learn.want_pick {
+            self.takeoff.learn.want_pick = false;
+            self.want_pick = Some("learn-project");
+        }
+        if self.takeoff.prices_ui.want_pick {
+            self.takeoff.prices_ui.want_pick = false;
+            self.want_pick = Some("prices-project");
+        }
         if self.takeoff.supply.want_import {
             self.takeoff.supply.want_import = false;
             self.want_pick = Some("supply-import");
@@ -2290,7 +2401,15 @@ impl PdfView {
     fn finish_autocount(&mut self, r: Result<crate::autocount::AutoCount, String>) {
         match r {
             Ok(ac) => {
-                self.takeoff.message = if ac.visible().is_empty() {
+                // learn-ui.js `find`: the same review, its status line naming the symbol
+                self.takeoff.message = if ac.learned.is_some() {
+                    let name = crate::takeofflearn::find_item_name(&self.takeoff.tk, &ac);
+                    if ac.visible().is_empty() {
+                        cc_takeoff::i18n::tf("sx.su811.find.none", &[("item", cc_takeoff::i18n::F::S(name))])
+                    } else {
+                        cc_takeoff::i18n::tf("sx.su811.find.done", &[("item", cc_takeoff::i18n::F::S(name))])
+                    }
+                } else if ac.visible().is_empty() {
                     cc_takeoff::i18n::t("ac.none")
                 } else {
                     format!("{} ({:.0} ms)", cc_takeoff::i18n::t("ac.done"), ac.ms)
@@ -2299,6 +2418,83 @@ impl PdfView {
             }
             Err(e) => self.takeoff.message = e,
         }
+    }
+
+    /// The Learned dialog's `find(sym, all)` (learn-ui.js): the learned symbol's template over this sheet or every
+    /// open sheet, through the Auto count review (`cc_io_takeoff::learn_page::find_run`); the person still accepts
+    /// every mark. Runs here (scripts, the web build) or on its own thread on the desktop, as Auto count does.
+    pub fn run_learn_find(&mut self, id: &str, all: bool, background: bool) {
+        if self.takeoff.autocount_running() {
+            return;
+        }
+        // discardAutoCount: a review already open is dropped
+        self.takeoff.ac = None;
+        let l = self.takeoff.learn_state();
+        let Some(sym) =
+            cc_takeoff::jv::arr(l.get("symbols")).and_then(|s| s.iter().find(|x| cc_takeoff::jv::str(x.get("id")) == Some(id)).cloned())
+        else {
+            return;
+        };
+        let cur_key = self.takeoff.sheet(self.page);
+        let sym_name = cc_takeoff::jv::to_string(sym.get("item").and_then(|i| i.get("name")));
+        let item = self
+            .takeoff
+            .tk
+            .items()
+            .iter()
+            .find(|i| {
+                cc_takeoff::model::kinds_of(Some(i)).iter().any(|k| k == "count")
+                    && cc_takeoff::jv::to_string(i.get("name")).trim().to_lowercase() == sym_name.trim().to_lowercase()
+            })
+            .and_then(|i| cc_takeoff::jv::str(i.get("id")).map(str::to_string));
+        let mut targets: Vec<cc_io_takeoff::learn_page::FindSheet> = Vec::new();
+        for f in self.files() {
+            let hash = f.hash().to_string();
+            for (i, info) in f.pages.iter().enumerate() {
+                let key = format!("{hash}:{i}");
+                if !all && key != cur_key {
+                    continue;
+                }
+                let ft = self.takeoff.ft_per_unit(&key);
+                targets.push(cc_io_takeoff::learn_page::FindSheet { key, info: info.clone(), bytes: std::sync::Arc::clone(&f.bytes), ft });
+            }
+        }
+        let n_targets = targets.len();
+        if n_targets == 0 || cc_takeoff::learn::unpack_template(sym.get("tpl").unwrap_or(&Value::Null)) == Value::Null {
+            self.takeoff.message = cc_takeoff::i18n::t("sx.su811.find.nosheet");
+            return;
+        }
+        let state = self.takeoff.tk.state.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        if background {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let sym2 = sym.clone();
+            let item2 = item.clone();
+            let spawned = std::thread::Builder::new().name("learn-find".into()).spawn(move || {
+                let r = cc_io_takeoff::learn_page::find_run(&state, &sym2, item2.as_deref(), &targets)
+                    .map(|out| crate::takeofflearn::find_ac(&sym2, item2.as_deref(), all, &out))
+                    .map_err(|e| cc_takeoff::i18n::tf("ac.failed", &[("reason", cc_takeoff::i18n::F::S(e))]));
+                let _ = tx.send(r);
+            });
+            match spawned {
+                Ok(_) => {
+                    self.takeoff.ac_job = Some(rx);
+                    let fills = [
+                        ("item", cc_takeoff::i18n::F::S(sym_name)),
+                        ("i", cc_takeoff::i18n::F::N(1.0)),
+                        ("n", cc_takeoff::i18n::F::N(n_targets as f64)),
+                    ];
+                    self.takeoff.message = cc_takeoff::i18n::tf("sx.su811.find.running", &fills);
+                }
+                Err(e) => self.takeoff.message = e.to_string(),
+            }
+            return;
+        }
+        let _ = background;
+        let r = cc_io_takeoff::learn_page::find_run(&state, &sym, item.as_deref(), &targets)
+            .map(|out| crate::takeofflearn::find_ac(&sym, item.as_deref(), all, &out))
+            .map_err(|e| cc_takeoff::i18n::tf("ac.failed", &[("reason", cc_takeoff::i18n::F::S(e))]));
+        self.finish_autocount(r);
     }
 
     /// A background search that has finished becomes the review; while one runs the view keeps repainting.
@@ -2326,6 +2522,156 @@ impl PdfView {
         return self.takeoff.ac_job.is_some();
         #[cfg(target_arch = "wasm32")]
         false
+    }
+
+    /// Whether a Count everything search is running (its phase, or its thread on the desktop).
+    pub fn ca_busy(&self) -> bool {
+        self.takeoff.ca_job_active() || self.takeoff.ca.as_ref().is_some_and(|c| c.phase == crate::countall_ui::Phase::Run)
+    }
+
+    /// Count everything's `open(sheet, a, b)` / `readBox`: the legend boxed in PDF user space on `sheet` is read
+    /// (rasterized ink + the page's positioned text, `countall_ui::read_box`) and its symbols open the review. A
+    /// failure is shown in the message line, as `ctx.status(r.why)` does, and returns the reason.
+    pub fn countall_read_box(&mut self, sheet: &str, a: [f64; 2], b: [f64; 2]) -> Result<(), String> {
+        let (hash, idx) = sheet.split_once(':').unwrap_or((sheet, "0"));
+        let idx = idx.parse::<usize>().unwrap_or(0);
+        self.takeoff.message = cc_takeoff::i18n::t("eg67.reading");
+        let r = {
+            let files = self.files();
+            match files.iter().find(|f| f.hash() == hash) {
+                None => Err(cc_takeoff::i18n::tf("eg67.err.failed", &[("reason", cc_takeoff::i18n::F::S("no such sheet".into()))])),
+                Some(f) => match f.pages.get(idx) {
+                    None => Err(cc_takeoff::i18n::tf("eg67.err.failed", &[("reason", cc_takeoff::i18n::F::S("no such page".into()))])),
+                    Some(info) => crate::countall_ui::read_box(&f.doc, info, f.bytes.as_slice(), sheet, a, b),
+                },
+            }
+        };
+        match r {
+            Ok(read) => {
+                self.takeoff.ca = Some(crate::countall_ui::CountAllUi::new(sheet, &read, crate::autocount::THRESHOLD));
+                self.takeoff.ca_box = None;
+                let line = self.takeoff.ca.as_ref().map(crate::countall_ui::CountAllUi::read_line).unwrap_or_default();
+                self.takeoff.message = line;
+                Ok(())
+            }
+            Err(why) => {
+                self.takeoff.ca = None;
+                self.takeoff.ca_box = None;
+                self.takeoff.message = why.clone();
+                Err(why)
+            }
+        }
+    }
+
+    /// Count everything's `start()`: the legend's symbols on every open sheet (`countall_ui::run_job` over
+    /// `run_count_all`). The window runs it on its own thread (`background`) or inline (scripts, the web build); the
+    /// result is picked up by [`Self::poll_countall`].
+    pub fn start_countall(&mut self, background: bool) -> bool {
+        if self.takeoff.ca_job_active() {
+            return false;
+        }
+        let (entries, w, any, legend) = {
+            let Some(ca) = self.takeoff.ca.as_mut() else { return false };
+            if ca.phase == crate::countall_ui::Phase::Run {
+                return false;
+            }
+            // drive.start: a finished run starts again from the review (the any-angle setting may have changed)
+            if ca.phase == crate::countall_ui::Phase::Results {
+                ca.phase = crate::countall_ui::Phase::Review;
+            }
+            ca.phase = crate::countall_ui::Phase::Run;
+            ca.progress = 0.0;
+            ca.at.clear();
+            ca.hits.clear();
+            (ca.entries.clone(), ca.w, ca.any_angle, json!({"key": ca.legend_sheet, "box": ca.box_}))
+        };
+        let mut sheets = Vec::new();
+        for f in self.files() {
+            let hash = f.hash().to_string();
+            for (i, info) in f.pages.iter().enumerate() {
+                let key = format!("{hash}:{i}");
+                let ft = self.takeoff.ft_per_unit(&key);
+                sheets.push(crate::countall_ui::SheetInput { key, info: info.clone(), bytes: std::sync::Arc::clone(&f.bytes), ft });
+            }
+        }
+        if sheets.is_empty() {
+            self.finish_countall(Err("no sheet is open".into()));
+            return false;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if background {
+            match crate::countall_ui::spawn_run(entries, w, legend, any, sheets) {
+                Ok(job) => {
+                    self.takeoff.ca_job = Some(job);
+                    return true;
+                }
+                Err(e) => {
+                    self.finish_countall(Err(e));
+                    return false;
+                }
+            }
+        }
+        let _ = background;
+        match crate::countall_ui::run_job(&entries, w, &legend, any, &sheets, &|_, _| {}) {
+            Ok(r) => {
+                self.finish_countall(Ok(r));
+                true
+            }
+            Err(e) => {
+                self.finish_countall(Err(e));
+                false
+            }
+        }
+    }
+
+    /// A finished Count everything run (or its failure): the session takes the finds and the message line says how
+    /// many on how many sheets (`eg67.done`).
+    fn finish_countall(&mut self, r: Result<Value, String>) {
+        match r {
+            Ok(v) => {
+                let n = self.takeoff.sheet_order().len();
+                if let Some(ca) = self.takeoff.ca.as_mut() {
+                    ca.apply_run(&v);
+                    self.takeoff.message = ca.done_line(n);
+                }
+            }
+            Err(e) => {
+                if let Some(ca) = self.takeoff.ca.as_mut() {
+                    ca.phase = crate::countall_ui::Phase::Review;
+                }
+                self.takeoff.message = cc_takeoff::i18n::tf("eg67.err.failed", &[("reason", cc_takeoff::i18n::F::S(e))]);
+            }
+        }
+    }
+
+    /// A background Count everything search's messages: progress into the session, a finished run into the review.
+    pub fn poll_countall(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        loop {
+            if self.takeoff.ca_job.is_none() {
+                break;
+            }
+            let msg = self.takeoff.ca_job.as_ref().map(|j| j.rx.try_recv());
+            match msg {
+                Some(Ok(crate::countall_ui::JobMsg::Progress(f, k))) => {
+                    if let Some(ca) = self.takeoff.ca.as_mut() {
+                        ca.progress(f, &k);
+                    }
+                }
+                Some(Ok(crate::countall_ui::JobMsg::Done(r))) => {
+                    self.takeoff.ca_job = None;
+                    self.finish_countall(r);
+                    break;
+                }
+                Some(Err(std::sync::mpsc::TryRecvError::Empty)) => break,
+                Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                    self.takeoff.ca_job = None;
+                    self.finish_countall(Err("stopped".into()));
+                    break;
+                }
+                None => break,
+            }
+        }
     }
 
     /// A TakeoffCraft export of this plan set (see `TakeoffMode::export_file`).
@@ -2894,6 +3240,38 @@ mod tests {
         assert_eq!(hex_color("#fff", 1.0), Some(Color32::WHITE));
         assert_eq!(hex_color("red", 1.0), None);
         assert_eq!(hex_color("#12345", 1.0), None);
+    }
+
+    /// files-ui.js applyDrawingScales (agents.js drawingScales): opening a drawing with a clean takeoff leaves it clean
+    /// (the scales are one undo step that is not an unsaved change), and a dirty takeoff stays dirty, with the same
+    /// step on its undo stack.
+    #[test]
+    fn opening_a_drawing_sets_scales_as_one_undo_step() {
+        let blank =
+            |grid: &str| cc_io_markup::pages::blank_pdf(Some(&serde_json::json!({ "paper": "letter", "grid": grid, "pages": 1 })), "", 0.0);
+        let dxf: &[u8] = include_bytes!("../../../apps/cadcraft/cadcraft-serenity/sample/plan.dxf");
+        // clean stays clean
+        let mut v = PdfView::open("blank.pdf", &blank("square")).unwrap();
+        let before = v.takeoff.tk.undo_stack.len();
+        v.open_cad_file("plan.dxf", dxf).expect("drawing opens");
+        assert_eq!(v.takeoff.message, "", "no refusal is hidden in the message line");
+        assert_eq!(v.takeoff.tk.undo_stack.len(), before + 1, "the drawing's scales are one undo step");
+        let label = v.takeoff.tk.undo_stack.last().map(|s| s.label.clone()).unwrap_or_default();
+        assert!(label.contains("plan.dxf"), "{label}");
+        assert!(!v.takeoff.tk.dirty(), "a clean takeoff stays clean after a drawing's scales are set");
+        // dirty becomes one more undo step and stays dirty
+        let mut v = PdfView::open("blank.pdf", &blank("none")).unwrap();
+        v.takeoff.add_item("Doors", "count");
+        assert!(v.takeoff.tk.dirty(), "the added item is unsaved");
+        let before = v.takeoff.tk.undo_stack.len();
+        v.open_cad_file("plan.dxf", dxf).expect("drawing opens");
+        assert!(v.takeoff.tk.dirty(), "a dirty takeoff stays dirty");
+        assert_eq!(v.takeoff.tk.undo_stack.len(), before + 1, "the scales are one undo step on top of the item");
+        let last = v.takeoff.tk.undo_stack.last().map(|s| s.label.clone()).unwrap_or_default();
+        assert!(last.contains("plan.dxf"), "{last}");
+        // undo that one step: the scales are gone, the item stays
+        assert_eq!(v.takeoff.tk.undo().as_deref(), Some(last.as_str()));
+        assert_eq!(v.takeoff.tk.items().len(), 1, "the earlier item is not undone by the drawing's scale step");
     }
 
     #[test]

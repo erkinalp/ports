@@ -1,0 +1,915 @@
+{
+ "takeoffcraft": [
+  {
+   "name": "app_info",
+   "group": "read",
+   "title": "About this window",
+   "description": "TakeoffCraft's window: the takeoff open, its PDFs, items and marks, the sheet shown, and the permissions the person allowed."
+  },
+  {
+   "name": "sheets_list",
+   "group": "read",
+   "untrusted": true,
+   "title": "List sheets",
+   "description": "The sheets of the open PDFs, each with its scale (or none) and how many marks it holds."
+  },
+  {
+   "name": "items_list",
+   "group": "read",
+   "untrusted": true,
+   "title": "List items",
+   "description": "The takeoff items: type (linear, area, count), unit, height, waste, material and labor rates, and their assembly components with formulas."
+  },
+  {
+   "name": "takeoff_quantities",
+   "group": "read",
+   "untrusted": true,
+   "title": "Quantities",
+   "description": "Quantities per item (in its unit) or per sheet. Marks on sheets with no scale are listed as unscaled, never counted as zero.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "by": {
+      "description": "item (default) or sheet.",
+      "type": "string",
+      "enum": [
+       "item",
+       "sheet"
+      ],
+      "default": "item"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "takeoff_estimate",
+   "group": "read",
+   "untrusted": true,
+   "title": "Estimate",
+   "description": "The priced estimate as TakeoffCraft computes it: a row per item and per assembly component, totals in cents and as text; incomplete when a formula fails or marks are unscaled. Rows with a quantity and no rate carry missingRate and are listed under missingRates (an item priced through its components is not one). Each row names the marks its figures came from (marks, for marks_select). signoff says whether a person signed the estimate off, who, when and for what total; a sign-off is made only by a person in the app and is cleared by any change to the figures."
+  },
+  {
+   "name": "takeoff_export",
+   "group": "export",
+   "title": "Export the estimate",
+   "description": "TakeoffCraft's own export of the estimate, as .csv or .xlsx, downloaded (desktop: saved where the person chooses), or as sheets: the same lines as tab-separated text that comes back, to paste into cell A1 of a Google Sheet (TakeoffCraft does not sign in to Google and sends nothing there).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "description": "csv, xlsx (default) or sheets (tab-separated text to paste into Google Sheets).",
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx",
+       "sheets"
+      ],
+      "default": "xlsx"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "marks_select",
+   "group": "read",
+   "title": "Show the marks behind a figure",
+   "description": "Selects in the window the marks a line of the estimate came from: give the item (its id or name from takeoff_estimate or items_list). The sheet that holds them is opened when the marks are not on the sheet shown. View state only: nothing in the takeoff changes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "item": {
+      "description": "The item: its id (itemId in takeoff_estimate) or its name.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "item"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "items_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Add items",
+   "description": "Add takeoff items as one undo step: name, type (linear, area, count, fixed), unit (LF, m · SF, SY, m² · EA · …), material and labor rates in dollars per unit, waste in percent, heightFt (walls: wall area = length × height). → their ids for marks_add.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "description": "The items to add: each with a name, type (linear, area, count …), unit, rates in dollars per unit, and waste in percent.",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "linear",
+          "area",
+          "count",
+          "fixed"
+         ]
+        },
+        "unit": {
+         "type": "string",
+         "maxLength": 8
+        },
+        "material": {
+         "type": [
+          "number",
+          "string"
+         ]
+        },
+        "labor": {
+         "type": [
+          "number",
+          "string"
+         ]
+        },
+        "waste": {
+         "type": [
+          "number",
+          "string"
+         ]
+        },
+        "heightFt": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 100000
+        },
+        "color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+       },
+       "required": [
+        "name",
+        "type"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "marks_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Add marks",
+   "description": "Measure on a sheet for an item, as one undo step: each mark is pts (a run for a linear item, an outline for an area item with optional holes, points for a count item: one mark each). Points in PDF points (units \"pt\", the page's own coordinates) or as fractions of the page from its lower-left corner (units \"fraction\"). Lengths and areas only on a sheet with a scale; counts on any sheet.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "item": {
+      "description": "Name of the takeoff item the marks belong to.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "sheet": {
+      "description": "Sheet number from 1 or part of its title.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 255
+       }
+      ]
+     },
+     "units": {
+      "description": "pt (PDF points, default) or fraction (0 to 1 across the sheet).",
+      "type": "string",
+      "enum": [
+       "pt",
+       "fraction"
+      ],
+      "default": "pt"
+     },
+     "marks": {
+      "description": "The marks: each with pts (a run of points, an outline, or one point per count).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": {
+       "type": "object",
+       "properties": {
+        "pts": {
+         "type": "array",
+         "minItems": 1,
+         "maxItems": 5000,
+         "items": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         }
+        },
+        "holes": {
+         "type": "array",
+         "maxItems": 200,
+         "items": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 5000,
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           },
+           "minItems": 2,
+           "maxItems": 2
+          }
+         }
+        }
+       },
+       "required": [
+        "pts"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "item",
+     "marks"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "legend_open",
+   "group": "read",
+   "untrusted": true,
+   "title": "Read a symbol legend",
+   "description": "Reads the symbol legend inside a box on a sheet: every symbol with a name beside it becomes a row with an id and the name printed there, shown in the window's Count everything panel. Nothing in the takeoff changes; legend_count_start counts them on every open sheet.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sheet": {
+      "description": "Sheet number from 1, or part of its title; default the sheet shown.",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 200
+       }
+      ]
+     },
+     "box": {
+      "description": "The legend's box on the page, as fractions of the page size.",
+      "type": "object",
+      "properties": {
+       "left": {
+        "description": "Left edge of the legend as a fraction of the page width, 0 to 1 from the left.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "bottom": {
+        "description": "Bottom edge as a fraction of the page height, 0 to 1 from the bottom.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "right": {
+        "description": "Right edge as a fraction of the page width.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "top": {
+        "description": "Top edge as a fraction of the page height.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       }
+      },
+      "required": [
+       "left",
+       "bottom",
+       "right",
+       "top"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "legend_count_start",
+   "group": "read",
+   "title": "Count the legend's symbols",
+   "description": "Starts counting the legend read by legend_open on every open sheet, in the background: a job that runs from seconds to some minutes on a big set. Returns at once; poll legend_count_status, then read legend_count_result. Symbols can be renamed or left out first.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "symbols": {
+      "description": "Optional changes to the rows from legend_open: each with its id, a new name for the item, or on false to leave it out.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "description": "The row id from legend_open, like s1.",
+         "type": "string",
+         "maxLength": 20
+        },
+        "name": {
+         "description": "Name for the count item this symbol becomes.",
+         "type": "string",
+         "maxLength": 80
+        },
+        "on": {
+         "description": "false leaves this symbol out of the count.",
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "level": {
+      "description": "Match level from 0.5 to 1; default the Settings level (0.75). Higher keeps only closer matches.",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 1
+     },
+     "anyAngle": {
+      "description": "true also finds symbols drawn at any angle (every 15 degrees), not only turned by right angles; slower, up to about 24 searches a symbol.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "legend_count_status",
+   "group": "read",
+   "title": "Progress of the count",
+   "description": "Reports where the legend count is: reading, running with a fraction done, or done. Cheap to call; use it between waits after legend_count_start."
+  },
+  {
+   "name": "legend_count_result",
+   "group": "read",
+   "untrusted": true,
+   "title": "Counts from the legend",
+   "description": "Returns the finished count: per symbol the total and its count on each sheet, which symbols look alike, how long it took, and sheets too large to search. Nothing is added to the takeoff until legend_count_add.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "description": "Optionally move the match level (0.5 to 1) and read again: no new search is needed.",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 1
+     },
+     "limit": {
+      "description": "Most sheets listed per symbol (default 50).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "default": 50
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "legend_count_add",
+   "group": "edit",
+   "preview": true,
+   "title": "Add the counted symbols",
+   "description": "Adds the finds of the finished legend count to the takeoff as one undo step: a count item per symbol (an existing item of the same name is reused) and a count mark where each was found. Marks already placed there by hand are not doubled."
+  },
+  {
+   "name": "prices_list",
+   "group": "read",
+   "untrusted": true,
+   "title": "Remembered prices",
+   "description": "Lists the takeoff items that have a price remembered from the person's past jobs: the last job's rates, the typical rates, how many jobs, the item's current rates and whether the unit differs. Rates are in 1/10000 of a dollar per unit.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Most items returned (default 100).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 100
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "prices_apply",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Price items from memory",
+   "description": "Sets the material and labor rates of takeoff items from the prices remembered from past jobs, as one undo step. By default only items with no price yet, from the last job; items remembered in another unit are skipped and listed.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "description": "last = the last job's rates (default); typical = the median of the remembered jobs.",
+      "type": "string",
+      "enum": [
+       "last",
+       "typical"
+      ],
+      "default": "last"
+     },
+     "only": {
+      "description": "unpriced = only items with no rates (default); all = overwrite every remembered item's rates.",
+      "type": "string",
+      "enum": [
+       "unpriced",
+       "all"
+      ],
+      "default": "unpriced"
+     },
+     "similar": {
+      "description": "true also uses a similar remembered name when there is no exact one.",
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "supply_check",
+   "group": "read",
+   "untrusted": true,
+   "title": "Check stock and lead times",
+   "description": "Checks what the takeoff needs, with waste, against the supplier stock files the person added: per item or assembly part the need, the stock, the shortfall, the lead time and a status (ok, short, late, unknown, unit). Names the longest wait that matters.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "description": "Only rows with this status; default all.",
+      "type": "string",
+      "enum": [
+       "ok",
+       "short",
+       "late",
+       "unknown",
+       "unit"
+      ]
+     },
+     "limit": {
+      "description": "Most rows returned (default 100).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 100
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "carbon_check",
+   "group": "read",
+   "untrusted": true,
+   "title": "Check embodied carbon",
+   "description": "Adds up the embodied carbon (kgCO2e) of the takeoff from each item's quantity with waste and the matching row of the open factor table (the same table BimCraft uses): per item the quantity, the factor, the kilograms, and what could not be counted (no factor, or a quantity in a unit the factor does not use). The shipped factors are generic starter values, unverified: say so when quoting a figure. An estimate, not an assessment. Also tells how many rows the 5D price table has.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Most lines returned (default 100).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 100
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "cad_sheets",
+   "group": "read",
+   "title": "Drawing sheets",
+   "description": "The open DWG / DXF drawings' sheets (Model first, then each layout): key, name, the scale the takeoff uses (from the drawing's units or viewport, a preset, or set by hand) or why there is none, viewports, marks."
+  },
+  {
+   "name": "cad_catalog",
+   "group": "read",
+   "title": "What a drawing holds",
+   "description": "What can be counted on a drawing's sheet (or in the whole drawing): blocks with their counts (top level, nested, dynamic states), shapes by layer and type, layers (hidden ones marked), texts and block attribute values.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sheet": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 255
+       }
+      ],
+      "description": "A drawing's sheet: its key, its name (Model, a layout) or its number in sheets_list; default the sheet shown."
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "sheet",
+       "drawing"
+      ],
+      "default": "sheet",
+      "description": "sheet: what the sheet shows (a layout: through its viewports); drawing: every object once (marks go on the Model sheet or the object's own layout)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "cad_count",
+   "group": "read",
+   "title": "Count in a drawing",
+   "description": "Count exactly in a DWG / DXF, as the Count from drawing dialog does: block references by name (and dynamic state), shapes by layer and entity type, or texts and attribute values; on the sheet (what it shows) or the whole drawing. Nothing changes; cad_count_add adds the marks.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sheet": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 255
+       }
+      ],
+      "description": "A drawing's sheet: its key, its name (Model, a layout) or its number in sheets_list; default the sheet shown."
+     },
+     "block": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        "minItems": 1,
+        "maxItems": 100
+       }
+      ],
+      "description": "Count block references by name (cad_catalog lists them)."
+     },
+     "state": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "A dynamic block's state (visibility) only."
+     },
+     "nested": {
+      "type": "string",
+      "enum": [
+       "all",
+       "top",
+       "inside"
+      ],
+      "default": "all",
+      "description": "Blocks placed directly, inside other blocks, or both."
+     },
+     "layer": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Count shapes on this layer (with type), or narrow blocks and texts to it."
+     },
+     "type": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Count shapes of this entity type, e.g. CIRCLE, POINT, LWPOLYLINE (cad_catalog lists layer × type)."
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Count texts (TEXT, MTEXT, multileaders, block attribute values)."
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "exact",
+       "contains",
+       "word"
+      ],
+      "default": "exact",
+      "description": "How text is matched: exact (the whole text equals the search, default), contains, or word."
+     },
+     "attribute": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Texts: one attribute tag only."
+     },
+     "hidden": {
+      "type": "string",
+      "enum": [
+       "skip",
+       "include"
+      ],
+      "default": "skip",
+      "description": "Objects on layers that are off or frozen: left out (and counted as skipped) unless include."
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "sheet",
+       "drawing"
+      ],
+      "default": "sheet",
+      "description": "sheet: what the sheet shows (a layout: through its viewports); drawing: every object once (marks go on the Model sheet or the object's own layout)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "cad_count_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Count into the takeoff",
+   "description": "Count in the drawing (as cad_count) and put a count mark on each object found, into a count item (item: its id or name) or a new count item (name): one undo step. Counting again adds only the objects not marked yet; two objects drawn on top of each other stay two.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sheet": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 255
+       }
+      ],
+      "description": "A drawing's sheet: its key, its name (Model, a layout) or its number in sheets_list; default the sheet shown."
+     },
+     "block": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        "minItems": 1,
+        "maxItems": 100
+       }
+      ],
+      "description": "Count block references by name (cad_catalog lists them)."
+     },
+     "state": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "A dynamic block's state (visibility) only."
+     },
+     "nested": {
+      "type": "string",
+      "enum": [
+       "all",
+       "top",
+       "inside"
+      ],
+      "default": "all",
+      "description": "Blocks placed directly, inside other blocks, or both."
+     },
+     "layer": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Count shapes on this layer (with type), or narrow blocks and texts to it."
+     },
+     "type": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Count shapes of this entity type, e.g. CIRCLE, POINT, LWPOLYLINE (cad_catalog lists layer × type)."
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Count texts (TEXT, MTEXT, multileaders, block attribute values)."
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "exact",
+       "contains",
+       "word"
+      ],
+      "default": "exact",
+      "description": "How text is matched: exact (the whole text equals the search, default), contains, or word."
+     },
+     "attribute": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Texts: one attribute tag only."
+     },
+     "hidden": {
+      "type": "string",
+      "enum": [
+       "skip",
+       "include"
+      ],
+      "default": "skip",
+      "description": "Objects on layers that are off or frozen: left out (and counted as skipped) unless include."
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "sheet",
+       "drawing"
+      ],
+      "default": "sheet",
+      "description": "sheet: what the sheet shows (a layout: through its viewports); drawing: every object once (marks go on the Model sheet or the object's own layout)."
+     },
+     "item": {
+      "description": "Name of the count item to put the marks on.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "name": {
+      "description": "Name of a new count item to make when item does not exist.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "cad_measure",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Measure from a drawing",
+   "description": "Measure a linear or an area item from the drawing's own geometry, as the Measure drawing tool does: the lines, arcs, polylines (bulges kept), circles, hatches (holes kept) and solids the sheet shows, filtered by layers, entity types or handles, become one mark each — one undo step. The sheet needs a scale; ellipses and splines are flagged approximate.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sheet": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 255
+       }
+      ],
+      "description": "A drawing's sheet: its key, its name (Model, a layout) or its number in sheets_list; default the sheet shown."
+     },
+     "item": {
+      "description": "Name of the linear or area item to measure for.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "layers": {
+      "description": "Only objects on these layers.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 255
+      },
+      "maxItems": 200
+     },
+     "types": {
+      "description": "Only objects of these types (line, poly, arc, circle …).",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "maxItems": 40
+     },
+     "handles": {
+      "description": "Only these object handles.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 32
+      },
+      "maxItems": 100000
+     }
+    },
+    "required": [
+     "item"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "usd_export",
+   "group": "export",
+   "title": "Export USD",
+   "description": "A sheet's measured runs, areas and counts as a 3D check model in OpenUSD (.usdz default, .usda or .usdc), as the 3D view's Export › USD writes it. The sheet needs a scale. With a path (Studio) it is written there, else it downloads.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sheet": {
+      "description": "Sheet number from 1 or part of its title (default: the sheet shown).",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string",
+        "maxLength": 255
+       }
+      ]
+     },
+     "format": {
+      "description": "usda (text, default), usdc (binary) or usdz (packed with its textures).",
+      "type": "string",
+      "enum": [
+       "usda",
+       "usdc",
+       "usdz"
+      ]
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Studio: a file inside the folders the person allowed (Settings › Assistants › Folders); without it the file downloads."
+     },
+     "overwrite": {
+      "description": "true replaces an existing file at the path (default false: an existing file is never overwritten).",
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  }
+ ]
+}

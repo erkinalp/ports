@@ -716,6 +716,7 @@ impl TkLive<'_> {
                 Ok(mut p) => {
                     p.mode = "takeoff";
                     p.zone = self.0.zone;
+                    p.takeoff.prices_attach(self.0.services.store.clone());
                     if let Some(tk) = self.0.live_hold_tk.take() {
                         p.takeoff.tk = tk;
                     }

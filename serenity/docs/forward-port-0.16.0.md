@@ -76,4 +76,39 @@ are absent from this port).
 - The dialogs: multileader styles, coordinate systems, the new-drawing template, the size-table grid; the UCS icon's
   clicks, grips and menu; the Tab key and its status line for snap cycling; NEW starting from the template.
 - Ordinate dimensions in DIMREBUILD; BCONVERT's text-to-attribute plan; the multileader text style.
-- The other seven apps' own changes at 0.16.0 (the tags are recorded above).
+- The other seven apps' own changes at 0.16.0 (the tags are recorded above), except TakeoffCraft's assistant tools
+  below.
+
+## The other apps at 0.16.0: TakeoffCraft
+
+TakeoffCraft's own 0.16.0 changes are its assistant tools (`agents.js` `installAgents`: the 18 tools the 0.5 port did
+not have, the 0.16 answers of `takeoff_estimate` and `takeoff_quantities`, and the CAD helpers `drawingScales`,
+`cadSheetRows`, `cadCatalog`, `runCount`, `cadCount`, `cadCountAdd`, `cadMeasure`). They are in `cc_mcp::takeoff`
+(tests pin the answers against the 0.16 modules run under Node), in `studio/mcp/data/live-tools-0.16.json` (the 24
+definitions' names, groups, titles, descriptions, schemas and per-tool flags as `installAgents` registers them: 9
+`untrusted`, 5 `rollbackPreview`, 1 `preview`, emitted under `_meta["com.getcadcraft/tool"]`; `defs::live_defs("takeoffcraft")`
+prefers them over 0.5's six), and in the window's glue (`studio/cadcraft/src/control.rs`, `studio/ui-egui`).
+Sheets are named as pdfset.js `sheetTitle` names them (a PDF page's own number, a drawing's layout label, else
+"<file>, page N"), so a drawing's sheet resolves by name; `cad_count`/`cad_count_add` skip blocks drawn in a
+drawing's legend box (FX.1124) and report `legendSkipped`. `takeoff_export` accepts `sheets` (tab-separated text),
+`marks_select` selects the marks behind an estimate line, and opening a DWG / DXF applies the drawing's own scales
+(`cc_takeoff::cad_ui::drawing_scales`; a refusal is shown in the takeoff's message). **Count everything** (TAK-005,
+0.8 EG.67 `countall-ui.js`) is wired: the panel in the TakeoffCraft pane (`cc_ui_egui::countall_ui`, drag a legend box,
+review the symbols, run, level, click finds off, Add in one undo step through `Takeoff::add_counted_many`), the page
+side in `cc_io_takeoff::countall_page` (positioned text from `cc-io-markup`, `read_box`, `run_job` over the open
+sheets), and the five tools (`legend_open`, `legend_count_start/status/result/add`) in the window's `control.rs` with
+agents.js's answers. **What it learned** (TAK-006, 0.8 SU.811 `learn-ui.js`) is wired too: the toolbar's Learned
+button and "What it learned" dialog, the offer bar, finding a learned symbol through the Auto count review
+(`cc_io_takeoff::learn_page::find_run`, `AutoCount` matches on their own sheets), "Same as last job…", condition
+sets, assembly suggestions, "Repeat on every page", and the `ctx.learn(...)` calls after Count everything's and Auto
+count's Add (`learn::learn_symbol`); the `learn` section rides in the project file (`model::project_json` /
+`read_project`). **Price memory** (TAK-007, 0.8 EG.68 `prices-ui.js`) is wired too: the toolbar's Prices button and
+"Price memory" dialog (`cc_ui_egui::pricesui`), Use last / Use typical / "Price N unpriced items from memory",
+"Learn from a past takeoff…", Forget / Clear all and the off switch; `saved()` records a saved takeoff's priced, used
+items when the project is written, and the memory is kept in the window's shared store under the page's localStorage
+key `takeoffcraft.prices`, which `prices_list`/`prices_apply` read. With `countall-ui`, `learn-ui` and `prices-ui`
+all in the window, TakeoffCraft's UI queue from the 0.16 worklist is complete. Open: `usd_export`
+(`usd-takeoffcraft.js` and the 3D view's USD export are not ported), and the dispatcher does not yet act on the
+carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content note, no preview dry-run or `preview`
+argument; see `docs/gaps.md` TAK-004). What the Learned dialog and offer bar leave open is in `docs/gaps.md`
+"Against 0.16.0" (TAK-006), and the Prices dialog there (TAK-007).

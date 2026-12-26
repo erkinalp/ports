@@ -26,6 +26,7 @@ pub mod cad3dtab;
 pub mod cadlive;
 pub mod cadprops;
 pub mod cadset;
+pub mod countall_ui;
 pub mod gizmo3;
 pub mod inputdlg;
 pub mod keycode;
@@ -198,6 +199,7 @@ pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
 pub mod presenceoverlay;
+pub mod pricesui;
 pub mod printdlg;
 pub mod problems;
 pub mod qr;
@@ -215,6 +217,7 @@ pub mod takeoffcarbon;
 pub mod takeoffclass;
 pub mod takeoffedit;
 pub mod takeofffollow;
+pub mod takeofflearn;
 pub mod takeofflive;
 pub mod takeoffmodel;
 pub mod takeoffnotes;
@@ -1147,6 +1150,7 @@ impl UiApp {
                     v.areacopy.load_prefs(self.mc_prefs.get("areaCopy"));
                     v.shared = self.services.store.clone();
                     v.tasks.store = self.services.store.clone();
+                    v.takeoff.prices_attach(self.services.store.clone());
                     v.tasks_load_auto();
                     v.zone = self.zone;
                     self.doc = None;
@@ -2267,6 +2271,34 @@ impl UiApp {
                     ac.threshold = f.clamp(crate::autocount::FLOOR, 1.0);
                 }
             }
+            "takeoff.countall" => {
+                // Count everything on the open sheet: "tool" switches the legend-box tool; name = "x0,y0,x1,y1" (the
+                // legend's box, PDF user space) reads it; "start" counts on every open sheet (inline), "accept" adds
+                // the finds in one undo step, "discard" closes; a number (or factor) sets the match level
+                let spec = params.name.clone().ok_or("takeoff.countall: name = x0,y0,x1,y1 | tool | start | accept | discard")?;
+                let p = self.pdf.as_mut().ok_or("takeoff.countall: open a PDF first")?;
+                match spec.as_str() {
+                    // a bare number is the match level (the review's slider)
+                    _ if spec.parse::<f64>().is_ok() => {}
+                    "tool" => p.takeoff.ca_tool = !p.takeoff.ca_tool,
+                    "start" => {
+                        p.start_countall(false);
+                    }
+                    "accept" => {
+                        p.takeoff.accept_countall();
+                    }
+                    "discard" => p.takeoff.ca_stop(),
+                    _ => {
+                        let v: Vec<f64> = spec.split(',').filter_map(|x| x.trim().parse().ok()).filter(|x: &f64| x.is_finite()).collect();
+                        let [x0, y0, x1, y1] = v[..] else { return Err("takeoff.countall: the box is x0,y0,x1,y1".into()) };
+                        let key = p.takeoff.sheet(p.page);
+                        let _ = p.countall_read_box(&key, [x0, y0], [x1, y1]);
+                    }
+                }
+                if let (Some(f), Some(ca)) = (params.factor, p.takeoff.ca.as_mut()) {
+                    ca.set_level(f);
+                }
+            }
             "takeoff.export" => {
                 // a TakeoffCraft export of the open plan set written to `path`: name = xlsx, csv, pdf (marked) or project
                 let kind = params.name.clone().ok_or("takeoff.export: name = xlsx, csv, pdf or project")?;
@@ -3276,6 +3308,8 @@ impl UiApp {
                             }
                             "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
                             "carbon-import" => pdf.takeoff_carbon_import(&f.name, &f.bytes),
+                            "learn-project" => pdf.takeoff.takeoff_learn_project(&f.name, &f.bytes),
+                            "prices-project" => pdf.takeoff.takeoff_prices_project(&f.name, &f.bytes),
                             "tagqty-import" => {
                                 pdf.takeoff_tagqty_import(&f.name, &f.bytes);
                                 Ok(())
@@ -3328,16 +3362,22 @@ impl UiApp {
             if let Some(kind) = pdf.takeoff.export.take() {
                 match pdf.takeoff_exports(kind, now) {
                     Ok(outs) => {
+                        let mut wrote = false;
                         for (name, bytes) in outs {
                             match self.services.save.as_mut().map(|f| f(&name, bytes)) {
                                 // takeoffcraft.js: file.written
                                 Some(Ok(Some(to))) => {
+                                    wrote = true;
                                     self.message = cc_takeoff::i18n::tf("file.written", &[("file", cc_takeoff::i18n::F::S(to))])
                                 }
                                 Some(Ok(None)) => {}
                                 Some(Err(e)) => self.error = Some(e),
                                 None => self.error = Some("Saving is not available here".into()),
                             }
+                        }
+                        // project-ui.js saveProject: a saved takeoff hands its prices to the memory (`ST.pricesUi?.saved()`)
+                        if kind == "project" && wrote {
+                            pdf.takeoff.prices_saved();
                         }
                     }
                     Err(e) => pdf.takeoff.message = e,

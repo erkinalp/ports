@@ -10,7 +10,10 @@ use crate::bid::{bid_used, normal_bid};
 use crate::formula;
 use crate::geom::{self, P};
 use crate::i18n::{F, t, tf};
+use crate::ids;
 use crate::jv::{self, Obj, n, s};
+use crate::methods;
+use crate::rules;
 use crate::units::{self, area_unit_of, default_unit, ft_to, length_unit_of, sqft_to, units_for};
 
 pub const FORMAT: &str = "takeoffcraft-project";
@@ -48,7 +51,9 @@ pub fn vars_of(ty: &str) -> &'static [&'static str] {
 pub const CREW_DAY: f64 = 8.0;
 pub const NOTE_KINDS: [&str; 3] = ["note", "cloud", "highlight"];
 pub const NOTE_STATUS: [&str; 3] = ["open", "answered", "closed"];
-pub const MARK_EXTRAS: [&str; 7] = ["deducts", "area", "flag", "pitch", "slopes", "group", "z"];
+pub const MARK_EXTRAS: [&str; 9] = ["deducts", "area", "flag", "pitch", "slopes", "group", "z", "opens", "junc"];
+/// Openings on one wall run (0.10 BK.11).
+pub const MAX_OPENS: usize = 500;
 pub const SLOPE_KINDS: [&str; 3] = ["flat", "rake", "hip"];
 
 /// An edit error: the JS throws an `Error` with this message.
@@ -83,6 +88,31 @@ fn z_ok(v: Option<&Value>) -> Option<f64> {
 }
 fn repeat_ok(v: Option<&Value>) -> Option<f64> {
     jv::int(v).filter(|r| *r >= 1.0 && *r <= limits::REPEAT)
+}
+/// `juncOk(j)`: `[to the face, overlap]` square feet off a run's wall face (0.10 BK.42).
+fn junc_ok(v: Option<&Value>) -> Option<(f64, f64)> {
+    let a = jv::arr(v)?;
+    if a.len() != 2 {
+        return None;
+    }
+    let mut out = [0.0f64; 2];
+    for (i, x) in a.iter().enumerate() {
+        let Value::Number(num) = x else { return None };
+        let f = num.as_f64()?;
+        if !f.is_finite() || f < 0.0 || f >= 1e7 {
+            return None;
+        }
+        out[i] = f;
+    }
+    if out[0] > 0.0 || out[1] > 0.0 { Some((out[0], out[1])) } else { None }
+}
+/// `openOk(o)`: an opening `[width, height]` in feet (0.10 BK.11).
+fn open_ok(v: &Value) -> Option<(f64, f64)> {
+    let a = jv::arr(Some(v))?;
+    if a.len() != 2 {
+        return None;
+    }
+    Some((feet_ok(a.first())?, feet_ok(a.get(1))?))
 }
 
 /// `sheetKey(hash, pageIndex)`.
@@ -215,6 +245,20 @@ pub fn mark_extras(m: &Value) -> Obj {
     {
         o.insert("deducts".into(), Value::Array(d.clone()));
     }
+    if kind == Some("linear")
+        && let Some(op) = jv::arr(jv::field(m, "opens")).filter(|l| !l.is_empty())
+    {
+        let pair = |x: &Value| -> Value {
+            let a = jv::arr(Some(x));
+            json!([a.and_then(|l| l.first()).cloned().unwrap_or(Value::Null), a.and_then(|l| l.get(1)).cloned().unwrap_or(Value::Null)])
+        };
+        o.insert("opens".into(), Value::Array(op.iter().map(pair).collect()));
+    }
+    if kind == Some("linear")
+        && let Some((a, b)) = junc_ok(jv::field(m, "junc"))
+    {
+        o.insert("junc".into(), json!([n(a), n(b)]));
+    }
     for k in ["area", "group", "flag"] {
         if jv::truthy(jv::field(m, k))
             && let Some(v) = jv::field(m, k)
@@ -307,6 +351,19 @@ pub fn read_extras_by<'a>(g: impl Fn(&str) -> Option<&'a Value>, m: &Obj, ctx: &
         if npts >= 1 && raw_sl.len() == nseg && sl.iter().any(|x| !x.is_null()) {
             o.insert("slopes".into(), Value::Array(sl));
         }
+    }
+    if kind == Some("linear")
+        && let Some(raw_opens) = jv::arr(g("opens"))
+    {
+        let op: Vec<Value> = raw_opens.iter().filter_map(open_ok).take(MAX_OPENS).map(|(w, h)| json!([n(w), n(h)])).collect();
+        if !op.is_empty() {
+            o.insert("opens".into(), Value::Array(op));
+        }
+    }
+    if kind == Some("linear")
+        && let Some((a, b)) = junc_ok(g("junc"))
+    {
+        o.insert("junc".into(), json!([n(a), n(b)]));
     }
     if kind == Some("linear")
         && let Some(raw_d) = jv::arr(g("deducts"))
@@ -968,10 +1025,22 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
     }
     let seq = int_in(j.get("seq"), 0.0, 1e9, 0.0);
+    // 0.10 BK.42: optional key, older builds ignore it
+    let method = read_method(j.get("method"));
     // MW.354: the quantities before the last revision move (optional key; untrusted)
     let qchg = crate::qchanges::clean_qchg(j.get("qchg").unwrap_or(&Value::Null));
     let carbon = crate::carbon::read_carbon(j.get("carbon").unwrap_or(&Value::Null));
     let supply = crate::supply::read_supply(j.get("supply").unwrap_or(&Value::Null));
+    // 0.8 SU.811 (learn.js readLearn): what this takeoff learned, with its warnings
+    let lr = crate::learn::read_learn(j.get("learn").unwrap_or(&Value::Null));
+    let learn = lr.get("learn").filter(|v| jv::truthy(Some(v))).cloned();
+    if let Some(w) = jv::arr(lr.get("warnings")) {
+        for x in w {
+            if let Some(s) = x.as_str() {
+                warnings.push(s.to_string());
+            }
+        }
+    }
     if let Value::Object(st) = &mut state {
         st.insert("name".into(), s(if name.is_empty() { "Takeoff".to_string() } else { name }));
         st.insert("files".into(), Value::Array(files));
@@ -980,6 +1049,9 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         st.insert("marks".into(), Value::Array(marks));
         st.insert("areas".into(), Value::Array(areas));
         st.insert("seq".into(), n(cc_m3d::js::max(seq, max_n)));
+        if let Some(md) = method {
+            st.insert("method".into(), md);
+        }
         if let Some(b) = bid {
             st.insert("bid".into(), b);
         }
@@ -997,6 +1069,9 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
         if let Some(sup) = supply {
             st.insert("supply".into(), sup);
+        }
+        if let Some(lr) = learn {
+            st.insert("learn".into(), lr);
         }
     }
     Ok(Read { state, warnings })
@@ -1017,6 +1092,11 @@ pub enum Measure {
         sloped_ft: Vec<f64>,
         slopes: Vec<(String, f64)>,
         deducts: Vec<f64>,
+        open_sqft: f64,
+        open_n: f64,
+        open_kept_sqft: f64,
+        junc_sqft: f64,
+        head_sqft: f64,
     },
     Area {
         area_sqft: f64,
@@ -1043,12 +1123,28 @@ impl Measure {
     pub fn to_json(&self) -> Value {
         match self {
             Measure::Count => json!({ "count": 1 }),
-            Measure::Linear { length_ft, gross_ft, deduct_ft, plan_ft, segments_ft, sloped_ft, slopes, deducts } => json!({
+            Measure::Linear {
+                length_ft,
+                gross_ft,
+                deduct_ft,
+                plan_ft,
+                segments_ft,
+                sloped_ft,
+                slopes,
+                deducts,
+                open_sqft,
+                open_n,
+                open_kept_sqft,
+                junc_sqft,
+                head_sqft,
+            } => json!({
                 "lengthFt": n(*length_ft), "grossFt": n(*gross_ft), "deductFt": n(*deduct_ft), "planFt": n(*plan_ft),
                 "segmentsFt": segments_ft.iter().map(|v| n(*v)).collect::<Vec<_>>(),
                 "slopedFt": sloped_ft.iter().map(|v| n(*v)).collect::<Vec<_>>(),
                 "slopes": slopes.iter().map(|(k, p)| json!({ "k": k, "p": n(*p) })).collect::<Vec<_>>(),
                 "deducts": deducts.iter().map(|v| n(*v)).collect::<Vec<_>>(),
+                "openSqft": n(*open_sqft), "openN": n(*open_n), "openKeptSqft": n(*open_kept_sqft),
+                "juncSqft": n(*junc_sqft), "headSqft": n(*head_sqft),
             }),
             Measure::Area { area_sqft, plan_sqft, factor, pitch, gross_sqft, cut_sqft, perimeter_ft, outer_perimeter_ft } => json!({
                 "areaSqft": n(*area_sqft), "planSqft": n(*plan_sqft), "factor": n(*factor), "pitch": n(*pitch),
@@ -1085,10 +1181,17 @@ pub fn seg_slope(m: &Value, it: Option<&Value>, i: usize) -> (String, f64) {
 
 /// One mark measured with a scale (ftPerUnit) — feet / square feet. No scale → None.
 pub fn measure_mark(m: &Value, ft_per_unit: f64, it0: Option<&Value>) -> Option<Measure> {
+    measure_mark_rule(m, ft_per_unit, it0, None)
+}
+
+/// [`measure_mark`] with the takeoff's measurement method rule (0.10 BK.42; `wallRule(state)`): openings not above the
+/// method's smallest size stay in (`openKeptSqft`), and what the junctions take off the face is counted (`juncSqft`).
+pub fn measure_mark_rule(m: &Value, ft_per_unit: f64, it0: Option<&Value>, rule0: Option<&Value>) -> Option<Measure> {
     let kind = jv::str(m.get("kind")).unwrap_or("");
     if kind == "count" {
         return Some(Measure::Count);
     }
+    let rule = rule0.filter(|r| jv::truthy(Some(r)));
     let it = it0.filter(|it| jv::str(it.get("type")) == Some(kind));
     if !(ft_per_unit > 0.0) {
         return None;
@@ -1129,6 +1232,34 @@ pub fn measure_mark(m: &Value, ft_per_unit: f64, it0: Option<&Value>) -> Option<
                 plan += segs.get(i).copied().unwrap_or(0.0);
             }
         }
+        let (mut open_sqft, mut open_n, mut open_kept_sqft) = (0.0, 0.0, 0.0);
+        for o in jv::arr(m.get("opens")).map_or(&[][..], Vec::as_slice) {
+            let pair = jv::arr(Some(o));
+            let w = jv::num(pair.and_then(|a| a.first())).unwrap_or(f64::NAN);
+            let h = jv::num(pair.and_then(|a| a.get(1))).unwrap_or(f64::NAN);
+            let a = w * h;
+            if rule.is_some_and(|r| !rules::deducts(a, r)) {
+                open_kept_sqft += a;
+            } else {
+                open_sqft += a;
+                open_n += 1.0;
+            }
+        }
+        let junc_sqft = match (rule, jv::arr(m.get("junc"))) {
+            (Some(r), Some(j)) => match jv::str(r.get("junction")) {
+                Some("face") => jv::num(j.first()).unwrap_or(f64::NAN),
+                Some("overlap") => jv::num(j.get(1)).unwrap_or(f64::NAN),
+                _ => 0.0,
+            },
+            _ => 0.0,
+        };
+        let head_sqft = it
+            .and_then(|it| {
+                let hf = jv::num(it.get("headFt")).unwrap_or(f64::NAN);
+                let ht = jv::num(it.get("heightFt")).unwrap_or(f64::NAN);
+                (jv::str(it.get("type")) == Some("linear") && hf > 0.0 && hf < ht).then_some(cut * (ht - hf))
+            })
+            .unwrap_or(0.0);
         return Some(Measure::Linear {
             length_ft: len,
             gross_ft: len + cut,
@@ -1138,6 +1269,11 @@ pub fn measure_mark(m: &Value, ft_per_unit: f64, it0: Option<&Value>) -> Option<
             sloped_ft: sloped,
             slopes: kinds,
             deducts: ded,
+            open_sqft,
+            open_n,
+            open_kept_sqft,
+            junc_sqft,
+            head_sqft,
         });
     }
     let holes = holes_of(m.get("holes"));
@@ -1164,6 +1300,10 @@ pub struct Tot {
     pub perimeter_ft: f64,
     pub count: f64,
     pub marks: f64,
+    /// 0.10 BK.11/BK.42 wall faces: openings deducted, junction cuts and the wall above an opening head
+    pub open_sqft: f64,
+    pub junc_sqft: f64,
+    pub head_sqft: f64,
     /// second conditions (T8) by kind, in the order they were first met
     pub conds: Option<Vec<(String, Tot)>>,
 }
@@ -1183,13 +1323,18 @@ impl Tot {
         self.conds.as_ref().map_or(0.0, |l| l.iter().fold(0.0, |s, (_, c)| s + c.marks))
     }
     fn to_json(&self, with_marks_first: bool) -> Value {
-        let _ = with_marks_first;
         let mut o = Obj::new();
         o.insert("lengthFt".into(), n(self.length_ft));
         o.insert("areaSqft".into(), n(self.area_sqft));
         o.insert("perimeterFt".into(), n(self.perimeter_ft));
         o.insert("count".into(), n(self.count));
         o.insert("marks".into(), n(self.marks));
+        if with_marks_first {
+            // a sheet's totals carry the wall-face figures; a condition's do not (JS `zero()`)
+            o.insert("openSqft".into(), n(self.open_sqft));
+            o.insert("juncSqft".into(), n(self.junc_sqft));
+            o.insert("headSqft".into(), n(self.head_sqft));
+        }
         if let Some(c) = &self.conds {
             let mut co = Obj::new();
             for (k, t) in c {
@@ -1225,6 +1370,9 @@ impl Q {
         o.insert("marks".into(), n(self.tot.marks));
         o.insert("unscaled".into(), n(self.unscaled));
         o.insert("backoutSqft".into(), n(self.backout_sqft));
+        o.insert("openSqft".into(), n(self.tot.open_sqft));
+        o.insert("juncSqft".into(), n(self.tot.junc_sqft));
+        o.insert("headSqft".into(), n(self.tot.head_sqft));
         let mut bs = Obj::new();
         for (k, t) in &self.by_sheet {
             bs.insert(k.clone(), t.to_json(true));
@@ -1306,6 +1454,7 @@ pub fn quantities(state: &Value, opts: &QOpts) -> Quantities {
     }
     let item_by_id: HashMap<String, &Value> = items.iter().map(|i| (jv::to_string(i.get("id")), i)).collect();
     let bo = Backouts::new(state);
+    let rule = wall_rule(state);
     let rep: HashMap<String, f64> = jv::arr(state.get("groups"))
         .map(|l| l.iter().map(|g| (jv::to_string(g.get("id")), jv::to_number(g.get("repeat")))).collect())
         .unwrap_or_default();
@@ -1333,7 +1482,7 @@ pub fn quantities(state: &Value, opts: &QOpts) -> Quantities {
             .map_or(f64::NAN, |sc| jv::num(sc.get("ftPerUnit")).unwrap_or(f64::NAN));
         let Some((_, q)) = out.list.get_mut(qi) else { continue };
         q.tot.marks += 1.0;
-        let Some(r) = measure_mark(m, fpu, Some(item)) else {
+        let Some(r) = measure_mark_rule(m, fpu, Some(item), rule.as_ref()) else {
             q.unscaled += 1.0;
             continue;
         };
@@ -1386,6 +1535,16 @@ pub fn quantities(state: &Value, opts: &QOpts) -> Quantities {
                 st.length_ft += l * k;
                 q.tot.count += k;
                 st.count += k;
+                let (open, junc, head) = match &r {
+                    Measure::Linear { open_sqft, junc_sqft, head_sqft, .. } => (or0(*open_sqft), or0(*junc_sqft), or0(*head_sqft)),
+                    _ => (0.0, 0.0, 0.0),
+                };
+                q.tot.open_sqft += open * k;
+                st.open_sqft += open * k;
+                q.tot.junc_sqft += junc * k;
+                st.junc_sqft += junc * k;
+                q.tot.head_sqft += head * k;
+                st.head_sqft += head * k;
             }
             _ => {
                 let factor = if let Measure::Area { factor, .. } = r { factor } else { f64::NAN };
@@ -1471,6 +1630,136 @@ impl Backouts {
     }
 }
 
+/// A linear item's wall area in square feet, by the one stated rule (0.10 BK.11/BK.42; `quantities/rules.js`
+/// `wall.side`): gross = the counted run × the item's height, deductions = the openings its marks carry (`opens`),
+/// net = gross less deductions, plus the wall above an opening head and less what the junctions take off (`junc`).
+/// → { gross, deductions, net, ... } with `head` only when there is one; all 0 without a height.
+pub fn wall_area(it: &Value, t: &Tot) -> Value {
+    let head = if t.head_sqft > 0.0 { t.head_sqft } else { 0.0 };
+    let length = if t.length_ft.is_finite() { t.length_ft } else { 0.0 };
+    let height = if jv::str(it.get("type")) == Some("linear") {
+        match jv::num(it.get("heightFt")) {
+            Some(h) if !h.is_nan() && h != 0.0 => h,
+            _ => 0.0,
+        }
+    } else {
+        0.0
+    };
+    let mut opts = Obj::new();
+    opts.insert("length".into(), n(length));
+    opts.insert("height".into(), n(height));
+    opts.insert("openings".into(), json!([{ "area": n(if t.open_sqft.is_finite() { t.open_sqft } else { 0.0 }) }]));
+    if head > 0.0 {
+        opts.insert("gross".into(), n(length * height + head));
+    }
+    if t.junc_sqft > 0.0 {
+        opts.insert("cut".into(), n(t.junc_sqft));
+    }
+    let mut w = rules::wall_side(&Value::Object(opts));
+    if head > 0.0
+        && let Value::Object(m) = &mut w
+    {
+        m.insert("head".into(), n(head));
+    }
+    w
+}
+
+/// `readMethod(raw)`: the clean `{ id, name, file? }` of an untrusted file, or None (0.10 BK.42).
+fn method_id_ok(id: &str) -> bool {
+    let b = id.as_bytes();
+    if b.is_empty() || b.len() > 80 {
+        return false;
+    }
+    if !(b[0].is_ascii_lowercase() || b[0].is_ascii_digit()) {
+        return false;
+    }
+    b[1..].iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'.' | b'_' | b'-'))
+}
+pub fn read_method(raw: Option<&Value>) -> Option<Value> {
+    let raw = raw.filter(|r| r.is_object())?;
+    let id = jv::str(raw.get("id"))?;
+    if !method_id_ok(id) {
+        return None;
+    }
+    let mut o = Obj::new();
+    o.insert("id".into(), s(id));
+    o.insert("name".into(), s(clean_str(raw.get("name"), 120)));
+    if let Some(f) = raw.get("file").filter(|v| jv::truthy(Some(v))) {
+        let r = methods::clean_method(f);
+        let m = r.get("method");
+        let ok = m.is_some_and(|m| {
+            jv::truthy(Some(m))
+                && jv::str(m.get("id")) == Some(id)
+                && !methods::builtin_methods().iter().any(|b| jv::str(b.get("id")) == Some(id))
+        });
+        if ok && let Some(m) = m {
+            o.insert("file".into(), m.clone());
+        }
+    }
+    Some(Value::Object(o))
+}
+
+/// `methodOf(state)` → (the pack in force, never null; whether its id is unknown here).
+pub fn method_of(state: &Value) -> (Value, bool) {
+    let Some(s) = state.get("method").filter(|m| jv::truthy(Some(m))) else {
+        return (methods::default_method(), false);
+    };
+    let Some(idv) = s.get("id").filter(|v| jv::truthy(Some(v))) else {
+        return (methods::default_method(), false);
+    };
+    let id = jv::str(Some(idv)).unwrap_or("");
+    let own: Vec<Value> = s.get("file").filter(|f| jv::truthy(Some(f))).cloned().into_iter().collect();
+    let m = if own.is_empty() { methods::find_method(id, None) } else { methods::find_method(id, Some(&Value::Array(own))) };
+    if jv::truthy(Some(&m)) { (m, false) } else { (methods::default_method(), true) }
+}
+
+/// `wallRule(state)`: the wall-face rule in square feet for the takeoff's method, or None under the default.
+pub fn wall_rule(state: &Value) -> Option<Value> {
+    let (method, _) = method_of(state);
+    if methods::is_default(&method) { None } else { Some(methods::method_rule(&method, "wall.side", 1.0 / 0.09290304, 1.0 / 304.8)) }
+}
+
+/// `methodNote(state)`: "Measurement method: … Unchecked by a quantity surveyor.", the missing-method note, or ''.
+pub fn method_note(state: &Value) -> String {
+    let (method, missing) = method_of(state);
+    if missing {
+        let id = state.get("method").and_then(|m| m.get("id")).map(|v| jv::to_string(Some(v))).unwrap_or_default();
+        return tf("qty.method.missing", &[("id", F::S(id))]);
+    }
+    if methods::is_default(&method) { String::new() } else { methods::method_line(&method) }
+}
+
+/// `olderCopy(file)` (0.11 DC.27): the project file as an older build reads it — every id above TakeoffCraft's old
+/// limit renumbered from the lowest free number, references rewritten, no formatVersion, seq the highest id.
+pub fn older_copy(file: &Value) -> Res<Value> {
+    let r = ids::narrow_ids(file, None, ids::TAKEOFF_LIMIT, false)?;
+    let mut obj = r.obj;
+    if let Value::Object(o) = &obj {
+        // `delete obj.formatVersion` keeps the other keys' order (Map::remove swaps the last key into its place)
+        let mut m = Obj::new();
+        for (k, v) in o {
+            if k != "formatVersion" {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        obj = Value::Object(m);
+    }
+    let seq = match jv::int(file.get("seq")) {
+        Some(x) if x <= ids::TAKEOFF_LIMIT => x,
+        _ => 0.0,
+    };
+    let mx = ids::max_of(&ids::id_numbers(&obj, false));
+    if let Value::Object(m) = &mut obj {
+        m.insert("seq".into(), n(cc_m3d::js::max(seq, mx)));
+    }
+    Ok(obj)
+}
+
+/// `VAR_HELP[type][name]`: what one formula variable stands for (the designator is `vars_of(type)`).
+pub fn var_help(ty: &str, k: &str) -> String {
+    t(&format!("var.{ty}.{}", k.to_lowercase()))
+}
+
 /// Formula variables for an item's totals, in the item's own units, in the JS key order.
 pub fn item_vars(it: &Value, t: &Tot) -> Vec<(String, f64)> {
     item_vars_q(it, t, None)
@@ -1485,7 +1774,7 @@ pub fn item_vars_q(it: &Value, t: &Tot, fixed: Option<f64>) -> Vec<(String, f64)
         Some("linear") => vec![
             ("L".into(), ft_to(t.length_ft, lu)),
             ("H".into(), ft_to(h, lu)),
-            ("A".into(), sqft_to(t.length_ft * h, area_unit_of(&unit))),
+            ("A".into(), sqft_to(wall_area(it, t).get("net").and_then(Value::as_f64).unwrap_or(0.0), area_unit_of(&unit))),
             ("N".into(), t.count),
         ],
         Some("area") => vec![
@@ -1640,7 +1929,23 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
         }
         let h = jv::num(it.get("heightFt")).unwrap_or(f64::NAN);
         if ty == "linear" && h > 0.0 {
-            row.insert("wallArea".into(), json!({ "value": n(var(&vars, "A")), "unit": area_unit_of(&unit) }));
+            let wa = wall_area(it, t);
+            let au = area_unit_of(&unit);
+            let wnum = |k: &str| wa.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let mut wo = Obj::new();
+            wo.insert("value".into(), n(var(&vars, "A")));
+            wo.insert("unit".into(), s(au));
+            if wnum("deductions") > 0.0 {
+                wo.insert("gross".into(), n(sqft_to(wnum("gross"), au)));
+                wo.insert("deductions".into(), n(sqft_to(wnum("deductions"), au)));
+            }
+            if wnum("junctions") > 0.0 {
+                wo.insert("junctions".into(), n(sqft_to(wnum("junctions"), au)));
+            }
+            if wnum("head") > 0.0 {
+                wo.insert("head".into(), n(sqft_to(wnum("head"), au)));
+            }
+            row.insert("wallArea".into(), Value::Object(wo));
         }
         if ty == "area" {
             row.insert(
@@ -2539,6 +2844,68 @@ impl Takeoff {
         })?;
         Ok(r.unwrap_or(Value::Null))
     }
+    /// `addCountedMany(groups, label)`: count marks for several count items in ONE undo step (0.8 EG.67 Count
+    /// everything). groups = [{ item (id) | create ({ name, … }), list: [{ sheet, pts }] }] → [{ item, ids }] in the
+    /// same order (an empty list still makes a `create` item: the person asked for it).
+    pub fn add_counted_many(&mut self, groups: &[Value], label: &str) -> Res<Vec<Value>> {
+        for g in groups {
+            if let Some(id) = g.get("item").and_then(Value::as_str).filter(|s| !s.is_empty())
+                && !kinds_of(self.item(id)).iter().any(|k| k == "count")
+            {
+                return Err(t("err.mark.kind"));
+            }
+        }
+        let label = if label.is_empty() { t("undo.marks.count") } else { label.to_string() };
+        let out = self.change(&label, |s| {
+            let ctx = extras_ctx(s);
+            let mut out: Vec<Value> = Vec::new();
+            for g in groups {
+                let item_opt = g.get("item").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+                let item_id = match item_opt {
+                    Some(i) => i,
+                    None => {
+                        if list_mut(s, "items").len() >= limits::ITEMS {
+                            return Err(t("err.items.many"));
+                        }
+                        let id = next_id(s, "i");
+                        let items = list_mut(s, "items");
+                        let mut f = g.get("create").and_then(Value::as_object).cloned().unwrap_or_default();
+                        f.insert("id".into(), Value::String(id.clone()));
+                        f.insert("type".into(), Value::String("count".into()));
+                        if !f.get("color").is_some_and(|c| jv::truthy(Some(c))) {
+                            let color = PALETTE.get(items.len().checked_rem(PALETTE.len()).unwrap_or(0)).copied().unwrap_or("#2f6fde");
+                            f.insert("color".into(), Value::String(color.to_string()));
+                        }
+                        items.push(Value::Object(normal_item(&f)));
+                        id
+                    }
+                };
+                let list = g.get("list").and_then(Value::as_array).cloned().unwrap_or_default();
+                if list_mut(s, "marks").len().saturating_add(list.len()) > limits::MARKS {
+                    return Err(t("err.marks.many"));
+                }
+                let mut ids: Vec<Value> = Vec::new();
+                for m in &list {
+                    let id = next_id(s, "m");
+                    ids.push(Value::String(id.clone()));
+                    let mut nm = Self::new_mark(
+                        &id,
+                        &item_id,
+                        m.get("sheet").unwrap_or(&Value::Null),
+                        "count",
+                        m.get("pts").unwrap_or(&Value::Array(Vec::new())),
+                        Some(&Value::Array(Vec::new())),
+                    );
+                    let ex = read_extras(Some(m), &nm, &ctx);
+                    jv::assign(&mut nm, &ex);
+                    list_mut(s, "marks").push(Value::Object(nm));
+                }
+                out.push(json!({ "item": item_id, "ids": ids }));
+            }
+            Ok(Ch::Commit(out))
+        })?;
+        Ok(out.unwrap_or_default())
+    }
     pub fn update_mark(&mut self, id: &str, patch: &Obj, label: Option<&str>) -> Res<bool> {
         let label = label.map_or_else(|| t("undo.mark.edit"), str::to_string);
         let r = self.change(&label, |s| {
@@ -3042,11 +3409,26 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
     if let Some(qc) = st.get("qchg").filter(|v| jv::truthy(Some(v))) {
         o.insert("qchg".into(), qc.clone());
     }
+    if let Some(m) = st.get("method").filter(|m| jv::truthy(Some(m))).filter(|m| m.get("id").is_some_and(|id| jv::truthy(Some(id)))) {
+        let mut mo = Obj::new();
+        mo.insert("id".into(), m.get("id").cloned().unwrap_or(Value::Null));
+        if let Some(nm) = m.get("name") {
+            mo.insert("name".into(), nm.clone());
+        }
+        if let Some(f) = m.get("file").filter(|f| jv::truthy(Some(f))) {
+            mo.insert("file".into(), f.clone());
+        }
+        o.insert("method".into(), Value::Object(mo));
+    }
     if let Some(c) = st.get("carbon").filter(|v| jv::truthy(Some(v))) {
         o.insert("carbon".into(), crate::carbon::write_carbon(c));
     }
     if let Some(sup) = st.get("supply").filter(|v| jv::truthy(Some(v))) {
         o.insert("supply".into(), crate::supply::write_supply(sup));
+    }
+    // 0.8 SU.811 (model.js toJSON): what this takeoff learned travels in its file
+    if let Some(l) = st.get("learn").filter(|v| jv::truthy(Some(v))) {
+        o.insert("learn".into(), crate::learn::write_learn(l, st, saved_at));
     }
     if let Some(v) = st.get("items") {
         o.insert("items".into(), v.clone());

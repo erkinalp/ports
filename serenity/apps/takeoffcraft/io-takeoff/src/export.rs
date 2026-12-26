@@ -8,19 +8,47 @@ use serde_json::Value;
 
 use cc_takeoff::bid::{self, bid_summary, bid_used, normal_bid};
 use cc_takeoff::collate::locale_compare;
+use cc_takeoff::estimate_signoff::signoff_holds;
+use cc_takeoff::fixedqty::origin_text;
 use cc_takeoff::i18n::{F, t, tf};
 use cc_takeoff::jv;
+use cc_takeoff::level::leveling;
 use cc_takeoff::library::{Cell, cell_of, csv_line};
 use cc_takeoff::model::{
     self, Estimate, Measure, QOpts, alternates, area_estimates, base_estimate, measure_mark, quantities, rnum, rstr, sheet_breakdown,
     unit_of,
 };
-use cc_takeoff::units::{self, describe_scale, format_pitch, ft_in, round_to};
+use cc_takeoff::units::{self, describe_scale, format_cents, format_pitch, ft_in, round_to};
 
 use crate::xlsx::{CellV, Sheet, XCell, cref};
 
 /// A sheet key → its name in the exports.
 pub type Labeler<'a> = &'a dyn Fn(&str) -> String;
+
+/// An add-on's export column (0.5 AO.6, the add-on API's `export.column`): its header and `value(row, item)`, where
+/// `row` is an estimate row and `item` its item (None when no item has the row's itemId). `None` (as JS `undefined`)
+/// or a value that is `""` is an empty cell; a column that cannot compute a value returns `None` (the JS would throw).
+pub struct ExportColumn<'a> {
+    pub name: String,
+    pub value: &'a dyn Fn(&Value, Option<&Value>) -> Option<Value>,
+}
+
+/// `colCells(columns, r, state)`: one value per column, None for an empty cell.
+fn col_values(columns: &[ExportColumn<'_>], r: &Value, state: &Value) -> Vec<Option<Value>> {
+    if columns.is_empty() {
+        return Vec::new();
+    }
+    let items = jv::arr(state.get("items")).map_or(&[][..], Vec::as_slice);
+    let it = items.iter().find(|i| jv::strict_eq(i.get("id"), r.get("itemId")));
+    columns
+        .iter()
+        .map(|c| match (c.value)(r, it) {
+            Some(Value::Null) | None => None,
+            Some(Value::String(s)) if s.is_empty() => None,
+            Some(v) => Some(v),
+        })
+        .collect()
+}
 
 /// The estimate's column headers.
 pub fn estimate_head() -> Vec<String> {
@@ -46,13 +74,66 @@ fn row_note(r: &Value) -> String {
     if jv::truthy(r.get("unscaled")) {
         nt.push(tf("x.note.unscaled", &[("n", F::N(rnum(r, "unscaled")))]));
     }
-    for (k, key) in [("wallArea", "x.note.wall"), ("perimeter", "x.note.perimeter"), ("backout", "export.backout.note")] {
+    if jv::truthy(r.get("noRate")) {
+        nt.push(t("x.note.norate"));
+    }
+    if let Some(w) = r.get("wallArea").filter(|w| jv::truthy(Some(w))) {
+        let num = |k: &str| round_to(jv::to_number(w.get(k)), 2);
+        let unit = |_: &str| F::S(jv::to_string(w.get("unit")));
+        if jv::to_number(w.get("head")) > 0.0 {
+            nt.push(tf("x.note.wallhead", &[("value", F::N(num("head"))), ("unit", unit("head"))]));
+        }
+        if jv::to_number(w.get("junctions")) > 0.0 {
+            nt.push(tf("x.note.walljunc", &[("value", F::N(num("junctions"))), ("unit", unit("junctions"))]));
+        }
+        if jv::to_number(w.get("deductions")) > 0.0 {
+            nt.push(tf(
+                "x.note.wallnet",
+                &[
+                    ("value", F::N(num("value"))),
+                    ("unit", unit("value")),
+                    ("gross", F::N(num("gross"))),
+                    ("deductions", F::N(num("deductions"))),
+                ],
+            ));
+        } else {
+            nt.push(tf("x.note.wall", &[("value", F::N(num("value"))), ("unit", unit("value"))]));
+        }
+    }
+    for (k, key) in [("perimeter", "x.note.perimeter"), ("backout", "export.backout.note")] {
         if let Some(o) = r.get(k).filter(|o| jv::truthy(Some(o))) {
             nt.push(tf(key, &[("value", F::N(round_to(jv::to_number(o.get("value")), 2))), ("unit", F::S(jv::to_string(o.get("unit"))))]));
         }
     }
+    if rstr(r, "kind") == "subcontract" {
+        let pkg = r.get("pkg").filter(|p| jv::truthy(Some(p)));
+        let title = pkg.map_or_else(|| t("csi.div.none"), |p| division_title(&jv::to_string(Some(p))));
+        let pkg_s = pkg.map_or_else(String::new, |p| format!("{} ", jv::to_string(Some(p))));
+        nt.push(tf("export.sub.note", &[("pkg", F::S(format!("{pkg_s}{title}")))]));
+    }
+    if jv::truthy(r.get("awarded")) {
+        nt.push(tf(
+            "export.awarded.note",
+            &[("bidder", F::S(jv::to_string(r.get("awarded")))), ("own", F::N(dollars(rnum(r, "ownTotal"))))],
+        ));
+    }
     if rstr(r, "kind") == "condition" {
         nt.push(tf("export.cond.note", &[("type", F::S(jv::lower(&type_label(rstr(r, "cond")))))]));
+    }
+    if rstr(r, "kind") == "item" && rstr(r, "type") == "count" && r.get("given").is_some() {
+        let mut s = tf("x.note.given", &[("n", F::N(rnum(r, "given")))]);
+        if jv::truthy(r.get("origin")) {
+            s.push(' ');
+            s.push_str(&origin_text(r.get("origin")));
+        }
+        if jv::truthy(r.get("note")) {
+            s.push(' ');
+            s.push_str(&jv::to_string(r.get("note")));
+        }
+        nt.push(s);
+    }
+    if rstr(r, "kind") == "item" && rstr(r, "type") == "fixed" {
+        nt.push(if jv::truthy(r.get("origin")) { origin_text(r.get("origin")) } else { t("x.note.typed") });
     }
     if let Some(w) = r.get("work").filter(|w| jv::truthy(Some(w))) {
         let crew = r.get("crew");
@@ -74,6 +155,37 @@ fn row_note(r: &Value) -> String {
     nt.join("; ")
 }
 
+/// `signoffNote(state, est)`: what the exported estimate says about its sign-off (0.10 BK.62; 0.11 BK.144: an output
+/// nobody signed off says so). The sign-off is only ever the one that holds for the figures exported.
+pub fn signoff_note(state: &Value) -> String {
+    let so = state.get("signoff").filter(|s| jv::truthy(Some(s))).filter(|_| signoff_holds(state));
+    let Some(so) = so else { return t("signoff.unsigned") };
+    let mut by = jv::to_string(so.get("by"));
+    if jv::truthy(so.get("role")) {
+        by.push_str(", ");
+        by.push_str(&jv::to_string(so.get("role")));
+    }
+    let when: String = jv::to_string(so.get("at")).chars().take(10).collect();
+    let total = format_cents(jv::to_number(so.get("total")));
+    let mut s = tf("signoff.line", &[("by", F::S(by)), ("when", F::S(when)), ("total", F::S(total))]);
+    if jv::truthy(so.get("missing")) {
+        s.push(' ');
+        s.push_str(&tf("signoff.line.missing", &[("n", F::N(jv::to_number(so.get("missing"))))]));
+    }
+    s
+}
+
+/// `signoffLines(state, est)`: the lines with no rate (when any), then the sign-off note.
+pub fn signoff_lines(state: &Value, est: &Estimate) -> Vec<String> {
+    let mut out = Vec::new();
+    let n = est.rows.iter().filter(|r| jv::truthy(r.get("noRate"))).count();
+    if n > 0 {
+        out.push(tf("x.norate.count", &[("n", F::from(n))]));
+    }
+    out.push(signoff_note(state));
+    out
+}
+
 fn q4(v: f64) -> Cell {
     if v.is_finite() { Cell::Num(round_to(v, 4)) } else { Cell::Null }
 }
@@ -87,16 +199,28 @@ fn js_sign(x: f64) -> f64 {
     cc_m3d::js::sign(x)
 }
 
-/// The estimate as CSV text (values, not formulas).
+/// The estimate as CSV text (values, not formulas), with the caller's add-on columns after Notes.
 pub fn estimate_csv(state: &Value, est: &Estimate) -> String {
-    let head: Vec<Cell> = estimate_head().into_iter().map(Cell::Str).collect();
+    estimate_csv_with_columns(state, est, &[])
+}
+
+/// `estimateCsv(state, est, columns)`: the estimate as CSV with the add-on columns.
+pub fn estimate_csv_with_columns(state: &Value, est: &Estimate, columns: &[ExportColumn<'_>]) -> String {
+    let head: Vec<Cell> = estimate_head().into_iter().chain(columns.iter().map(|c| c.name.clone())).map(Cell::Str).collect();
     let mut lines = vec![csv_line(&head)];
     for r in &est.rows {
         let comp = rstr(r, "kind") == "component";
         let name = if comp { Cell::Str(format!("  {}", jv::to_string(r.get("name")))) } else { cell_of(r.get("name")) };
-        let ty = if comp { Cell::Str(t("x.component")) } else { Cell::Str(type_label(rstr(r, "type"))) };
+        let ty = if comp {
+            Cell::Str(t("x.component"))
+        } else if rstr(r, "kind") == "subcontract" {
+            Cell::Str(t("x.sub"))
+        } else {
+            Cell::Str(type_label(rstr(r, "type")))
+        };
+        let cols: Vec<Cell> = col_values(columns, r, state).iter().map(|v| cell_of(v.as_ref())).collect();
         if jv::truthy(r.get("error")) {
-            lines.push(csv_line(&[
+            let mut cells = vec![
                 name,
                 ty,
                 cell_of(r.get("unit")),
@@ -109,9 +233,11 @@ pub fn estimate_csv(state: &Value, est: &Estimate) -> String {
                 Cell::Null,
                 Cell::Null,
                 Cell::Str(row_note(r)),
-            ]));
+            ];
+            cells.extend(cols);
+            lines.push(csv_line(&cells));
         } else {
-            lines.push(csv_line(&[
+            let mut cells = vec![
                 name,
                 ty,
                 cell_of(r.get("unit")),
@@ -124,7 +250,9 @@ pub fn estimate_csv(state: &Value, est: &Estimate) -> String {
                 Cell::Num(dollars(rnum(r, "labExt"))),
                 Cell::Num(dollars(rnum(r, "total"))),
                 Cell::Str(row_note(r)),
-            ]));
+            ];
+            cells.extend(cols);
+            lines.push(csv_line(&cells));
         }
     }
     let alts = alternates(state);
@@ -214,6 +342,13 @@ pub fn estimate_csv(state: &Value, est: &Estimate) -> String {
                 Cell::Num(dollars(a.with_markup)),
                 Cell::Str(t("bid.alt.note")),
             ]));
+        }
+    }
+    let sl = signoff_lines(state, est);
+    if !sl.is_empty() {
+        lines.push(String::new());
+        for l in &sl {
+            lines.push(csv_line(&[Cell::Str(l.clone())]));
         }
     }
     lines.join("\r\n") + "\r\n"
@@ -616,15 +751,121 @@ fn xcell_of(v: Option<&Value>) -> XCell {
     }
 }
 
+/// A style key from a column cell object, as the xlsx writer names it.
+fn style_key(k: &str) -> Option<&'static str> {
+    match k {
+        "none" => Some("none"),
+        "head" => Some("head"),
+        "qty" => Some("qty"),
+        "pct" => Some("pct"),
+        "rate" => Some("rate"),
+        "money" => Some("money"),
+        "bold" => Some("bold"),
+        "boldMoney" => Some("boldMoney"),
+        "text" => Some("text"),
+        "int" => Some("int"),
+        "typed" => Some("typed"),
+        "typedHead" => Some("typedHead"),
+        _ => None,
+    }
+}
+
+/// An add-on column's cell in the workbook: as `xlsx.js` `cellXml` reads it (a number, text, or a `{ v, f, s }` cell).
+fn xcell_of_col(v: Option<&Value>) -> XCell {
+    match v {
+        None | Some(Value::Null) => XCell::Empty,
+        Some(Value::Number(x)) => XCell::Num(x.as_f64().unwrap_or(f64::NAN)),
+        Some(Value::String(s)) => XCell::t(s.clone()),
+        Some(Value::Object(o)) => {
+            let val = match o.get("v") {
+                None | Some(Value::Null) => CellV::Undefined,
+                Some(Value::Number(x)) => CellV::Num(x.as_f64().unwrap_or(f64::NAN)),
+                Some(Value::String(s)) => CellV::Str(s.clone()),
+                Some(other) => CellV::Str(jv::to_string(Some(other))),
+            };
+            let f = o.get("f").filter(|f| jv::truthy(Some(f))).map(|f| jv::to_string(Some(f)));
+            let s = o.get("s").and_then(Value::as_str).and_then(style_key);
+            XCell::Obj { v: val, f, s }
+        }
+        Some(Value::Array(_)) => XCell::Obj { v: CellV::Undefined, f: None, s: None },
+        Some(other) => XCell::t(jv::to_string(Some(other))),
+    }
+}
+
 /// Workbook sheets: Estimate (with formulas), By sheet, Marks, Scales, and the others when they apply.
 pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec<Sheet> {
-    let mut rows: Vec<Vec<XCell>> = vec![estimate_head().into_iter().map(|h| XCell::ts(h, "head")).collect()];
+    estimate_sheets_full(state, label, est, &[], &[])
+}
+
+/// `estimateSheets(state, sheetLabel, est, columns)`: the workbook sheets with the add-on columns.
+pub fn estimate_sheets_with_columns(state: &Value, label: Labeler<'_>, est: &Estimate, columns: &[ExportColumn<'_>]) -> Vec<Sheet> {
+    estimate_sheets_full(state, label, est, columns, &[])
+}
+
+/// The workbook sheets with the add-on columns and the "Page sizes" rows (JS `estimateSheets(state, sheetLabel, est, columns, pageSizes)`).
+pub fn estimate_sheets_full(
+    state: &Value,
+    label: Labeler<'_>,
+    est: &Estimate,
+    columns: &[ExportColumn<'_>],
+    page_sizes: &[Value],
+) -> Vec<Sheet> {
+    let mut head_cells: Vec<XCell> = estimate_head().into_iter().map(|h| XCell::ts(h, "head")).collect();
+    for c in columns {
+        head_cells.push(XCell::ts(c.name.clone(), "head"));
+    }
+    let mut rows: Vec<Vec<XCell>> = vec![head_cells];
     for r in &est.rows {
         let n = rows.len();
         let name = bold_name(r);
-        let ty = if rstr(r, "kind") == "component" { XCell::t(t("x.component")) } else { XCell::t(type_label(rstr(r, "type"))) };
+        let ty = if rstr(r, "kind") == "component" {
+            XCell::t(t("x.component"))
+        } else if rstr(r, "kind") == "subcontract" {
+            XCell::t(t("x.sub"))
+        } else {
+            XCell::t(type_label(rstr(r, "type")))
+        };
+        let cols: Vec<XCell> = col_values(columns, r, state).iter().map(|v| xcell_of_col(v.as_ref())).collect();
+        if rstr(r, "kind") == "subcontract" {
+            let mut row = vec![
+                name,
+                ty,
+                xcell_of(r.get("unit")),
+                XCell::vs(1.0, "qty"),
+                XCell::Empty,
+                XCell::Empty,
+                XCell::Empty,
+                XCell::Empty,
+                XCell::Empty,
+                XCell::Empty,
+                XCell::vs(dollars(rnum(r, "total")), "money"),
+                XCell::t(row_note(r)),
+            ];
+            row.extend(cols);
+            rows.push(row);
+            continue;
+        }
+        if jv::truthy(r.get("awarded")) {
+            let mut row = vec![
+                name,
+                ty,
+                xcell_of(r.get("unit")),
+                XCell::vs(rnum(r, "qty"), "qty"),
+                XCell::vs(rnum(r, "waste") / 10000.0, "pct"),
+                XCell::vs(rnum(r, "qtyW"), "qty"),
+                XCell::vs(rate(rnum(r, "mat")), "rate"),
+                XCell::vs(rate(rnum(r, "lab")), "rate"),
+                XCell::vs(0.0, "money"),
+                XCell::vs(0.0, "money"),
+                XCell::vs(0.0, "money"),
+                XCell::t(row_note(r)),
+            ];
+            row.extend(cols);
+            rows.push(row);
+            continue;
+        }
         if jv::truthy(r.get("error")) {
-            rows.push(vec![
+            let mut row = vec![
                 name,
                 ty,
                 xcell_of(r.get("unit")),
@@ -637,7 +878,9 @@ pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec
                 XCell::Empty,
                 XCell::Empty,
                 XCell::t(row_note(r)),
-            ]);
+            ];
+            row.extend(cols);
+            rows.push(row);
             continue;
         }
         let (d, e, f, g, h, i, j) = (cref(n, 3), cref(n, 4), cref(n, 5), cref(n, 6), cref(n, 7), cref(n, 8), cref(n, 9));
@@ -653,7 +896,7 @@ pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec
         } else {
             format!("ROUND({f}*{h},2)")
         };
-        rows.push(vec![
+        let mut row = vec![
             name,
             ty,
             xcell_of(r.get("unit")),
@@ -666,7 +909,9 @@ pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec
             XCell::fs(dollars(rnum(r, "labExt")), lab_f, "money"),
             XCell::fs(dollars(rnum(r, "total")), format!("{i}+{j}"), "money"),
             XCell::t(row_note(r)),
-        ]);
+        ];
+        row.extend(cols);
+        rows.push(row);
     }
     let last = rows.len();
     rows.push(Vec::new());
@@ -690,6 +935,13 @@ pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec
         let total_row = rows.len().saturating_sub(1);
         let first_row = rows.len().saturating_add(1);
         rows.extend(markup_rows(est, state.get("bid"), total_row, first_row));
+    }
+    let sign_rows = signoff_lines(state, est);
+    if !sign_rows.is_empty() {
+        rows.push(Vec::new());
+        for l in &sign_rows {
+            rows.push(vec![XCell::t(l.clone())]);
+        }
     }
 
     let q = quantities(state, &QOpts::default());
@@ -869,6 +1121,9 @@ pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec
         Sheet { name: t("x.sheet.marks"), rows: marks_rows, cols: vec![40.0, 34.0, 9.0, 12.0, 7.0, 60.0], freeze: 1 },
         Sheet { name: t("x.sheet.scales"), rows: scales, cols: vec![40.0, 18.0, 30.0, 18.0], freeze: 1 },
     ];
+    if !page_sizes.is_empty() {
+        out.push(page_sizes_sheet(page_sizes));
+    }
     if with_areas {
         out.push(Sheet {
             name: t("export.areas.sheet"),
@@ -1019,6 +1274,64 @@ pub fn estimate_sheets(state: &Value, label: Labeler<'_>, est: &Estimate) -> Vec
             XCell::fs(dollars(est.total), format!("SUM(F2:F{nn})"), "boldMoney"),
         ]);
         out.push(Sheet { name: t("div.sheet"), rows: rows_d, cols: vec![8.0, 48.0, 8.0, 14.0, 14.0, 14.0], freeze: 1 });
+    }
+    // LC.13 (last, so the other sheets keep their places): the bids per package side by side, leveled with plugs at our cost
+    let title: &dyn Fn(&str) -> String = &|k: &str| if k.is_empty() { t("csi.div.none") } else { division_title(k) };
+    let lv = leveling(state, &base_estimate(state).to_json(), Some(title));
+    if !lv.is_empty() {
+        let mut rows_l: Vec<Vec<XCell>> = Vec::new();
+        for p in &lv {
+            if !rows_l.is_empty() {
+                rows_l.push(Vec::new());
+            }
+            let pkg = p.get("pkg").unwrap_or(&Value::Null);
+            let key = jv::str(pkg.get("key")).unwrap_or("");
+            let ptitle = jv::to_string(pkg.get("title"));
+            let heading = if key.is_empty() { ptitle } else { format!("{key} {ptitle}") };
+            rows_l.push(vec![XCell::ts(heading, "bold")]);
+            rows_l.push(
+                ["bidder", "bid", "plug", "leveled", "diff", "low", "left"]
+                    .iter()
+                    .map(|k| XCell::ts(t(&format!("lvl.head.{k}")), "head"))
+                    .collect(),
+            );
+            let o = rows_l.len().saturating_add(1);
+            let ours = jv::num(p.get("ours")).unwrap_or(0.0);
+            rows_l.push(vec![
+                XCell::ts(t("lvl.ours"), "bold"),
+                XCell::vs(dollars(ours), "money"),
+                XCell::vs(0.0, "money"),
+                XCell::fs(dollars(ours), format!("B{o}+C{o}"), "money"),
+                XCell::Empty,
+                XCell::Empty,
+                XCell::Empty,
+            ]);
+            let low = jv::str(p.get("low")).unwrap_or("");
+            for r in jv::arr(p.get("bids")).map_or(&[][..], Vec::as_slice) {
+                let nn = rows_l.len().saturating_add(1);
+                let bid = r.get("bid").unwrap_or(&Value::Null);
+                let plugs: Vec<String> =
+                    jv::arr(r.get("plugs")).map_or(&[][..], Vec::as_slice).iter().map(|x| jv::to_string(x.get("name"))).collect();
+                let note = bid.get("note").filter(|n| jv::truthy(Some(n))).map(|n| jv::to_string(Some(n))).unwrap_or_default();
+                let mut left = plugs.join("; ");
+                if !note.is_empty() {
+                    if !plugs.is_empty() {
+                        left.push_str(" \u{2014} ");
+                    }
+                    left.push_str(&note);
+                }
+                rows_l.push(vec![
+                    XCell::t(jv::to_string(bid.get("bidder"))),
+                    XCell::vs(dollars(jv::num(bid.get("amount")).unwrap_or(0.0)), "money"),
+                    XCell::vs(dollars(jv::num(r.get("plug")).unwrap_or(0.0)), "money"),
+                    XCell::fs(dollars(jv::num(r.get("leveled")).unwrap_or(0.0)), format!("B{nn}+C{nn}"), "boldMoney"),
+                    XCell::fs(dollars(jv::num(r.get("diff")).unwrap_or(0.0)), format!("D{nn}-D{o}"), "money"),
+                    XCell::t(if jv::str(bid.get("id")) == Some(low) { t("lvl.low") } else { String::new() }),
+                    XCell::t(left),
+                ]);
+            }
+        }
+        out.push(Sheet { name: t("lvl.sheet"), rows: rows_l, cols: vec![36.0, 14.0, 14.0, 14.0, 14.0, 8.0, 50.0], freeze: 0 });
     }
     out
 }
@@ -1188,11 +1501,7 @@ pub fn page_sizes_sheet(rows: &[Value]) -> Sheet {
 
 /// `estimateSheets(..., pageSizes)`: the workbook sheets plus the "Page sizes" sheet when rows are given.
 pub fn estimate_sheets_with_page_sizes(state: &Value, label: Labeler<'_>, est: &Estimate, page_sizes: &[Value]) -> Vec<Sheet> {
-    let mut out = estimate_sheets(state, label, est);
-    if !page_sizes.is_empty() {
-        out.push(page_sizes_sheet(page_sizes));
-    }
-    out
+    estimate_sheets_full(state, label, est, &[], page_sizes)
 }
 
 /// The workbook (`estimateXlsx`, with the caller's "Page sizes" rows).
@@ -1204,8 +1513,33 @@ pub fn estimate_xlsx_with_page_sizes(
     local: &crate::xlsx::Stamp,
     page_sizes: &[Value],
 ) -> Vec<u8> {
+    estimate_xlsx_full(state, label, compress, date, local, &[], page_sizes)
+}
+
+/// The workbook (`estimateXlsx`, with the caller's add-on columns).
+pub fn estimate_xlsx_with_columns(
+    state: &Value,
+    label: Labeler<'_>,
+    compress: bool,
+    date: &crate::xlsx::Stamp,
+    local: &crate::xlsx::Stamp,
+    columns: &[ExportColumn<'_>],
+) -> Vec<u8> {
+    estimate_xlsx_full(state, label, compress, date, local, columns, &[])
+}
+
+/// The workbook (`estimateXlsx`) with both the add-on columns and the "Page sizes" rows.
+pub fn estimate_xlsx_full(
+    state: &Value,
+    label: Labeler<'_>,
+    compress: bool,
+    date: &crate::xlsx::Stamp,
+    local: &crate::xlsx::Stamp,
+    columns: &[ExportColumn<'_>],
+    page_sizes: &[Value],
+) -> Vec<u8> {
     let est = base_estimate(state);
-    let sheets = estimate_sheets_with_page_sizes(state, label, &est, page_sizes);
+    let sheets = estimate_sheets_full(state, label, &est, columns, page_sizes);
     let title = jv::to_string(state.get("name"));
     crate::xlsx::write_xlsx(&sheets, &title, compress, date, local)
 }

@@ -484,6 +484,174 @@ What landed, and what each item leaves open:
     `ask(save.failed, …)` dialog; the `input-markupcraft.js` key/menu profile (the ribbon's Clean copy button and
     the File menu's key binding) is not ported.
 
+- **TakeoffCraft's assistant tools (TAK-001, 0.16 `agents.js`)**: the window's 24 tools are registered from
+  `data/live-tools-0.16.json` (names, titles, descriptions, schemas and per-tool flags as the 0.16 module declares
+  them; previously 6 of 0.5). `cc_mcp::takeoff` ports the 0.16 answers and helpers with tests whose expected values come from the module
+  under Node: `takeoffEstimate` carries `itemId`/`markCount`/`marks`, `missingRate(s)`, the office-standard `layout`
+  when one is set, the sign-off and the hand-over state; `takeoffQuantities` by sheet carries its `layout`;
+  `addItemsTo`/`addMarksTo` (one undo step each, fraction units, holes and the outline check); `drawingScales`,
+  `cadSheetRows`, `cadCatalog`, `runCount`/`cadCount`/`cadCountAdd`/`cadMeasure` over the CAD engines;
+  `prices_list`/`prices_apply`, `supply_check`, `carbon_check`; `takeoff_export` with `format: "sheets"`; and
+  `marks_select` in the window. Opening a DWG / DXF now applies the drawing's scales (one undo step, clean stays
+  clean). Open: **`usd_export`** answers with an error: `usd-takeoffcraft.js` and the 3D view's USD export are not
+  ported (DetailCraft has USD file writers but no scene builder here); **price memory**'s saved-jobs writer, the
+  Prices panel and the persistence landed in TAK-007 (below), so `prices_list`/`prices_apply` see the saved jobs.
+  (The Count everything tools and panel landed in TAK-005, and the Learned panel in TAK-006, below.)
+- **TakeoffCraft review follow-up (TAK-004)**: the window's sheet list names a sheet by its own number as 0.16
+  pdfset.js `sheetTitle` does (`cc_io_takeoff::pdf::sheet_title` over a PDF page's /PageLabels number, or a drawing's
+  layout label that `cadset.js` sets as `page.number` and `open_cad_file` keeps in the store's sheet names; the file
+  extension `.dwg`/`.dxf` is stripped as JS does), so `marks_add` and the `cad_*` tools find a drawing's sheet by name
+  ("Model", "K-101") or part of it and answer with that name. `data/live-tools-0.16.json` now carries agents.js's
+  flags — `untrusted` (9), `rollbackPreview` (5), `preview` (1) — into `cc_mcp::rpc::ToolDef` and
+  `definition()`'s `_meta["com.getcadcraft/tool"]`. `cc_takeoff::cadcount` ports FX.1124's legend box: the
+  `LEGEND`/`KEY`/`SYMBOL KEY` word at the top level, the smallest closed rectangle polyline round it (`rectOf`),
+  inserts inside marked `legend: true`, excluded from `countBlocks` and `catalog` unless the query says `legend:
+  "include"`, and the real `legendSkipped` reported by `cad_count`/`cad_count_add`. The `set_scales` refusal on a
+  DWG/DXF open is shown in the takeoff's message line instead of being discarded, and a test pins clean-stays-clean /
+  dirty-becomes-one-undo-step. `addItemsTo`'s normalised list is pinned against agents.js's own output. Open: the
+  dispatcher has no preview / rollback dry-run yet, so the `rollbackPreview`/`preview` flags are carried and advertised
+  but 0.16 host.js's `preview` argument is not added to their schemas and calling one is not a dry run; `untrusted`
+  adds no untrusted-content note to answers (0.16 host.js `UNTRUSTED_NOTE`); the oracle pins added for the reviewed
+  handlers cover `prices_list`/`prices_apply`, `supply_check` (JS key order), `carbon_check` (`needs || null`),
+  `cad_catalog`/`marks_add` on a drawing sheet by name, `marks_select` and `takeoff_export {format:"sheets"}`; the
+  reviewed `cad_count`/`cad_count_add`/`cad_measure` answers and the two office-standard `layout` branches of
+  `takeoff_estimate`/`takeoff_quantities` still have no pinned oracle answer (only the legend count through
+  `cadcount`'s own pinned tests).
+- **Count everything (TAK-005, 0.8 EG.67 `countall-ui.js`)**: the panel and the page side are ported.
+  `cc_io_takeoff::countall_page` is `countall-ui.js`'s PDF glue: `text_pieces` (a page's positioned text from
+  `cc_io_markup::text::text_content` — pdf.js's `getTextContent` items — placed in the viewport at a working scale,
+  upright only), `read_box` (the box in PDF user space → the page rendered at the working scale, the box cropped,
+  its words grouped with `legend::group_labels`, the symbols beside them read with `legend::read_legend`, and a
+  second pass at `legend::run_scale`'s 18 px scale when the first is far from it) and `run_job` (`countall::run_count_all`
+  over the open sheets with `pdfread::render_ink`, the inverse viewport as `unit`, and `legend::search_sheet`'s
+  worker defaults gate [0.4, 2.5], soften 1; the legend's own box is blanked on its sheet). `cc_ui_egui::countall_ui`
+  is the JS session (`CountAllUi`): review → run → results, the match level (`decide`/`without`/`tally`), a click on a
+  find turns it off (by the hit's identity, as the JS `off` Set holds the hit objects), the summary (`sheet_links`,
+  look-alikes, skipped sheets), `plan_items` and `accept` over the new `Takeoff::add_counted_many` (model.js
+  `addCountedMany`: several count items and their marks in ONE undo step, the current bid area on each mark).
+  0.16 quirk kept as the JS behaves: `countall.js` `planItems` reads existing marks as `pts: [[x, y]]`
+  (`m.pts[0][0]`), while the takeoff's marks (JS `model.state.marks` and this port's `tk.marks()`) keep `{x, y}`, so
+  the "hand mark near a find is not doubled" check is inert when the panel calls it (in the JS too); the array-point
+  path is the engine's oracle-tested one and is exercised by the session tests. The
+  window: a "Count everything" tool in the TakeoffCraft panel (drag a legend box on the sheet, the symbols with
+  thumbnails and editable names, any-angle option, Start with a progress bar and Cancel; then the summary, the level
+  slider, look-alike note, counts per symbol with links to their sheets, Add / Discard), the finds drawn on the
+  sheet (filled in the matching item's colour, dashed and grey when turned off; a click toggles, Esc closes), the
+  search on one background thread on the desktop (`countall_ui::spawn_run`), the script command `takeoff.countall`,
+  and the five assistant tools (`legend_open`, `legend_count_start`, `legend_count_status`, `legend_count_result`,
+  `legend_count_add`) in `studio/cadcraft/src/control.rs`'s `legend_run` with agents.js's answers and refusals
+  ("No legend has been read yet.", "The count is still running.", "The count is not finished.", the one-click
+  `legend_count_add` "Assistant: count everything (legend)" undo step). Tests: `io-takeoff/tests/countall_page.rs`
+  on a self-generated two-page PDF (text pieces, the legend read with both names and the working scale, a box with
+  no legend and a too-small box refused, the run finding the two squares and the triangle on the plan sheet and
+  nothing in the legend box, `decide` at 0.75), `takeoff/tests/countall.rs` (`add_counted_many` one undo step, the
+  reused item, the area, refusals, an empty create), `ui-egui/src/countall_ui.rs` (the session: level, clicks,
+  summary, choose, accept, the near hand mark check over array points and the inert one over the takeoff's object
+  points), and `control.rs`
+  (`count_everything_tools_read_the_legend_and_add_one_undo_step` through the channel: open, status, run in the
+  background, result with the level moved both ways, add as one undo step, the existing item reused). Open (0.16
+  differences): the JS worker pool becomes one background thread (the pure engine is sequential; the results and the
+  progress are the same); `ctx.learn(...)` after Add and the Learned dialog/offer bar it feeds landed in TAK-006
+  (below); the panel is not exercised through egui's widget tests (only the session, the page glue and the channel
+  path have tests) and has not been screenshot-compared; the legend open is synchronous on the window thread (one
+  page render) while the count runs on its thread; `legend_count_add`'s `preview` dry run (host.js `preview`) is
+  still not in the dispatcher (TAK-004's Open).
+- **What TakeoffCraft learned (TAK-006, 0.8 SU.811 `learn-ui.js`)**: the page side of Learned is in the window
+  (`cc_ui_egui::takeofflearn`, `LearnUi` on `TakeoffMode` over `cc_takeoff::learn` / `learn_apply`): the toolbar's
+  Learned button (`sx.su811.tool`, the count in its tip), the "What it learned" dialog (symbols with their template
+  thumbnails, accepted count, match level and last day, Find on this sheet / Find on every sheet; condition sets
+  with Add and "Save this takeoff's conditions as a set…"; the assembly search and the most-used ranking; repeats
+  with "Repeat on every page" and "Repeat the selected mark(s) on every page…"; the "Learn from this takeoff"
+  switch and Clear all), its ask dialogs (set name, repeat name with the page count and the skipped pages, Same as
+  last job's two checkboxes, Clear all's confirmation), the offer bar once per sheet per session ("Learned before:"
+  with at most three symbols not counted on that sheet and two fitting repeats, and Not now), and the page-side
+  search `cc_io_takeoff::learn_page::find_run` (`learn::search_scales` per sheet, `matcher::find_symbol` at the
+  default right-angle rotations and `AC_FLOOR`, boxes in PDF user space, already-counted spots rejected, a page
+  over 40 M pixels at the symbol's size skipped). A learned symbol's search is the Auto count review: `AutoCount`
+  keeps its template and working scale, each match its sheet, and `learned: { id, create }`; Add is `acceptLearned`
+  (marks and the symbol's item when the takeoff has none, in ONE undo step through `Takeoff::add_counted`, then
+  `learn::symbol_used`, the item active), the review draws each match on its own sheet and a click rejects it on its
+  sheet (`AutoCount::toggle(sheet, p)`, multi-sheet `summary` with `ac.found.sheets`), and `find` runs on one
+  background thread on the desktop. Auto count's own Add remembers the symbol (`learn::learn_symbol` with the
+  template, working scale and the sheet's scale), and Count everything's Add calls the `ctx.learn(...)` TAK-005
+  left out (`CountAllUi::accept` returns a `runs` list, one run per accepted group with the legend symbol's
+  template, working scale, item, match level and marks added). The learn section now travels in the project file:
+  `model::project_json` writes it through `learn::write_learn`, `model::read_project` reads it through
+  `learn::read_learn` with its warnings (model.js `toJSON`/`readProject`). Same as last job reads another project
+  (`read_project`), plans its conditions against this takeoff, and brings the ticked items, what it learned
+  (`merge_learn`) and its conditions as a set in ONE undo step; the file picker is the window's `learn-project`
+  pick. Tests: `ui-egui/src/takeofflearn.rs` (the session: accepting a learned search makes the item once and reuses
+  an existing one, counts the symbol used; confirmed new/merged/off; Count everything's runs; set save and add one
+  step; assembly suggestion and add; Same as last job plan/apply/undo and the not-JSON refusal; repeat selected
+  plan/apply, keep with no page, repeated learned pattern use counts; offer candidates' order and exclusion;
+  forget/clear/off; `find_ac` over a page-side result), `io-takeoff/tests/learn_page.rs` (a generated two-sheet
+  PDF: the learned square found on both sheets at the drawn centres, a counted spot as dup, a page too large
+  skipped), `takeoff/tests/learn_project.rs` (the learn section in `project_json`/`read_project`, the off switch,
+  newer/damaged warnings), and the existing `learn`/`learn2`/`learn_apply` suites still pass. Open (0.16
+  differences): the JS asynchronous learned-symbol search becomes one background thread on the desktop (the run's
+  per-sheet progress line is not shown, the status says "Looking for … sheet 1 of N" and the review follows); the
+  Learned dialog and the offer bar have no egui widget tests and have not been screenshot-compared; there is no
+  assistant tool for Learned (agents.js registers none) and the script command `takeoff.learn` is the earlier
+  list/set/asm/forget/repeat/clear set; the project file's `learn` section is written whenever the takeoff has one
+  (the window's TakeoffCraft project save is not wired in the UI yet, so it is exercised through
+  `project_json`/`read_project` and the Same as last job read).
+- **Price memory (TAK-007, 0.8 EG.68 `prices-ui.js`)**: the page side is in the window (`cc_ui_egui::pricesui`,
+  `PricesUi` on `TakeoffMode` over `cc_takeoff::prices`): the toolbar's **Prices** button (`eg68.tool`, the remembered
+  count in its tip, the `currency-dollar` icon), the "Price memory" dialog — "This takeoff" (the non-fixed items with
+  an exact or similar remembered price: the current rates or "No price yet.", the last job, the typical, the job
+  count and span, a similar-name line, a unit-differs line, Use last / Use typical disabled when the item is already
+  at those rates or the unit differs, and "Price N unpriced items from memory"), "Everything remembered" (by name as
+  `localeCompare` orders them, with Forget and Clear all's confirmation), "Learn from a past takeoff…" (another
+  project read with `read_project`, its priced, used items remembered; the JS fallback job key is `'j'` + FNV-1a 32
+  of `keyOf(name + file)` as 8 hex + `'00000000'`, pinned against `prices.js` under Node) and the "Remember my prices
+  when I save a takeoff" switch. `saved()` is wired to the project save in `ui-egui/src/lib.rs`: after the project
+  export wrote a file, `TakeoffMode::prices_saved()` records the takeoff's priced, used items as the job's
+  observations (`record_job`, `learn::job_key`); a cancelled or failed save records nothing. The memory is persisted
+  in the window's `SharedStore` (desktop: the `storage/` folder in the config dir, shared by this user's windows; web:
+  the browser's localStorage) under the page's `localStorage` key `takeoffcraft.prices`: loaded when a plan set opens
+  (`prices_attach`), reloaded on open and on every `change()`, written on every change; without a store the window
+  keeps it in memory. `prices_list`/`prices_apply` (`cc_mcp::takeoff`, which is agents.js `drive`) read the same
+  `TakeoffMode::prices`, so the assistant sees the saved jobs; the project picker (`pick_open`) accepts
+  `.takeoffcraft`. Catalogue keys: all 32 `eg68.*` keys were already in `assets/lang/takeoffcraft/0.14.0/` (the
+  accumulated catalog matches the 0.16.0 en and es-MX text), so no text was added. Tests: `ui-egui/src/pricesui.rs` (6
+  session tests: saved jobs record/persist/replace/the off switch/tip; unused or unpriced items not remembered; the
+  dialog's here/mem rows' figures and wording for exact, similar, unit-differs and one-job records; Use last/typical
+  and Price all one undo step each; learn from a past takeoff incl. the Node-pinned fallback key, nothing priced and
+  bad files; forget, clear, the off switch, reload on change and a damaged store), and `cadcraft/control.rs`
+  (`price_memory_saved_with_the_project_is_seen_by_the_prices_tools`: the window records the saved job, `prices_list`
+  shows it and `prices_apply` prices an unpriced item from it, also in a fresh window that loads the memory from the
+  shared store). Open: the dialog and toolbar button have no egui widget tests and have not been screenshot-compared;
+  a change another window makes is seen at the next open or change, not live. With TAK-007 the three TakeoffCraft UI
+  modules the 0.16 worklist listed with no egui counterpart (`countall-ui` TAK-005, `learn-ui` TAK-006, `prices-ui`
+  TAK-007) are all in the window: **TakeoffCraft's UI queue from that worklist is complete** (the one "not confirmed"
+  item left is the Library / trade-packs dialogs inside `dialogs-ui`, whose engines are ported).
+- **TakeoffCraft's model wall face (TAK-002, 0.10 BK.11/BK.42)**: `cc_takeoff::model` carries the openings and
+  junctions on marks (`MARK_EXTRAS`/`markExtras`/`readExtras` validate `opens` and `junc`, 500 openings); `measureMark`
+  reports `openSqft`/`openN`/`openKeptSqft`/`juncSqft`/`headSqft`; the item and per-sheet totals carry
+  `openSqft`/`juncSqft`/`headSqft`, feed `wallArea` (gross, deductions, net, junctions, head: the wall above a deducted
+  segment's opening head) and the estimate row's `wallArea` and `itemVars`'s wall area `A` is the net. The measurement
+  method is wired: `readMethod`/`methodOf`/`wallRule`/`methodNote` (`state.method` is read from the project file and
+  written by `toJSON`; quantities pass the wall rule to `measureMark`) and `olderCopy`/`varHelp` are ported. Tests in
+  `tests/model.rs` pin the answers against `app/model.js` at `takeoffcraft-v0.16.0` under Node. Open: the Properties
+  panel's wall figure is still length × height (`wallArea`/`wallRule` are not called there).
+- **TakeoffCraft's exports (TAK-003, 0.16 `export.js`)**: `cc_io_takeoff::export` now writes the **Bid leveling**
+  worksheet (LC.13, last, from `level::leveling` at our own prices), the sign-off note and lines (`signoffNote`/
+  `signoffLines`: the count of lines with no rate, then the sign-off; 0.11 BK.144 always says "Not signed off by a
+  person" when unsigned; after an empty line in the CSV and under the markups in the Estimate worksheet), add-on
+  export columns (`ExportColumn`/`colCells`: header and one cell per row in the CSV, Estimate worksheet and XLSX, with
+  `undefined`/`""`/throwing values as empty cells), and `rowNote`'s 0.16 notes (no rate; wall area above the opening
+  head, junctions taken off, and the net with gross and deductions; subcontract package; awarded bidder and own
+  price; a count from a file with its origin and note; a typed quantity with its origin). The Estimate worksheet
+  writes a chosen bid as a subcontract row (quantity 1, its total in column K) and an awarded row (our rates shown,
+  the extensions zero); the CSV uses the subcontract type label. The "Page sizes" worksheet moved to its 0.16 place
+  among the optional sheets (before By bid area). Tests in `tests/export016.rs` pin the CSV, Estimate worksheet rows,
+  Bid leveling worksheet and sign-off lines against `app/export.js` at `takeoffcraft-v0.16.0` under Node. Open:
+  `model::base_estimate` does not apply `state.awards` yet (the awarded and subcontract rows appear only when an
+  estimate comes through `level::apply_awards`), so `subTotal` and the bid summary's subcontract line are still
+  missing from `cc_takeoff::bid` and the export's markups; the export also still iterates `est.rows` instead of
+  applying the office-standard estimate layout (`estimate_layout` exists but is not wired into the CSV/XLSX), and
+  the script runner cannot pass add-on column callbacks to `estimateCsv`/`estimateSheets`.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.
@@ -2152,9 +2320,10 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   around each find, a hand mark within `near` of a find on the same sheet counted as already there), `sheet_links`.
   One test (`tests/countall.rs`) pinned against the JS modules run under node (labels, likeness, scales, keepBest,
   tally, decide at three thresholds, without, planItems with and without `near`, sheetLinks, suppress, workScale).
-  Open: the image parts of `match.js` (`to_ink`, `crop`, `rotate`, `blur`, `trim`, `template_problem`, `integrals`,
-  `find_symbol`), `legend.js`'s `strip_rules`/`read_legend`/`search_sheet` and `distinct_turns`, `run_count_all` (the
-  async run), the review panel, `learn*.js`.
+  The image parts (`to_ink`, `crop`, `rotate`, `blur`, `trim`, `template_problem`, `integrals`, `find_symbol`),
+  `legend.js`'s `strip_rules`/`read_legend`/`search_sheet`/`distinct_turns`, `run_count_all`, the page side
+  (`cc_io_takeoff::countall_page`) and the panel (`cc_ui_egui::countall_ui`, TAK-005 above) have since landed.
+  Open: `learn*.js` (Auto count's local memory and the saved condition sets).
 
 - **K.2, unit lists and preferences (0.7/0.9, shared `lib/units`), in part.** `cc_takeoff::unittable` is
   `unit-table.js`: the 69 units (KINDS, base, units_of, unit, factor, exact), `convert`/`to_base`/`from_base`,
@@ -2285,8 +2454,11 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   it again replaces its own; up to 12 jobs a name), `stats_of` (last, median, min, max), `find` (exact and similar names),
   `plan` (what the memory would set; items of another unit are skipped and reported), `forget`, `clear` and `count`. The
   three tests (`tests/prices.rs`) were pinned against the JS module run under node on the same cases (FP14.takeoffcraft.4).
-  Open: the Prices panel, Use last / Use typical / Price unpriced from memory, Learn from a past takeoff (`learn.js`),
-  the project-file storage and the commands.
+  The page side landed in TAK-007 (`docs/gaps.md` "Against 0.16.0"): the Prices panel (`cc_ui_egui::pricesui`), Use
+  last / Use typical / Price unpriced items from memory, Learn from a past takeoff (the file read), the saved-jobs
+  writer on the project save and the persistence in the window's shared store (the JS keeps it in the browser's
+  `localStorage`, never in the takeoff file); `prices_list`/`prices_apply` read the store. Open: the commands
+  (agents.js registers none for price memory either).
 
 - **K.7, pick linework to measure: the engine (0.8).** `cc_takeoff::pickpath` is TakeoffCraft 0.14.0's
   `pickpath.js`: `candidates_at` (the paths near the pointer, nearest first), `chain_from` (the seed and everything

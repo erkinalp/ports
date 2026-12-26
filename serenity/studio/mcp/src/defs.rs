@@ -369,9 +369,13 @@ pub fn headless_defs() -> Vec<ToolDef> {
 /// The live tools of each app's window (0.5 `dev/agents.js` of CadCraft, TakeoffCraft, MarkupCraft, ModelCraft and
 /// DetailCraft): names, groups, titles, descriptions and schemas as those windows register them (`data/live-tools-0.5.json`,
 /// read from the frozen 0.5 build by forks/tools/livedefs.mjs and checked by forks/tools/mcpdiff.mjs --live).
+/// `data/live-tools-0.16.json` holds the apps whose window tools moved on since 0.5 (TakeoffCraft: its 0.16 `agents.js`,
+/// 24 tools, registered the same way); it takes precedence for the apps it names.
 pub fn live_defs(app: &str) -> Vec<ToolDef> {
     static ALL: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    static ALL16: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
     let all = ALL.get_or_init(|| serde_json::from_str(include_str!("../data/live-tools-0.5.json")).unwrap_or(Value::Null));
+    let all16 = ALL16.get_or_init(|| serde_json::from_str(include_str!("../data/live-tools-0.16.json")).unwrap_or(Value::Null));
     let group = |g: &str| -> &'static str {
         match g {
             "edit" => "edit",
@@ -380,13 +384,20 @@ pub fn live_defs(app: &str) -> Vec<ToolDef> {
             _ => "read",
         }
     };
-    all.get(app)
+    all16
+        .get(app)
+        .or_else(|| all.get(app))
         .and_then(Value::as_array)
         .map(|list| {
             list.iter()
                 .map(|t| {
                     let s = |k: &str| t.get(k).and_then(Value::as_str).unwrap_or("");
-                    ToolDef::new(s("name"), group(s("group")), s("title"), s("description"), t.get("inputSchema").cloned())
+                    let flag = |k: &str| t.get(k).and_then(Value::as_bool).unwrap_or(false);
+                    ToolDef::new(s("name"), group(s("group")), s("title"), s("description"), t.get("inputSchema").cloned()).with_flags(
+                        flag("untrusted"),
+                        flag("rollbackPreview"),
+                        flag("preview"),
+                    )
                 })
                 .collect()
         })
