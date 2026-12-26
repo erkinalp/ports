@@ -13,6 +13,7 @@
 //! kept the JS way: built on first use, then kept up by eAdd / eRemove only.
 
 #[allow(unused_imports)]
+use crate::attrs::Attrs;
 use crate::dense::VAdj;
 use crate::earcut::earcut;
 use crate::omap::{FxMap, IdMap, OMap, kb};
@@ -99,6 +100,30 @@ impl Rule {
     }
 }
 
+/// 0.16: a placement's read-only IFC data from a file (cleanIfcData): known keys only, cut to length.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct IfcData {
+    pub cls: String,
+    pub type_: Option<String>,
+    pub mark: Option<String>,
+    pub guid: Option<String>,
+    pub level: Option<String>,
+    pub layer: Option<String>,
+    /// `materials` (present even when empty when the file gave an array).
+    pub materials: Option<Vec<String>>,
+    /// `props` (present even when empty when the file gave an array).
+    pub props: Option<Vec<(String, String)>>,
+}
+
+/// 0.8 GH.2: a group's or component's modifier stack (`def.mods = {src, ops}`): `src` the definition it is made from
+/// and `ops` the ordered stack (at most 32, plain JSON). The kernel keeps the shape; the page's `cleanGroup` hook
+/// vets the operations (no hook here).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupMods {
+    pub src: String,
+    pub ops: Vec<serde_json::Value>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inst {
     pub def: String,
@@ -110,11 +135,13 @@ pub struct Inst {
     /// 0.14 MW.313: a building class and a status on a placement (building-class.js), cleaned on load.
     pub ifc_class: Option<String>,
     pub ifc_status: Option<String>,
+    /// 0.16: the placement's read-only IFC data (cleanIfcData).
+    pub ifc: Option<IfcData>,
     pub rule: Option<Rule>,
 }
 impl Inst {
     pub fn new(def: String, m: crate::vec::M4) -> Self {
-        Self { def, m, name: None, color: None, hidden: false, tag: None, ifc_class: None, ifc_status: None, rule: None }
+        Self { def, m, name: None, color: None, hidden: false, tag: None, ifc_class: None, ifc_status: None, ifc: None, rule: None }
     }
 }
 
@@ -130,6 +157,8 @@ pub struct Spline {
 pub struct Dyn {
     pub src: String,
     pub size: Vec<f64>,
+    /// 0.16: a placement's own attribute values (name → typed text, only those that differ from the usual ones).
+    pub values: Option<OMap<String, String>>,
 }
 
 pub type EdgeKey = (u64, u64);
@@ -153,9 +182,15 @@ pub struct Def {
     pub next: f64,
     pub ek: Option<FxMap<EdgeKey, f64>>,
     pub starter: Option<String>,
+    /// 0.8 GH.2: a group's or component's modifier stack (isStacked); a mesh definition's `mods` is an array elsewhere.
+    pub mods: Option<GroupMods>,
     pub dyn_: Option<Dyn>,
+    /// 0.16: the component's attribute table and rules (comp-attrs.js `def.attrs`).
+    pub attrs: Option<Attrs>,
     /// `defStrs`: this definition's JSON (a snapshot entry) and the model version it was made at (Model.defString).
     pub cache: Option<(f64, crate::part::PartRef)>,
+    /// 0.7 MD.1: a mesh definition (kind "mesh") holds its geometry in one half-edge `Mesh`; push/pull fields stay empty.
+    pub mesh: Option<crate::mesh_ws::Mesh>,
 }
 
 impl Def {
@@ -169,10 +204,13 @@ impl Def {
             faces: IdMap::new(),
             insts: IdMap::new(),
             splines: OMap::new(),
+            mesh: None,
             next: 1.0,
             ek: None,
             starter: None,
+            mods: None,
             dyn_: None,
+            attrs: None,
             cache: None,
         }
     }
@@ -190,13 +228,19 @@ pub trait DefView {
     fn name(&self) -> &str;
     fn next(&self) -> f64;
     fn starter(&self) -> Option<&String>;
+    fn mods(&self) -> Option<&GroupMods>;
     fn dyn_info(&self) -> Option<&Dyn>;
+    fn attrs(&self) -> Option<&Attrs>;
     fn verts(&self) -> impl Iterator<Item = (f64, &P3)>;
     fn edges(&self) -> impl Iterator<Item = (f64, &Edge)>;
     fn faces(&self) -> impl Iterator<Item = (f64, &Face)>;
     fn insts(&self) -> impl Iterator<Item = (f64, &Inst)>;
     fn splines(&self) -> impl Iterator<Item = (&String, &Spline)>;
     fn has_splines(&self) -> bool;
+    /// `def.mesh` as its file JSON (None for push/pull definitions).
+    fn mesh_value(&self) -> Option<serde_json::Value> {
+        None
+    }
 }
 impl DefView for Def {
     fn id(&self) -> &str {
@@ -214,8 +258,14 @@ impl DefView for Def {
     fn starter(&self) -> Option<&String> {
         self.starter.as_ref()
     }
+    fn mods(&self) -> Option<&GroupMods> {
+        self.mods.as_ref()
+    }
     fn dyn_info(&self) -> Option<&Dyn> {
         self.dyn_.as_ref()
+    }
+    fn attrs(&self) -> Option<&Attrs> {
+        self.attrs.as_ref()
     }
     fn verts(&self) -> impl Iterator<Item = (f64, &P3)> {
         self.verts.iter()
@@ -235,6 +285,9 @@ impl DefView for Def {
     fn has_splines(&self) -> bool {
         !self.splines.is_empty()
     }
+    fn mesh_value(&self) -> Option<serde_json::Value> {
+        self.mesh.as_ref().map(|m| m.to_json())
+    }
 }
 
 /// A definition's JSON content as plain lists (an undo snapshot's entry: compact, quick to make and compare).
@@ -245,12 +298,15 @@ pub struct DefJson {
     pub name: String,
     pub next: f64,
     pub starter: Option<String>,
+    pub mods: Option<GroupMods>,
     pub dyn_: Option<Dyn>,
+    pub attrs: Option<Attrs>,
     pub verts: Vec<(f64, P3)>,
     pub edges: Vec<(f64, Edge)>,
     pub faces: Vec<(f64, Face)>,
     pub insts: Vec<(f64, Inst)>,
     pub splines: Vec<(String, Spline)>,
+    pub mesh: Option<serde_json::Value>,
 }
 impl DefJson {
     pub fn of(d: &Def) -> Self {
@@ -260,12 +316,15 @@ impl DefJson {
             name: d.name.clone(),
             next: d.next,
             starter: d.starter.clone(),
+            mods: d.mods.clone(),
             dyn_: d.dyn_.clone(),
+            attrs: d.attrs.clone(),
             verts: d.verts.iter().map(|(k, p)| (k, *p)).collect(),
             edges: d.edges.entries(),
             faces: d.faces.entries(),
             insts: d.insts.entries(),
             splines: d.splines.iter().map(|(k, s)| (k.clone(), s.clone())).collect(),
+            mesh: d.mesh.as_ref().map(|m| m.to_json()),
         }
     }
 }
@@ -285,8 +344,14 @@ impl DefView for DefJson {
     fn starter(&self) -> Option<&String> {
         self.starter.as_ref()
     }
+    fn mods(&self) -> Option<&GroupMods> {
+        self.mods.as_ref()
+    }
     fn dyn_info(&self) -> Option<&Dyn> {
         self.dyn_.as_ref()
+    }
+    fn attrs(&self) -> Option<&Attrs> {
+        self.attrs.as_ref()
     }
     fn verts(&self) -> impl Iterator<Item = (f64, &P3)> {
         self.verts.iter().map(|(k, p)| (*k, p))
@@ -305,6 +370,9 @@ impl DefView for DefJson {
     }
     fn has_splines(&self) -> bool {
         !self.splines.is_empty()
+    }
+    fn mesh_value(&self) -> Option<serde_json::Value> {
+        self.mesh.clone()
     }
 }
 

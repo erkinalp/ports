@@ -79,6 +79,16 @@ pub struct SceneVis {
     pub section: Option<f64>,
     pub cuts: bool,
 }
+/// MW.23: the photo of a matched scene (cleanPhoto): a picture data URL, its pixel size, backdrop opacity and the
+/// marks to edit the match.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScenePhoto {
+    pub data: String,
+    pub iw: f64,
+    pub ih: f64,
+    pub opacity: f64,
+    pub match_: Option<serde_json::Value>,
+}
 /// A saved camera with its style (cleanScene's shape).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
@@ -89,6 +99,8 @@ pub struct Scene {
     pub fov: f64,
     pub persp: bool,
     pub height: f64,
+    /// MW.23: a matched photo kept with the scene.
+    pub photo: Option<ScenePhoto>,
     pub mode: String,
     pub edges: bool,
     pub shadows: bool,
@@ -514,6 +526,19 @@ impl Model {
             None => self.unique_name(if kind == "component" { "Component" } else { "Group" }),
         };
         self.defs.set(id.clone(), Def::new(&id, kind, &nm));
+        id
+    }
+    /// `newMeshDef(mesh, name)`: a new mesh definition holding `mesh` (not placed) → its id.
+    pub fn new_mesh_def(&mut self, mesh: crate::mesh_ws::Mesh, name: Option<&str>) -> String {
+        let id = format!("d{}", js::num_str(self.next_id));
+        self.next_id += 1.0;
+        let nm = match name.map(|s| js::clean_text(s, 120)).filter(|s| !s.is_empty()) {
+            Some(n) => n,
+            None => self.unique_name(&crate::i18n::t("m3d.mesh.name", &[])),
+        };
+        let mut d = Def::new(&id, "mesh", &nm);
+        d.mesh = Some(mesh);
+        self.defs.set(id.clone(), d);
         id
     }
     pub fn unique_name(&self, base: &str) -> String {

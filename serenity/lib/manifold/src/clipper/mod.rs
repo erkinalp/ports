@@ -24,11 +24,16 @@
 //! Polytrees (`BooleanOp` into a `PolyTreeD`: owner nesting, splits) and `SimplifyPaths` are ported for
 //! `CrossSection::Simplify` / `Decompose`.
 //!
-//! Not ported: open paths' output, offsets, rect clipping, Minkowski, triangulation.
+//! Not ported: open paths' output, rect clipping, Minkowski, triangulation.
+//! `ClipperOffset` for closed paths is in [`offset`] (Square, Bevel, Round and Miter joins); open paths are not.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 #[allow(unused_imports)]
 pub(crate) mod engine;
+pub(crate) mod offset;
 pub(crate) mod sort;
+
+pub use offset::JoinType;
+pub(crate) use offset::inflate_paths_d;
 
 /// `Point64`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

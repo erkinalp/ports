@@ -128,9 +128,18 @@ pub fn def_json_eq(a: &DefJson, b: &DefJson) -> bool {
         && a.faces.len() == b.faces.len()
         && a.insts.len() == b.insts.len()
         && a.splines.len() == b.splines.len()
+        && a.attrs == b.attrs
         && match (&a.dyn_, &b.dyn_) {
             (None, None) => true,
-            (Some(x), Some(y)) => x.src == y.src && jeq_all(&x.size, &y.size),
+            (Some(x), Some(y)) => {
+                x.src == y.src
+                    && jeq_all(&x.size, &y.size)
+                    && match (&x.values, &y.values) {
+                        (None, None) => true,
+                        (Some(u), Some(v)) => crate::attrs::values_eq(u, v),
+                        _ => false,
+                    }
+            }
             _ => false,
         }
         && a.insts.iter().zip(&b.insts).all(|((i, x), (j, y))| jeq(*i, *j) && inst_eq(x, y))

@@ -160,6 +160,13 @@ impl BoxTree {
         }
         false
     }
+    /// The tree's own arrays, for a caller that traverses it itself (print-geom's `rayNearest`/`nearestDist`):
+    /// `(nodes, kids, order)` — node boxes (6 numbers each), inner `[left, right]` / leaf `[-1 - start, count]`,
+    /// item indices.
+    pub fn arrays(&self) -> (&[f64], &[i32], &[u32]) {
+        (&self.nb, &self.kid, &self.idx)
+    }
+
     /// `box(min, max, cb)`: cb(i) for items whose box touches [min, max].
     pub fn box_query<G: FnMut(u32) -> bool>(&self, min: [f64; 3], max: [f64; 3], cb: G) -> bool {
         self.walk(

@@ -652,6 +652,281 @@ What landed, and what each item leaves open:
   applying the office-standard estimate layout (`estimate_layout` exists but is not wired into the CSV/XLSX), and
   the script runner cannot pass add-on column callbacks to `estimateCsv`/`estimateSheets`.
 
+- **ModelCraft print-split (MOC-001, slice 1/3, and MOC-002, slice 2/3; the ModelCraft 0.16.0 re-plan).**
+  `cc_io_m3d::print_split` ports `print-split.js`'s option set and connector specifications (`SPLIT_DEFAULTS` →
+  `SplitOpts`, `CONNECTORS`, `teethSizes`/`teeth_sizes`, `jigsawSizes`/`jigsaw_sizes`, `connSpec`/`conn_spec`), the
+  cut-section grid (`planeBasis`/`plane_basis`, `sectionSegments`/`section_segments`, `sampleSection`/`sample_section`,
+  `bbox`), bed orientation (`orientPerm`/`orient_perm`, `parityOf`/`parity_of`, `orientForBed`/`orient_for_bed`), and in
+  slice 2/3 `splitForPrint`/`split_for_print` for the simple connectors: the manifold cuts (`splitByPlane`/`decompose`),
+  cells, pieces in their numbered order, the sampled joint regions, connector spots (`spreadPicks`/`spread_picks`,
+  `dovetailRun`/`dovetail_run`), the connector solids (`connSolids`/`conn_solids`), the engraved numbers
+  (`textSolid`/`text_solid`, `textBox`/`text_box`), the piece build, plane snap (SNAP) and print check, and pins. It
+  also ports `print-geom.js` (`triMesh`/`tri_mesh`, `rayNearest`/`ray_nearest`, `nearestDist`/`nearest_dist`,
+  `triPointDist2`/`tri_point_dist2`) in `cc_io_m3d::print_geom` over `cc_m3d::bvh::BoxTree`. Expected values in the JS
+  oracle test are from the module run under Node (v26) with the manifold-3d 3.5.4 wasm. `cc-manifold` gained
+  `Manifold::cylinder`, `Manifold::split_by_plane` and `Manifold::decompose`. Open: `cc-manifold` has no
+  `Manifold::Simplify`, so `splitForPrint`'s final `simplify(SIMPLIFY)` cleanup of each piece after its connector
+  booleans is skipped (pieces keep the number-stroke slivers the reference removes; volumes and bounds match the
+  reference within the test tolerance). Slice 3/3 (MOC-003) adds the jigsaw and teeth connectors (`teethProfile`/
+  `teeth_profile`, `teethMake`/`teeth_make` with the flat number labels, `sharedSlide`/`shared_slide`,
+  `slideAxis`/`slide_axis`, `tabOutline`/`tab_outline`, `inTab`/`in_tab`, `jigsawTry`/`jigsaw_try`,
+  `jigsawPicks`/`jigsaw_picks`, `jigsawSolids`/`jigsaw_solids`, and `split_for_print` for both kinds with the
+  `jigsaw-directions`/`teeth-directions` notes), the assembly sheet (`assemblySheet`/`assembly_sheet`,
+  `sheetRows`/`sheet_rows`), the split files (`splitFiles`/`split_files`: STL or 3MF, the safe name, per-piece bed
+  orientation, `assembly.svg` and `assembly.txt`) and `splitZip`/`split_zip`. `cc-manifold` gains `CrossSection::offset`
+  (Clipper2's closed-path `ClipperOffset` with Square, Bevel, Round and Miter joins; open paths are not ported) and
+  `JoinType`. The 0.16.0 `sx.split.sheet` jigsaw/teeth strings are in the `cc_io_m3d::i18n` English table and in
+  `assets/lang/modelcraft/en.json` and `es-MX.json`. The port's boolean triangulation of a jigsaw piece can carry a
+  few extra sliver triangles (volumes and bounds agree). Open: `cc-manifold` still has no `Manifold::Simplify`, and
+  there is no ModelCraft UI for the split dialog.
+- **ModelCraft model (MOC-004; the ModelCraft 0.16.0 re-plan).** `cc_m3d::model_extra` ports the model.js additions
+  the 0.5 kernel lacked: the divide cluster (`dividePlan`/`divide_plan`, `divideEdges`/`divide_edges`,
+  `resegmentCurve`/`resegment_curve`, `curveRun`/`curve_run`, `DIVIDE_MAX`; a straight edge gets n − 1 corners, an arc
+  or circle that only its own faces touch is re-drawn with n segments on the true arc, any other curve gets corners at
+  equal lengths along it), multi-face Follow me (`followMeMany`/`follow_me_many`: shared corners stay one point on each
+  ring, only the outline makes side walls, per-face paint kept, faces along the path or off the first face's plane on a
+  closed path skipped and named with `m3d.model.the_face_lies_along_the_path` / `fm.not_same_plane`), `invertHidden`
+  (0.15 MW.720), and the whole-object colour scope (`wholeScope`/`whole_scope`, `clearOwnColors`/`clear_own_colors`).
+  Placement and definition fields added: `Scene.photo` (`cleanPhoto`), `Inst.ifc` (`cleanIfcData`),
+  `Def.mods` (`isStacked`/`groupModsOf`), and the `mapsOf`/`modsOf`/`growOf` helpers (the page's `clean`/`cleanGroup`/
+  `cleanGrow` hooks are not installed in the kernel: `modsOf` is empty and `growOf` null as in the JS with no hook).
+  `cc_m3d::mesh_def` ports the mesh ↔ push/pull bridge over the existing `Mesh` API: `geometryFromMesh`/
+  `geometry_from_mesh` (n-gons, triangle-split non-planar faces, paints, hard and soft edges), `meshFromGeometry`/
+  `mesh_from_geometry` (n-gons, paints, image-paint corner UVs, sharp edges, loose and dropped counts, optional matrix
+  and mirror), and `meshGeometry`/`mesh_geometry`. JS-oracle test `model_extra` (Node v26, modelcraft-v0.16.0
+  `model.js`, `mesh/primitives.js`). A mesh definition itself (`MeshDef`: `def.mesh`, the mesh JSON in the file,
+  `kind: 'mesh'`) is now modelled: `Def.mesh: Option<Mesh>`, `Model::new_mesh_def`, file version 2 for files holding a
+  mesh, `kind: 'mesh'` in `defOf`, `DefView::mesh_value` and the mesh JSON in `defToJSON`/`defFromJSON`; the mesh is
+  written and read back by `usd_modelcraft` (MOC-007). Open: a mesh definition's modifiers, lattice, curve, soft, grow,
+  fur and maps fields are not modelled, the `meshGeometry` cache is not kept (built fresh), and no ModelCraft UI calls
+  the new operations.
+- **ModelCraft block-build (MOC-005; the ModelCraft 0.16.0 re-plan).** `cc_m3d::block_build` ports
+  `app/block-build.js` (0.13 MW.112): the Build from blocks fill (`fillGrid`/`fill_grid` on a cell grid with the Z-ray
+  winding test, the fixed 1e-7 X/Y nudge and the edge/corner rule, `MAX_CELLS` 200 and the scaled cell of `too-many`),
+  the merged outer faces (`blocksTris`/`blocks_tris`, with `rectsOf`/`rects_of`, `trisFromRects`/`tris_from_rects`,
+  `pieceBits`/`piece_bits` and `countTouching`/`count_touching`), brick building (`layBricks`/`lay_bricks`: widths and
+  lengths sorted widest first, even courses along X or Y, the shortened end-piece plans with the fewest stacked joints,
+  `openTops`/`open_tops`, `countsText`/`counts_text`, `countsCsv`/`counts_csv`, `BRICK_DEFAULTS`), and the bricks as
+  solids (`brickTris`/`brick_tris` with `annulus` tops and studs or flat closed tops, `studPrisms`/`stud_prisms` with
+  the 0.6% sink into the slab, `courseTris`/`course_tris`). JS-oracle test `block_build` (Node v26,
+  `modelcraft-v0.16.0` `block-build.js`): fill grid, options, union and errors; rectangles, pieces and edge/corner
+  touching; wall, Y wall, slab and custom-sheet brick layouts; bricks and studs; courses and stud prisms. Open: the
+  Build from blocks dialog/panel (`block-build-dialog.js`, `info-ui.js`) is not ported; brick widths and lengths are
+  whole cell counts in the port (the JS accepts numbers and uses them as lattice indices); with a custom `lengths` that
+  holds no length small enough for a run the JS makes a brick with an `undefined` length, while the port skips that run.
+- **ModelCraft channel-route (MOC-006; the ModelCraft 0.16.0 re-plan).** `cc_io_m3d::channel_route` ports
+  `app/channel-route.js` (0.14 MW.151), the cable channel through a solid: `routeChannel`/`route_channel` (the solid
+  filled into a cell grid through `cc_m3d::block_build::fill_grid` at `CHANNEL_MAX_CELLS` 3M with the `diameter/4`
+  floor and the 1.05 cell growth; the per-cell depth to the nearest triangle with the triangle-box scan and the two
+  neighbour passes; A* over the cells at least `diameter/2 + wall` deep, 26 neighbours, the price `length × (1 +
+  need/depth)`; the lead-ins walked along the surface normal; `relax` and `unbend` smoothing with the Catmull-Rom
+  samples and the 6-pass aim `max(1.05 × bend, 2 × diameter)`; the finished line's length, lead-in-free thinnest wall
+  and tightest bend; the refusals `bad`, `off-surface` (`first`/`last`), `no-entry`, `no-exit`, `no-way` with the
+  largest fitting wall by six halvings and `too-tight` with the radius reached), `thinPath`/`thin_path`, and the cut
+  `cutChannel`/`cut_channel` on `cc_manifold` (the body welded to 0.1 µm, a 16-segment sphere at every path point, the
+  convex hull of each neighbouring pair, the union subtracted, the split test, triangles on the 1 µm grid and the
+  removed volume). JS-oracle test `channel_route` (Node v26, `modelcraft-v0.16.0` `channel-route.js`, manifold-3d for
+  the cut): 18 route calls (across, coarse, thick wall, corner bend, plate, same-face, diagonal, no-way, too-tight,
+  off-surface both ends, no-entry, bad diameter/wall/bend/empty) with full paths and figures, `thinPath`, and the cut
+  (box, corner tube, internal tube, split plate, not-solid, nothing). Open: no ModelCraft UI calls the new operations;
+  the split test counts connected solids by nesting parity (`solid_pieces`), because `cc_manifold::Manifold::decompose`
+  splits vertex-connected shells while manifold-3d keeps an internal cavity with its enclosing solid; the cut's
+  triangulation is the kernel's own (its test compares removed volume, closure and bounds); `thin_path` of an empty
+  path gives no points, where the JS builds two `undefined` points; the JS `Manifold.hull([a, b])` is the convex hull
+  of the two balls' mesh points (`Manifold::hull_points`).
+- **ModelCraft mold-solid (MOC-008; the ModelCraft 0.16.0 re-plan).** `cc_io_m3d::mold_solid` ports
+  `app/mold-solid.js` (0.14 MW.457), the mold from a solid, through `cc_manifold`: `MOLD_DEFAULTS`/`MoldOpts` and
+  `SHRINK_MATERIALS` (the eight starting points, `source: 'not-checked'`), `pullFrame`/`pull_frame` (w = dir, u × v = w),
+  `undercuts` (the triangle clip at dir·p = s, the 1e-4 normal band, the caught area split over the upper and lower
+  halves and every piece with its side and red flag), `sectionArea`/`section_area` (the cut area of the closed solid),
+  `bestPlane`/`best_plane` (41 even samples plus the corner heights up to `vertexCap` 300, the largest cut, nearest the
+  middle on ties), `makeMold`/`make_mold` (the frame centred on the solid, shrink scaling about the frame's middle,
+  `s ?? bestPlane`, the pour hole in `u+`/`u-`/`v+`/`v-`/`top` with its funnel and 5.7° turn, vents `top`/`local`/`none`
+  or points with 16 segments, the block minus the solid and the channels, the split at the parting plane, cone or round
+  keys on the lower half with their sockets in the upper at the four corners after the cavity/channel/material/wall
+  checks with the `keys-fewer`/`keys-none` notes, `no-hole-start`, the `open` layout flip of the upper half, the back
+  transform to the model frame on the 1 µm grid and re-closing through manifold, and the stats block/cavity/lower and
+  upper volumes/keys/keysWanted/plane/size/shrink/holes/channelsInBlock, plus `lowerFrame`/`upperFrame` and the
+  `open`/`split`/`bad` refusals), `pouringFrame`/`pouring_frame` (the outer box minus the cavity with clearance, wall
+  and floor, the silicone volume and the `bad`/`open`/`empty` refusals) and `keepSolid`/`keep_solid`
+  (`solidFromTris` with the coplanar merge and closed/volume check, else the triangle-per-face group with the same
+  check, then `softenEdges` at `sharpDeg`). JS-oracle test `mold_solid` (Node v26, `modelcraft-v0.16.0`
+  `mold-solid.js` + `model.js`, manifold-3d 3.5.4 wasm; cases in `tests/data/mold_oracle.json`): constants, 8 frames,
+  12 undercut cuts, 15 section areas, 12 best planes (a frustum picks the widest ring near its base), 34 makeMold calls
+  (a box with every key/pour/vent/layout option, thick walls, a low split, both split refusals, every bad option, open
+  and empty input, cylinder, frustum, L and T shapes, direction x), 11 pouring frames and 7 keepSolid cases (cube and
+  pyramid at two sharp angles, open, empty and a mold half). Open: no ModelCraft UI calls the new operations
+  (`mold-dialog.js`, `info-ui.js`, `actions-ui.js` are not ported); the JS `M` module argument is gone because the
+  port uses `cc_manifold` directly (`make_mold(tris, opts)`, `pouring_frame(tris, opts)`); `keep_solid` takes
+  `sharp_deg` directly; the kernel's triangulation may split a face differently, so the test compares volumes, areas,
+  bounds, centroids and closure and keeps the triangle count within a factor of two of the reference's (the kept mold
+  half checks closure and volume only); the JS `plain` input accepts `{p}` wrappers, the port triangle arrays only;
+  `pouringFrame`'s `empty` code cannot be reached with valid options.
+- **ModelCraft USD adapter (MOC-007; the ModelCraft 0.16.0 re-plan).** `cc_m3d_files::usd_modelcraft` ports
+  `app/usd-modelcraft.js` (0.7 XF.9 + XF.2): `save_usd` = `saveUsd` (the model file with its definitions' ids as
+  `cadcraft:model` on /World and every definition's exact JSON as `cadcraft:def`, placements as Xforms with
+  `cadcraft:id` on instances and `cadcraft:geometry` on the Geometry prims; a definition placed more than once or a
+  component becomes a prototype under the class `/Prototypes` with instanceable references; push/pull faces as one
+  Mesh with one GeomSubset per paint and every edge as a linear BasisCurves `Edges`, an MD.1 mesh with its corner
+  normals, UV sets and colours as primvars; paints as OpenPBR + UsdPreviewSurface materials (colour, library material,
+  image paint with its `textures/` entry in `.usdz`), lamps as SphereLight/RectLight lights (`cadcraft:lumens`), scenes
+  as perspective/orthographic cameras; usda text, usdc bytes or usdz package), `open_usd` = `openUsd` (own files from
+  the `cadcraft:` data, with geometry another program changed read from the native mesh — a mesh definition gets its
+  `mesh` updated, any other definition becomes a new mesh definition with a placement — placements deleted or moved
+  elsewhere kept as the file says and `visibility = "invisible"` mapped to `hidden`, `report.edited/moved/removed`,
+  the `usd.note.edited` note; any other USD opens as a new model with `import_scene` and units `'m'`), `import_usd` =
+  `importUsd`, `import_scene` = `importScene` (groups, mesh definitions through `Model::new_mesh_def`, shared prototypes
+  as components, paints as colours from the OpenPBR base colour, lamps from the light prims with the `cadcraft:lumens`
+  override or the intensity × 2^exposure × 683 × area × π conversion, cameras through `cleanScene`, the only lamps the
+  kernel refuses left out), `geometry_changed` = `geometryChanged`, `mesh_from_prim` = `meshFromPrim`. The shared USD
+  codec these need now lives beside `cc_detail`'s: `cc_detail::usda_read` (`usda-read.js`), `cc_detail::usdc_read`
+  (`usdc-read.js`), `cc_detail::usd_stage` (`stage.js`: sublayers, LIVRPS composition, instance keys, variant
+  selections, target and connection remapping, missing/layered/loop notes), `cc_detail::usd_scene` (`scene.js`:
+  scene tree, prototypes, PointInstancers, OpenPBR / standard surface / UsdPreviewSurface materials, texture paths,
+  lights, cameras), `cc_detail::usd_build` (`build.js`: UsdBuilder, OpenPBR and preview materials, textures, lamps,
+  cameras, usdz) and `cc_detail::usd_m3d` (`m3d.js`: `writeM3d`). `cc_m3d_files` (layer 4) depends on `cc-detail`
+  (layer 3) for them and the `cc_detail::usd_*` foundation (sdf, geom, usda-write, usdc-write, usdz). JS-oracle test
+  `usd_modelcraft` (Node v26, `modelcraft-v0.16.0` `usd-modelcraft.js`, the English catalog for `usd.doc`): saveUsd as
+  usda (text compared byte for byte), usdc and usdz (bytes compared base64-exact) on a model with a box root carrying a
+  colour, a library-material paint and an image paint, a loose edge, a group placed twice, a component, a mesh
+  definition with normals, UVs, colours and a paint, three lamps and two cameras; openUsd on each of the three formats
+  (the same file back, `foreign: false`), openUsd on a foreign USDA scene (cm, Y up: two meshes, a UsdPreviewSurface
+  material, a moved group, a camera and a lamp) and importUsd into an empty model, comparing the whole model JSON and
+  the reports. Open: no ModelCraft UI or assistant tool calls the adapter yet (`usd_export`, the dialog and the
+  `usd` panel); the model file's 0.16 `sectionHatch` is not written by the Rust model (the test ignores it on the
+  imported model); a mesh definition's modifiers/lattice/curve/soft/grow/fur/maps fields and the `meshGeometry` cache
+  are still not modelled in `cc_m3d`; `cc_detail`'s three pre-existing warnings remain; the `usda_read` parser reads
+  the whole text rather than per-line parts (the same tokens).
+- **ModelCraft lamp-solid (MOC-009; the ModelCraft 0.16.0 re-plan).** `cc_m3d::lamp_solid` ports
+  `app/lamp-solid.js` (0.15 MW.806), the lamp shade and the night light over the vase's own body and cross-section
+  (`cc_m3d::vase`): `lampRows`/`lamp_rows` (rows 20 to 80); the private `skin` (the vase's wall open at the foot and
+  open or closed with the wall's thickness at the top, with the 0.15 straight pieces `footStraight`/`mouthStraight`:
+  the body profile, levels with pieces, ring with twist and pattern, thinnest wall, overhang); `shadeSolid`/
+  `shade_solid` (the fitter ring `{at, hole, width, thick}` and `{count, width}` spokes, the narrowest inside over the
+  ring, the 96-point annulus and the 8 × 4 spoke boxes, the union of wall, ring and spokes through the supplied
+  `BoolOps::join`, the exact-corner snapping back to the 64-bit input corners and onto the input planes, the stats
+  width/depth/height/triangles/volume/thinnest/overhang/held/rows/n/mesh plus inner/ringAt/ringZ/spokes, and the
+  `hole`/`ringsize`/`spokecount`/`spokethin`/`bighole`/`bigring`/`spokes`/`spokereach`/`cut`/`size`/`profile`/`wall`/
+  `twist`/`straight`/`section` refusals); `nightSolids`/`night_solids` (the closed shade and the base: the lip ring
+  set in by the gap from the narrowest inside over the lip, the base disc with its lip, the pocket prism and the
+  front cable notch cut through `BoolOps::cut`, the exact corners, the measured gap at the lip and the base stats,
+  and the `gap`/`lip`/`pocketsmall`/`pocket`/`depth`/`notchwide`/`notch`/`notchlip`/`cut` refusals); `bulbShape`/
+  `bulb_shape` (the long bulb as a neck spline and a round end, a squat bulb as an ellipse, and the `bulb` refusal)
+  and `bulbGap`/`bulb_gap` (the signed distance to the bulb and the adaptive triangle subdivision with the `0.005`
+  and `0.4` cut-offs). JS-oracle test `lamp_solid` (Node v26, `modelcraft-v0.16.0` `lamp-solid.js` + `vase-solid.js`
+  + `print-solid.js`, manifold-3d 3.5.4 wasm; cases in `tests/data/lamp_oracle.json`): 18 `lampRows` heights, 27
+  `shadeSolid` cases (default, ring at bottom, ring sizes and thickness, 3/5/8 spokes, wide spokes, every body,
+  polygon/star/wave/outline sections, a different top section, twist with ribs, rings and diamond patterns, both
+  straight pieces and the foot one, thin wall, rows and n, n = 100, a held profile and the `size` case) and 22 shade
+  refusals, 10 `nightSolids` cases (default, low lip, tall base, cone and straight bodies, polygon section, twist,
+  rows and n, thin wall, held profile) and 16 night refusals, 4 bulb shapes and 2 bulb refusals, 10 gaps on the
+  shade's inside surface and 12 gaps on synthetic triangles (the adaptive subdivision, inside, outside and empty).
+  Open: no ModelCraft UI calls the shade or the night light (`vase-dialog.js`'s `buildLight` is not ported); the JS
+  `o.union`/`o.cut` callbacks are the `cc_m3d::gridbin::BoolOps` trait (`join`/`cut`) the caller supplies;
+  `cc_m3d::vase`'s own `vase_solid` is unchanged (the 0.16 straight pieces live in the lamp skin only); the JS
+  error's extra fields (`min`/`max`/`triangles`/`count`/`angle`) are not carried in the message (only `code: message`);
+  the oracle test checks the parts' triangle counts exactly, the stats numerically, the closure exactly and the
+  volumes, areas, bounds and union triangle counts within tolerance/factor two of the reference's.
+
+- **ModelCraft photo-match (MOC-010; the ModelCraft 0.16.0 re-plan).** `cc_m3d::photo_match` ports
+  `app/photo-match.js` (0.13 MW.23), fitting the 3D camera to a photograph from the vanishing points of parallel
+  guide lines: `solvePhotoMatch`/`solve_photo_match` (picture coordinates relative to the centre with y up; two or
+  three pairs in `{x, y, z}`, each pair's two lines through their vanishing point with the angle between them, the
+  picture direction and `parallelTolDeg`; the lens typed as `fov` or a 35 mm-equivalent `focalMm35`, else solved
+  from the two vanishing points or the orthocentre of the vanishing-point triangle for three pairs, with the
+  `not-square` checks; the four sign readings of the two axes squared to each other, right-handed for the x/y, x/z
+  and y/z orders, ranked and the `flip` other reading; the origin ray and distance from `distance`, default 10, or
+  from the `scale` segment on its x/y/z axis solved from its two picture points; eye, target, up, roll, fov,
+  focalPx, focalMm35, solvedFov, principal, persp, the quality figures angles/pixels/rms/worst/principalOffset/
+  minAngle and `good`; the `size`/`origin`/`pairs`/`degenerate`/`fov`/`one-point`/`not-square`/`parallel`/`scale`
+  refusals with their messages), `projectSolved`/`project_solved` (a world point's picture pixel, `None` behind the
+  eye) and `fovFromFocal35`/`focal35FromFov` (35 mm-equivalent focal length and vertical lens angle; frame height
+  24 mm landscape, 36 mm portrait). JS-oracle test `photo_match` (Node v26, `modelcraft-v0.16.0` `photo-match.js`;
+  cases in `tests/data/photo_match_oracle.json`): 13 focal-to-fov and 12 fov-to-focal entries, 48 `solvePhotoMatch`
+  cases (three pairs auto, typed `fov`, `focalMm35` and flipped; two pairs on x/y, x/z and y/z; a third pair off the
+  solution; the ModelCraft page's default marks; narrow-angle pairs at the default and a loose tolerance; `distance`
+  given, zero and absent; `scale` on x, y and z, a zero-length scale and the short, same-point and bad-axis
+  refusals; the portrait focal; every refusal code; the scale probe's TypeError) and 224 `projectSolved` points (in
+  front of and behind the eye). `cc_m3d::jsmath::JsMath` gains `jasin` (`Math.asin`). Open: the match page and
+  dialog (`photo-match-mc.js`, `photo-tools.js`) are not ported; the companion `photo-material.js` is outside this
+  slice; the result is the enum `PhotoMatchResult` (`Ok` or `Err { code, message }`), not the JS `{ok: …}` object,
+  and the one JS TypeError path (the scale probe's axis point behind the eye) is `PhotoMatchResult::TypeError`
+  rather than a throw; the input is the typed `PhotoMatchInput` (no JS string-to-number coercion); NaN or
+  infinite inputs are not in the oracle.
+
+- **ModelCraft scatter-copies (MOC-011; the ModelCraft 0.16.0 re-plan).** `cc_m3d::scatter_copies` ports
+  `app/scatter-copies.js` (0.13 MW.116; 0.16 MW.1146), where copies of an object stand over some faces or a ground
+  shape and how each one is turned and sized: `frameOf`/`frame_of` (two axes standing square to a normal, `u` level
+  with the ground), `areaOfFaces`/`area_of_faces` (the triangles above `1e-12` kept, their unit normals and areas,
+  the total, the area-weighted centre and normal, the frame; no kept triangle is `no-area`), `areaOfShape`/
+  `area_of_shape` (a circle as an inscribed 128-gon or a rect as two triangles about an origin; `bad-shape`),
+  `patternAt`/`pattern_at` (the smooth seeded value-noise pattern 0…1 with patches about `size`, stretched;
+  `bad-patch`), `countFor`/`count_for` (explicit `count`, else `perArea × total` rounded), `scatterRandom`/
+  `scatter_random` (seeded mulberry32 over the area-weighted triangles, `minDist` on a 3D cell grid with 30 tries,
+  `thick: {size, strength}` keeping a tried place with chance `1 - strength × (1 - pattern there)` from its own
+  stream with 500 tries, `unplaced`, `too-many` with the asked-for `count` and `max`), `scatterSunflower`/
+  `scatter_sunflower` (`k × GOLDEN_ANGLE`, `spacing × √k`, dropped onto the faces, each point carrying `k`;
+  `bad-spacing`), `scatterSpiral`/`scatter_spiral` (halving the straight distance `step` between neighbours, dropped
+  when `rise` is 0 and lifted along the normal otherwise, `bad-spiral`, `too-many` with the computed count),
+  `tufts` (each place becomes `tuft` copies, the first on the place and the others inside `radius` in its plane, its
+  own stream; `bad-tuft-radius`, `too-many`), `vary` (one 4 × 4 matrix per point with Z on its normal or up when
+  `upright`, turned about it, tilted, scaled, the `ramp` by distance from the centre, the `pattern` pulling each of
+  size/turn/tilt from its own stream after the four numbers per point are always drawn; `bad-size`, `bad-patch`)
+  and `pickWeighted`/`pick_weighted` (which thing each of `n` copies is by weights, its own stream; `bad-weights`,
+  `too-many`). JS-oracle test `scatter_copies` (Node v26, `modelcraft-v0.16.0` `scatter-copies.js`; cases in
+  `tests/data/scatter_copies_oracle.json`): 15 `frameOf` normals, 22 areas (13 valid: rect, circle, single and
+  paired tilted faces, an offset face, mixed degenerate triangles, cancelling normals; 9 refused: tiny circle and
+  rect, all-degenerate and empty faces, zero/negative radius, width and height), 170 `patternAt` values and
+  refusals, 18 `countFor` entries, 27 `scatterRandom` layouts (seeded, perArea, count override, `minDist` with
+  placed and unplaced, `thick` with the pattern, strength 0 ignored, bad patch size, too-many by count and perArea,
+  negative and fractional counts, tilted/two-face/circle areas), 16 `scatterSunflower` (dropped and unplaced,
+  count missing/negative/fractional, bad spacing, too-many before spacing), 19 `scatterSpiral` (drop and rise,
+  missing `r0`/`rise`, negative rise, every bad-spiral condition, too-many with the computed count), 21 `tufts`
+  (tuft 1 short-circuit before the radius check, fractional/negative/zero tufts, missing defaults, empty points,
+  too-many), 27 `vary` (defaults, sizes, turn, tilt, both ramp signs, upright, patterns, zero normals, single and
+  empty points, bad sizes and patches) and 17 `pickWeighted` (weights, zero/fractional/negative `n`, default
+  seed, bad weights ordered before too-many). Open: the scatter dialog (`scatter-copies-dialog.js`) is not ported;
+  the options are the typed `RandomOpts` / `SunflowerOpts` / `SpiralOpts` / `TuftsOpts` / `VaryOpts` /
+  `CountOpts` structs (no JS string-to-number coercion); the JS throws `ScatterError` where the port returns
+  `ScatterError { code, count, max }` in `Result`; a hand-built `Area` with empty or mismatched lists is `no-area`
+  and a non-finite drop probe is `None` (the JS would read `tris[lo]` or a cell and throw a TypeError); NaN or
+  infinite inputs are not in the oracle.
+
+- **ModelCraft comp-attrs (MOC-012; the ModelCraft 0.16.0 re-plan).** `cc_m3d_tools::comp_attrs` ports
+  `app/comp-attrs.js` (0.16, 222 logic lines): components with attributes and formulas. `cc_m3d::attrs` adds the
+  stored table (`Def.attrs = {list, rules, units?}`: a `length`, `number` or `choice` attribute with its usual text,
+  choices, label, `min`/`max` formulas and the x/y/z size axis; rules for a part placement's `pos`, `size`, `copies`,
+  `spacing`, `hidden` and `material`) and a placement's own values (`Dyn.values`), cleaned from untrusted JSON
+  (`cleanAttrs`/`clean_attrs`, `cleanValues`/`clean_values`) and written and read by the model file and undo
+  snapshots (`defToJSON`/`defFromJSON`; `def_json_eq` compares both). The tools module has the evaluator
+  (`evaluator`/`Evaluator`: `value`, `number`, `length`, `truth`, `paint`; a placement's own values over the usual
+  ones; the model's variables through `lencalc`; a ternary `a ? b : c` and one comparison `= == != <> < > <= >=` and
+  ≤ ≥ ≠; length/number/choice types; min/max limits that may name other attributes; loop, unknown, broken-variable,
+  choice, number and paint refusals with the 0.16.0 messages), `attrNameProblem`/`attr_name_problem`,
+  `originOf`/`origin_of`, `hasAttrs`/`has_attrs`, `lengthText`/`length_text`, `ownText`/`own_text`,
+  `sizeValues`/`size_values`, `buildParam`/`build_param` (the parts placed by the rules: size, position, copies with
+  spacing or the box step, a spacing with no count as many as fit, hidden, material; own geometry copied, starter
+  dropped, `dyn = {src, size, values}`; the 500-copy and 2000-placement limits), `rebuildCopies`/`rebuild_copies`
+  (a copy's kept values are those the table still has and, for a choice, among its words) and
+  `scaleByAttrs`/`scale_by_attrs` (the Scale tool on one placement of a component with size attributes: the pull
+  changes the attributes through `sizeValues` and the component is made again, the fixed point kept).
+  `cc_m3d_tools::dynamic::stretch_def` takes a component with attributes through `buildParam` as 0.16's
+  `stretchDef` does, and reaches the stacked-error message. The tools' catalog gains the English
+  `m3d.attrs.err.*` and `m3d.model.mods_bake_first` strings. JS-oracle test `comp_attrs` (Node v26,
+  `modelcraft-v0.16.0` `comp-attrs.js`; cases in `tests/data/comp_attrs_oracle.json`): 30 `cleanAttrs` tables,
+  9 `cleanValues`, 28 `attrNameProblem` names, 45 `lengthText` and 270 `ownText` values, 13 evaluator cases
+  (170 calls: values, own values, numbers, lengths, truths and comparisons, ternaries, paint, errors, choices,
+  units mm/ft-in, attribute units, broken variables), 18 `buildParam` cases (the rule set, values, an mm table,
+  min/max/positive/copies/spacing/unknown/choice/loop/empty/stacked errors), 5 `rebuildCopies` (same, changed and
+  removed tables, kept values, an invalid table's error), 9 `sizeValues`, the origin lookups, 16 `scaleByAttrs`
+  (uniform and axis scales, rotated instances, copies with values, refusals, max/min errors, a context with no
+  instances) and 3 model save/load round trips (attrs and `dyn.values` cleaned). Passing. Open: the attribute and
+  options dialogs (`comp-attrs-ui.js`) and the Scale tool's call (`tools.js`) are not wired, so no UI or tool path
+  reaches the module yet; a V8 TypeError in `evaluator` (calling `value` with a name outside the table) or `fill`
+  (a definition without a table) is `Error::Type`; the choices of a choice attribute are scanned at most 10,000
+  entries (the JS reads the whole incoming array); `partMatrices`' repeat is capped at `dynamic::MAX_REPEAT`; NaN or
+  infinite inputs are not in the oracle.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

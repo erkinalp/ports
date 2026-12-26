@@ -7960,12 +7960,22 @@
     "one": "1 pair of magnet pockets",
     "other": "{n} pairs of magnet pockets"
   },
+  "sx.split.sheet.conn.jigsaw": {
+    "one": "1 jigsaw tab",
+    "other": "{n} jigsaw tabs"
+  },
+  "sx.split.sheet.conn.teeth": {
+    "one": "1 tooth",
+    "other": "{n} teeth"
+  },
   "sx.split.sheet.conn.none": "no connectors (glue)",
   "sx.split.sheet.pins": {
     "one": "1 printed dowel pin, {d} mm across, {l} mm long",
     "other": "{n} printed dowel pins, {d} mm across, {l} mm long"
   },
   "sx.split.sheet.note": "Each joint carries the same number on both faces. A peg, key or dovetail goes into the matching hole or slot; a dowel pin goes half into each side; check the magnets' poles before gluing them in.",
+  "sx.split.sheet.note.jigsaw": "Each joint carries the same number on both faces. Lay the pieces face down on a flat table and slide each jigsaw tab into its pocket from the face.",
+  "sx.split.sheet.note.teeth": "Each joint carries the same number on both faces. Lay the pieces flat and slide them together along the teeth, or press them straight in from the side.",
   "sx.split.err.open": "what prints is not a closed solid",
   "sx.split.err.empty": "nothing to split",
   "sx.split.err.bed": "too big for this bed even in 32 pieces each way",

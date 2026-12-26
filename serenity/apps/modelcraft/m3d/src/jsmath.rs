@@ -18,6 +18,8 @@ pub trait JsMath {
     fn jtan(self) -> f64;
     fn jatan(self) -> f64;
     fn jacos(self) -> f64;
+    /// `Math.asin(self)`
+    fn jasin(self) -> f64;
     /// `Math.atan2(self, x)`
     fn jatan2(self, x: f64) -> f64;
     /// `Math.pow(self, y)`
@@ -38,6 +40,9 @@ impl JsMath for f64 {
     }
     fn jacos(self) -> f64 {
         libm::acos(self)
+    }
+    fn jasin(self) -> f64 {
+        libm::asin(self)
     }
     fn jatan2(self, x: f64) -> f64 {
         libm::atan2(self, x)

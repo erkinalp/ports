@@ -117,6 +117,36 @@ const EN: &[(&str, &str)] = &[
     ("m3d.xml.no_root_element", "no root element"),
     ("m3d.xml.this_file_is_not_text", "This file is not text."),
     ("m3d.xml.toobig", "This file has more than {n} XML elements: too big to read here."),
+    ("sx.split.sheet.conn.none", "no connectors (glue)"),
+    ("sx.split.sheet.joint", "Pieces {a} and {b} (number {label} on both faces): {what}"),
+    (
+        "sx.split.sheet.note",
+        "Each joint carries the same number on both faces. A peg, key or dovetail goes into the matching hole or slot; a dowel pin goes half into each side; check the magnets' poles before gluing them in.",
+    ),
+    (
+        "sx.split.sheet.note.jigsaw",
+        "Each joint carries the same number on both faces. Lay the pieces face down on a flat table and slide each jigsaw tab into its pocket from the face.",
+    ),
+    (
+        "sx.split.sheet.note.teeth",
+        "Each joint carries the same number on both faces. Lay the pieces flat and slide them together along the teeth, or press them straight in from the side.",
+    ),
+    ("sx.split.sheet.piece", "Piece {n}: {x} × {y} × {z} mm, {cm3} cm³"),
+];
+
+/// The plural objects of the assembly sheet's English strings (`t(key, {n})` in i18n.js: `one` for exactly 1, else
+/// `other`). Their es-MX forms come from the Spanish catalog.
+#[allow(unused_imports)]
+const EN_PLURAL: &[(&str, &str, &str)] = &[
+    ("sx.split.sheet.conn.dovetail", "1 dovetail", "{n} dovetails"),
+    ("sx.split.sheet.conn.dowel", "1 dowel", "{n} dowels"),
+    ("sx.split.sheet.conn.jigsaw", "1 jigsaw tab", "{n} jigsaw tabs"),
+    ("sx.split.sheet.conn.key", "1 square key", "{n} square keys"),
+    ("sx.split.sheet.conn.magnet", "1 pair of magnet pockets", "{n} pairs of magnet pockets"),
+    ("sx.split.sheet.conn.peg", "1 peg", "{n} pegs"),
+    ("sx.split.sheet.conn.teeth", "1 tooth", "{n} teeth"),
+    ("sx.split.sheet.pins", "1 printed dowel pin, {d} mm across, {l} mm long", "{n} printed dowel pins, {d} mm across, {l} mm long"),
+    ("sx.split.sheet.title", "Assembly: 1 piece", "Assembly: {n} pieces"),
 ];
 
 /// The string of a key in the language now (es-MX: ModelCraft's Spanish file first), else English.
@@ -133,6 +163,19 @@ pub fn t(key: &str, vars: &[(&str, &str)]) -> String {
         Some(s) => cc_m3d::i18n::fill(s, vars),
         None => cc_m3d::i18n::t(key, vars),
     }
+}
+
+/// `t(key, {n, ...})` where the string is a plural object: the form for `n` (es-MX from the Spanish catalog, English
+/// from [`EN_PLURAL`]), filled. Keys that are not plural objects fall back to [`t`].
+pub fn t_plural(key: &str, n: f64, vars: &[(&str, &str)]) -> String {
+    let ns = crate::num::s(n);
+    if let Some(s) = cc_m3d::i18n::ES.text(key, Some(&ns)) {
+        return cc_m3d::i18n::fill(s, vars);
+    }
+    if let Some((_, one, other)) = EN_PLURAL.iter().find(|(k, _, _)| *k == key) {
+        return cc_m3d::i18n::fill(if n == 1.0 { one } else { other }, vars);
+    }
+    t(key, vars)
 }
 
 /// 'new Error(t(key))'.

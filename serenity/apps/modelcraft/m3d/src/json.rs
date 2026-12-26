@@ -136,6 +136,40 @@ impl Out {
     }
 }
 
+/// A JSON value written with JSON.stringify's rules (an object keeps its key order).
+pub fn out_value(o: &mut Out, v: &Value) {
+    match v {
+        Value::Null => o.raw("null"),
+        Value::Bool(b) => o.bool(*b),
+        Value::Number(n) => match n.as_f64() {
+            Some(x) => o.num(x),
+            None => o.raw("null"),
+        },
+        Value::String(s) => o.str(s),
+        Value::Array(a) => {
+            o.ch('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    o.ch(',');
+                }
+                out_value(o, x);
+            }
+            o.ch(']');
+        }
+        Value::Object(m) => {
+            o.ch('{');
+            for (i, (k, x)) in m.iter().enumerate() {
+                if i > 0 {
+                    o.ch(',');
+                }
+                o.key(k);
+                out_value(o, x);
+            }
+            o.ch('}');
+        }
+    }
+}
+
 /// A number a JSON value holds.
 #[inline]
 pub fn num(v: Option<&Value>) -> Option<f64> {

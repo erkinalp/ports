@@ -65,6 +65,26 @@ those two cases quietly, as LAYTRANS does, rather than print a key.
 Slices that turned out to have nothing to port: `tables.js` (`moveCols`), `keynotes.js`, `pdf-vector.js` (the features
 are absent from this port).
 
+## ModelCraft 0.16.0 re-plan
+
+ModelCraft's 0.16.0 tree has modules unported from 0.14.0 onward (the worklist is `modelcraft.md`, 28 slices); the ones
+landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.16.0".
+
+| Task | What | 0.16.0 source | State |
+|---|---|---|---|
+| MOC-001 | print-split slice 1/3: options, connector specifications and sizes, the cut-section sampling grid, bed orientation | `app/print-split.js` | landed 2026-12-24 |
+| MOC-002 | print-split slice 2/3: `splitForPrint` (manifold cuts, cells, pieces, joint regions, piece build and check), `print-geom.js`, and the simple connectors (spec spot picking, `connSolids`, engraved numbers) | `app/print-split.js`, `app/print-geom.js` | landed 2026-12-24 |
+| MOC-003 | print-split slice 3/3: teeth and jigsaw connectors, the assembly sheet, the split files and the stored zip | `app/print-split.js` | landed 2026-12-24 |
+| MOC-004 | model slice 1/1: the divide cluster, multi-face Follow me, `invertHidden`, whole-object colour scope, scene photo, placement IFC data, group mods (`isStacked`/`groupModsOf`), `mapsOf` helpers, and the mesh ↔ push/pull bridge (`geometryFromMesh`/`meshFromGeometry`/`meshGeometry`) | `app/model.js` | landed 2026-12-24 |
+| MOC-005 | block-build slice 1/1: the Build from blocks fill (`fillGrid`, `blocksTris`), brick building (`layBricks`, `openTops`, `brickTris`, `studPrisms`, `courseTris`), the counts text and CSV | `app/block-build.js` | landed 2026-12-24 |
+| MOC-006 | channel-route slice 1/1: `routeChannel` (fill grid, depths, A*, lead-ins, relax/unbend, figures and refusals), `thinPath`, `cutChannel` (the tube subtracted through manifold) | `app/channel-route.js` | landed 2026-12-24 |
+| MOC-007 | usd-modelcraft slice 1/1: `saveUsd` (native defs, prototypes, paints, lamps, scenes and the `cadcraft:` attributes), `openUsd` (own files back, changed geometry as meshes, moved/deleted placements; foreign files imported), `importUsd`/`importScene`, with the shared USD readers, stage, scene, build and m3d writer in `cc_detail` | `app/usd-modelcraft.js`, `app/usd/` | landed 2026-12-25 |
+| MOC-008 | mold-solid slice 1/1: `makeMold` (two halves with cone/round keys, pour hole, vents and the open layout through manifold booleans), `pouringFrame`, `sectionArea`, `bestPlane`, `undercuts`, `keepSolid`, `SHRINK_MATERIALS` and `MOLD_DEFAULTS` | `app/mold-solid.js` | landed 2026-12-25 |
+| MOC-009 | lamp-solid slice 1/1: `shadeSolid` (the vase wall with a fitter ring on spokes unioned), `nightSolids` (a base with pocket and cable notch, and a closed shade, cut through manifold), `bulbShape`, `bulbGap` and `lampRows` | `app/lamp-solid.js` | landed 2026-12-25 |
+| MOC-010 | photo-match slice 1/1: `solvePhotoMatch` (vanishing points of two or three square pairs, the lens from `fov`/`focalMm35` or solved, the `scale` segment or `distance`, `flip`, the quality figures and every refusal), `projectSolved` and `fovFromFocal35`/`focal35FromFov` | `app/photo-match.js` | landed 2026-12-25 |
+| MOC-011 | scatter-copies slice 1/1: `scatterRandom` (seeded mulberry, `minDist` grid, `thick` pattern mask), `scatterSunflower`, `scatterSpiral`, `tufts`, `vary` (size/turn/tilt/ramp/upright/pattern), `patternAt`, `countFor`, `areaOfFaces`/`areaOfShape`, `frameOf` and `pickWeighted`, with every refusal | `app/scatter-copies.js` | landed 2026-12-25 |
+| MOC-012 | comp-attrs slice 1/1: `cleanAttrs`/`cleanValues`, the evaluator (`value`, `number`, `length`, `truth`, `paint`; ternary, comparison, choices, limits, model variables), `attrNameProblem`, `originOf`/`hasAttrs`, `lengthText`/`ownText`, `buildParam` (the rule set), `rebuildCopies`, `sizeValues`, `scaleByAttrs`, and `def.attrs` + `dyn.values` in the file form and snapshots | `app/comp-attrs.js` | landed 2026-12-25 |
+
 ## Left for later
 
 - PASTESPEC and pasting from the system clipboard (the SerenityOS windows do not read other programs' clipboard forms);

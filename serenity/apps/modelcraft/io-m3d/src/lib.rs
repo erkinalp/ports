@@ -2,7 +2,10 @@
 //! glTF, Collada, DXF / DWG site plans in and DXF / DWG out, IFC4 out), `xml.js` (the strict XML reader Collada uses),
 //! `strokefont.js` (the single-stroke font drawn texts become), `solids.js` (Union / Subtract / Intersect through
 //! cc-manifold), `skp-import.js` (a cc-skp model → definitions), `print3d.js` (printer readiness, binary STL, 3MF) and
-//! `print-mc.js` (what ModelCraft hands it), plus the native `.modelcraft` file (`Model::to_json_string` + images).
+//! `print-mc.js` (what ModelCraft hands it), `channel-route.js` (the cable channel through a solid: the fill grid on
+//! `cc_m3d`, the A* router and smoothing, the manifold cut), `mold-solid.js` (molds from a solid: the two halves with
+//! keys, a pour hole and vents, or an open pouring frame through `cc-manifold`), plus the native `.modelcraft` file (`Model::to_json_string`
+//! + images).
 //!
 //! Every function is ported one for one from the frozen 0.5 JavaScript with the same order of floating-point
 //! operations, V8's number formatting ([`num`]) and `Math` functions, and is checked against it by
@@ -27,16 +30,19 @@
 
 #[allow(unused_imports)]
 pub mod cad;
+pub mod channel_route;
 pub mod collada;
 pub mod gltf;
 pub mod gridbin_bool;
 pub mod i18n;
 pub mod ifc;
 pub mod jsx;
+pub mod mold_solid;
 pub mod native;
 pub mod num;
 pub mod obj;
 pub mod print3d;
+pub mod print_geom;
 pub mod print_split;
 pub mod printmc;
 pub mod site;

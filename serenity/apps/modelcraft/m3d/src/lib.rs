@@ -13,6 +13,18 @@
 //! - [`offset`], [`paint`], [`solids`], [`mesh`] (meshDef / edgesDef / worldTriangles / intersectFaces).
 //! - [`model`]: the Model — undo / redo / amend / previews over JSON snapshots, groups and components, tags,
 //!   sections, axes, scenes, lamps, guides, clipboard; [`dims`]: dimensions; [`file`]: toJSON / load.
+//! - [`model_extra`]: the 0.7–0.16 additions — the divide cluster, multi-face Follow me, `invertHidden`, the
+//!   whole-object colour scope, group-mods and baked-map helpers.
+//! - [`mesh_def`]: the mesh ↔ push/pull bridge (`geometryFromMesh`, `meshFromGeometry`, `meshGeometry`).
+//! - [`block_build`]: Build from blocks (0.13 MW.112) — `fillGrid` on a cell grid, `blocksTris`, `layBricks` courses
+//!   and bond, `brickTris` with studs, `studPrisms` / `courseTris` and the brick counts.
+//! - [`lamp_solid`]: the lamp shade and the night light (0.15 MW.806) — `shadeSolid` (the wall plus a fitter ring on
+//!   spokes unioned), `nightSolids` (a base with a pocket and cable notch, and a closed shade), `bulbShape` and
+//!   `bulbGap` for the bulb clearance, on the vase's body and cross-section (`vase-solid.js`).
+//! - [`scatter_copies`]: scatter copies (0.13 MW.116; 0.16 MW.1146) — where copies stand over faces or a ground
+//!   shape (`scatterRandom` with a seeded mulberry, `minDist` and a `thick` pattern mask; `scatterSunflower`,
+//!   `scatterSpiral`, `tufts`), how each is sized and turned (`vary`), the pattern, `areaOfFaces`/`areaOfShape` and
+//!   `pickWeighted`.
 //! - [`script`]: the op-script runner behind `cadcraft-cli m3d` and the parity harness.
 //!
 //! Where the JS would throw a TypeError on input it does not expect, the port returns [`error::Error::Type`]; where
@@ -27,7 +39,9 @@
 #![allow(clippy::cast_precision_loss)]
 
 #[allow(unused_imports)]
+pub mod attrs;
 pub mod bclass;
+pub mod block_build;
 pub mod bvh;
 pub mod bvh_core;
 pub mod bvh_scene;
@@ -54,6 +68,7 @@ pub mod js;
 pub mod jsmath;
 pub mod json;
 pub mod keep_copy;
+pub mod lamp_solid;
 pub mod lencalc;
 pub mod looks;
 pub mod loopcut;
@@ -62,6 +77,7 @@ pub mod materials;
 pub mod mesh;
 pub mod mesh_bake;
 pub mod mesh_curve;
+pub mod mesh_def;
 pub mod mesh_inflate;
 pub mod mesh_lasso;
 pub mod mesh_modifiers;
@@ -81,6 +97,7 @@ pub mod mesh_uv;
 pub mod mesh_ws;
 pub mod meshin;
 pub mod model;
+pub mod model_extra;
 pub mod myobjects_folders;
 pub mod nurbs_analysis;
 pub mod nurbs_basis;
@@ -94,6 +111,7 @@ pub mod omap;
 pub mod ops;
 pub mod paint;
 pub mod part;
+pub mod photo_match;
 pub mod pictureframe;
 pub mod pinned_sizes;
 pub mod pt_adapt;
@@ -117,6 +135,7 @@ pub mod pt_tables;
 pub mod pt_volume;
 pub mod report;
 pub mod scale_factors;
+pub mod scatter_copies;
 pub mod script;
 pub mod shading_bake;
 pub mod shading_compile;

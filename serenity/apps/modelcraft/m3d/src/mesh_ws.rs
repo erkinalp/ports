@@ -134,6 +134,12 @@ pub struct Mesh {
     ring: Vec<i32>,
 }
 
+impl std::fmt::Debug for Mesh {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Mesh").field("nv", &self.nv).field("nh", &self.nh).field("nf", &self.nf).field("v", &self.v).finish()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct AttrInfo {
     pub name: String,
@@ -2026,7 +2032,7 @@ impl Mesh {
         for (i, &f) in faces.iter().enumerate() {
             let cs = self.face_corners(f as i32);
             fc[i] = cs.len() as i32;
-            fm[i] = self.f_mat[f];
+            fm[i] = if (self.f_mat[f] as usize) < self.paints.len() { self.f_mat[f] } else { -1 };
             ff[i] = self.f_fl[f] & FL_HIDE;
             for h in cs {
                 corners[k] = h;

@@ -9,19 +9,23 @@ use std::rc::Rc;
 
 use serde_json::{Map, Value};
 
+use crate::attrs::{attrs_to_value, clean_attrs, clean_values, clean_values_map, values_to_value};
 use crate::def::*;
 use crate::error::{Error, Res, msg, msg_with};
 use crate::i18n::t;
 use crate::js;
 use crate::json::{self, Out};
-use crate::model::{Dim, End, Guide, Light, Model, RadC, Scene, SceneVis, Section, SectionView, Storey, Tag};
+use crate::model::{Dim, End, Guide, Light, Model, RadC, Scene, ScenePhoto, SceneVis, Section, SectionView, Storey, Tag};
+use crate::model_extra::group_mods_of;
 use crate::omap::{FxMap, IdMap, OMap};
 use crate::ops::{SPLINE_SEGS, is_curve_id};
 use crate::paint::{is_color, is_paint};
 use crate::vec::*;
 
 pub const FORMAT: &str = "modelcraft";
-pub const VERSION: f64 = 1.0;
+pub const VERSION: f64 = 2.0;
+/// 0.7 MD.1: files holding a mesh definition are written as version 2 (js MESH_FILE_VERSION).
+pub const MESH_FILE_VERSION: f64 = 2.0;
 pub const UNIT_KEYS: [&str; 5] = ["ft-in", "in", "m", "cm", "mm"];
 pub const STYLE_MODES: [&str; 4] = ["shaded", "hidden", "wire", "xray"];
 pub const LIGHT_KINDS: [&str; 3] = ["point", "spot", "area"];
@@ -48,6 +52,22 @@ pub fn def_json<D: DefView>(d: &D, o: &mut Out) {
         o.str(&dy.src);
         o.raw(",\"size\":");
         o.nums(&dy.size);
+        if let Some(v) = &dy.values {
+            o.raw(",\"values\":");
+            json::out_value(o, &values_to_value(v));
+        }
+        o.ch('}');
+    }
+    if let Some(a) = d.attrs() {
+        o.raw(",\"attrs\":");
+        json::out_value(o, &attrs_to_value(a));
+    }
+    if let Some(m) = d.mods() {
+        o.raw(",\"mods\":{\"src\":");
+        o.str(&m.src);
+        o.raw(",\"ops\":");
+        let ops = Value::Array(m.ops.clone());
+        json::out_value(o, &ops);
         o.ch('}');
     }
     o.raw(",\"verts\":[");
@@ -123,6 +143,10 @@ pub fn def_json<D: DefView>(d: &D, o: &mut Out) {
         inst_json(id, inst, o);
     }
     o.ch(']');
+    if let Some(m) = d.mesh_value() {
+        o.raw(",\"mesh\":");
+        json::out_value(o, &m);
+    }
     if d.has_splines() {
         o.raw(",\"splines\":[");
         for (i, (id, sp)) in d.splines().enumerate() {
@@ -178,6 +202,36 @@ fn inst_json(id: f64, i: &Inst, o: &mut Out) {
     if let Some(s) = i.ifc_status.as_deref().and_then(|s| crate::bclass::clean_status(Some(s))) {
         o.raw(",\"ifcStatus\":");
         o.str(s);
+    }
+    if let Some(x) = &i.ifc {
+        o.raw(",\"ifc\":{\"cls\":");
+        o.str(&x.cls);
+        for (k, v) in [("type", &x.type_), ("mark", &x.mark), ("guid", &x.guid), ("level", &x.level), ("layer", &x.layer)] {
+            if let Some(v) = v {
+                o.ch(',');
+                o.key(k);
+                o.str(v);
+            }
+        }
+        if let Some(ms) = &x.materials {
+            o.raw(",\"materials\":");
+            o.strs(ms);
+        }
+        if let Some(ps) = &x.props {
+            o.raw(",\"props\":[");
+            for (k, (a, b)) in ps.iter().enumerate() {
+                if k > 0 {
+                    o.ch(',');
+                }
+                o.ch('[');
+                o.str(a);
+                o.ch(',');
+                o.str(b);
+                o.ch(']');
+            }
+            o.ch(']');
+        }
+        o.ch('}');
     }
     if let Some(r) = &i.rule {
         o.raw(",\"rule\":{");
@@ -248,7 +302,19 @@ fn def_value_with<D: DefView>(d: &D, jn: impl Fn(f64) -> Value + Copy) -> Value 
         let mut o = Map::new();
         o.insert("src".into(), Value::String(dy.src.clone()));
         o.insert("size".into(), Value::Array(dy.size.iter().map(|&x| jn(x)).collect()));
+        if let Some(v) = &dy.values {
+            o.insert("values".into(), values_to_value(v));
+        }
         m.insert("dyn".into(), Value::Object(o));
+    }
+    if let Some(a) = d.attrs() {
+        m.insert("attrs".into(), attrs_to_value(a));
+    }
+    if let Some(gm) = d.mods() {
+        let mut o = Map::new();
+        o.insert("src".into(), Value::String(gm.src.clone()));
+        o.insert("ops".into(), Value::Array(gm.ops.clone()));
+        m.insert("mods".into(), Value::Object(o));
     }
     m.insert("verts".into(), Value::Array(d.verts().map(|(id, p)| Value::Array(vec![jn(id), jn(p[0]), jn(p[1]), jn(p[2])])).collect()));
     m.insert(
@@ -296,6 +362,9 @@ fn def_value_with<D: DefView>(d: &D, jn: impl Fn(f64) -> Value + Copy) -> Value 
         ),
     );
     m.insert("insts".into(), Value::Array(d.insts().map(|(id, i)| inst_value_with(id, i, jn)).collect()));
+    if let Some(mv) = d.mesh_value() {
+        m.insert("mesh".into(), mv);
+    }
     if d.has_splines() {
         m.insert(
             "splines".into(),
@@ -341,6 +410,25 @@ fn inst_value_with(id: f64, i: &Inst, jn: impl Fn(f64) -> Value) -> Value {
     }
     if let Some(s) = i.ifc_status.as_deref().and_then(|s| crate::bclass::clean_status(Some(s))) {
         o.insert("ifcStatus".into(), Value::String(s.to_string()));
+    }
+    if let Some(x) = &i.ifc {
+        let mut f = Map::new();
+        f.insert("cls".into(), Value::String(x.cls.clone()));
+        for (k, v) in [("type", &x.type_), ("mark", &x.mark), ("guid", &x.guid), ("level", &x.level), ("layer", &x.layer)] {
+            if let Some(v) = v {
+                f.insert(k.into(), Value::String(v.clone()));
+            }
+        }
+        if let Some(ms) = &x.materials {
+            f.insert("materials".into(), Value::Array(ms.iter().map(|s| Value::String(s.clone())).collect()));
+        }
+        if let Some(ps) = &x.props {
+            f.insert(
+                "props".into(),
+                Value::Array(ps.iter().map(|(a, b)| Value::Array(vec![Value::String(a.clone()), Value::String(b.clone())])).collect()),
+            );
+        }
+        o.insert("ifc".into(), Value::Object(f));
     }
     if let Some(r) = &i.rule {
         let mut ro = Map::new();
@@ -410,7 +498,25 @@ pub fn def_from_json(d: &mut Def, j: &Value, fail: Fail) -> Res<()> {
         && size.len() == 3
         && size.iter().all(|x| json::finite(Some(x)).is_some_and(|x| x >= 0.0))
     {
-        d.dyn_ = Some(Dyn { src: src.to_string(), size: size.iter().filter_map(Value::as_f64).collect() });
+        d.dyn_ = Some(Dyn {
+            src: src.to_string(),
+            size: size.iter().filter_map(Value::as_f64).collect(),
+            values: clean_values(dy.get("values")),
+        });
+    }
+    if let Some(at) = clean_attrs(j.get("attrs")) {
+        d.attrs = Some(at);
+    }
+    if let Some(m) = j.get("mods").filter(|m| json::truthy(Some(m)) && !m.is_array()) {
+        if let Some(gm) = group_mods_of(m) {
+            d.mods = Some(gm);
+        }
+    }
+    if let Some(mj) = j.get("mesh") {
+        match crate::mesh_ws::Mesh::from_json(mj, &crate::paint::is_paint) {
+            Ok(m) => d.mesh = Some(m),
+            Err(_) => return Err(fail.err("m3d.model.a_definition_is_wrong")),
+        }
     }
     let mut max = 0.0f64;
     for v in j.get("verts").and_then(Value::as_array).map_or(&[][..], |a| a.as_slice()) {
@@ -496,6 +602,9 @@ pub fn def_from_json(d: &mut Def, j: &Value, fail: Fail) -> Res<()> {
         if let Some(s) = crate::bclass::clean_status(json::str(i.get("ifcStatus"))) {
             ins.ifc_status = Some(s.to_string());
         }
+        if let Some(x) = i.get("ifc").and_then(clean_ifc_data) {
+            ins.ifc = Some(x);
+        }
         if let Some(r) = i.get("rule").filter(|r| r.is_object() || r.is_array()) {
             let word = |k: &str| json::str(r.get(k)).filter(|w| RULE_WORDS.contains(w)).map(str::to_string);
             let scale = |k: &str| json::finite(r.get(k)).filter(|&x| x > 0.0 && x < 1e6);
@@ -530,6 +639,8 @@ pub fn def_of(dj: &Value, fail: Fail) -> Res<Def> {
     let id = json::str(dj.get("id")).unwrap_or("");
     let kind = if id == "root" {
         "root"
+    } else if json::str(dj.get("kind")) == Some("mesh") {
+        "mesh"
     } else if json::str(dj.get("kind")) == Some("component") {
         "component"
     } else {
@@ -540,6 +651,7 @@ pub fn def_of(dj: &Value, fail: Fail) -> Res<Def> {
         name = match kind {
             "root" => "Model",
             "component" => "Component",
+            "mesh" => "Mesh",
             _ => "Group",
         }
         .to_string();
@@ -561,6 +673,8 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
     let id = src.id();
     let kind = if id == "root" {
         "root"
+    } else if src.kind() == "mesh" {
+        "mesh"
     } else if src.kind() == "component" {
         "component"
     } else {
@@ -571,24 +685,39 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
         name = match kind {
             "root" => "Model",
             "component" => "Component",
+            "mesh" => "Mesh",
             _ => "Group",
         }
         .to_string();
     }
     let mut d = Def::new(id, kind, &name);
+    if let Some(mv) = src.mesh_value() {
+        match crate::mesh_ws::Mesh::from_json(&mv, &crate::paint::is_paint) {
+            Ok(m) => d.mesh = Some(m),
+            Err(_) => return Err(fail.err("m3d.model.a_mesh_is_wrong")),
+        }
+    }
     if let Some(s) = src.starter()
         && (1..=32).contains(&s.len())
         && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
     {
         d.starter = Some(s.clone());
     }
+    if let Some(gm) = src.mods() {
+        d.mods = Some(gm.clone());
+    }
     if let Some(dy) = src.dyn_info()
         && is_def_id(&dy.src)
         && dy.size.len() == 3
         && dy.size.iter().all(|&x| nv(x).is_some_and(|x| x >= 0.0))
     {
-        d.dyn_ = Some(Dyn { src: dy.src.clone(), size: dy.size.iter().filter_map(|&x| nv(x)).collect() });
+        d.dyn_ = Some(Dyn {
+            src: dy.src.clone(),
+            size: dy.size.iter().filter_map(|&x| nv(x)).collect(),
+            values: dy.values.as_ref().and_then(clean_values_map),
+        });
     }
+    d.attrs = src.attrs().and_then(|a| clean_attrs(Some(&attrs_to_value(a))));
     let mut max = 0.0f64;
     for (vid, p) in src.verts() {
         let (Some(vid), Some(x), Some(y), Some(z)) = (int_id(vid), is_num(p[0]), is_num(p[1]), is_num(p[2])) else {
@@ -662,6 +791,7 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
         if let Some(s) = i.ifc_status.as_deref().and_then(|s| crate::bclass::clean_status(Some(s))) {
             ins.ifc_status = Some(s.to_string());
         }
+        ins.ifc = i.ifc.clone();
         if let Some(r) = &i.rule {
             let word = |w: &Option<String>| w.as_deref().filter(|w| RULE_WORDS.contains(w)).map(str::to_string);
             let scale = |x: Option<f64>| x.and_then(nv).filter(|&x| x > 0.0 && x < 1e6);
@@ -847,6 +977,70 @@ pub fn clean_storeys(list: Option<&Value>) -> Vec<Storey> {
     out
 }
 
+/// MW.23 `cleanPhoto(p)`: a matched scene's photo — picture data URL, pixel size, opacity and match marks.
+pub fn clean_photo(p: Option<&Value>) -> Option<ScenePhoto> {
+    let p = p.filter(|p| p.is_object() || p.is_array())?;
+    let data = json::str(p.get("data"))?;
+    if data.chars().count() > 4_000_000 || !is_photo_data(data) {
+        return None;
+    }
+    let iw = json::int(p.get("iw")).filter(|&x| (1.0..=16384.0).contains(&x))?;
+    let ih = json::int(p.get("ih")).filter(|&x| (1.0..=16384.0).contains(&x))?;
+    let mut match_ = None;
+    if let Some(m) = p.get("match").filter(|m| matches!(m, Value::Array(_) | Value::Object(_))) {
+        let mut o = Out::new(false);
+        json::out_value(&mut o, m);
+        if o.s.encode_utf16().count() < 20000 {
+            match_ = serde_json::from_str::<Value>(&o.s).ok();
+        }
+    }
+    let opacity = match json::num(p.get("opacity")) {
+        Some(x) => js::min(1.0, js::max(0.0, x)),
+        None => 1.0,
+    };
+    Some(ScenePhoto { data: data.to_string(), iw, ih, opacity, match_ })
+}
+/// `^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$`
+fn is_photo_data(s: &str) -> bool {
+    let Some(rest) = s.strip_prefix("data:image/") else { return false };
+    let Some((mime, b64)) = rest.split_once(";base64,") else { return false };
+    matches!(mime, "png" | "jpeg" | "webp")
+        && !b64.is_empty()
+        && b64.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+}
+/// 0.16 `cleanIfcData(x)`: a placement's read-only IFC data from a file (untrusted): known keys, cut to length.
+pub fn clean_ifc_data(x: &Value) -> Option<IfcData> {
+    if !x.is_object() && !x.is_array() {
+        return None;
+    }
+    let cls = x.get("cls").and_then(Value::as_str)?;
+    let mut o = IfcData { cls: js::clean_text(cls, 80), ..IfcData::default() };
+    for (k, slot) in
+        [("type", &mut o.type_), ("mark", &mut o.mark), ("guid", &mut o.guid), ("level", &mut o.level), ("layer", &mut o.layer)]
+    {
+        if let Some(v) = x.get(k).and_then(Value::as_str).filter(|v| !v.is_empty()) {
+            *slot = Some(js::clean_text(v, 200));
+        }
+    }
+    if let Some(ms) = x.get("materials").and_then(Value::as_array) {
+        o.materials = Some(ms.iter().filter_map(Value::as_str).take(50).map(|v| js::clean_text(v, 200)).collect());
+    }
+    if let Some(ps) = x.get("props").and_then(Value::as_array) {
+        o.props = Some(
+            ps.iter()
+                .filter_map(|p| {
+                    let a = p.as_array()?;
+                    let k = a.first()?.as_str()?;
+                    let v = a.get(1)?.as_str()?;
+                    Some((js::clean_text(k, 200), js::clean_text(v, 4000)))
+                })
+                .take(200)
+                .collect(),
+        );
+    }
+    Some(o)
+}
+
 /// `cleanScene(s)`: a scene from a file, every field checked.
 pub fn clean_scene(s: &Value) -> Option<Scene> {
     if !s.is_object() && !s.is_array() {
@@ -900,6 +1094,7 @@ pub fn clean_scene(s: &Value) -> Option<Scene> {
         fov: num(c.get("fov"), 10.0, 120.0, 35.0),
         persp: json::not_false(c.get("persp")),
         height: num(c.get("height"), 1e-6, 1e7, 10.0),
+        photo: clean_photo(s.get("photo")),
         mode,
         edges: json::not_false(st.get("edges")),
         shadows: json::is_true(st.get("shadows")),
@@ -946,7 +1141,23 @@ pub fn scene_json(s: &Scene, o: &mut Out) {
     o.bool(s.persp);
     o.raw(",\"height\":");
     o.num(s.height);
-    o.raw("},\"style\":{\"mode\":");
+    o.ch('}');
+    if let Some(ph) = &s.photo {
+        o.raw(",\"photo\":{\"data\":");
+        o.str(&ph.data);
+        o.raw(",\"iw\":");
+        o.num(ph.iw);
+        o.raw(",\"ih\":");
+        o.num(ph.ih);
+        o.raw(",\"opacity\":");
+        o.num(ph.opacity);
+        if let Some(m) = &ph.match_ {
+            o.raw(",\"match\":");
+            json::out_value(o, m);
+        }
+        o.ch('}');
+    }
+    o.raw(",\"style\":{\"mode\":");
     o.str(&s.mode);
     o.raw(",\"edges\":");
     o.bool(s.edges);
@@ -998,7 +1209,10 @@ impl Model {
     /// `JSON.stringify(model.toJSON(noDefs))` appended to `o` (canon: non-finite numbers as the kit's markers).
     /// Like the JS, it brings every dimension end up to date on the way (endAt / radialAt).
     pub fn to_json_out(&mut self, o: &mut Out, no_defs: bool) {
-        o.raw("{\"format\":\"modelcraft\",\"version\":1,\"units\":");
+        let ver = if self.defs.values().any(|d| d.mesh.is_some()) { MESH_FILE_VERSION } else { 1.0 };
+        o.raw("{\"format\":\"modelcraft\",\"version\":");
+        o.num(ver);
+        o.raw(",\"units\":");
         o.str(&self.units);
         o.raw(",\"nextId\":");
         o.num(self.next_id);
@@ -1591,7 +1805,7 @@ mod view_tests {
                 d.starter = Some(pick_s(&mut r));
             }
             if r() % 6 == 0 {
-                d.dyn_ = Some(Dyn { src: pick_s(&mut r), size: (0..(r() % 4)).map(|_| pick_n(&mut r)).collect() });
+                d.dyn_ = Some(Dyn { src: pick_s(&mut r), size: (0..(r() % 4)).map(|_| pick_n(&mut r)).collect(), values: None });
             }
             let nv = r() % 9;
             for _ in 0..nv {
