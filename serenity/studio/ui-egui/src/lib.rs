@@ -193,6 +193,7 @@ pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
 pub mod presenceoverlay;
+pub mod pricesui;
 pub mod printdlg;
 pub mod problems;
 pub mod qr;
@@ -1131,6 +1132,7 @@ impl UiApp {
                 Ok(mut v) => {
                     v.tools.load_prefs(&self.mc_prefs);
                     v.tasks.store = self.services.store.clone();
+                    v.takeoff.prices_attach(self.services.store.clone());
                     v.tasks_load_auto();
                     v.zone = self.zone;
                     self.doc = None;
@@ -3257,6 +3259,7 @@ impl UiApp {
                             "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
                             "carbon-import" => pdf.takeoff_carbon_import(&f.name, &f.bytes),
                             "learn-project" => pdf.takeoff.takeoff_learn_project(&f.name, &f.bytes),
+                            "prices-project" => pdf.takeoff.takeoff_prices_project(&f.name, &f.bytes),
                             "tagqty-import" => {
                                 pdf.takeoff_tagqty_import(&f.name, &f.bytes);
                                 Ok(())
@@ -3292,16 +3295,22 @@ impl UiApp {
             if let Some(kind) = pdf.takeoff.export.take() {
                 match pdf.takeoff_exports(kind, now) {
                     Ok(outs) => {
+                        let mut wrote = false;
                         for (name, bytes) in outs {
                             match self.services.save.as_mut().map(|f| f(&name, bytes)) {
                                 // takeoffcraft.js: file.written
                                 Some(Ok(Some(to))) => {
+                                    wrote = true;
                                     self.message = cc_takeoff::i18n::tf("file.written", &[("file", cc_takeoff::i18n::F::S(to))])
                                 }
                                 Some(Ok(None)) => {}
                                 Some(Err(e)) => self.error = Some(e),
                                 None => self.error = Some("Saving is not available here".into()),
                             }
+                        }
+                        // project-ui.js saveProject: a saved takeoff hands its prices to the memory (`ST.pricesUi?.saved()`)
+                        if kind == "project" && wrote {
+                            pdf.takeoff.prices_saved();
                         }
                     }
                     Err(e) => pdf.takeoff.message = e,

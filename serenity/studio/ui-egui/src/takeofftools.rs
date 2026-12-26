@@ -173,6 +173,11 @@ pub struct TakeoffMode {
     pub bids_msg: String,
     /// The assistant's price memory (`prices-ui.js`'s store; kept in this window, never in the takeoff's file)
     pub prices: Value,
+    /// the Prices dialog (`prices-ui.js`, `pricesui.rs`)
+    pub prices_ui: crate::pricesui::PricesUi,
+    /// where the price memory is kept between runs (the page's `localStorage` `takeoffcraft.prices`; desktop: the
+    /// config folder's shared store). None = the in-window memory only.
+    pub prices_store: Option<crate::SharedStore>,
     /// What TakeoffCraft learned (learn-ui.js): the Learned dialog, the offer bar and its ask dialogs
     pub learn: crate::takeofflearn::LearnUi,
 }
@@ -369,6 +374,8 @@ impl TakeoffMode {
             bids_level: false,
             bids_msg: String::new(),
             prices: cc_takeoff::prices::empty_store(),
+            prices_ui: crate::pricesui::PricesUi::default(),
+            prices_store: None,
             learn: crate::takeofflearn::LearnUi::default(),
         };
         // every takeoff carries a learn section (not an undo step, like opening a PDF)
@@ -1331,6 +1338,7 @@ impl TakeoffMode {
                     Tool::new("cadcount", "collection", tr("input.lbl.ribbon.cadcount")).tip(tr("cad.count.needs")),
                     Tool::new("cadgeom", "bounding-box", tr("input.lbl.ribbon.cadgeom")).tip(tr("help.cadgeom")).on(self.tool == "cadgeom"),
                     Tool::new("learned", "lightbulb", tr("sx.su811.tool")).tip(self.learn_tool_tip()),
+                    Tool::new("prices", "currency-dollar", tr("eg68.tool")).tip(self.prices_tool_tip()),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -1387,6 +1395,7 @@ impl TakeoffMode {
                 self.set_tool("cadgeom");
             }
             "learned" => self.learn.open = true,
+            "prices" => self.prices_open(),
             "live" => self.want_live = true,
             _ => {}
         }

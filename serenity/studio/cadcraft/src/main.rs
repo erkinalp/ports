@@ -269,6 +269,10 @@ fn pick_open() -> Option<Result<ImportedFile, String>> {
                 "xml",
                 "landxml",
                 "json",
+                // TakeoffCraft project files (prices-ui.js `learnFrom` and learn-ui.js "Same as last job":
+                // PROJECT_TYPES = .takeoffcraft, .json)
+                "takeoffcraft",
+                "TAKEOFFCRAFT",
             ],
         )
         .pick_file()?;

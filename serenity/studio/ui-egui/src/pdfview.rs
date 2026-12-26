@@ -1823,6 +1823,7 @@ impl PdfView {
         self.takeoff.tagqty_dialog(ui.ctx(), t);
         self.takeoff_cad_dialog(ui.ctx(), t);
         self.takeoff.learn_dialog(ui.ctx(), t);
+        self.takeoff.prices_dialog(ui.ctx(), t);
         // a learned symbol's search the dialog or the offer bar asked for
         if let Some((id, all)) = self.takeoff.learn.find_want.take() {
             self.run_learn_find(&id, all, true);
@@ -1830,6 +1831,10 @@ impl PdfView {
         if self.takeoff.learn.want_pick {
             self.takeoff.learn.want_pick = false;
             self.want_pick = Some("learn-project");
+        }
+        if self.takeoff.prices_ui.want_pick {
+            self.takeoff.prices_ui.want_pick = false;
+            self.want_pick = Some("prices-project");
         }
         if self.takeoff.supply.want_import {
             self.takeoff.supply.want_import = false;

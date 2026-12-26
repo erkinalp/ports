@@ -1142,4 +1142,83 @@ mod tests {
         assert_eq!(p.takeoff.tk.undo().as_deref(), Some("Assistant: count everything (legend)"));
         assert!(p.takeoff.tk.marks().is_empty());
     }
+
+    /// Price memory (`prices-ui.js` `saved()`): a saved takeoff's priced, used items become the job's prices in the
+    /// window's shared store (the page's localStorage `takeoffcraft.prices`), and the assistant's `prices_list` and
+    /// `prices_apply` see them instead of an empty list — also in a fresh window that loads the memory from the store.
+    #[test]
+    fn price_memory_saved_with_the_project_is_seen_by_the_prices_tools() {
+        let all: Vec<String> = ["read", "edit", "save", "export"].iter().map(|s| s.to_string()).collect();
+        let mut c = Control::new(all, "t");
+        let (svc, _mem) = cc_recovery::memory();
+        let shared = cc_ui_egui::SharedStore::new(svc);
+        let mut app = UiApp::default();
+        app.services.store = Some(shared.clone());
+        app.pdf = Some(cc_ui_egui::pdfview::PdfView::open("blank.pdf", &tiny_pdf()).expect("the blank plan set opens"));
+        app.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        let store = app.services.store.clone();
+        if let Some(p) = app.pdf.as_mut() {
+            p.takeoff.prices_attach(store);
+        }
+        // an assistant-added takeoff: Door is priced and used (one count mark on the sheet)
+        let added = call(
+            &mut c,
+            &mut app,
+            "items_add",
+            json!({"items":[{"name":"Door","type":"count","unit":"EA","material":"$10.00","labor":"$5.00"}]}),
+        );
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        let marked = call(&mut c, &mut app, "marks_add", json!({"item":"Door","sheet":"blank, page 1","marks":[{"pts":[[100,100]]}]}));
+        assert_eq!(marked["structuredContent"]["undo"], "Assistant: add 1 count mark", "{marked}");
+        let list = call(&mut c, &mut app, "prices_list", json!({}));
+        assert_eq!(list["structuredContent"]["remembered"].as_u64(), Some(0), "nothing is remembered before a save: {list}");
+        // the project save (project-ui.js saveProject → ST.pricesUi?.saved())
+        let saved = app.pdf.as_mut().expect("the plan set is open").takeoff.prices_saved();
+        assert_eq!(saved, 1, "Door's rates are remembered");
+        assert!(shared.get("takeoffcraft.prices").is_some_and(|t| t.contains("\"door\"")), "the memory is saved to the shared store");
+        let list = call(&mut c, &mut app, "prices_list", json!({}));
+        let lc = &list["structuredContent"];
+        assert_eq!(lc["remembered"].as_u64(), Some(1), "{list}");
+        let items = lc["items"].as_array().cloned().unwrap_or_default();
+        assert_eq!(items.len(), 1, "{list}");
+        assert_eq!(items[0]["name"], "Door", "{list}");
+        assert_eq!(items[0]["exact"], true, "{list}");
+        assert_eq!(items[0]["jobs"].as_f64(), Some(1.0), "{list}");
+        assert_eq!(items[0]["last"]["mat"].as_f64(), Some(100000.0), "{list}");
+        assert_eq!(items[0]["last"]["lab"].as_f64(), Some(50000.0), "{list}");
+        // clear Door's own rates and let the assistant price it from memory: one undo step, the remembered rates
+        let id = {
+            let p = app.pdf.as_mut().expect("the plan set is open");
+            let id = p.takeoff.tk.items().first().and_then(|it| it.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+            let mut patch = serde_json::Map::new();
+            patch.insert("mat".into(), json!(0.0));
+            patch.insert("lab".into(), json!(0.0));
+            p.takeoff.tk.update_item(&id, &patch, Some("test: clear the rates")).unwrap();
+            id
+        };
+        assert!(!id.is_empty());
+        let applied = call(&mut c, &mut app, "prices_apply", json!({"mode":"last","only":"unpriced"}));
+        assert_eq!(applied["structuredContent"]["priced"].as_u64(), Some(1), "{applied}");
+        assert_eq!(applied["structuredContent"]["undo"], "Assistant: price 1 item from memory", "{applied}");
+        let it = app.pdf.as_mut().expect("the plan set is open").takeoff.tk.items().first().cloned().unwrap_or(Value::Null);
+        assert_eq!((it.get("mat").and_then(Value::as_f64), it.get("lab").and_then(Value::as_f64)), (Some(100000.0), Some(50000.0)));
+        // a fresh window loads the memory from the shared store: the same job is still remembered and can be used
+        let mut app2 = UiApp::default();
+        app2.services.store = Some(shared.clone());
+        app2.pdf = Some(cc_ui_egui::pdfview::PdfView::open("blank.pdf", &tiny_pdf()).expect("the blank plan set opens"));
+        app2.run("takeoff.mode", &cc_ui_egui::Params { name: Some("takeoff".into()), ..Default::default() }).unwrap();
+        let store2 = app2.services.store.clone();
+        if let Some(p) = app2.pdf.as_mut() {
+            p.takeoff.prices_attach(store2);
+        }
+        let added = call(&mut c, &mut app2, "items_add", json!({"items":[{"name":"Door","type":"count","unit":"EA"}]}));
+        assert_eq!(added["structuredContent"]["undo"], "Assistant: add 1 item", "{added}");
+        let list = call(&mut c, &mut app2, "prices_list", json!({}));
+        assert_eq!(list["structuredContent"]["remembered"].as_u64(), Some(1), "the memory came from the store: {list}");
+        assert_eq!(list["structuredContent"]["items"][0]["jobs"].as_f64(), Some(1.0), "{list}");
+        let applied = call(&mut c, &mut app2, "prices_apply", json!({"mode":"last","only":"unpriced"}));
+        assert_eq!(applied["structuredContent"]["priced"].as_u64(), Some(1), "{applied}");
+        let it = app2.pdf.as_mut().expect("the plan set is open").takeoff.tk.items().first().cloned().unwrap_or(Value::Null);
+        assert_eq!((it.get("mat").and_then(Value::as_f64), it.get("lab").and_then(Value::as_f64)), (Some(100000.0), Some(50000.0)));
+    }
 }

@@ -4,6 +4,38 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — TakeoffCraft Prices panel, persisted price memory (TAK-007)
+
+- `TAK-007`: **the page side of price memory (0.8 EG.68, `prices-ui.js`)** is in the window. New
+  `cc_ui_egui::pricesui` (`PricesUi` on `TakeoffMode`) over `cc_takeoff::prices`: the toolbar's **Prices** button
+  (`eg68.tool`, the remembered count in its tip, the `currency-dollar` icon) and the "Price memory" dialog — "This
+  takeoff" rows (the non-fixed items with an exact or similar remembered price: the current rates or "No price yet.",
+  the last job, the typical, the job count and span, a similar-name line, a unit-differs line, Use last / Use
+  typical for two jobs and more, and "Price N unpriced items from memory"), "Everything remembered" (by name as
+  `localeCompare` orders them, with Forget and Clear all's confirmation), "Learn from a past takeoff…" and the
+  "Remember my prices when I save a takeoff" switch. `saved()` is wired to the project save in
+  `ui-egui/src/lib.rs`: after the project export wrote a file, the takeoff's priced, used items become the job's
+  observations (`record_job`, jobKey from `learn::job_key`), and saving again replaces its own; a cancelled or
+  failed save records nothing. "Learn from a past takeoff" reads another project with `read_project`, with the JS
+  fallback jobKey when the project has no plan files (`'j'` + FNV-1a 32 of `keyOf(name + file)` + `'00000000'`,
+  pinned against `prices.js` under Node). The memory is kept in the window's `SharedStore` under the page's
+  `localStorage` key `takeoffcraft.prices` (desktop: the `storage/` folder in the config dir, shared by this user's
+  windows): loaded when a plan set opens, reloaded on open and on every change, written on every change; without a
+  store it stays in the window. The assistant's `prices_list` / `prices_apply` read that same `TakeoffMode::prices`,
+  so they see the saved jobs, and the project picker accepts `.takeoffcraft`. The 32 `eg68.*` catalogue keys were
+  already in `assets/lang/takeoffcraft/0.14.0/` (matching 0.16.0 en and es-MX), so no text was added. Tests:
+  `ui-egui/src/pricesui.rs` (6: saved jobs record/persist/replace/the off switch/tip; unused or unpriced items not
+  remembered; the dialog rows' exact/similar/unit/one-job figures and wording; Use last/typical and Price all one
+  undo step each; learn from a past takeoff incl. the Node-pinned fallback key, nothing priced and bad files;
+  forget/clear/off/reload on change/a damaged store), and `cadcraft/control.rs`
+  (`price_memory_saved_with_the_project_is_seen_by_the_prices_tools`: the window records the saved job,
+  `prices_list` shows it and `prices_apply` prices an unpriced item from it, also in a fresh window that loads the
+  memory from the shared store). Open: the dialog has no egui widget test or screenshot; a change another window
+  makes is seen at the next open or change, not live; there is no `takeoff.prices…` script command (agents.js
+  registers none either); see `docs/gaps.md` "Against 0.16.0" (TAK-007). With the Prices panel in, the three
+  TakeoffCraft UI modules the 0.16 worklist listed with no egui counterpart (Count everything TAK-005, Learned
+  TAK-006, Prices TAK-007) are all in the window: **TakeoffCraft's UI queue is complete**.
+
 ## 2026-12-26 — TakeoffCraft Learned dialog, offer bar and learned-symbol find (TAK-006)
 
 - `TAK-006`: **the page side of "what TakeoffCraft learned" (0.8 SU.811, `learn-ui.js`)** is in the window. New

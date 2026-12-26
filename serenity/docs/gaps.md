@@ -57,10 +57,9 @@ What landed, and what each item leaves open:
   `prices_list`/`prices_apply`, `supply_check`, `carbon_check`; `takeoff_export` with `format: "sheets"`; and
   `marks_select` in the window. Opening a DWG / DXF now applies the drawing's scales (one undo step, clean stays
   clean). Open: **`usd_export`** answers with an error: `usd-takeoffcraft.js` and the 3D view's USD export are not
-  ported (DetailCraft has USD file writers but no scene builder here); **price memory** is kept in the window
-  (`TakeoffMode.prices`) but nothing records a saved takeoff's prices into it yet (`prices-ui.js` `saved()` is not
-  wired and the store is not persisted), so `prices_list` is empty until that writer lands. (The Count everything
-  tools and panel landed in TAK-005, below.)
+  ported (DetailCraft has USD file writers but no scene builder here); **price memory**'s saved-jobs writer, the
+  Prices panel and the persistence landed in TAK-007 (below), so `prices_list`/`prices_apply` see the saved jobs.
+  (The Count everything tools and panel landed in TAK-005, and the Learned panel in TAK-006, below.)
 - **TakeoffCraft review follow-up (TAK-004)**: the window's sheet list names a sheet by its own number as 0.16
   pdfset.js `sheetTitle` does (`cc_io_takeoff::pdf::sheet_title` over a PDF page's /PageLabels number, or a drawing's
   layout label that `cadset.js` sets as `page.number` and `open_cad_file` keeps in the store's sheet names; the file
@@ -159,6 +158,36 @@ What landed, and what each item leaves open:
   list/set/asm/forget/repeat/clear set; the project file's `learn` section is written whenever the takeoff has one
   (the window's TakeoffCraft project save is not wired in the UI yet, so it is exercised through
   `project_json`/`read_project` and the Same as last job read).
+- **Price memory (TAK-007, 0.8 EG.68 `prices-ui.js`)**: the page side is in the window (`cc_ui_egui::pricesui`,
+  `PricesUi` on `TakeoffMode` over `cc_takeoff::prices`): the toolbar's **Prices** button (`eg68.tool`, the remembered
+  count in its tip, the `currency-dollar` icon), the "Price memory" dialog — "This takeoff" (the non-fixed items with
+  an exact or similar remembered price: the current rates or "No price yet.", the last job, the typical, the job
+  count and span, a similar-name line, a unit-differs line, Use last / Use typical disabled when the item is already
+  at those rates or the unit differs, and "Price N unpriced items from memory"), "Everything remembered" (by name as
+  `localeCompare` orders them, with Forget and Clear all's confirmation), "Learn from a past takeoff…" (another
+  project read with `read_project`, its priced, used items remembered; the JS fallback job key is `'j'` + FNV-1a 32
+  of `keyOf(name + file)` as 8 hex + `'00000000'`, pinned against `prices.js` under Node) and the "Remember my prices
+  when I save a takeoff" switch. `saved()` is wired to the project save in `ui-egui/src/lib.rs`: after the project
+  export wrote a file, `TakeoffMode::prices_saved()` records the takeoff's priced, used items as the job's
+  observations (`record_job`, `learn::job_key`); a cancelled or failed save records nothing. The memory is persisted
+  in the window's `SharedStore` (desktop: the `storage/` folder in the config dir, shared by this user's windows; web:
+  the browser's localStorage) under the page's `localStorage` key `takeoffcraft.prices`: loaded when a plan set opens
+  (`prices_attach`), reloaded on open and on every `change()`, written on every change; without a store the window
+  keeps it in memory. `prices_list`/`prices_apply` (`cc_mcp::takeoff`, which is agents.js `drive`) read the same
+  `TakeoffMode::prices`, so the assistant sees the saved jobs; the project picker (`pick_open`) accepts
+  `.takeoffcraft`. Catalogue keys: all 32 `eg68.*` keys were already in `assets/lang/takeoffcraft/0.14.0/` (the
+  accumulated catalog matches the 0.16.0 en and es-MX text), so no text was added. Tests: `ui-egui/src/pricesui.rs` (6
+  session tests: saved jobs record/persist/replace/the off switch/tip; unused or unpriced items not remembered; the
+  dialog's here/mem rows' figures and wording for exact, similar, unit-differs and one-job records; Use last/typical
+  and Price all one undo step each; learn from a past takeoff incl. the Node-pinned fallback key, nothing priced and
+  bad files; forget, clear, the off switch, reload on change and a damaged store), and `cadcraft/control.rs`
+  (`price_memory_saved_with_the_project_is_seen_by_the_prices_tools`: the window records the saved job, `prices_list`
+  shows it and `prices_apply` prices an unpriced item from it, also in a fresh window that loads the memory from the
+  shared store). Open: the dialog and toolbar button have no egui widget tests and have not been screenshot-compared;
+  a change another window makes is seen at the next open or change, not live. With TAK-007 the three TakeoffCraft UI
+  modules the 0.16 worklist listed with no egui counterpart (`countall-ui` TAK-005, `learn-ui` TAK-006, `prices-ui`
+  TAK-007) are all in the window: **TakeoffCraft's UI queue from that worklist is complete** (the one "not confirmed"
+  item left is the Library / trade-packs dialogs inside `dialogs-ui`, whose engines are ported).
 - **TakeoffCraft's model wall face (TAK-002, 0.10 BK.11/BK.42)**: `cc_takeoff::model` carries the openings and
   junctions on marks (`MARK_EXTRAS`/`markExtras`/`readExtras` validate `opens` and `junc`, 500 openings); `measureMark`
   reports `openSqft`/`openN`/`openKeptSqft`/`juncSqft`/`headSqft`; the item and per-sheet totals carry
@@ -1983,8 +2012,11 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   it again replaces its own; up to 12 jobs a name), `stats_of` (last, median, min, max), `find` (exact and similar names),
   `plan` (what the memory would set; items of another unit are skipped and reported), `forget`, `clear` and `count`. The
   three tests (`tests/prices.rs`) were pinned against the JS module run under node on the same cases (FP14.takeoffcraft.4).
-  Open: the Prices panel, Use last / Use typical / Price unpriced from memory, Learn from a past takeoff (`learn.js`),
-  the project-file storage and the commands.
+  The page side landed in TAK-007 (`docs/gaps.md` "Against 0.16.0"): the Prices panel (`cc_ui_egui::pricesui`), Use
+  last / Use typical / Price unpriced items from memory, Learn from a past takeoff (the file read), the saved-jobs
+  writer on the project save and the persistence in the window's shared store (the JS keeps it in the browser's
+  `localStorage`, never in the takeoff file); `prices_list`/`prices_apply` read the store. Open: the commands
+  (agents.js registers none for price memory either).
 
 - **K.7, pick linework to measure: the engine (0.8).** `cc_takeoff::pickpath` is TakeoffCraft 0.14.0's
   `pickpath.js`: `candidates_at` (the paths near the pointer, nearest first), `chain_from` (the seed and everything

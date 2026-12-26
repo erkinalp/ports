@@ -102,8 +102,13 @@ button and "What it learned" dialog, the offer bar, finding a learned symbol thr
 (`cc_io_takeoff::learn_page::find_run`, `AutoCount` matches on their own sheets), "Same as last job…", condition
 sets, assembly suggestions, "Repeat on every page", and the `ctx.learn(...)` calls after Count everything's and Auto
 count's Add (`learn::learn_symbol`); the `learn` section rides in the project file (`model::project_json` /
-`read_project`). Open: `usd_export` (`usd-takeoffcraft.js` and the 3D view's USD export are not ported), the price
-memory has no saved-jobs writer in the window yet (the tools work over the in-window store, which starts empty), and
-the dispatcher does not yet act on the carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content
-note, no preview dry-run or `preview` argument; see `docs/gaps.md` TAK-004). What the Learned dialog and offer bar
-leave open is in `docs/gaps.md` "Against 0.16.0" (TAK-006).
+`read_project`). **Price memory** (TAK-007, 0.8 EG.68 `prices-ui.js`) is wired too: the toolbar's Prices button and
+"Price memory" dialog (`cc_ui_egui::pricesui`), Use last / Use typical / "Price N unpriced items from memory",
+"Learn from a past takeoff…", Forget / Clear all and the off switch; `saved()` records a saved takeoff's priced, used
+items when the project is written, and the memory is kept in the window's shared store under the page's localStorage
+key `takeoffcraft.prices`, which `prices_list`/`prices_apply` read. With `countall-ui`, `learn-ui` and `prices-ui`
+all in the window, TakeoffCraft's UI queue from the 0.16 worklist is complete. Open: `usd_export`
+(`usd-takeoffcraft.js` and the 3D view's USD export are not ported), and the dispatcher does not yet act on the
+carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content note, no preview dry-run or `preview`
+argument; see `docs/gaps.md` TAK-004). What the Learned dialog and offer bar leave open is in `docs/gaps.md`
+"Against 0.16.0" (TAK-006), and the Prices dialog there (TAK-007).
