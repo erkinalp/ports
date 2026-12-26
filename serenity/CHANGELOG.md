@@ -4,6 +4,38 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: Copy area tool UI (MRK-006)
+
+- `MRK-006`: **Copy area tool UI** (0.16.0 `areacopy-ui.js`, `clipboard-ui.js`'s `currentAreaClip` / `pasteArea`, over
+  `cc_markup::areaclip`): `studio/ui-egui/src/markuparea.rs` is the tool in egui — drag a rectangle, an ellipse or a
+  freeform outline on the sheet (screen points while dragging, the outline kept in PDF user space at the release; a
+  freeform point every 3 px, at least 3 points; a box under 4 px says "too small"), the bar over the sheet (shape
+  buttons, Include markups, Resolution: As on screen / 72 / 150 / 300 dpi, Copy, Save as PNG, Copy as overlay, Color
+  over `TINTS`, Strength 10–100 % step 5), the options kept in the tools' prefs as `areaCopy`, the entry
+  Edit › More › Copy an area of the page… (`menu.copy_area`), `markup.tool=areacopy`, the `markup.area` command, and
+  Ctrl+C / Enter copy, Esc clears; the outline is painted with an 8 % action fill and a 1.25 px dashed stroke.
+  `cc_io_takeoff::pdfread::render_region_rgba` renders a region of a page through the crop transform with hayro (so a
+  small area of a big sheet is drawn at 300 dpi without rasterising the whole page); Copy renders the area on the
+  working copy (page-content edits included), flattens the sheet's shown markups into the copied page when Include
+  markups is on (`write_marked_up`, `Flatten::All`, the file's `remove_refs`, locked markups unlocked in the throwaway
+  copy), cuts an ellipse or freeform with a 4×4 sub-scanline nonzero clip, runs `overlay_pixels` for Copy as overlay,
+  lowers the resolution (6 tries) until the PNG fits `AREA_MAX_BYTES`, builds the clip with `make_area_clip` (the sheet
+  scale's `real {mmPerPx, unit}` when the sheet has one, the overlay's `{opacity, tint}`, the sheet key, `TAB`) and
+  writes it to the shared store under `AREA_KEY` (`SharedStore`) and to `PdfView::area_clip`; the status line is
+  `area.copied` / `.overlay` + `.apps` / `.tab`, `area.lowered` and `area.no_scale`. Save as PNG puts
+  `<sheet> (area).png` in the view's outbox. `has_clip` sees an area clip and Paste takes an area copied last as an
+  image markup at its size (`paste_area`: `real.mmPerPx / cal.mmPerPt` on a scaled sheet else `ptPerPx`, `place_rect`
+  with the page's rotation at the pointer or stepped, an overlay's opacity in the style, one undo step, the
+  `area.paste.*` lines), `current_area_clip` choosing the newer of the window's clip and the shared store's cleaned
+  one. Wiring: `pdfview.rs` fields and show() pointer / keys / overlay / bar and the More menu, `baseui.rs`
+  `has_clip` / `has_copyable`, `markupedit.rs` `copy` routing and paste dispatch, `pdfcmd.rs` pointer keys, Enter/Esc
+  and `markup.area`, prefs load/save and the status line in `lib.rs`. Tests: 6 `markuparea` unit tests on
+  `base-content-1.pdf` (shapes and too-small, options round trip and hostile prefs, copy + AREA_KEY + clip fields and
+  pixels, overlay + real size + ellipse cut, Save as PNG + paste at its size across scales and from another window's
+  shared store + overlay style, newest-clip paste and `has_clip`). Spec gaps and what remains (no image clipboard
+  service in the port, the notes pasteboard button, line-up with two points, system clipboard picture paste) are in
+  `docs/gaps.md` ("Against 0.16.0").
+
 ## 2026-12-26 — MarkupCraft 0.16.0: page content tool UI, slice 2/2 (MRK-004)
 
 - `MRK-004`: **Page content tool UI, slice 2 of 2** (`content-clip.js`, `base-ui.js` copy/paste, `clipboard-ui.js`'s

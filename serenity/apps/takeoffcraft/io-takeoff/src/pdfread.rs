@@ -11,7 +11,7 @@ use hayro::hayro_interpret::{
     BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, ImageDrawProps, InterpreterCache, InterpreterSettings, SoftMask,
     interpret_page,
 };
-use hayro::kurbo::{Affine, BezPath, PathEl, Rect};
+use hayro::kurbo::{Affine, BezPath, PathEl, Rect, Vec2};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::{Pixmap, RenderContext};
 use hayro::{RenderCache, RenderSettings, render_into};
@@ -277,6 +277,44 @@ pub fn render_rgba(doc: &Doc, index: usize, scale: f64, annotations: bool) -> Re
         hayro::vello_cpu::RasterizerSettings { target_init: hayro::vello_cpu::TargetInit::Clear(WHITE), ..Default::default() },
     );
     Ok((pixmap.data_as_u8_slice().to_vec(), usize::from(w), usize::from(h)))
+}
+
+/// Render one region of a page at `scale` (pixels per page point): `at` is the region's top-left `(x0, y0)` in the
+/// page's view pixels at 72 dpi (the frame [`PageInfo::transform`] maps PDF user space into), `size` its `(w, h)` in
+/// pixels.
+/// The whole page is drawn through the crop transform (PDF user space → the region), so only the region is rasterised —
+/// MarkupCraft's Copy area tool renders a small area of a big sheet at 300 dpi this way. Refuses rasters over
+/// `MAX_PIXELS`.
+pub fn render_region_rgba(
+    doc: &Doc,
+    index: usize,
+    scale: f64,
+    at: (f64, f64),
+    size: (usize, usize),
+    annotations: bool,
+) -> Result<Vec<u8>, String> {
+    let page = doc.pdf.pages().get(index).ok_or("no such page")?;
+    let (x0, y0) = at;
+    let (w, h) = size;
+    if !(scale > 0.0 && scale.is_finite()) || w == 0 || h == 0 || w > 65535 || h > 65535 || w.checked_mul(h).is_none_or(|n| n > MAX_PIXELS)
+    {
+        return Err("raster too large".into());
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    let (w16, h16) = (w as u16, h as u16);
+    let cache = RenderCache::new();
+    let mut ctx = RenderContext::new(w16, h16);
+    let transform = Affine::translate(Vec2::new(-x0 * scale, -y0 * scale)) * page.initial_transform(true).to_kurbo().then_scale(scale);
+    let settings = InterpreterSettings { render_annotations: annotations, ..InterpreterSettings::default() };
+    render_into(page, &cache, &settings, &RenderSettings::default(), &mut ctx, transform);
+    ctx.flush();
+    let mut pixmap = Pixmap::new(w16, h16);
+    ctx.render_with(
+        &mut pixmap,
+        &mut hayro::vello_cpu::Resources::default(),
+        hayro::vello_cpu::RasterizerSettings { target_init: hayro::vello_cpu::TargetInit::Clear(WHITE), ..Default::default() },
+    );
+    Ok(pixmap.data_as_u8_slice().to_vec())
 }
 
 /// A page rendered on white at `scale` as ink (what auto count matches on).

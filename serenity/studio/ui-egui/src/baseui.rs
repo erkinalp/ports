@@ -1638,14 +1638,20 @@ impl crate::pdfview::PdfView {
         v.get("at").and_then(Value::as_str).unwrap_or("")
     }
 
-    /// `hasClip()`: a markup clip or a page-content clip to paste.
+    /// `hasClip()`: a markup clip, a page-content clip or a copied area (this window's or `AREA_KEY`) to paste.
     pub fn has_clip(&self) -> bool {
-        self.clip.is_some() || self.content_clip.is_some()
+        self.clip.is_some() || self.content_clip.is_some() || self.current_area_clip().is_some()
     }
 
     /// `hasClip()` for copy / cut / duplicate: the Content tool's own selection or the markups'.
     pub fn has_copyable(&self) -> bool {
-        if self.tools.tool == "content" { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() }
+        if self.tools.tool == "content" {
+            !self.baseui.sel.is_empty()
+        } else if self.tools.tool == "areacopy" {
+            self.areacopy.area.is_some()
+        } else {
+            !self.tools.sel.is_empty()
+        }
     }
 
     /// `copyContentSel(verb)`: selected page content → the content clip (`ST.contentClip`); `cut` also takes it out.

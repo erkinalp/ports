@@ -94,6 +94,10 @@
 //!   existing `linkView`s are cleaned as hostile input).
 //! - `markup.arc` (M.7) name = method:3P|SCE|SCA|SCL|SEA|SED|SER|CSE|CSA|CSL | type:TEXT | back | cancel: the Arc tool's
 //!   ten-method state machine (clicks come through `markup.tool=arc` and `markup.down` / `markup.move`).
+//! - `markup.area` (MRK-006) name = shape:rect|ellipse|free | markups:on|off | dpi:screen|72|150|300 | tint:#rrggbb|none |
+//!   opacity:V | copy | overlay | png | clear: the Copy area tool's bar and actions; the drag comes through
+//!   `markup.tool=areacopy` and `markup.down` / `markup.move` / `markup.up` (screen pixels from the page's top-left),
+//!   Enter copies and Esc clears the area.
 //! - `markup.issues` (M.8) name = open | issue | issue:{json} | issue-cancel | changes:ID | changes-close | record |
 //!   record:ID | record-cancel | record-save:{json} | record-remove:ID | issue-remove:ID | mark | export | csv |
 //!   import-json:TEXT | import:PATH: the Issues panel and issues-markup glue over `cc_markup::issuelog` (the history
@@ -900,6 +904,16 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             let q = pt(&parts.iter().take(2).copied().collect::<Vec<_>>().join(","), id)?;
             let shift = parts.contains(&"shift");
             let s = p.screen_of(q);
+            if p.tools.tool == "areacopy" && p.mode != "takeoff" {
+                match id {
+                    "markup.down" | "markup.dbl" => p.area_down(s),
+                    "markup.up" => p.area_up(s),
+                    _ => {
+                        p.area_move(s);
+                    }
+                }
+                return Ok(());
+            }
             match id {
                 "markup.down" => p.gesture_down(q, s, shift, false),
                 "markup.dbl" => p.gesture_down(q, s, shift, true),
@@ -909,6 +923,12 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "markup.enter" => {
+            if p.tools.tool == "areacopy" && p.mode != "takeoff" {
+                if p.areacopy.area.is_some() {
+                    p.area_copy(false);
+                }
+                return Ok(());
+            }
             p.tick();
             let key = p.sheet_key();
             p.tools.enter(&mut p.store, &key);
@@ -916,6 +936,9 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "markup.esc" => {
+            if p.tools.tool == "areacopy" && p.mode != "takeoff" {
+                let _ = p.area_key_escape();
+            }
             p.tools.cancel();
             p.tools.cancel_edit();
             p.field_cancel_place();
@@ -949,6 +972,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "markup.find" | "markup.autolink" | "markup.bookmarks" | "markup.columns" => crate::markupfind::run(p, id, &name),
         "markup.batchlinks" => crate::markupbatch::run(p, &name),
         "markup.arc" => crate::markuparc::run(p, &name),
+        "markup.area" => crate::markuparea::run(p, &name),
         "markup.issues" => crate::markupissues::run(p, &name),
         "markup.units" => p.units_act(&name),
         "markup.notes" => p.notes_act(&name),

@@ -107,8 +107,8 @@ What landed, and what each item leaves open:
   destinations rewritten, nothing dropped). After MRK-010 the MarkupCraft 0.16.0 queue is UI-only: MRK-003/004
   (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
   touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
-  tool UI and `content-clip`'s `copyContent`/`isolateState` (below); still open: the other UI slices
-  (MRK-006/008/011/012/013/014/015). Spec gaps: content
+  tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
+  (below); still open: the other UI slices (MRK-008/011/012/013/014/015). Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -177,6 +177,45 @@ What landed, and what each item leaves open:
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).
+- **MarkupCraft Copy area tool UI (MRK-006; 0.16.0 `areacopy-ui.js`, `clipboard-ui.js`'s `currentAreaClip` /
+  `pasteArea`, over `cc_markup::areaclip`).** `studio/ui-egui/src/markuparea.rs` is `installAreaCopy` in egui: the
+  rectangle / ellipse / freeform drag (screen points while dragging, the outline kept in PDF user space at the release;
+  freeform adds a point every 3 px and needs 3 points; a box under 4 px or a too-small outline says "too small"); the
+  bar over the sheet (`area.bar`: Rectangle/Ellipse/Freeform pressed buttons, Include markups, Resolution — As on screen,
+  72, 150 or 300 dpi — Copy, Save as PNG, Copy as overlay, Color over `TINTS` including Own colours, Strength 10–100 %
+  in steps of 5); the options kept in the tools' prefs as `areaCopy` (`shape`, `markups`, `dpi`, `tint`, `opacity`;
+  hostile values cleaned); Edit › More › Copy an area of the page… (`menu.copy_area`), `markup.tool=areacopy`, and the
+  `markup.area` command (`shape:`, `markups:on|off`, `dpi:`, `tint:`, `opacity:`, `copy`, `overlay`, `png`, `clear`)
+  with `markup.down` / `markup.move` / `markup.up`; Ctrl+C and Enter copy, Esc drops the area or drag; the outline is
+  painted with the action colour's 8 % fill and a 1.25 px dash (5, 4). Copy renders the area through the new
+  `cc_io_takeoff::pdfread::render_region_rgba` (hayro, the page drawn through the crop transform at the requested dpi —
+  the whole page is not rasterised) on the working copy with page-content edits; with Include markups the shown markups
+  of the sheet (locked ones unlocked in the throwaway copy, foreign left out) are flattened into that page by
+  `write_marked_up` (`Flatten::All`, the file's `remove_refs` applied) and rendered with it; an ellipse or freeform is
+  cut by a 4×4 sub-scanline nonzero clip; Copy as overlay runs `areaclip::overlay_pixels` (paper to see-through, the
+  chosen tint); the resolution is lowered (6 tries, the JS's `sqrt(max/bytes) * 0.9`) until the PNG fits
+  `AREA_MAX_BYTES`; `make_area_clip` makes the clip with the sheet scale's `real` `{mmPerPx, unit}` when the sheet has
+  one, overlay `{opacity, tint}` for an overlay, the sheet key and `TAB` as source. The clip goes to the shared store
+  under `AREA_KEY` (`SharedStore`, the port's localStorage) and stays in `PdfView::area_clip`; the status line is
+  `area.copied` / `area.copied.overlay` + `area.copied.apps` (the store took it) or `area.copied.tab`, `area.lowered`
+  and `area.no_scale`. Save as PNG puts `<sheet title or "sheet"> (area).png` in the view's outbox and says
+  `area.png.done`. `has_clip` sees an area clip and Paste takes an area copied last as an image markup at its size
+  (`paste_area`: `real.mmPerPx / cal.mmPerPt` on a scaled sheet, else `ptPerPx`; `place_rect` with the page's rotation at
+  the pointer or stepped from the view's middle; an overlay's `opacity` in the style; one undo step `area.paste.undo` /
+  `area.paste.undo.overlay`; `area.paste.done` + `area.paste.real`/`area.paste.paper` + `area.paste.lineup`), with
+  `current_area_clip` choosing the newer of the window's clip and the shared store's cleaned one. Tests: 6 `markuparea`
+  unit tests on `base-content-1.pdf` (drag shapes and too-small, options round trip and hostile prefs, copy + AREA_KEY
+  handoff + clip fields and pixels, overlay + real size + ellipse cut, Save as PNG + paste at its size on a 1:100 sheet
+  and from another window's shared store + overlay style, newest-clip paste and `has_clip`). Spec gaps: the desktop and
+  web windows have no image clipboard service (only plain text), so Copy never reports the system clipboard as written
+  (`area.copied.apps` / `area.copied.tab`; Save as PNG is the path for other programs); the renderer's 40 Mpx cap lowers
+  the dpi before an area that would pass it where the JS canvas allows up to 8000 px a side; the canvas clip's
+  antialiased edge is 4×4 sub-scanline coverage; a file whose markups cannot be written for the flatten (an encrypted
+  file) fails the copy where the JS still paints them; the notes pasteboard (`onToBoard`, the bar's "To the pasteboard"
+  button) is not ported yet; `clipboard-ui.js`'s "Line up a picture with two points" and pasting an area picture from
+  the system clipboard (`sameImage`) are not ported; the options' cleaning is stricter than the JS spread over defaults
+  (tint, opacity and markups are validated too); the markups are rendered from their flattened appearance streams
+  (hayro) rather than pdf.js painting the display lists, so antialiasing may differ slightly.
 
 ## Against 0.15.0
 
@@ -951,8 +990,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 - **Area clip helpers (`areaclip.js`), done (FP14.markupcraft.65).** `cc_markup::areaclip`: AREA_FORMAT/AREA_KEY/
   AREA_MAX_BYTES/AREA_MAX_PX/AREA_DPI/MM_PER_PT/TINTS, png_size, make_area_clip, clean_area_clip, same_image, size_mm,
-  ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size; 9 node-oracle tests. Open:
-  areacopy-ui.js and clipboard-ui.js wiring.
+  ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size; 9 node-oracle tests. The
+  areacopy-ui.js tool and clipboard-ui.js's area paste are wired in MRK-006 (above); open: clipboard-ui.js's line-up
+  with two points and image paste from the system clipboard.
 - **Lasso selection core (`lasso-core.js`), done (FP14.markupcraft.66).** `cc_markup::lasso_core`: LASSO_MODES,
   next_mode, lasso_mode, thin, point_in_poly, segs_cross, lasso_select (grid index, runs_inside); 5 node-oracle tests.
   Open: draw-ui.js lasso drag/selection wiring.

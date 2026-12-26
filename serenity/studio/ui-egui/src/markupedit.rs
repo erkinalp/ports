@@ -304,6 +304,11 @@ impl PdfView {
 
     /// `copySelection(verb)`: the selection (not read-only) becomes the clipboard.
     pub fn copy(&mut self, verb: &str) -> bool {
+        // clipboard-ui.js: with the Copy area tool on, Copy copies the picked area instead of the selection
+        if self.tools.tool == "areacopy" {
+            self.area_copy(false);
+            return true;
+        }
         let list = self.editable_list();
         if list.is_empty() {
             self.tools.message = t0(&format!("clip.{verb}.{}", if self.tools.sel.is_empty() { "need" } else { "locked" }));
@@ -339,6 +344,20 @@ impl PdfView {
     /// right on its own sheet, a step more each time; where it was on another sheet; the middle of the view when that
     /// is off screen), place (the same sheet coordinates), pointer (centred on `at`).
     pub fn paste(&mut self, how: &str, at: Option<P>) {
+        // an area copied last (areacopy-ui.js / clipboard-ui.js): a picture at its size
+        let ac = self.current_area_clip();
+        let ac_newer = match (&ac, &self.clip, &self.content_clip) {
+            (Some(a), c, cc) => {
+                let a_at = a.get("at").and_then(serde_json::Value::as_str).unwrap_or("");
+                c.as_ref().is_none_or(|c| a_at > c.at.as_str())
+                    && cc.as_ref().is_none_or(|cc| a_at > cc.get("at").and_then(serde_json::Value::as_str).unwrap_or(""))
+            }
+            _ => false,
+        };
+        if ac_newer && let Some(ac) = ac {
+            self.paste_area(&ac, how, at);
+            return;
+        }
         // page content copied last pastes as page content (clipboard-ui.js paste: the newer of the two clips wins)
         let cc_newer = match (&self.content_clip, &self.clip) {
             (Some(cc), Some(c)) => cc.get("at").and_then(serde_json::Value::as_str).unwrap_or("") > c.at.as_str(),

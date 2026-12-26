@@ -115,6 +115,7 @@ pub mod live;
 pub mod liveapps;
 pub mod livestate;
 pub mod markuparc;
+pub mod markuparea;
 pub mod markupbatch;
 pub mod markupbcf;
 pub mod markupchest;
@@ -1132,6 +1133,8 @@ impl UiApp {
                     if let Some(k) = &v.tools.content_kinds {
                         v.baseui.kinds = k.clone();
                     }
+                    v.areacopy.load_prefs(self.mc_prefs.get("areaCopy"));
+                    v.shared = self.services.store.clone();
                     v.tasks.store = self.services.store.clone();
                     v.tasks_load_auto();
                     v.zone = self.zone;
@@ -2179,14 +2182,15 @@ impl UiApp {
             }
             "markup.tool" => {
                 // MarkupCraft tool on the sheet view: select, pan, pen, highlight, line, arrow, rect, ellipse, cloudrect, callout,
-                // text, measure, area, calibrate
+                // text, measure, area, calibrate; areacopy is the Copy area tool (not in the toolbar's groups; Edit › More)
                 let n = params.name.clone().ok_or("markup.tool: name is required")?;
-                if !markuptools::TOOLS.contains(&n.as_str()) {
+                if n != "areacopy" && !markuptools::TOOLS.contains(&n.as_str()) {
                     return Err(format!("markup.tool: unknown tool {n}"));
                 }
                 let p = self.pdf.as_mut().ok_or("markup.tool: open a PDF first")?;
                 let key = p.sheet_key();
                 p.tools.set_tool(&mut p.store, &key, &n);
+                p.area_sync();
             }
             "takeoff.mode" => {
                 // the sheet view's TakeoffCraft tools ("markup" goes back)
@@ -3249,9 +3253,14 @@ impl UiApp {
                     None => {}
                 }
             }
-            if pdf.tools.prefs_dirty {
+            if pdf.tools.prefs_dirty || pdf.areacopy.prefs_dirty {
                 pdf.tools.prefs_dirty = false;
-                self.mc_prefs = pdf.tools.prefs_json();
+                pdf.areacopy.prefs_dirty = false;
+                let mut prefs = pdf.tools.prefs_json();
+                if let Some(o) = prefs.as_object_mut() {
+                    o.insert("areaCopy".into(), pdf.areacopy.opts_json());
+                }
+                self.mc_prefs = prefs;
             }
             for (name, bytes) in std::mem::take(&mut pdf.outbox) {
                 match self.services.save.as_mut().map(|f| f(&name, bytes)) {
@@ -3265,6 +3274,8 @@ impl UiApp {
                 &pdf.takeoff.message
             } else if pdf.tools.tool == "content" {
                 &pdf.baseui.message
+            } else if pdf.tools.tool == "areacopy" {
+                &pdf.areacopy.message
             } else {
                 &pdf.tools.message
             };

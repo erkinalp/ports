@@ -284,6 +284,8 @@ pub struct PdfView {
     pub tools: crate::markuptools::MarkupTools,
     /// the Page content tool (0.16.0 `base-ui.js`, MRK-003)
     pub baseui: crate::baseui::BaseUi,
+    /// the Copy area tool (0.16.0 `areacopy-ui.js`, MRK-006)
+    pub areacopy: crate::markuparea::AreaCopy,
     /// the sheet edits the working copy was last built from (`base-ui.js` `rebuild`)
     pub(crate) base_built: Vec<(usize, cc_io_markup::base_edit::BaseState)>,
     /// "markup" or "takeoff": which app's tools the sheet view has
@@ -320,6 +322,10 @@ pub struct PdfView {
     pub(crate) paste_run: (String, u32),
     /// the last copied page content (content-clip.js, 0.7.1 71.6: `ST.contentClip`), kept in memory for pastes
     pub content_clip: Option<serde_json::Value>,
+    /// the last copied area (areacopy-ui.js `ST.areaClip`), kept in memory for pastes (the shared store has AREA_KEY)
+    pub area_clip: Option<serde_json::Value>,
+    /// the values shared with this user's other windows (0.5's localStorage: the copied area's AREA_KEY)
+    pub shared: Option<crate::SharedStore>,
     /// the picture key "Replace picture…" asked for (the host's picker opens; the choice replaces its picture)
     pub(crate) base_pick_key: Option<String>,
     /// a press with a stamp tool made from a selection (a content clip or clip items): where it began, user and screen
@@ -422,6 +428,7 @@ impl PdfView {
             store,
             tools: crate::markuptools::MarkupTools::default(),
             baseui: crate::baseui::BaseUi::default(),
+            areacopy: crate::markuparea::AreaCopy::default(),
             base_built: Vec::new(),
             mode: "markup",
             takeoff,
@@ -444,6 +451,8 @@ impl PdfView {
             clip: None,
             paste_run: (String::new(), 0),
             content_clip: None,
+            area_clip: None,
+            shared: None,
             base_pick_key: None,
             stamp_press: None,
             pointer: None,
@@ -690,6 +699,10 @@ impl PdfView {
             self.base_down(q, s, shift, dbl);
             return;
         }
+        if self.tools.tool == "areacopy" && self.mode != "takeoff" {
+            self.area_down(s);
+            return;
+        }
         // a stamp tool made from a selection (items or page content) places it where the click is (draw-ui.js finishBox)
         if self.mode != "takeoff"
             && self.tools.tool == "stamp"
@@ -729,6 +742,10 @@ impl PdfView {
     pub fn gesture_up(&mut self, q: [f64; 2], s: [f64; 2], shift: bool) {
         if self.tools.tool == "content" && self.mode != "takeoff" {
             self.base_up(q, s, shift);
+            return;
+        }
+        if self.tools.tool == "areacopy" && self.mode != "takeoff" {
+            self.area_up(s);
             return;
         }
         if let Some((a, s0)) = self.stamp_press.take() {
@@ -1069,6 +1086,7 @@ impl PdfView {
         self.view_size = Some(rect.size());
         self.pointer = resp.hover_pos().map(|p| self.to_pdf(origin, p));
         self.poll_autocount(ui.ctx());
+        self.areacopy.dpr = f64::from(ui.ctx().pixels_per_point());
         if self.mode == "takeoff" && self.autocount_busy() {
             if resp.dragged() {
                 self.pan += resp.drag_delta();
@@ -1272,6 +1290,7 @@ impl PdfView {
             }
         }
         self.base_sync();
+        self.area_sync();
         let pan_drag = self.mode != "takeoff"
             && (resp.dragged_by(egui::PointerButton::Middle)
                 || resp.dragged_by(egui::PointerButton::Secondary)
@@ -1286,7 +1305,19 @@ impl PdfView {
             // the tools take raw pointer events, as markupcraft.js's pointerdown / move / up / dblclick
             let (pressed, released, pos, shift, time) = ui
                 .input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.latest_pos(), i.modifiers.shift, i.time));
-            if let Some(pos) = pos {
+            if self.tools.tool == "areacopy" {
+                // areacopy-ui.js: down / move / up take screen pixels from the page's top-left
+                if let Some(pos) = pos {
+                    let s = [f64::from(pos.x - origin.x), f64::from(pos.y - origin.y)];
+                    if pressed && resp.hovered() {
+                        self.area_down(s);
+                    } else if released {
+                        self.area_up(s);
+                    } else if resp.hovered() || self.areacopy.dragging() {
+                        self.area_move(s);
+                    }
+                }
+            } else if let Some(pos) = pos {
                 let s = [f64::from(pos.x - origin.x), f64::from(pos.y - origin.y)];
                 let q = self.to_pdf(origin, pos);
                 let ctrl = ui.input(|i| i.modifiers.command);
@@ -1325,7 +1356,11 @@ impl PdfView {
                 self.go_back();
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                if self.tools.tool == "content" {
+                if self.tools.tool == "areacopy" {
+                    if !self.area_key_escape() {
+                        self.tools.cancel();
+                    }
+                } else if self.tools.tool == "content" {
                     self.base_key_escape();
                 } else {
                     self.tools.cancel();
@@ -1335,7 +1370,11 @@ impl PdfView {
                 }
             }
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                if self.tools.tool == "content" {
+                if self.tools.tool == "areacopy" {
+                    if self.areacopy.area.is_some() {
+                        self.area_copy(false);
+                    }
+                } else if self.tools.tool == "content" {
                     self.base_key_enter();
                 } else {
                     let key = self.sheet_key();
@@ -1531,8 +1570,11 @@ impl PdfView {
             });
             // the Content tool has its own selection (base-ui.js key): copy / cut / duplicate page content
             let content = self.tools.tool == "content";
+            let areacopy = self.tools.tool == "areacopy";
             let has = if content { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() };
-            if copy && has {
+            if copy && areacopy {
+                self.area_copy(false);
+            } else if copy && has {
                 if content {
                     self.content_copy("copy");
                 } else {
@@ -1646,6 +1688,9 @@ impl PdfView {
         }
         if self.mode != "takeoff" && self.tools.tool == "content" {
             self.draw_base(&painter, page_rect.min, t);
+        }
+        if self.mode != "takeoff" && self.tools.tool == "areacopy" {
+            self.area_paint(&painter, page_rect.min, t);
         }
         if self.mode != "takeoff" {
             self.draw_field_pins(&painter, page_rect.min);
@@ -2229,6 +2274,13 @@ impl PdfView {
                         self.paste("place", None);
                         ui.close();
                     }
+                    if ui.add(crate::shell::Btn::new(t0("menu.copy_area"))).clicked() {
+                        // Edit › More › Copy an area of the page… (`copy-area`: setTool('areacopy'))
+                        let key = self.sheet_key();
+                        self.tools.set_tool(&mut self.store, &key, "areacopy");
+                        self.area_sync();
+                        ui.close();
+                    }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.duplicate"))).clicked() {
                         if content {
                             self.content_duplicate();
@@ -2340,6 +2392,9 @@ impl PdfView {
                     ui.label(egui::RichText::new(self.tools.arc_hint()).small().color(t.text_dim));
                 });
             });
+        }
+        if self.tools.tool == "areacopy" && self.mode != "takeoff" {
+            self.area_bar(ui, t);
         }
         save
     }
