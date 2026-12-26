@@ -11,6 +11,23 @@ pub enum Entry {
 }
 
 pub const EN: &[(&str, Entry)] = &[
+    ("m3d.attrs.err.at", Entry::S("{where}: {why}")),
+    ("m3d.attrs.err.loop", Entry::S("it depends on itself.")),
+    ("m3d.attrs.err.choice", Entry::S("\u{201c}{text}\u{201d} is not one of the choices ({choices}).")),
+    ("m3d.attrs.err.unknown", Entry::S("there is no attribute or variable called {text}.")),
+    ("m3d.attrs.err.need_number", Entry::S("this must be a plain number. Divide a length by a length, for example height / 400mm.")),
+    ("m3d.attrs.err.choice_compare", Entry::S("a choice can only be compared with = or !=.")),
+    ("m3d.attrs.err.paint", Entry::S("\u{201c}{text}\u{201d} is not a color (#rrggbb) or a material.")),
+    ("m3d.attrs.err.min", Entry::S("this must be at least {limit}.")),
+    ("m3d.attrs.err.max", Entry::S("this must be at most {limit}.")),
+    ("m3d.attrs.err.positive", Entry::S("the size must be more than zero.")),
+    ("m3d.attrs.err.copies", Entry::S("at most {max} copies.")),
+    ("m3d.attrs.err.empty", Entry::S("This component has no parts. Make groups or components inside it first.")),
+    ("m3d.attrs.err.name", Entry::S("{name} cannot be an attribute name: use letters, digits and _ , and not a unit or a number.")),
+    (
+        "m3d.model.mods_bake_first",
+        Entry::S("Bake the modifiers before doing this to the result. Use Edit source to change the shared original."),
+    ),
     ("calc.err.area", Entry::S("Two lengths multiplied make an area, not a length (character {pos}).")),
     ("calc.err.char", Entry::S("Can't read \"{text}\" there (character {pos}).")),
     ("calc.err.deep", Entry::S("Too many brackets inside each other (character {pos}).")),

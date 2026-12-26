@@ -84,8 +84,75 @@ fn scale_axis(k: usize, f: f64, o: P3) -> M4 {
     )
 }
 
+fn rule_s(part: &Part, k: usize) -> Option<f64> {
+    part.inst.rule.as_ref().and_then(|r| match k {
+        0 => r.sx,
+        1 => r.sy,
+        _ => r.sz,
+    })
+}
+
+/// `partMatrices(part, B, S)`: the matrices a part gets (by its stretch rules) when its component's box B takes size
+/// S. Spec gap: a repeat makes at most [`MAX_REPEAT`] offsets (the JS has no cap).
+pub fn part_matrices(part: &Part, b: &BBox, s: &[f64; 3]) -> Vec<M4> {
+    let l = [at3(&b.max, 0) - at3(&b.min, 0), at3(&b.max, 1) - at3(&b.min, 1), at3(&b.max, 2) - at3(&b.min, 2)];
+    let mut m = part.inst.m;
+    let mut offsets: Vec<P3> = vec![[0.0; 3]];
+    for k in 0..3 {
+        let (lk, sk) = (g3(&l, k), g3(s, k));
+        if lk < EPS || (sk - lk).abs() < EPS {
+            continue;
+        }
+        let r = rule_of(part, k, b);
+        let (p0, p1) = (at3(&part.bx.min, k), at3(&part.bx.max, k));
+        let w = p1 - p0;
+        let d = sk - lk;
+        match r.as_str() {
+            "stretch" => {
+                let f = if w > EPS { (w + d) / w } else { 1.0 };
+                m = mmul(&scale_axis(k, jmax(f, EPS), axis_vec(k, p0)), &m);
+            }
+            "end" => m = mmul(&translation(axis_vec(k, d)), &m),
+            "move" => m = mmul(&translation(axis_vec(k, ((p0 + p1) / 2.0 - at3(&b.min, k)) * (sk / lk - 1.0))), &m),
+            "scale" => m = mmul(&scale_axis(k, sk / lk, axis_vec(k, at3(&b.min, k))), &m),
+            "repeat" => {
+                let step = match rule_s(part, k) {
+                    Some(x) if x > EPS => x,
+                    _ => jmax(w * 2.0, EPS),
+                };
+                let room = sk - (p0 - at3(&b.min, k)) - w;
+                let n = jmax(1.0, (room / step + 1e-9).floor() + 1.0);
+                let count = if n.is_finite() && n > 0.0 { usize_of(n.min(MAX_REPEAT as f64)) } else { 0 };
+                let mut more: Vec<P3> = Vec::new();
+                for o in &offsets {
+                    for i in 0..count {
+                        if more.len() >= MAX_REPEAT {
+                            break;
+                        }
+                        let shift = axis_vec(k, i as f64 * step);
+                        more.push([o[0] + shift[0], o[1] + shift[1], o[2] + shift[2]]);
+                    }
+                }
+                offsets = more;
+            }
+            _ => {}
+        }
+    }
+    offsets.iter().map(|o| mmul(&translation(*o), &m)).collect()
+}
+
 /// `stretchDef(model, src, size, name)` → the new component definition's id.
 pub fn stretch_def(model: &mut Model, src: &str, size: [f64; 3], name: &str) -> Res<String> {
+    // 0.16: a component with attributes takes the new size through them, so its formulas apply (comp-attrs.js)
+    if let Some(sd) = model.def(src).cloned() {
+        if cc_m3d::model_extra::is_stacked(&sd) {
+            return Err(cc_m3d::error::msg("m3d.model.mods_bake_first"));
+        }
+        if sd.attrs.is_some() {
+            let values = crate::comp_attrs::size_values(model, &sd, size, None)?;
+            return crate::comp_attrs::build_param(model, &sd, Some(&values), name);
+        }
+    }
     let b = model.bbox(src, &IDENT).ok_or_else(|| Error::Msg("empty".into()))?;
     let l = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
     let s = [0, 1, 2].map(|k| if g3(&l, k) < EPS { g3(&l, k) } else { jmax(g3(&size, k), EPS) });
@@ -99,7 +166,7 @@ pub fn stretch_def(model: &mut Model, src: &str, size: [f64; 3], name: &str) -> 
         let d = model.def_mut(&out).ok_or(Error::Type)?;
         def_from_json(d, &j, Fail::Plain)?;
         d.starter = None;
-        d.dyn_ = Some(cc_m3d::def::Dyn { src: src.to_string(), size: s.to_vec() });
+        d.dyn_ = Some(cc_m3d::def::Dyn { src: src.to_string(), size: s.to_vec(), values: None });
     }
     for part in parts_of(model, src) {
         let mut m = part.inst.m;

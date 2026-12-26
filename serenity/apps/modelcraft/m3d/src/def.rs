@@ -13,6 +13,7 @@
 //! kept the JS way: built on first use, then kept up by eAdd / eRemove only.
 
 #[allow(unused_imports)]
+use crate::attrs::Attrs;
 use crate::dense::VAdj;
 use crate::earcut::earcut;
 use crate::omap::{FxMap, IdMap, OMap, kb};
@@ -156,6 +157,8 @@ pub struct Spline {
 pub struct Dyn {
     pub src: String,
     pub size: Vec<f64>,
+    /// 0.16: a placement's own attribute values (name → typed text, only those that differ from the usual ones).
+    pub values: Option<OMap<String, String>>,
 }
 
 pub type EdgeKey = (u64, u64);
@@ -182,6 +185,8 @@ pub struct Def {
     /// 0.8 GH.2: a group's or component's modifier stack (isStacked); a mesh definition's `mods` is an array elsewhere.
     pub mods: Option<GroupMods>,
     pub dyn_: Option<Dyn>,
+    /// 0.16: the component's attribute table and rules (comp-attrs.js `def.attrs`).
+    pub attrs: Option<Attrs>,
     /// `defStrs`: this definition's JSON (a snapshot entry) and the model version it was made at (Model.defString).
     pub cache: Option<(f64, crate::part::PartRef)>,
     /// 0.7 MD.1: a mesh definition (kind "mesh") holds its geometry in one half-edge `Mesh`; push/pull fields stay empty.
@@ -205,6 +210,7 @@ impl Def {
             starter: None,
             mods: None,
             dyn_: None,
+            attrs: None,
             cache: None,
         }
     }
@@ -224,6 +230,7 @@ pub trait DefView {
     fn starter(&self) -> Option<&String>;
     fn mods(&self) -> Option<&GroupMods>;
     fn dyn_info(&self) -> Option<&Dyn>;
+    fn attrs(&self) -> Option<&Attrs>;
     fn verts(&self) -> impl Iterator<Item = (f64, &P3)>;
     fn edges(&self) -> impl Iterator<Item = (f64, &Edge)>;
     fn faces(&self) -> impl Iterator<Item = (f64, &Face)>;
@@ -256,6 +263,9 @@ impl DefView for Def {
     }
     fn dyn_info(&self) -> Option<&Dyn> {
         self.dyn_.as_ref()
+    }
+    fn attrs(&self) -> Option<&Attrs> {
+        self.attrs.as_ref()
     }
     fn verts(&self) -> impl Iterator<Item = (f64, &P3)> {
         self.verts.iter()
@@ -290,6 +300,7 @@ pub struct DefJson {
     pub starter: Option<String>,
     pub mods: Option<GroupMods>,
     pub dyn_: Option<Dyn>,
+    pub attrs: Option<Attrs>,
     pub verts: Vec<(f64, P3)>,
     pub edges: Vec<(f64, Edge)>,
     pub faces: Vec<(f64, Face)>,
@@ -307,6 +318,7 @@ impl DefJson {
             starter: d.starter.clone(),
             mods: d.mods.clone(),
             dyn_: d.dyn_.clone(),
+            attrs: d.attrs.clone(),
             verts: d.verts.iter().map(|(k, p)| (k, *p)).collect(),
             edges: d.edges.entries(),
             faces: d.faces.entries(),
@@ -337,6 +349,9 @@ impl DefView for DefJson {
     }
     fn dyn_info(&self) -> Option<&Dyn> {
         self.dyn_.as_ref()
+    }
+    fn attrs(&self) -> Option<&Attrs> {
+        self.attrs.as_ref()
     }
     fn verts(&self) -> impl Iterator<Item = (f64, &P3)> {
         self.verts.iter().map(|(k, p)| (*k, p))

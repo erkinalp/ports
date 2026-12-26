@@ -4,6 +4,32 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — ModelCraft 0.16.0 re-plan: slice MOC-012
+
+- `MOC-012`: **ModelCraft comp-attrs, slice 1/1** (`app/comp-attrs.js` at `modelcraft-v0.16.0`, 0.16, 222 logic
+  lines): components with attributes and formulas. `cc_m3d::attrs` stores a definition's attribute table
+  (`Def.attrs = {list, rules, units?}`; a `length`, `number` or `choice` attribute with its usual text, choices,
+  label, `min`/`max` formulas and x/y/z size axis; rules for a part's `pos`, `size`, `copies`, `spacing`, `hidden`
+  and `material`) and a placement's own values (`Dyn.values`), cleaned from files (`cleanAttrs`/`clean_attrs`,
+  `cleanValues`/`clean_values`), written and read by the model file and undo snapshots (`defToJSON`/`defFromJSON`;
+  `def_json_eq` compares them). `cc_m3d_tools::comp_attrs` adds the evaluator (`evaluator`: `value`, `number`,
+  `length`, `truth`, `paint`; a placement's own values over the usual ones; the model's variables through
+  `lencalc`; the ternary `a ? b : c` and one comparison `= == != <> < > <= >=`, ≤ ≥ ≠; limits that may name other
+  attributes; loop/unknown/broken/choice/number/paint refusals with the 0.16.0 messages), `attrNameProblem`,
+  `originOf`/`hasAttrs`, `lengthText`/`ownText`, `sizeValues`, `buildParam` (the parts placed by the rules: size,
+  position, copies with spacing or the box step, a spacing with no count, hidden, material; own geometry copied,
+  starter dropped, `dyn = {src, size, values}`; 500 copies and 2000 placements), `rebuildCopies` (the kept values
+  and choices) and `scaleByAttrs` (the Scale tool on one placement of a component with size attributes: the pull
+  changes the attributes and the component is made again, the fixed point kept). `cc_m3d_tools::dynamic::stretch_def`
+  takes a component with attributes through `buildParam` as 0.16's `stretchDef` does. The tools' catalog gains the
+  `m3d.attrs.err.*` and `m3d.model.mods_bake_first` strings. JS-oracle test `comp_attrs` (Node v26,
+  `modelcraft-v0.16.0` `comp-attrs.js`, cases in `tests/data/comp_attrs_oracle.json`): 30 `cleanAttrs`, 9
+  `cleanValues`, 28 `attrNameProblem`, 45 `lengthText`, 270 `ownText`, 13 evaluator cases (170 calls), 18
+  `buildParam`, 5 `rebuildCopies`, 9 `sizeValues`, the origin lookups, 16 `scaleByAttrs` and 3 save/load round
+  trips. Passing. Open: the two dialogs (`comp-attrs-ui.js`) and the Scale tool's call (`tools.js`) are not wired;
+  a V8 TypeError is `Error::Type`; choice lists are scanned at most 10,000 entries; `partMatrices`' repeat is capped
+  at `dynamic::MAX_REPEAT`; NaN/infinite inputs are not in the oracle.
+
 ## 2026-12-25 — ModelCraft 0.16.0 re-plan: slice MOC-011
 
 - `MOC-011`: **ModelCraft scatter-copies, slice 1/1** (`app/scatter-copies.js` at `modelcraft-v0.16.0`,

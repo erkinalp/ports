@@ -294,6 +294,20 @@ pub struct OMap<K, V> {
     index: FxMap<K, usize>,
 }
 
+impl<K: PartialEq, V: PartialEq> PartialEq for OMap<K, V> {
+    fn eq(&self, other: &Self) -> bool {
+        let mut a = self.slots.iter().flatten();
+        let mut b = other.slots.iter().flatten();
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return true,
+                (Some((ka, va)), Some((kb, vb))) if ka == kb && va == vb => {}
+                _ => return false,
+            }
+        }
+    }
+}
+
 impl<K, V> Default for OMap<K, V> {
     fn default() -> Self {
         Self { slots: Vec::new(), index: FxMap::default() }

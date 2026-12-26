@@ -39,6 +39,7 @@
 #![allow(clippy::cast_precision_loss)]
 
 #[allow(unused_imports)]
+pub mod attrs;
 pub mod bclass;
 pub mod block_build;
 pub mod bvh;

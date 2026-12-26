@@ -27,6 +27,7 @@
 pub mod camera;
 pub mod catalog;
 pub mod collide;
+pub mod comp_attrs;
 pub mod dynamic;
 pub mod entourage;
 pub mod fuzzdrive;

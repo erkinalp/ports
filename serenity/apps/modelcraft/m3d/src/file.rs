@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use serde_json::{Map, Value};
 
+use crate::attrs::{attrs_to_value, clean_attrs, clean_values, clean_values_map, values_to_value};
 use crate::def::*;
 use crate::error::{Error, Res, msg, msg_with};
 use crate::i18n::t;
@@ -51,7 +52,15 @@ pub fn def_json<D: DefView>(d: &D, o: &mut Out) {
         o.str(&dy.src);
         o.raw(",\"size\":");
         o.nums(&dy.size);
+        if let Some(v) = &dy.values {
+            o.raw(",\"values\":");
+            json::out_value(o, &values_to_value(v));
+        }
         o.ch('}');
+    }
+    if let Some(a) = d.attrs() {
+        o.raw(",\"attrs\":");
+        json::out_value(o, &attrs_to_value(a));
     }
     if let Some(m) = d.mods() {
         o.raw(",\"mods\":{\"src\":");
@@ -293,7 +302,13 @@ fn def_value_with<D: DefView>(d: &D, jn: impl Fn(f64) -> Value + Copy) -> Value 
         let mut o = Map::new();
         o.insert("src".into(), Value::String(dy.src.clone()));
         o.insert("size".into(), Value::Array(dy.size.iter().map(|&x| jn(x)).collect()));
+        if let Some(v) = &dy.values {
+            o.insert("values".into(), values_to_value(v));
+        }
         m.insert("dyn".into(), Value::Object(o));
+    }
+    if let Some(a) = d.attrs() {
+        m.insert("attrs".into(), attrs_to_value(a));
     }
     if let Some(gm) = d.mods() {
         let mut o = Map::new();
@@ -483,7 +498,14 @@ pub fn def_from_json(d: &mut Def, j: &Value, fail: Fail) -> Res<()> {
         && size.len() == 3
         && size.iter().all(|x| json::finite(Some(x)).is_some_and(|x| x >= 0.0))
     {
-        d.dyn_ = Some(Dyn { src: src.to_string(), size: size.iter().filter_map(Value::as_f64).collect() });
+        d.dyn_ = Some(Dyn {
+            src: src.to_string(),
+            size: size.iter().filter_map(Value::as_f64).collect(),
+            values: clean_values(dy.get("values")),
+        });
+    }
+    if let Some(at) = clean_attrs(j.get("attrs")) {
+        d.attrs = Some(at);
     }
     if let Some(m) = j.get("mods").filter(|m| json::truthy(Some(m)) && !m.is_array()) {
         if let Some(gm) = group_mods_of(m) {
@@ -689,8 +711,13 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
         && dy.size.len() == 3
         && dy.size.iter().all(|&x| nv(x).is_some_and(|x| x >= 0.0))
     {
-        d.dyn_ = Some(Dyn { src: dy.src.clone(), size: dy.size.iter().filter_map(|&x| nv(x)).collect() });
+        d.dyn_ = Some(Dyn {
+            src: dy.src.clone(),
+            size: dy.size.iter().filter_map(|&x| nv(x)).collect(),
+            values: dy.values.as_ref().and_then(clean_values_map),
+        });
     }
+    d.attrs = src.attrs().and_then(|a| clean_attrs(Some(&attrs_to_value(a))));
     let mut max = 0.0f64;
     for (vid, p) in src.verts() {
         let (Some(vid), Some(x), Some(y), Some(z)) = (int_id(vid), is_num(p[0]), is_num(p[1]), is_num(p[2])) else {
@@ -1778,7 +1805,7 @@ mod view_tests {
                 d.starter = Some(pick_s(&mut r));
             }
             if r() % 6 == 0 {
-                d.dyn_ = Some(Dyn { src: pick_s(&mut r), size: (0..(r() % 4)).map(|_| pick_n(&mut r)).collect() });
+                d.dyn_ = Some(Dyn { src: pick_s(&mut r), size: (0..(r() % 4)).map(|_| pick_n(&mut r)).collect(), values: None });
             }
             let nv = r() % 9;
             for _ in 0..nv {

@@ -287,6 +287,41 @@ What landed, and what each item leaves open:
   and a non-finite drop probe is `None` (the JS would read `tris[lo]` or a cell and throw a TypeError); NaN or
   infinite inputs are not in the oracle.
 
+- **ModelCraft comp-attrs (MOC-012; the ModelCraft 0.16.0 re-plan).** `cc_m3d_tools::comp_attrs` ports
+  `app/comp-attrs.js` (0.16, 222 logic lines): components with attributes and formulas. `cc_m3d::attrs` adds the
+  stored table (`Def.attrs = {list, rules, units?}`: a `length`, `number` or `choice` attribute with its usual text,
+  choices, label, `min`/`max` formulas and the x/y/z size axis; rules for a part placement's `pos`, `size`, `copies`,
+  `spacing`, `hidden` and `material`) and a placement's own values (`Dyn.values`), cleaned from untrusted JSON
+  (`cleanAttrs`/`clean_attrs`, `cleanValues`/`clean_values`) and written and read by the model file and undo
+  snapshots (`defToJSON`/`defFromJSON`; `def_json_eq` compares both). The tools module has the evaluator
+  (`evaluator`/`Evaluator`: `value`, `number`, `length`, `truth`, `paint`; a placement's own values over the usual
+  ones; the model's variables through `lencalc`; a ternary `a ? b : c` and one comparison `= == != <> < > <= >=` and
+  ≤ ≥ ≠; length/number/choice types; min/max limits that may name other attributes; loop, unknown, broken-variable,
+  choice, number and paint refusals with the 0.16.0 messages), `attrNameProblem`/`attr_name_problem`,
+  `originOf`/`origin_of`, `hasAttrs`/`has_attrs`, `lengthText`/`length_text`, `ownText`/`own_text`,
+  `sizeValues`/`size_values`, `buildParam`/`build_param` (the parts placed by the rules: size, position, copies with
+  spacing or the box step, a spacing with no count as many as fit, hidden, material; own geometry copied, starter
+  dropped, `dyn = {src, size, values}`; the 500-copy and 2000-placement limits), `rebuildCopies`/`rebuild_copies`
+  (a copy's kept values are those the table still has and, for a choice, among its words) and
+  `scaleByAttrs`/`scale_by_attrs` (the Scale tool on one placement of a component with size attributes: the pull
+  changes the attributes through `sizeValues` and the component is made again, the fixed point kept).
+  `cc_m3d_tools::dynamic::stretch_def` takes a component with attributes through `buildParam` as 0.16's
+  `stretchDef` does, and reaches the stacked-error message. The tools' catalog gains the English
+  `m3d.attrs.err.*` and `m3d.model.mods_bake_first` strings. JS-oracle test `comp_attrs` (Node v26,
+  `modelcraft-v0.16.0` `comp-attrs.js`; cases in `tests/data/comp_attrs_oracle.json`): 30 `cleanAttrs` tables,
+  9 `cleanValues`, 28 `attrNameProblem` names, 45 `lengthText` and 270 `ownText` values, 13 evaluator cases
+  (170 calls: values, own values, numbers, lengths, truths and comparisons, ternaries, paint, errors, choices,
+  units mm/ft-in, attribute units, broken variables), 18 `buildParam` cases (the rule set, values, an mm table,
+  min/max/positive/copies/spacing/unknown/choice/loop/empty/stacked errors), 5 `rebuildCopies` (same, changed and
+  removed tables, kept values, an invalid table's error), 9 `sizeValues`, the origin lookups, 16 `scaleByAttrs`
+  (uniform and axis scales, rotated instances, copies with values, refusals, max/min errors, a context with no
+  instances) and 3 model save/load round trips (attrs and `dyn.values` cleaned). Passing. Open: the attribute and
+  options dialogs (`comp-attrs-ui.js`) and the Scale tool's call (`tools.js`) are not wired, so no UI or tool path
+  reaches the module yet; a V8 TypeError in `evaluator` (calling `value` with a name outside the table) or `fill`
+  (a definition without a table) is `Error::Type`; the choices of a choice attribute are scanned at most 10,000
+  entries (the JS reads the whole incoming array); `partMatrices`' repeat is capped at `dynamic::MAX_REPEAT`; NaN or
+  infinite inputs are not in the oracle.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

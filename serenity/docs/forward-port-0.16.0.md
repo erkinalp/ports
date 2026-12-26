@@ -83,6 +83,7 @@ landed here are listed with what each leaves open in `docs/gaps.md`, "Against 0.
 | MOC-009 | lamp-solid slice 1/1: `shadeSolid` (the vase wall with a fitter ring on spokes unioned), `nightSolids` (a base with pocket and cable notch, and a closed shade, cut through manifold), `bulbShape`, `bulbGap` and `lampRows` | `app/lamp-solid.js` | landed 2026-12-25 |
 | MOC-010 | photo-match slice 1/1: `solvePhotoMatch` (vanishing points of two or three square pairs, the lens from `fov`/`focalMm35` or solved, the `scale` segment or `distance`, `flip`, the quality figures and every refusal), `projectSolved` and `fovFromFocal35`/`focal35FromFov` | `app/photo-match.js` | landed 2026-12-25 |
 | MOC-011 | scatter-copies slice 1/1: `scatterRandom` (seeded mulberry, `minDist` grid, `thick` pattern mask), `scatterSunflower`, `scatterSpiral`, `tufts`, `vary` (size/turn/tilt/ramp/upright/pattern), `patternAt`, `countFor`, `areaOfFaces`/`areaOfShape`, `frameOf` and `pickWeighted`, with every refusal | `app/scatter-copies.js` | landed 2026-12-25 |
+| MOC-012 | comp-attrs slice 1/1: `cleanAttrs`/`cleanValues`, the evaluator (`value`, `number`, `length`, `truth`, `paint`; ternary, comparison, choices, limits, model variables), `attrNameProblem`, `originOf`/`hasAttrs`, `lengthText`/`ownText`, `buildParam` (the rule set), `rebuildCopies`, `sizeValues`, `scaleByAttrs`, and `def.attrs` + `dyn.values` in the file form and snapshots | `app/comp-attrs.js` | landed 2026-12-25 |
 
 ## Left for later
 
