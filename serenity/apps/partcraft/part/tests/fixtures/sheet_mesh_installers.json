@@ -1,0 +1,9806 @@
+{
+ "cases": [
+  {
+   "name": "plate",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "plate_reverse",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "plate_hole",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "PlateHole",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 50,
+         "y": 25
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "p5",
+         "r": 10
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "plate_circle",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "PlateCircle",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 30,
+         "y": 20
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "p1",
+         "r": 15
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "plate_thin_k",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 1.2,
+      "r": 0.5,
+      "k": 0.33,
+      "depth": 30,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "bent",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "B",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "bent_reverse",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Bent",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "bent_z",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Bent",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 40,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 40,
+         "y": 30
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 80,
+         "y": 30
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 1.5,
+      "r": 3,
+      "k": 0.4,
+      "depth": 25,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "bent_err_short",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "BentErr",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 5,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 5,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "bent_err_straight",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "BentErr",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 20,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 40,
+         "y": 0
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "base_err_profile",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "BaseErr",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 10,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 0,
+         "y": 20
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 10,
+         "y": 20
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "base_err_sketch",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "BaseErr",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f99",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_closed",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_closed_flip",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": true,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_open",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "open",
+      "length": 10,
+      "gap": 1.5,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_open_ffs",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "open",
+      "length": 10,
+      "gap": 2.2,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       10,
+       15
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_teardrop",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "teardrop",
+      "length": 4,
+      "gap": 1,
+      "r": 1.5,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_teardrop_too_long",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "teardrop",
+      "length": 6,
+      "gap": 1,
+      "r": 1.5,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_rolled",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "rolled",
+      "length": 10,
+      "gap": 1,
+      "r": 1.2,
+      "angle": 270,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_open_nogap",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "open",
+      "length": 10,
+      "gap": 0,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_teardrop_nor",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "teardrop",
+      "length": 10,
+      "gap": 1,
+      "r": 0,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_no_base",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_no_edge",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": null,
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_gone_edge",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.nope",
+        "f2.end"
+       ],
+       "at": [
+        0,
+        0,
+        2
+       ]
+      },
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_circle_edge",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Hem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.side:s1",
+        "f2.start"
+       ],
+       "at": [
+        58.828427,
+        1.171573,
+        0
+       ]
+      },
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bent_hem",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "BentHem",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:s0"
+       ],
+       "at": [
+        28,
+        0,
+        50
+       ]
+      },
+      "hem": "open",
+      "length": 8,
+      "gap": 1.4,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_reverse_chain",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 90,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_flip",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": true,
+      "offsets": [
+       10,
+       5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_4line",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 20,
+         "y": 20
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 40,
+         "y": 20
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 40,
+         "y": 45
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_bent",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "ContourBent",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 15,
+         "y": 15
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 40,
+         "y": 15
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:s0"
+       ],
+       "at": [
+        28,
+        0,
+        50
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_err_first",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_err_straight_on",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_err_chain",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_err_short",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 10,
+         "y": 10
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 10,
+         "y": 10.5
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_err_pick",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": null,
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contour_err_circle",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Contour",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.side:s1",
+        "f2.start"
+       ],
+       "at": [
+        58.828427,
+        1.171573,
+        0
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_2",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l4"
+        ],
+        "at": [
+         0,
+         25,
+         2
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_1",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_opp",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l3"
+        ],
+        "at": [
+         50,
+         50,
+         2
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_4",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l2"
+        ],
+        "at": [
+         100,
+         25,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l3"
+        ],
+        "at": [
+         50,
+         50,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l4"
+        ],
+        "at": [
+         0,
+         25,
+         2
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_none",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_branch",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l4"
+        ],
+        "at": [
+         0,
+         25,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l4"
+        ],
+        "at": [
+         0,
+         25,
+         2
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_one_face",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.side:l1",
+         "f2.start"
+        ],
+        "at": [
+         50,
+         0,
+         0
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_flip",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Miter",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l1"
+        ],
+        "at": [
+         50,
+         0,
+         2
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:l4"
+        ],
+        "at": [
+         0,
+         25,
+         2
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 15,
+      "flip": true,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "miter_bent",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "MiterBent",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetmiter",
+      "name": "Miter1",
+      "edges": [
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:s0"
+        ],
+        "at": [
+         28,
+         0,
+         50
+        ]
+       },
+       {
+        "faces": [
+         "f2.end",
+         "f2.side:s4"
+        ],
+        "at": [
+         58,
+         22,
+         50
+        ]
+       }
+      ],
+      "angle": 90,
+      "length": 15,
+      "flip": false,
+      "gap": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "hem_after_contour",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Mix",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 30
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f3",
+      "type": "sheetcontour",
+      "name": "Contour1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "sketch": "f3",
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     },
+     {
+      "id": "f5",
+      "type": "sheethem",
+      "name": "Hem1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l3"
+       ],
+       "at": [
+        50,
+        50,
+        2
+       ]
+      },
+      "hem": "closed",
+      "length": 10,
+      "gap": 1,
+      "r": 1,
+      "angle": 210,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_straight",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_flip",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": true,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_angle45",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 45,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_offset",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       10,
+       15
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_offset_slit",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       10,
+       15
+      ],
+      "relief": "slit",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_offset_none",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       10,
+       15
+      ],
+      "relief": "none",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_no_edge",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": null,
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_gone_edge",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.nope"
+       ],
+       "at": [
+        0,
+        0,
+        0
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_offsets_too_big",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       60,
+       60
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_up_to",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 5,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "upTo": {
+       "kind": "fixed",
+       "p": [
+        0,
+        -4.000000000000002,
+        34
+       ]
+      },
+      "upOffset": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_up_to_offset",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 5,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "upTo": {
+       "kind": "fixed",
+       "p": [
+        0,
+        -4.000000000000002,
+        30
+       ]
+      },
+      "upOffset": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_up_to_behind",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 7,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "upTo": {
+       "kind": "fixed",
+       "p": [
+        0,
+        -3.9999999999999996,
+        -1.0000000000000004
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_up_to_lost",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 7,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "upTo": {
+       "kind": "sketch",
+       "sketch": "f99",
+       "entity": "p1"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_up_to_point_gone",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 7,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "upTo": {
+       "kind": "sketch",
+       "sketch": "f1",
+       "entity": "p99"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_up_to_sketch_pt",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 7,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "upTo": {
+       "kind": "sketch",
+       "sketch": "f1",
+       "entity": "p3"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_profiled",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Profile1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 100,
+       "entities": [
+        {
+         "id": "q1",
+         "type": "point",
+         "x": 10,
+         "y": 0
+        },
+        {
+         "id": "q2",
+         "type": "point",
+         "x": 70,
+         "y": 0
+        },
+        {
+         "id": "q3",
+         "type": "point",
+         "x": 70,
+         "y": 20
+        },
+        {
+         "id": "q4",
+         "type": "point",
+         "x": 10,
+         "y": 20
+        },
+        {
+         "id": "m1",
+         "type": "line",
+         "p1": "q1",
+         "p2": "q2"
+        },
+        {
+         "id": "m2",
+         "type": "line",
+         "p1": "q2",
+         "p2": "q3"
+        },
+        {
+         "id": "m3",
+         "type": "line",
+         "p1": "q3",
+         "p2": "q4"
+        },
+        {
+         "id": "m4",
+         "type": "line",
+         "p1": "q4",
+         "p2": "q1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 0,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f3"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_profiled_hole",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Profile1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 100,
+       "entities": [
+        {
+         "id": "q1",
+         "type": "point",
+         "x": 10,
+         "y": 0
+        },
+        {
+         "id": "q2",
+         "type": "point",
+         "x": 70,
+         "y": 0
+        },
+        {
+         "id": "q3",
+         "type": "point",
+         "x": 70,
+         "y": 20
+        },
+        {
+         "id": "q4",
+         "type": "point",
+         "x": 10,
+         "y": 20
+        },
+        {
+         "id": "m1",
+         "type": "line",
+         "p1": "q1",
+         "p2": "q2"
+        },
+        {
+         "id": "m2",
+         "type": "line",
+         "p1": "q2",
+         "p2": "q3"
+        },
+        {
+         "id": "m3",
+         "type": "line",
+         "p1": "q3",
+         "p2": "q4"
+        },
+        {
+         "id": "m4",
+         "type": "line",
+         "p1": "q4",
+         "p2": "q1"
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "h1",
+         "r": 5
+        },
+        {
+         "id": "h1",
+         "type": "point",
+         "x": 40,
+         "y": 10
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 0,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f3"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_profiled_relief",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Profile1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 100,
+       "entities": [
+        {
+         "id": "q1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "q2",
+         "type": "point",
+         "x": 70,
+         "y": 0
+        },
+        {
+         "id": "q3",
+         "type": "point",
+         "x": 70,
+         "y": 20
+        },
+        {
+         "id": "q4",
+         "type": "point",
+         "x": 0,
+         "y": 20
+        },
+        {
+         "id": "m1",
+         "type": "line",
+         "p1": "q1",
+         "p2": "q2"
+        },
+        {
+         "id": "m2",
+         "type": "line",
+         "p1": "q2",
+         "p2": "q3"
+        },
+        {
+         "id": "m3",
+         "type": "line",
+         "p1": "q3",
+         "p2": "q4"
+        },
+        {
+         "id": "m4",
+         "type": "line",
+         "p1": "q4",
+         "p2": "q1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 0,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f3"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_profiled_segments_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Profile1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 100,
+       "entities": [
+        {
+         "id": "q1",
+         "type": "point",
+         "x": 10,
+         "y": 0
+        },
+        {
+         "id": "q2",
+         "type": "point",
+         "x": 70,
+         "y": 0
+        },
+        {
+         "id": "q3",
+         "type": "point",
+         "x": 70,
+         "y": 20
+        },
+        {
+         "id": "q4",
+         "type": "point",
+         "x": 10,
+         "y": 20
+        },
+        {
+         "id": "m1",
+         "type": "line",
+         "p1": "q1",
+         "p2": "q2"
+        },
+        {
+         "id": "m2",
+         "type": "line",
+         "p1": "q2",
+         "p2": "q3"
+        },
+        {
+         "id": "m3",
+         "type": "line",
+         "p1": "q3",
+         "p2": "q4"
+        },
+        {
+         "id": "m4",
+         "type": "line",
+         "p1": "q4",
+         "p2": "q1"
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "h1",
+         "r": 5
+        },
+        {
+         "id": "h1",
+         "type": "point",
+         "x": 40,
+         "y": 10
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f3",
+      "segments": [
+       {
+        "start": 0,
+        "width": 20,
+        "length": 10,
+        "angle": 90
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_profiled_open_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Profile1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 100,
+       "entities": [
+        {
+         "id": "q1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "q2",
+         "type": "point",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "id": "q3",
+         "type": "point",
+         "x": 0,
+         "y": 10
+        },
+        {
+         "id": "m1",
+         "type": "line",
+         "p1": "q1",
+         "p2": "q2"
+        },
+        {
+         "id": "m2",
+         "type": "line",
+         "p1": "q2",
+         "p2": "q3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 0,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f3"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_profiled_below_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Profile1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 100,
+       "entities": [
+        {
+         "id": "q1",
+         "type": "point",
+         "x": 10,
+         "y": -5
+        },
+        {
+         "id": "q2",
+         "type": "point",
+         "x": 70,
+         "y": -5
+        },
+        {
+         "id": "q3",
+         "type": "point",
+         "x": 70,
+         "y": 20
+        },
+        {
+         "id": "q4",
+         "type": "point",
+         "x": 10,
+         "y": 20
+        },
+        {
+         "id": "m1",
+         "type": "line",
+         "p1": "q1",
+         "p2": "q2"
+        },
+        {
+         "id": "m2",
+         "type": "line",
+         "p1": "q2",
+         "p2": "q3"
+        },
+        {
+         "id": "m3",
+         "type": "line",
+         "p1": "q3",
+         "p2": "q4"
+        },
+        {
+         "id": "m4",
+         "type": "line",
+         "p1": "q4",
+         "p2": "q1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 0,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f3"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_segmented",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "segments": [
+       {
+        "start": 0,
+        "width": 30,
+        "length": 15,
+        "angle": 90
+       },
+       {
+        "start": 40,
+        "width": 30,
+        "length": 20,
+        "angle": 60
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_segmented_slit",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "slit",
+      "reliefWidth": 2,
+      "segments": [
+       {
+        "start": 0,
+        "width": 30,
+        "length": 15,
+        "angle": 90
+       },
+       {
+        "start": 40,
+        "width": 30,
+        "length": 20,
+        "angle": 60
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_segmented_overlap_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "segments": [
+       {
+        "start": 0,
+        "width": 30,
+        "length": 15,
+        "angle": 90
+       },
+       {
+        "start": 20,
+        "width": 30,
+        "length": 20,
+        "angle": 90
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_segmented_angles_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:l1"
+       ],
+       "at": [
+        50,
+        0,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "segments": [
+       {
+        "start": 0,
+        "width": 30,
+        "length": 15,
+        "angle": 90
+       },
+       {
+        "start": 40,
+        "width": 30,
+        "length": 20,
+        "angle": 60
+       }
+      ],
+      "unfold": "allowance",
+      "ownBa": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_bottom",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Plate",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 100,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 100,
+         "y": 50
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 0,
+         "y": 50
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "l4",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.side:l1",
+        "f2.start"
+       ],
+       "at": [
+        50,
+        0,
+        0
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": true,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_arc",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "PlateCircle",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 30,
+         "y": 20
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "p1",
+         "r": 15
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:c1"
+       ],
+       "at": [
+        38.33355345946431,
+        32.472044208478835,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   },
+   "loose": true
+  },
+  {
+   "name": "flange_arc_offsets_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "PlateCircle",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 30,
+         "y": 20
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "p1",
+         "r": 15
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:c1"
+       ],
+       "at": [
+        38.33355345946431,
+        32.472044208478835,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       2,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_arc_profile_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "PlateCircle",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 30,
+         "y": 20
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "p1",
+         "r": 15
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:c1"
+       ],
+       "at": [
+        38.33355345946431,
+        32.472044208478835,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "profile": "f1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_arc_segments_err",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "PlateCircle",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 30,
+         "y": 20
+        },
+        {
+         "id": "c1",
+         "type": "circle",
+         "c": "p1",
+         "r": 15
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:c1"
+       ],
+       "at": [
+        38.33355345946431,
+        32.472044208478835,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2,
+      "segments": [
+       {
+        "start": 0,
+        "width": 10,
+        "length": 5,
+        "angle": 90
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "flange_on_bent",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "B",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 60,
+         "y": 0
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 60,
+         "y": 40
+        },
+        {
+         "id": "l1",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "l2",
+         "type": "line",
+         "p1": "p2",
+         "p2": "p3"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "BaseFlange1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "EdgeFlange1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:s0"
+       ],
+       "at": [
+        28,
+        0,
+        50
+       ]
+      },
+      "angle": 60,
+      "length": 12,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "join",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Join",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "S1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "ap1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "ap2",
+         "type": "point",
+         "x": 50,
+         "y": 0
+        },
+        {
+         "id": "ap3",
+         "type": "point",
+         "x": 50,
+         "y": 30
+        },
+        {
+         "id": "ap4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "al1",
+         "type": "line",
+         "p1": "ap1",
+         "p2": "ap2"
+        },
+        {
+         "id": "al2",
+         "type": "line",
+         "p1": "ap2",
+         "p2": "ap3"
+        },
+        {
+         "id": "al3",
+         "type": "line",
+         "p1": "ap3",
+         "p2": "ap4"
+        },
+        {
+         "id": "al4",
+         "type": "line",
+         "p1": "ap4",
+         "p2": "ap1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "Base1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "S2",
+      "plane": {
+       "kind": "fixed",
+       "n": [
+        1,
+        0,
+        0
+       ],
+       "o": [
+        60,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "bp1",
+         "type": "point",
+         "x": -30,
+         "y": 0
+        },
+        {
+         "id": "bp2",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "bp3",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "bp4",
+         "type": "point",
+         "x": -30,
+         "y": 30
+        },
+        {
+         "id": "bl1",
+         "type": "line",
+         "p1": "bp1",
+         "p2": "bp2"
+        },
+        {
+         "id": "bl2",
+         "type": "line",
+         "p1": "bp2",
+         "p2": "bp3"
+        },
+        {
+         "id": "bl3",
+         "type": "line",
+         "p1": "bp3",
+         "p2": "bp4"
+        },
+        {
+         "id": "bl4",
+         "type": "line",
+         "p1": "bp4",
+         "p2": "bp1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "sheetbase",
+      "name": "Base2",
+      "sketch": "f3",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sheetjoin",
+      "name": "Join1",
+      "edges": [
+       {
+        "faces": [
+         "f2.start",
+         "f2.side:al2"
+        ],
+        "at": [
+         50,
+         15,
+         0
+        ]
+       },
+       {
+        "faces": [
+         "f4.start",
+         "f4.side:bl2"
+        ],
+        "at": [
+         60,
+         15,
+         0
+        ]
+       }
+      ],
+      "r": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "seam",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Seam",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "S1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "ap1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "ap2",
+         "type": "point",
+         "x": 50,
+         "y": 0
+        },
+        {
+         "id": "ap3",
+         "type": "point",
+         "x": 50,
+         "y": 30
+        },
+        {
+         "id": "ap4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "al1",
+         "type": "line",
+         "p1": "ap1",
+         "p2": "ap2"
+        },
+        {
+         "id": "al2",
+         "type": "line",
+         "p1": "ap2",
+         "p2": "ap3"
+        },
+        {
+         "id": "al3",
+         "type": "line",
+         "p1": "ap3",
+         "p2": "ap4"
+        },
+        {
+         "id": "al4",
+         "type": "line",
+         "p1": "ap4",
+         "p2": "ap1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "Base1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "Fl1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al2"
+       ],
+       "at": [
+        50,
+        15,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "Fl2",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al3"
+       ],
+       "at": [
+        25,
+        30,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f5",
+      "type": "sheetseam",
+      "name": "Seam1",
+      "seam": "half",
+      "relief": "none",
+      "gap": 1,
+      "size": 4,
+      "edges": [
+       {
+        "faces": [
+         "f3.end",
+         "f3.side:leg"
+        ],
+        "at": [
+         52,
+         30,
+         14
+        ]
+       },
+       {
+        "faces": [
+         "f4.end",
+         "f4.side:leg"
+        ],
+        "at": [
+         50,
+         32,
+         14
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "seam_relief",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Seam",
+    "units": "mm",
+    "resolution": 32,
+    "seq": 100,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "S1",
+      "plane": {
+       "kind": "base",
+       "name": "front"
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "ap1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "ap2",
+         "type": "point",
+         "x": 50,
+         "y": 0
+        },
+        {
+         "id": "ap3",
+         "type": "point",
+         "x": 50,
+         "y": 30
+        },
+        {
+         "id": "ap4",
+         "type": "point",
+         "x": 0,
+         "y": 30
+        },
+        {
+         "id": "al1",
+         "type": "line",
+         "p1": "ap1",
+         "p2": "ap2"
+        },
+        {
+         "id": "al2",
+         "type": "line",
+         "p1": "ap2",
+         "p2": "ap3"
+        },
+        {
+         "id": "al3",
+         "type": "line",
+         "p1": "ap3",
+         "p2": "ap4"
+        },
+        {
+         "id": "al4",
+         "type": "line",
+         "p1": "ap4",
+         "p2": "ap1"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "sheetbase",
+      "name": "Base1",
+      "sketch": "f1",
+      "t": 2,
+      "r": 2,
+      "k": 0.44,
+      "depth": 50,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sheetflange",
+      "name": "Fl1",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al2"
+       ],
+       "at": [
+        50,
+        15,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f4",
+      "type": "sheetflange",
+      "name": "Fl2",
+      "edge": {
+       "faces": [
+        "f2.end",
+        "f2.side:al3"
+       ],
+       "at": [
+        25,
+        30,
+        2
+       ]
+      },
+      "angle": 90,
+      "length": 20,
+      "flip": false,
+      "offsets": [
+       0,
+       0
+      ],
+      "relief": "rect",
+      "reliefWidth": 2
+     },
+     {
+      "id": "f5",
+      "type": "sheetseam",
+      "name": "Seam1",
+      "seam": "first",
+      "relief": "round",
+      "gap": 1,
+      "size": 4,
+      "edges": [
+       {
+        "faces": [
+         "f3.end",
+         "f3.side:leg"
+        ],
+        "at": [
+         52,
+         30,
+         14
+        ]
+       },
+       {
+        "faces": [
+         "f4.end",
+         "f4.side:leg"
+        ],
+        "at": [
+         50,
+         32,
+         14
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

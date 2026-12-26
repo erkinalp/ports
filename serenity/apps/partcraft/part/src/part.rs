@@ -3,8 +3,8 @@
 //! dependency rules), the file version a part needs, `toJSON` (byte-identical text) and the untrusted reader `readPart`
 //! (every field range-checked, every reference to an earlier feature; ≤ 2000 features).
 //!
-//! Studies: no workspace registers a study reader in this port yet, so a file carrying studies is refused with the JS's
-//! "study data that this PartCraft does not read" message (what the JS does with only part.js loaded).
+//! Studies: the Manufacture workspace's reader is registered (cam.js `readStudy` for `studies.manufacture`, slice
+//! PAR-003); a key no workspace reads is still refused with the JS's "study data that this PartCraft does not read".
 
 #[allow(unused_imports)]
 use crate::bom;
@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 47] = [
+pub const TYPES: [&str; 58] = [
     "sketch",
     "extrude",
     "revolve",
@@ -75,6 +75,17 @@ pub const TYPES: [&str; 47] = [
     "pathpattern",
     "sheetbase",
     "sheetflange",
+    "sheetcontour",
+    "sheetmiter",
+    "sheethem",
+    "sheetjog",
+    "sheetbend",
+    "sheetcorner",
+    "sheetseam",
+    "sheetjoin",
+    "sheetrip",
+    "sheetform",
+    "sheetconvert",
     "rib",
     "thread",
     "helix",
@@ -123,8 +134,7 @@ pub fn exact_only(ty: &str) -> bool {
             | "movebody"
             | "scalebody"
             | "pathpattern"
-            | "sheetbase"
-            | "sheetflange"
+            // sheetbase and sheetflange are built on the mesh kernel since PAR-010 and PAR-011
             | "rib"
     )
 }
@@ -163,6 +173,17 @@ fn base_name(ty: &str) -> &'static str {
         "pathpattern" => "PathPattern",
         "sheetbase" => "BaseFlange",
         "sheetflange" => "EdgeFlange",
+        "sheetcontour" => "ContourFlange",
+        "sheetmiter" => "MiterFlange",
+        "sheethem" => "Hem",
+        "sheetjog" => "Jog",
+        "sheetbend" => "SketchedBend",
+        "sheetcorner" => "Corner",
+        "sheetseam" => "CornerSeam",
+        "sheetjoin" => "JoinBend",
+        "sheetrip" => "Rip",
+        "sheetform" => "FormedShape",
+        "sheetconvert" => "ConvertSheet",
         "rib" => "Rib",
         "thread" => "Thread",
         "helix" => "Helix",
@@ -397,7 +418,7 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
             }
             kv
         }
-        _ => return None,
+        _ => return crate::sheetmetal::sheet_defaults(ty),
     })
 }
 
@@ -587,6 +608,25 @@ pub fn depends_on(f: &Value) -> Vec<String> {
         add(&js::string_of(p.get("feature")));
     }
     d
+}
+
+/// `buildDeps(f)`: what a feature cannot be built without: `depends_on`, less the point a flange ends at (0.14 MW.137:
+/// with the point gone or not built, the flange keeps its last typed length and says so; the order rule, `can_move`,
+/// still counts it).
+pub fn build_deps(f: &Value) -> Vec<String> {
+    let ty = jv::s(f, "type");
+    if ty == "sheetflange" {
+        let up = f.get("upTo");
+        let stripped = up.is_some_and(|u| jv::is_str(u.get("kind"), "sketch") || jv::is_str(u.get("kind"), "ref"));
+        if stripped {
+            let mut g = f.clone();
+            if let Some(m) = g.as_object_mut() {
+                m.shift_remove("upTo");
+            }
+            return depends_on(&g);
+        }
+    }
+    depends_on(f)
 }
 
 /// `dependents(part, id)`.
@@ -1346,7 +1386,8 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             "combine" | "movebody" | "scalebody" | "pathpattern" => {
                 rd::read_bodies(f, &mut g, &c)?;
             }
-            "sheetbase" | "sheetflange" => {
+            "sheetbase" | "sheetflange" | "sheetcontour" | "sheetmiter" | "sheethem" | "sheetjog" | "sheetbend" | "sheetcorner"
+            | "sheetseam" | "sheetjoin" | "sheetrip" | "sheetform" | "sheetconvert" => {
                 rd::read_sheet(f, &mut g, &c)?;
             }
             "rib" => {
@@ -1544,7 +1585,9 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         jv::set(&mut part, "drawing", d);
     }
     if !jv::nullish(j.get("studies")) {
-        read_studies(j.get("studies"))?;
+        if let Some(st) = read_studies(j.get("studies"))? {
+            jv::set(&mut part, "studies", st);
+        }
     }
     if !jv::nullish(j.get("material")) {
         let m = bom::read_material(j.get("material"))?;
@@ -1742,19 +1785,27 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     Ok(part)
 }
 
-/// `readStudies(s, part, ids)` with no study reader registered.
-fn read_studies(s: Option<&Value>) -> Result<(), String> {
+/// `readStudies(s, part, ids)` with the Manufacture workspace's reader registered (cam.js `readStudy` for the
+/// `manufacture` key; a key nobody reads is refused).
+fn read_studies(s: Option<&Value>) -> Result<Option<Value>, String> {
     let Some(o) = s.and_then(Value::as_object) else { return Err(t("model.part.file.studies_bad", &[])) };
     if o.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     if o.len() > 32 {
         return Err(t("model.part.file.too_many_studies", &[]));
     }
-    if let Some((k, _)) = o.iter().next() {
-        return Err(t("model.part.file.unknown_study", &[("key", F::S(js::slice16(&js::strip_ctrl(k), 40)))]));
+    let mut out = jv::obj(vec![]);
+    for (k, v) in o {
+        if !re::study_key(k) || k != "manufacture" {
+            return Err(t("model.part.file.unknown_study", &[("key", F::S(js::slice16(&js::strip_ctrl(k), 40)))]));
+        }
+        let clean = crate::cam::read_study(Some(v))?;
+        if !clean.is_null() {
+            jv::set(&mut out, k, clean);
+        }
     }
-    Ok(())
+    if out.as_object().is_some_and(|m| !m.is_empty()) { Ok(Some(out)) } else { Ok(None) }
 }
 
 /// `readDrawing(d)`.

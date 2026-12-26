@@ -146,7 +146,7 @@ pub fn handle(op: &str, a: &[Value]) -> Option<Result<Value, String>> {
                 None | Some(Value::Null) => 64.0,
                 v => num_arg(v),
             };
-            Ok(mf::named_faces(&m, &tt, &surfs, seg).to_json())
+            Ok(mf::named_faces(&m, &tt, &surfs, seg, None).to_json())
         }
         "mf.moveSurfs" => {
             let mv = nums(a.get(1));

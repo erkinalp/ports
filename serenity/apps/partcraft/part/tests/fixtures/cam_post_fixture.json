@@ -1,0 +1,974 @@
+{
+ "posts": {
+  "mill": "post fanuc\nname Fanuc mill\nextension nc\nline-numbers 10 from 0\ndecimal-point yes\ncanned-cycles yes\ndwell-cycles drill peck\nmodal motion G0 G1 G2 G3\non start\nraw %\nemit O{program} ({name})\ncomment {setup.axis} {setup.origin} {setup.coolant} {stock.kind} D{stock.d} SX{stock.sx} SY{stock.sy} SZ{stock.sz} MIN{stock.minx},{stock.miny},{stock.minz} MAX{stock.maxx},{stock.maxy},{stock.maxz}\nemit G21 G17 G90\nemit G{kin} R{rotary} T{tcp}\ncomment pivot {pivot.x} {pivot.y} {pivot.z}\nset total 0\nfor tool in tools\ncomment tool {tool.number} {tool.d} {tool.desc|upper|cut:12}\nend\nset fancy 1.5\ncomment num {fancy|sign|dec:2} {fancy|dec:0} {fancy|dec:4} {fancy|dec:2|sign}\nset numtext 42.6\ncomment txt {numtext|int} {numtext|cut:2} {name|pad:8} {op.kind|upper}\nset total 2\ndo rapid 1 2 3\nreset total X\ncomment co {nope??G99} {program??X}\nend\non operation\ncomment op {op.name|ident}|{op.type}|{op.kind}|{op.tilt}|{op.turn}\nif op.tilt == 0 or op.turn == 0\ncomment zero\nelse\ncomment nonzero\nend\nend\non tool-change\nemit T{tool.number}\ncomment tool {tool.desc} D{tool.d} F{tool.flutes} L{tool.fluteLen} N{tool.nose} K{tool.kind}\nif previous\nemit M6\nelse\ncomment first\nend\nend\non spindle\nemit S{rpm} M3\nend\non approach\nemit G0 X{first.x} Y{first.y} Z{first.z}\nend\non coolant-on\nemit M8\nend\non rapid\nword G0~ X{x}~ Y{y}~ Z{z}~\nemit\nend\non feed\nword G1~ X{x} Y{y} Z{z} F{f}~\nemit\nend\non arc\nword G{arc.g}~ X{x} Y{y} Z{z} I{arc.i} J{arc.j} F{f}~\nemit\nend\non cycle-start\ncomment cycle {cycle.kind} init {cycle.init} feed {feed}\nend\non cycle-hole\nemit G81 X{hole.x} Y{hole.y} Z{hole.z} R{hole.r} Q{hole.q} T{hole.top} RET{hole.return} FIRST{hole.first} D{hole.depth} C{hole.clear} C2{hole.clear2} P{hole.pass}\nend\non cycle-end\nemit G80\nend\non dwell\nemit G4 P{dwell.s} Q{dwell.ms}\nend\non end\nemit M5\nemit M30\nraw %\nend\n",
+  "lathe": "post lathe1\nname Lathe test\nmachine lathe\nlathe-x diameter\nline-numbers off\nmodal motion G0 G1 G2 G3 G33\non start\nraw %\nraw O{program}\nend\non operation\ncomment {op.name} {op.kind}\nend\non tool-change\ncomment tool {tool.number} {tool.d}\nend\non spindle\ncomment S {rpm} {spin.mode} {spin.css} {spin.max}\nend\non approach\ncomment first {first.x} {first.y} {first.z}\nend\non coolant-on\ncomment cool {coolant.mode}\nend\non rapid\nword G0~ X{x}~ Z{z}~\nemit\nend\non feed\nword G1~ X{x} Z{z} F{f}~\nemit\nend\non thread\nword G33~ X{x} Z{z} F{thread.lead}~\nemit\nend\non end\nemit M30\nend\n",
+  "multi": "post multi1\nname Multi test\nextension mp\nmodal motion G0 G1 G2 G3\non start\nraw %\nemit G21\nend\non operation\ncomment {op.name} {op.kind} tilt {op.tilt} turn {op.turn}\nend\non tool-change\ncomment tool {tool.number}\nend\non index\nemit G0 A{rot.a} B{rot.b} C{rot.c} X{first.x} Y{first.y} Z{first.z}\nend\non spindle\nemit S{rpm} M3\nend\non approach\ncomment first {first.x} {first.y} {first.z}\nend\non rapid-rotary\nword G0~ X{x} Y{y} Z{z} A{rot.a} B{rot.b} C{rot.c}\nemit\nend\non feed-rotary\nword G1~ X{x} Y{y} Z{z} A{rot.a} B{rot.b} C{rot.c} F{f}\nif inverse\nword G93 F{invf}\nend\nemit\nend\non rapid\nword G0~ X{x} Y{y} Z{z}\nemit\nend\non feed\nword G1~ X{x} Y{y} Z{z} F{f}~\nemit\nend\non arc\nword G{arc.g}~ X{x} Y{y} I{arc.i} J{arc.j} F{f}\nemit\nend\non rotary-end\nemit G94\nend\non dwell\nemit G4 P{dwell.s}\nend\non end\nemit M30\nend\n",
+  "probe": "post probe1\nname Probe test\nextension prb\non start\nraw %\nend\non operation\ncomment {op.name} {op.kind}\nend\non tool-change\ncomment tool {tool.number}\nend\non approach\ncomment first {first.x} {first.y} {first.z}\nend\non probe-set\nemit G10 {probe.kind} {probe.action} {probe.expect} {probe.cx} {probe.cy}\nend\non probe-move\nemit G31 X{x} Y{y} Z{z} F{f} N{probe.n} A{probe.axis} K{probe.k}\nend\non end\nemit M30\nend\n",
+  "semi": "post semi\nname Semi\nextension tap\non start\nraw %\ncomment start\nend\non operation\nraw ; op {op.name}\nend\non tool-change\ncomment tool\nend\non approach\ncomment first\nend\non rapid\nraw G0 X{x} Y{y} Z{z}\nend\non end\nraw %\nend\n",
+  "bare": "post bare\nname Bare\nline-numbers 5 bare all\non start\nraw %\ncomment hi\nend\non operation\ncomment {op.name}\nend\non rapid\nraw G0 X{x} Y{y} Z{z}\nend\non end\nraw %\nend\n"
+ },
+ "programs": {
+  "mill": {
+   "setup": {
+    "axis": "+y",
+    "origin": "stock-top-min",
+    "coolant": "flood",
+    "program": 1001,
+    "machine": {
+     "kin": "none",
+     "maxRpm": 12000
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -50.0,
+      -30.0,
+      -20.0
+     ],
+     "max": [
+      50.0,
+      30.0,
+      0.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "face",
+     "op": {
+      "name": "Face top (finish)",
+      "type": "face"
+     },
+     "tool": {
+      "id": "t1",
+      "number": 1,
+      "kind": "flat",
+      "d": 6.0,
+      "flutes": 2,
+      "fluteLen": 20.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 9000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        -50.0,
+        -30.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        50.0,
+        -30.0,
+        5.0
+       ],
+       "f": 800.0
+      },
+      {
+       "k": "feed",
+       "p": [
+        50.0,
+        30.0,
+        5.0
+       ],
+       "f": 800.0
+      },
+      {
+       "k": "arc",
+       "p": [
+        -50.0,
+        30.0,
+        5.0
+       ],
+       "c": [
+        0.0,
+        30.0
+       ],
+       "sw": 3.14159,
+       "f": 600.0
+      },
+      {
+       "k": "cycle",
+       "kind": "drill",
+       "init": 2.0,
+       "f": 200.0,
+       "dwell": 0.2,
+       "reduce": 0,
+       "qmin": 1.0,
+       "holes": [
+        {
+         "at": [
+          10.0,
+          10.0
+         ],
+         "r": 1.0,
+         "z": -5.0,
+         "q": 2.0,
+         "top": 0.0,
+         "ret": "r"
+        },
+        {
+         "at": [
+          20.0,
+          10.0
+         ],
+         "r": 1.0,
+         "z": -5.0,
+         "q": 2.0,
+         "top": 0.0,
+         "ret": "init"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "pocket",
+     "op": {
+      "name": "Pocket 1",
+      "type": "pocket"
+     },
+     "tool": {
+      "id": "t2",
+      "number": 2,
+      "kind": "ball",
+      "d": 3.0,
+      "flutes": 4,
+      "fluteLen": 15.0,
+      "cornerR": 0.0
+     },
+     "speeds": {
+      "rpm": 12000
+     },
+     "place": {
+      "n": 1,
+      "of": 2,
+      "x": 10.0,
+      "y": 20.0
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        0.0,
+        0.0,
+        -2.0
+       ],
+       "f": 300.0
+      },
+      {
+       "k": "arc",
+       "p": [
+        5.0,
+        0.0,
+        -2.0
+       ],
+       "c": [
+        2.5,
+        0.0
+       ],
+       "sw": 6.283,
+       "f": 300.0
+      }
+     ]
+    },
+    {
+     "kind": "manual",
+     "op": {
+      "name": "Manual step",
+      "lines": [
+       "; hand written",
+       "( comment )"
+      ]
+     }
+    },
+    {
+     "kind": "contour",
+     "op": {
+      "name": "Contour",
+      "type": "contour"
+     },
+     "tool": {
+      "id": "t3",
+      "number": 3,
+      "kind": "flat",
+      "d": 2.0,
+      "flutes": 2,
+      "fluteLen": 12.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 15000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        8.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        1.0,
+        2.0,
+        8.0
+       ],
+       "f": 450.0
+      }
+     ]
+    }
+   ]
+  },
+  "lathe": {
+   "setup": {
+    "axis": "+z",
+    "origin": "stock-top-centre",
+    "coolant": "off",
+    "program": 42,
+    "machine": {
+     "kin": "none",
+     "maxRpm": 4000
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "cylinder",
+     "r": 25.0,
+     "min": [
+      -25.0,
+      -25.0,
+      -60.0
+     ],
+     "max": [
+      25.0,
+      25.0,
+      0.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "lathe",
+     "op": {
+      "name": "Rough OD",
+      "type": "turnodx"
+     },
+     "tool": {
+      "id": "l1",
+      "number": 3,
+      "kind": "turn",
+      "d": 6.0,
+      "flutes": 1,
+      "fluteLen": 10.0,
+      "cornerR": 0.4
+     },
+     "speeds": {
+      "rpm": 1500,
+      "css": null,
+      "maxRpm": 3000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        24.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        20.0,
+        0.0,
+        -10.0
+       ],
+       "f": 0.2
+      },
+      {
+       "k": "thread",
+       "p": [
+        19.0,
+        0.0,
+        -20.0
+       ],
+       "f": 1.5
+      },
+      {
+       "k": "rapid",
+       "p": [
+        28.0,
+        0.0,
+        5.0
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "lathe",
+     "op": {
+      "name": "Finish OD",
+      "type": "turnodx"
+     },
+     "tool": {
+      "id": "l1",
+      "number": 3,
+      "kind": "turn",
+      "d": 6.0,
+      "flutes": 1,
+      "fluteLen": 10.0,
+      "cornerR": 0.4
+     },
+     "speeds": {
+      "rpm": 1800,
+      "css": 80.0,
+      "maxRpm": 2000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        21.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        20.0,
+        0.0,
+        -10.0
+       ],
+       "f": 0.15
+      }
+     ]
+    }
+   ]
+  },
+  "multi": {
+   "setup": {
+    "axis": "+z",
+    "origin": "model-origin",
+    "coolant": "mist",
+    "program": 7,
+    "machine": {
+     "kin": "ac",
+     "rotaryIn": "head",
+     "tcp": true,
+     "tiltMax": 110.0,
+     "pivot": [
+      0.0,
+      0.0,
+      100.0
+     ]
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -10.0,
+      -10.0,
+      -10.0
+     ],
+     "max": [
+      10.0,
+      10.0,
+      10.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "multi",
+     "op": {
+      "name": "Five",
+      "type": "five"
+     },
+     "tool": {
+      "id": "t1",
+      "number": 1,
+      "kind": "ball",
+      "d": 6.0,
+      "flutes": 2,
+      "fluteLen": 18.0,
+      "cornerR": 3.0
+     },
+     "speeds": {
+      "rpm": 8000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ],
+       "a": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        2.0,
+        0.0,
+        4.0
+       ],
+       "f": 500.0,
+       "a": [
+        0.1,
+        0.2,
+        0.97
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        4.0,
+        2.0,
+        3.0
+       ],
+       "f": 500.0,
+       "a": [
+        0.2,
+        0.3,
+        0.93
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "table": {
+   "setup": {
+    "axis": "+y",
+    "origin": "model-origin",
+    "coolant": "off",
+    "program": 8,
+    "machine": {
+     "kin": "a",
+     "rotaryIn": "table",
+     "tcp": false,
+     "pivot": [
+      0.0,
+      0.0,
+      100.0
+     ]
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -20.0,
+      -20.0,
+      -10.0
+     ],
+     "max": [
+      20.0,
+      20.0,
+      10.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "parallel",
+     "op": {
+      "name": "Tilted",
+      "type": "parallel"
+     },
+     "tool": {
+      "id": "t1",
+      "number": 1,
+      "kind": "flat",
+      "d": 4.0,
+      "flutes": 4,
+      "fluteLen": 20.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 6000
+     },
+     "frame": {
+      "Q": [
+       [
+        0.0,
+        -1.0,
+        0.0
+       ],
+       [
+        0.8660254037844387,
+        0.0,
+        0.5
+       ],
+       [
+        -0.5,
+        0.0,
+        0.8660254037844387
+       ]
+      ],
+      "orient": {
+       "tilt": 30.0,
+       "turn": 90.0
+      }
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        10.0,
+        0.0,
+        5.0
+       ],
+       "f": 400.0
+      },
+      {
+       "k": "arc",
+       "p": [
+        10.0,
+        10.0,
+        5.0
+       ],
+       "c": [
+        10.0,
+        5.0
+       ],
+       "sw": 3.141592653589793,
+       "f": 300.0
+      },
+      {
+       "k": "cycle",
+       "kind": "peck",
+       "init": 2.0,
+       "f": 150.0,
+       "dwell": 0.1,
+       "reduce": 0,
+       "qmin": 1.0,
+       "holes": [
+        {
+         "at": [
+          5.0,
+          5.0
+         ],
+         "r": 1.0,
+         "z": -6.0,
+         "q": 3.0,
+         "top": 0.0,
+         "ret": "r"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "probe": {
+   "setup": {
+    "axis": "+y",
+    "origin": "model-origin",
+    "coolant": "off",
+    "program": 5,
+    "machine": {
+     "kin": "none"
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -10.0,
+      -10.0,
+      -10.0
+     ],
+     "max": [
+      10.0,
+      10.0,
+      10.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "probe",
+     "op": {
+      "name": "Probe hole",
+      "type": "probe"
+     },
+     "tool": {
+      "id": "p1",
+      "number": 7,
+      "kind": "probe",
+      "d": 4.0,
+      "flutes": 0,
+      "fluteLen": 0.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 0
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        10.0
+       ]
+      },
+      {
+       "k": "probeset",
+       "kind": "z",
+       "action": "set",
+       "expect": 0.0,
+       "cx": 1.0,
+       "cy": 2.0
+      },
+      {
+       "k": "probe",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ],
+       "f": 100.0,
+       "n": 1,
+       "axis": "z"
+      },
+      {
+       "k": "probe",
+       "p": [
+        5.0,
+        0.0,
+        5.0
+       ],
+       "f": 100.0,
+       "n": 2,
+       "axis": "x"
+      },
+      {
+       "k": "rapid",
+       "p": [
+        5.0,
+        0.0,
+        10.0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "semi": {
+   "setup": {
+    "axis": "+y",
+    "origin": "stock-top-centre",
+    "coolant": "off",
+    "program": 9,
+    "machine": {
+     "kin": "none"
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -5.0,
+      -5.0,
+      -5.0
+     ],
+     "max": [
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "face",
+     "op": {
+      "name": "Face",
+      "type": "face"
+     },
+     "tool": {
+      "id": "t1",
+      "number": 1,
+      "kind": "flat",
+      "d": 6.0,
+      "flutes": 2,
+      "fluteLen": 20.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 5000
+     },
+     "place": {
+      "n": 2,
+      "of": 3,
+      "x": 0.0,
+      "y": 0.0
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        1.0,
+        0.0,
+        5.0
+       ],
+       "f": 300.0
+      }
+     ]
+    },
+    {
+     "kind": "manual",
+     "op": {
+      "name": "Stop here",
+      "lines": [
+       "M00"
+      ]
+     }
+    }
+   ]
+  },
+  "mill_over_lathe": {
+   "setup": {
+    "axis": "+z",
+    "origin": "model-origin",
+    "coolant": "off",
+    "program": 1,
+    "machine": {
+     "kin": "none"
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -5.0,
+      -5.0,
+      -5.0
+     ],
+     "max": [
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "lathe",
+     "op": {
+      "name": "X",
+      "type": "turnodx"
+     },
+     "tool": {
+      "id": "l1",
+      "number": 1,
+      "kind": "turn",
+      "d": 6.0,
+      "flutes": 1,
+      "fluteLen": 10.0,
+      "cornerR": 0.4
+     },
+     "speeds": {
+      "rpm": 1000,
+      "css": null,
+      "maxRpm": 1000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        5.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        5.0,
+        0.0,
+        0.0
+       ],
+       "f": 0.2
+      }
+     ]
+    }
+   ]
+  },
+  "lathe_over_mill": {
+   "setup": {
+    "axis": "+y",
+    "origin": "model-origin",
+    "coolant": "off",
+    "program": 2,
+    "machine": {
+     "kin": "none"
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -5.0,
+      -5.0,
+      -5.0
+     ],
+     "max": [
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "face",
+     "op": {
+      "name": "X",
+      "type": "face"
+     },
+     "tool": {
+      "id": "t1",
+      "number": 1,
+      "kind": "flat",
+      "d": 6.0,
+      "flutes": 2,
+      "fluteLen": 20.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 1000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        1.0,
+        0.0,
+        5.0
+       ],
+       "f": 300.0
+      }
+     ]
+    }
+   ]
+  },
+  "simple": {
+   "setup": {
+    "axis": "+y",
+    "origin": "stock-top-min",
+    "coolant": "flood",
+    "program": 3,
+    "machine": {
+     "kin": "none"
+    }
+   },
+   "model": {
+    "stock": {
+     "kind": "box",
+     "min": [
+      -5.0,
+      -5.0,
+      -5.0
+     ],
+     "max": [
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   },
+   "paths": [
+    {
+     "kind": "face",
+     "op": {
+      "name": "Face",
+      "type": "face"
+     },
+     "tool": {
+      "id": "t1",
+      "number": 1,
+      "kind": "flat",
+      "d": 6.0,
+      "flutes": 2,
+      "fluteLen": 20.0,
+      "cornerR": null
+     },
+     "speeds": {
+      "rpm": 5000
+     },
+     "moves": [
+      {
+       "k": "rapid",
+       "p": [
+        0.0,
+        0.0,
+        5.0
+       ]
+      },
+      {
+       "k": "feed",
+       "p": [
+        1.0,
+        0.0,
+        5.0
+       ],
+       "f": 300.0
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

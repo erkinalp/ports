@@ -434,6 +434,26 @@ impl Manifold {
         a.min_gap(&b, search_length).unwrap_or(search_length)
     }
 
+    /// `Warp(warpFunc)`: the same topology with every vertex position moved by `warp_func` (the 64-bit vertex position
+    /// goes in and out, as the C++ callback sees `vertPos_`). A failed solid passes its status on.
+    pub fn warp(&self, warp_func: &dyn Fn([f64; 3]) -> [f64; 3]) -> Manifold {
+        Manifold::from_impl(self.leaf_impl().warp(&|p| {
+            let q = warp_func([p.x, p.y, p.z]);
+            v3(q[0], q[1], q[2])
+        }))
+    }
+
+    /// `Slice(height)` (face_op.cpp `Manifold::Impl::Slice`) as manifold-3d's JavaScript `slice` returns it: the
+    /// cross section parallel to the X-Y plane at Z = `height`, made into a `CrossSection` with the Positive fill
+    /// rule. Every triangle with min z ≤ height < max z is cut; each contour is followed around the mesh through
+    /// paired halfedges with the crossing interpolated along the edge. A height at the bottom of the bounding box
+    /// gives the bottom faces; a height at the top gives empty.
+    pub fn slice(&self, height: f64) -> crate::CrossSection {
+        let imp = self.leaf_impl();
+        let polys = slice_polys(&imp, height).unwrap_or_default();
+        crate::CrossSection::new(&polys, crate::FillRule::Positive)
+    }
+
     /// `Cube(size, center)`.
     pub fn cube(size: [f64; 3], center: bool) -> Manifold {
         crate::constructors::cube(v3(size[0], size[1], size[2]), center)
@@ -547,6 +567,72 @@ impl Manifold {
     pub fn revolve(polys: &[Vec<[f64; 2]>], circular_segments: i32, revolve_degrees: f64) -> Manifold {
         crate::constructors::revolve(polys, circular_segments, revolve_degrees)
     }
+}
+
+/// `Impl::Slice`: the cut polygons (each a closed contour in the X-Y plane), walking triangles in index order.
+fn slice_polys(imp: &Impl, height: f64) -> R<Vec<Vec<[f64; 2]>>> {
+    let nt = imp.num_tri();
+    let mut tris = vec![false; nt];
+    let z = |i: i32| -> R<f64> { Ok(imp.vert_pos.at(i)?.z) };
+    for tri in 0..nt {
+        let mut mn = f64::INFINITY;
+        let mut mx = f64::NEG_INFINITY;
+        for j in 0..3 {
+            let v = z(imp.halfedge.start((3 * tri + j) as i32)?)?;
+            mn = std_min(mn, v);
+            mx = std_max(mx, v);
+        }
+        if mn <= height
+            && mx > height
+            && let Some(t) = tris.get_mut(tri)
+        {
+            *t = true;
+        }
+    }
+    let mut polys: Vec<Vec<[f64; 2]>> = Vec::new();
+    while let Some(start_tri) = tris.iter().position(|t| *t) {
+        let mut poly: Vec<[f64; 2]> = Vec::new();
+        // the first edge of the start triangle that runs from above the plane to at or below it, then the next one
+        let mut k = 0usize;
+        for j in 0..3 {
+            let edge = (3 * start_tri + j) as i32;
+            if z(imp.halfedge.start(edge)?)? > height && z(imp.halfedge.end(edge)?)? <= height {
+                k = crate::halfedge::next3(j);
+                break;
+            }
+        }
+        let mut tri = start_tri;
+        let mut guard = 0usize;
+        loop {
+            guard += 1;
+            if guard > nt + 1 {
+                return Err(Fault::Index);
+            }
+            if let Some(t) = tris.get_mut(tri) {
+                *t = false;
+            }
+            let mut edge = (3 * tri + k) as i32;
+            if z(imp.halfedge.end(edge)?)? <= height {
+                k = crate::halfedge::next3(k);
+                edge = (3 * tri + k) as i32;
+            }
+            let below = imp.vert_pos.at(imp.halfedge.start(edge)?)?;
+            let above = imp.vert_pos.at(imp.halfedge.end(edge)?)?;
+            let a = (height - below.z) / (above.z - below.z);
+            poly.push([below.x + (above.x - below.x) * a, below.y + (above.y - below.y) * a]);
+            let pair = imp.halfedge.pair(edge)?;
+            if pair < 0 {
+                return Err(Fault::Index);
+            }
+            tri = (pair / 3) as usize;
+            k = crate::halfedge::next3((pair % 3) as usize);
+            if tri == start_tri {
+                break;
+            }
+        }
+        polys.push(poly);
+    }
+    Ok(polys)
 }
 
 /// `CsgNode::Rotate` matrix: `mat3x4(rZ * rY * rX, vec3())`.

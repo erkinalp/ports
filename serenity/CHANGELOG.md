@@ -1325,6 +1325,284 @@ tested against the 0.16.0 JavaScript run under node. Library level only: no comm
 
 - `DET-003`: **DetailCraft's assistant tools, all 32 of `agents.js` `detailTools`** (`cc_detail::agents`): the 12 tools already there keep their places and the 20 missing ones are added with the 0.16.0 names, groups, titles, descriptions, input/output schemas and `untrusted` / `dryRun` / `rollbackPreview` flags. Expected values come from running the reference under Node (`apps/detailcraft/detail/tests/data/agents_tools_oracle.json`; `agents` tests in `agents.rs`). Wired to the existing engines: `footing_congestion` (`congestion.js`), `footing_check`, `pile_group_check`, `retaining_wall_check` (`foundation.js`), `framing_panels`, `framing_panel_add` (`framing.js`), `constructability_check` (`constructability.js`), `erection_describe`, `erection_crane_set` (`erection.js`), and `connection_get`, `connection_set`, `connection_delete`, `member_set`, `member_delete`, `footing_add`, `footing_set`, `bolt_add` (the model's own edit methods, one `Assistant: …` undo step each). `connection_add` gains `mitre` and drops the old skew-only filter; `model_save` and `model_export` take the 0.16.0 schemas (a path is refused outside Studio, as the reference's file host is). Studio's DetailCraft window registers all 32 tools (`studio/cadcraft/src/control.rs`). Open: `frame_break`, `connection_autopilot` and `usd_export` are registered with their 0.16.0 definitions but return an honest "not ported" error — the frame analysis runner (`analysis.js` `frameOf`/`analyse`), `autopilot.js` (slice DET-014), and `usd-detailcraft.js` `steelUsd` + `UsdBuilder` are not in the tree yet. The worklist's "33 tools / 21 missing" was off by one: the reference defines 32 and the port had 12.
 
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-012
+
+- `PAR-012`: **`sheet-mesh.js` continuation: `cc-manifold` `Offset`/`Slice`, sheet-join.js and the `sheetjoin` and
+  `sheetseam` installers** (`sheet-mesh.js`, `sheet-join.js`, manifold-3d `cross_section.cpp`/`face_op.cpp`, Clipper2
+  at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`). `cc-manifold` gains `CrossSection::Offset` (Clipper2's
+  `ClipperOffset` ported for closed paths with all four joins and the finishing union, `InflatePaths` at 10^precision)
+  and `Manifold::Slice` (face_op.cpp `Impl::Slice` wrapped as the JS `slice` returns it) — checked against
+  manifold-3d 3.5.4's wasm by `tests/offset_slice_oracle.mjs` / `tests/offset_slice.rs` (13 exact offset cases and 5
+  slices; `Bevel`, absent from the JS enum, by geometry) and 3 unit tests. `cc_part::sheet_join` ports `joinByBend`
+  (section, turn and thickness-side checks, tangent setback, the walls' changes, corner and tangents, every refusal)
+  with 2 unit tests. `cc_part::sheet_mesh` adds `sheet_join` (`sheets_before`, `turn_over`, `move_flat`, the trims and
+  extensions, the bend from wall one's new end, wall two's flat laid against it, `info.join`) and `sheet_seam`
+  (`slab`, `grow_wall`, `wall_of`, `hinge_on`, `bent_from`, `seam_relief`, `gap_for`, `info.gap`), wired into
+  `kernel.rs` `build_feature`. Checked against the JS under Node: `tests/asm_sheet_mesh_installers_oracle.mjs` now has
+  81 FNV-1a hashes over `tests/fixtures/sheet_mesh_installers.json` (3 new: join, seam, seam with a round relief) and
+  `tests/sheet_mesh_installers_oracle.rs` passes. Open: `sheetjog`, `sheetbend`, `sheetcorner`, `sheetrip`, `sheetform`
+  and `sheetconvert` with their helpers, `sheet-rebend.js`, the `sheet-form.js` shape geometry, `sheet-profile.js`
+  `outlineRectangle` and `Manifold::Project` (recorded in `docs/gaps.md`).
+
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-011
+
+- `PAR-011`: **`sheet-mesh.js` 5/5 (partial): the edge flange on the mesh kernel, with `sheet-profile.js`
+  `flangeOutline`, the rest of lineage.js and the meshfaces surface merges** (`sheet-mesh.js`, `sheet-profile.js`,
+  `lineage.js`, `meshfaces.js` at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`, slice 5/5). `cc_part::sheet_mesh`
+  adds `sheet_flange`: its curved-edge path (`arc_edge` + `attach_arc`, `leg_at`, Up to a point measured in the bend's
+  section), its straight-edge path (offsets, `rect` reliefs and their tools, `up_point`/`leg_length`/`up_to_length`
+  with the Up to warnings, the flange's `info`), `profiled` (the leg as a sketch's outline and holes through
+  `cc_part::sheet_profile::flange_outline`), `segmented` (`segment_plan`/`segment_reliefs`, the allowance-angles
+  check, per-segment tag and name), `st.flanges` and `bend.slitEnds` in the sheet state, and `sheetflange` out of
+  `part.rs` `exact_only`. `cc_part::sheet_profile` ports `flangeOutline` (the outline and holes sorted by area, the
+  self-crossing, hole-touching/meeting, below-Y = 0, side-coverage, no-side and past-the-edge checks, the curves for
+  `outlineLeg`). Kernel: `Out.info` (the feature's `info` in its result as JS `results.get(id).info`),
+  `kernel::resolve_point` (`pointOf` for Up to), and `part::build_deps` (0.14 MW.137: a sheetflange's Up to point is
+  not a build dependency, so a lost sketch/point leaves the last typed length and its warning) used for the rebuild's
+  blocked check. lineage.js: `order_of`, `step_of`, `place`, `before` and `set_lines` in `cc_part::lineage`, the
+  `order` argument of `namedFaces`, and `meshfaces` `Surf` `join`/`split`/`noSpread` with the 0.15 ORS4.27 joined
+  surfaces (one face), the 0.15 MW.896 merge of same-name touching planes (the relief faces of a flange are one face),
+  the `noSpread` guard of the spread pass and `face.split`. Checked against the JS under Node by
+  `tests/asm_sheet_mesh_installers_oracle.mjs` (78 FNV-1a hashes over `tests/fixtures/sheet_mesh_installers.json`, 31
+  new cases: the flange on straight, bottom, bent and circular edges; flip and angles; offsets with rect, slit and none
+  reliefs; Up to a point, its offset, behind the bend, a lost sketch, a lost point and a sketch point; profiled with a
+  hole, a relief, segments, an open outline and a below outline; segmented with two angles, a slit and its errors; and
+  the edge's pick/offset/arcane errors) and `tests/sheet_mesh_installers_oracle.rs` (2 tests); 2 unit tests for
+  `flange_outline` and 1 for `set_lines`. One case (`flange_arc`) is compared loosely: its two-sweep union is
+  triangulated differently by manifold-3d and cc-manifold (same volume, area, bbox, faces and state), so its hash
+  leaves the triangle and face-piece counts out. Spec gaps and what stays open (`docs/gaps.md`): the eight remaining
+  installers (`sheetjoin`, `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`,
+  `sheetconvert`) with their helpers and `sheet-join.js`/`sheet-rebend.js`, the shape geometry of `sheet-form.js`
+  (`simpleLoop`, `prePunch`, `formFootprint`, `formSizeProblem`, `formTools`), `sheet-profile.js` `outlineRectangle`,
+  the lineage stored-reference helpers, and `cc-manifold` `CrossSection`/`Manifold` `offset`/`slice`.
+
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-010
+
+- `PAR-010`: **`sheet-mesh.js` 4/5: the sheetbase, sheethem, sheetcontour and sheetmiter installers on the mesh kernel**
+  (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`, slice 4/5): `cc_part::sheet_mesh` adds
+  `openChain` (through the sketch's non-construction lines, `line_chain`), `state_for_ctx` (the `stateFor` the kernel
+  maps feed) and the four installers: `sheet_base` (a closed profile as the extrude's own solid, names and candidates
+  with the panel state, or an open chain as the bent sheet through `bentProfile` — panels and bends with their flats,
+  the extruded solid with its side/start/end surfaces), `sheet_hem` (closed, open, teardrop and rolled hems with the
+  gap, radius and too-long checks), `sheet_contour` (the folded chain walked along a straight edge, one bend per line,
+  reversed to start at the origin end, the turn and short-leg checks) and `sheet_miter` (one bend per picked edge of
+  one face, mitred at shared corners, the branch/one-face/sharp checks). Kernel wiring: `Ctx::sheetmetal` (an `OMap`
+  in feature order), `Regen::sheetmetal` and its JSON (`sheetmetal`, as JS `regenerate` returns it), `build_feature`
+  dispatching the four types, `feat_extrude` `pub(crate)` for the plate path, and `part.rs` `exact_only` dropping
+  `sheetbase`; `sheetflange` stays exact-only (skipped as not built) and the nine other sheet types answer the default
+  `build_failed` until their installers land. `meshfaces.rs` `EdgeRec` gains `pts` (a `curve` edge's facet chain,
+  resampled to 240 past that length, JS MW.360) and emits it after `circ`. Checked against the JS under Node by
+  `tests/asm_sheet_mesh_installers_oracle.mjs` (47 FNV-1a hashes over the parts of
+  `tests/fixtures/sheet_mesh_installers.json`: plates with a hole, circle, reverse and a thin k; open-chain bases (L,
+  Z, reverse and the short/straight errors); hems (closed, flip, open, offsets, teardrop, rolled and their errors);
+  contours (chain, reversed chain, flip, four lines, bent base and their errors); miters (two/one/opposite/four
+  edges, flip, bent base and their errors); a hem after a contour; rebuilt with `kernel::regenerate` on manifold-3d
+  3.5.4) and `tests/sheet_mesh_installers_oracle.rs` (2 tests: the 47 hashes and the interim exact-only/build_failed
+  wiring; 1 unit test for `openChain` in `sheet_mesh.rs`). Spec gaps: JS `regenerate` defaults to the batched tool
+  application for a feature with several tools (batching is not in this slice; the oracle rebuilds in JS's
+  one-at-a-time path the Rust kernel implements and the hash compares rounded stats and a sorted face set, because
+  the solid libraries order a mitred union's vertices and triangles and match the unnamed mitre face's surface
+  slightly differently); a gone edge has no lineage `lost` entry yet and `faces`/`edges` have no lineage `line`/`lines`
+  names yet. Open for slice 5/5 (in `docs/gaps.md`): the nine remaining installers (`sheetflange` with
+  `upPoint`/`legLength`/`legAt`/`profiled`/`segmented` and `sheet-profile.js` `flangeOutline`, `sheetjoin`,
+  `sheetjog`, `sheetbend`, `sheetcorner`, `sheetseam`, `sheetrip`, `sheetform`, `sheetconvert`) with the remaining
+  helpers of `sheet-mesh.js` (`sheetsBefore`, `moveFlat`, `turnOver`, `slab`, `growWall`, `wallOf`, `hingeOn`,
+  `bentFrom`, `seamRelief`, `gapFor`, `keepsOne`, `stateBefore`, `ripCorner`, `ripLine`, `formPlaces`, `formAcross`,
+  `nearestBend`, `trimToBend`, `lineOnPanel`, `sheetLine`, `splitBend`, `solidFaces`, `convertSolid`, `collar`), the
+  rest of lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument of `namedFaces`) and the
+  shape geometry of `sheet-form.js`.
+
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-009
+
+- `PAR-009`: **The rest of `sheetmetal.js`, the sheet reader for all thirteen types and the type wiring** (`sheetmetal.js`
+  and `sheet-form.js` at the 0.16.0 PartCraft tag; re-plan gap `sheet-mesh`, slice 3/5): new `cc_part::sheetmetal` has
+  the type tables (`SHEET_TYPE_LIST`, `SHEET_BASE`, `SHEET_EXACT_ONLY`, `HEMS`, `CORNERS`, `SEGMENTS_MAX`, `SEAMS`,
+  `SEAM_RELIEFS`, `TABLE_KINDS`, `TABLE_MAX_ROWS`, `RELIEFS`, `UNFOLDS`), `limit` for `LIMITS`, `sheet_defaults`
+  (all thirteen `SHEET_DEFAULTS`), the predicates (`usesFlangeSegments`, `usesRebend`, `usesSlitRelief`,
+  `usesFlangeProfile`, `usesSheetOwnBend`, `usesFlangeUpTo`, `usesSheetForm`, `usesSheetJoin`, `usesSheetMetal`,
+  `usesSheetNewer`), the segment plan and reliefs (`segmentPlan`, `segmentReliefs`, `freeSegment`), `flangeLengthTo`
+  and `upToLength`, the bend order (`cleanBendOrder`, `bendIds`, `orderBends`, `moveBend`, `bendNote`, `bendTableCsv`),
+  the bend tables (`cleanTable`, `parseTableText`, `tableText`), `lineChain`, `bentProfile` (with `arcSeg`) and
+  `flatOfProfile`; new `cc_part::sheet_form` has the data and reader checks of `sheet-form.js` (`FORM_SHAPES`,
+  `TURNS`, `OWN_POINTS`, `DRAW`, `slitWidth`, `LEAN`, `FORM_MAX`, `formDefaults`, `ownLoopsOk`, `formNumbersOk`).
+  `readers.rs` `read_sheet` reads all thirteen sheet types (with `lostPoint`, `segments`, `unfold`, `upTo`, `bendR`/
+  `bends` and `sheetform`'s `own`/`knockout` cases) and `sheet_deps` follows `sheetDeps`; `is_sheet_type` is the
+  thirteen types; `part.rs` `TYPES` lists all thirteen with their `SHEET_BASE` names and `SHEET_DEFAULTS`;
+  `params_part.rs` registers the remaining sheet parameter fields. Checked against the JS under Node by
+  `tests/asm_sheetmetal_oracle.mjs` (16 FNV-1a hashes; 1 test in `tests/sheetmetal_oracle.rs`; 3 unit tests in
+  `sheetmetal.rs`, 1 in `sheet_form.rs`). Spec gaps: `segment_reliefs` with an empty order returns no cuts (the JS
+  throws); a bend `id` of `null` is keyed by `String(null)`; a sheet feature that reaches `kernel.rs::build_feature`
+  is not built until its installer lands. Open for slices 4/5..5/5 (in `docs/gaps.md`): the thirteen installers of
+  `installSheetMesh` and their helpers, wiring them into `kernel.rs` (`build_feature`) and dropping the sheet types
+  from `exact_only`, the rest of lineage.js (`orderOf`/`stepOf`/`place`/`before`/`setLines` and the `order` argument
+  of `namedFaces`), and the shape geometry of `sheet-form.js`.
+
+## 2026-12-25 — PartCraft sheet metal re-plan: slice PAR-008
+
+- `PAR-008`: **The solid builders of the sheet metal mesh kernel** (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan
+  gap `sheet-mesh`, slice 2/5): `cc_part::sheet_mesh` adds `prism`, `sweep` (a section through whole-numbered stations
+  with `Manifold.warp`), `miterSolid` (the mitred strip with its square ends and bounds), `attach` (one bend and its
+  leg from a straight edge, with `Edit::amend` for the JS's in-place `bend.shaped`), `outlineLeg` (the leg as a
+  sketch's outline and holes), `attachArc` (a bend and leg along a circular edge, the full circle in two halves),
+  `relief`, `offsetRun`, `needBody`, `miter_of` and `pickedEdge` with brep.js `findEdge` (lineage.js
+  `lineScore`/`edgeScore`, the `alt` keys from a Merge faces) and `describeName`'s wording. New `cc_part::lineage` has
+  `lineScore`, `edgeScore` and `edgeLines` (the rest of lineage.js is open); `meshfaces` records now carry `was`
+  (from a surface's `was`), `line`, `lines` and `alt`, and `named_faces` fills `was`/`lines`/`alt` as meshfaces.js
+  does (no surface sets a line yet, so lines stay empty until `setLines` lands). `cc-manifold` gains
+  `Manifold::warp` (impl.cpp `Impl::Warp`: the same topology with every vertex position mapped in 64-bit, normals and
+  coplanar groups recomputed, epsilon and the collider refitted, a non-finite position `NonFiniteVertex`), which clears
+  the blocker recorded for `taperSolid` (still refused until its own slice). Checked against the JS under Node by
+  `tests/asm_sheet_mesh_solids_oracle.mjs` (13 FNV-1a hashes, run against manifold-3d 3.5.4; 1 test in
+  `tests/sheet_mesh_solids_oracle.rs`, 2 unit tests in `lineage.rs`; the slice 1 oracle test still passes). Spec gaps:
+  JS `miterSolid(…, null)` throws a TypeError on `miter[k]` and is not reproduced (the Rust takes an optional mitre; the
+  callers only pass an array); a stored edge reference carrying `lines` matches only records whose lines are known
+  (as in the JS before `setLines` gives them); a JS `undefined` property dropped from a piece (a missing feature name)
+  is left out the same way. Open for slices 3/5..5/5 (in `docs/gaps.md`): the thirteen installers of
+  `installSheetMesh`, the rest of `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`,
+  `segmentPlan`, `segmentReliefs`, the remaining `readSheet` types), and wiring the features into `kernel.rs`
+  (`build_feature`), `part.rs` `TYPES` and `readers.rs` (`is_sheet_type`, `read_sheet`); also open in lineage.js:
+  `setLines`/`orderOf`/`place` and the `order` argument of `namedFaces`.
+
+## 2026-12-24 — PartCraft sheet metal re-plan: slice PAR-007
+
+- `PAR-007`: **The foundation of the sheet metal mesh kernel** (`sheet-mesh.js` at the 0.16.0 PartCraft tag; re-plan
+  gap `sheet-mesh`, slice 1/5): new `cc_part::sheet_mesh` ports the flat maps (`panelLocal`, `panelPoint`,
+  `panelFlat`, `flatOf`, `linOf`, `secOf`, `secDirs`, `bendFlat`, `faceARadius`), the small geometry (`signedArea`,
+  `ccw`, `clipLoops`, `clipKeep`, `areaOfLoop`, `areaOf`, `nearLoops`, `rect`), the section polygons (`cutSection`,
+  `sectionPoly`, `segCount`), the sheet state (`newState`, `stateFor`, `edit`/`Edit::add`/`Edit::note`, `store`,
+  `allowance`) with the `sheetmetal.js` helpers they call (`sheetOf`, `ownBendOf`, `bendAllowance`,
+  `outsideSetback`, `bendOf`), the edge finders (`sizeOf`, `panelAt`, `straightEdge`, `arcEdge`) and the constants
+  (`RMIN`, `DEG`, `minGap`, `LIMITS_LENGTH_MIN`, `SHEET_STARTS`). Checked against the JS under Node by
+  `tests/asm_sheet_mesh_oracle.mjs` (12 FNV-1a hashes; 1 test in `tests/sheet_mesh_oracle.rs`, which reaches the
+  inner helpers of `installSheetMesh` through a temporary copy of the module and removes it at once; 1 smoke test in
+  the module). Spec gap: `stateFor` keys `ctx.sheetmetal` by string feature ids (as the part schema has them), and
+  `edit` is an `Edit` value whose `add`/`note` are methods where the JS attaches them to the copied state. Open after
+  the five slices (documented in `docs/gaps.md`): the solid builders (`prism`, `sweep`, `miterSolid`, `attach`,
+  `outlineLeg`, `attachArc`, `relief`, `offsetRun`, `needBody`, `pickedEdge` with brep.js `findEdge` and the wording),
+  the thirteen installers (`sheetbase`, `sheetflange`, `sheetcontour`, `sheetmiter`, `sheethem`, `sheetjog`,
+  `sheetbend`, `sheetcorner`, `sheetseam`, `sheetjoin`, `sheetrip`, `sheetform`, `sheetconvert`), the rest of
+  `sheetmetal.js` (`lineChain`, `bentProfile`, `flangeLengthTo`, `upToLength`, `segmentPlan`, `segmentReliefs`, the
+  remaining `readSheet` types), and wiring the features into `kernel.rs` (`build_feature`), `part.rs` `TYPES` and
+  `readers.rs` (`is_sheet_type`, `read_sheet`).
+
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-006
+
+- `PAR-006`: **The cutting-material table, the machine library and the fixture records and solids** (`cam-materials.js`,
+  `cam-machlib.js` and `cam-fixtures.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 6/6):
+  `cc_part::cam_materials` completes `cam-materials.js` with `newMaterial`, `materialOf`, `isOwn`, `materialLabel`,
+  `sameMaterial`, `exportMaterials`, `readMaterials` (the byte cap, JSON, format, version and list refusals, the
+  skipped entries and the `cut` flag), `mergeMaterials`, and the saved table over `Storage` (`savedMaterials`,
+  `saveMaterial`, `saveMaterials`, `removeMaterial`); `cc_part::cam_machlib` completes `cam-machlib.js` with
+  `newMachineDef`'s `over` spread (`new_machine_def_over`), `EXAMPLES`, `exportMachines`, `readMachines`,
+  `mergeMachines`, the saved machines over `Storage` (`savedMachines`, `saveMachine`, `saveMachines`,
+  `removeMachine`) and the setup's machine controls (`applyMachineDef`, `changedFromMachine`, `workOriginAt`);
+  `cc_part::cam_fixtures` adds `newFixture`, `fixtureName`, `viseAroundStock`, the solids (`solids`,
+  `smallestWidth`), the triangles (`fixtureMesh`, `fixturesMesh`) and the obstacles of a setup (`obstacles`), with
+  the named fixtures over `Storage` (`starterFixtures`, `savedFixtures`, `saveFixture`, `deleteFixture`,
+  `libraryFixtures`). Checked against the JS under Node by `tests/asm_cam_lib_oracle.mjs` (19 FNV-1a hashes; 1 test
+  in `tests/cam_lib_oracle.rs`). Spec gap: the JS typed arrays are plain number arrays in the Rust values, a
+  `Value::String` handed to `readMaterials`/`readMachines` is always file text, and `applyMachineDef` mutates the
+  machine value in place. Open after the six slices (documented in `docs/gaps.md`): `machineModel` and its queries
+  with the offsetting half of `cam-offset.js`, `cam-blend.js` `edgePath`, `cam-2d.js` `sheetOf` and `brep.js`
+  `findFace`/`findEdge`; the toolpath check of `cam-fixtures.js`; `cam-paths.js`; and the ws-manufacture workspace
+  panels, picking, simulation, playback and post (the UI track).
+
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-005
+
+- `PAR-005`: **The 2D curve core, lead-in/out, holding tabs and the side/pin helpers** (`cam-offset.js`,
+  `cam-lead.js`, `cam-tabs.js` and `cam.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 5/6): new
+  `cc_part::cam_offset` is the prim core of `cam-offset.js` (the prim record `{k:'L', s, e}` /
+  `{k:'A', c, r, a0, sw, s, e}` and the loop conventions; `line`, `arc`, `circle`, `lengthOf`, `pointAt`, `tangentAt`,
+  `reversePrim`, `reverseLoop`, `loopLength`, `subPrim`, `arcParam`, `distToPrim`, `closestOnPrim`,
+  `splitAtLengths`); `cc_part::cam_lead` completes `cam-lead.js` with `leadPrim` (the first of size, size/2, size/4,
+  size/8 on a permitted side that clears, and the `arc`/`square`/`tangent`/`none` prim builder), `leadClear` (the wall
+  distance on the permitted side by halving the pieces of the prim, and the part under the tool at the middle, half way
+  out and the rim) and `heightUnder`; `cc_part::cam_tabs` completes `cam-tabs.js` with `pointAtShare`,
+  `shareOfPoint`, `arcOf`, `cornerSpans`, `checkShare`, `checkTab`, `zonesOf` and `tabPieces`; `cc_part::cam` adds the
+  side/pin helpers of `cam.js` — `sideLimits`, `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem` (with the
+  model's height query as a callback) and `pinsMissingTwin`. Checked against the JS under Node by
+  `tests/asm_cam_lead_oracle.mjs` (4 FNV-1a hashes over the prim, lead, tab and side/pin cases; 1 test in
+  `tests/cam_lead_oracle.rs`). Spec gap: `model.heightAt` is a Rust callback where the JS reads it off the model
+  object, and `sideLimits`/`turnLine` take the machine model's `box`/`stock0` as JSON until `machineModel` lands. Open
+  (slice 6/6): `machineModel` and its queries (`stockLoop`, `circum`, `arcThrough`, `snapLoop`, `chainLine`/`chainOpen`,
+  `edgePrims`, `faceLoops`, `cylinderInfo`, `holes`, `edgeLoop`) with the rest of `cam-offset.js`, `cam-blend.js`
+  `edgePath`, `cam-2d.js` `sheetOf` and `brep.js` `findFace`/`findEdge`; the library halves of `cam-materials.js`,
+  `cam-machlib.js` and `cam-fixtures.js`; `cam-paths.js`; the workspace panels and Manufacture commands.
+
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-004
+
+- `PAR-004`: **The post runner and the rotary-axis solver** (`cam-kin.js`, `cam-cycle.js` and `cam-postdef.js` at the
+  0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 4/6): `cc_part::cam_kin` completes `cam-kin.js` with
+  `solve_angles` (the angles a `none`/`a`/`b`/`ac`/`bc` machine is told for a tool direction, head or table, the short
+  way round, `tiltMax`), `head_matrix`, `vector_of`, `output_transform` (tool-tip control or a table machine's
+  `R·(p − pivot) + pivot`), `keeps_z`, `KinError` and `kin_message`; new `cc_part::cam_cycle` ports all of
+  `cam-cycle.js` (`PECK_BACKOFF`, `peck_steps`, `expand_cycle`); `cc_part::cam_postdef` adds `render_post` — the post
+  interpreter (variables, `??`, comparisons, modal words and groups, `set`/`reset`, `for` over tools, `do rapid`,
+  numeric and text filters, line numbers with `from`/`bare`/`all`, semicolon vs parenthesis comments, the caller's
+  note) and the program writer (lathe X/Z paths, rotary indexing and `rapid-rotary`/`feed-rotary` with inverse-time
+  feeds, probing, canned cycles and their expansion, arcs as arcs or short lines, manual steps with restated settings
+  and place notes, the lathe/milling and missing-event refusals). Checked against the JS under Node by
+  `tests/asm_cam_post_oracle.mjs` (10 FNV-1a hashes; 3 tests in `tests/cam_post_oracle.rs` over
+  `tests/fixtures/cam_post_fixture.json`). Spec gap: the JS reports `KinError` by `.code` and other errors by
+  `.message`; the Rust returns `KinError { code, data }` and the message texts as `Result<Value, String>`. Open
+  (slices 5/6–6/6): the machine model and the side/pin helpers of `cam.js`, `cam-paths.js`, the workspace panels and the
+  Manufacture commands.
+
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-003
+
+- `PAR-003`: **The Manufacture study model** (`cam.js` at the 0.16.0 PartCraft tag, with its leaf CAM modules; re-plan
+  gap `ws-manufacture`, slice 3/6): new `cc_part::cam` ports the study model of `cam.js` — `AXES`, `ORIGINS` (re-export),
+  `originLabel`, `POSTS`, `OP_TYPES`, `OP_GROUPS`, `canTilt`, `OP_PARAMS`, `HOLE_ORDERS`, `newSetup`, `newStudy`,
+  `defaultParams`, `newOp`, `cleanManualLines`, `manualNotRead`, `readPosts`, `readSketchGeo`, `readBlendLines`,
+  `readSides`, `readOrient`, `readTwoSides`, `readSetup`, `readParams`, `patternRefusal`, `effectiveSetup` and
+  `readStudy` — with the leaf modules it needs: `cam_fmt` (all of `cam-fmt.js`), `cam_origins`, `cam_machines` (all of
+  `cam-machines.js`), `cam_kin` (the tool direction and matrices), `cam_lead` (`LEAD_KINDS`, `newLead`), `cam_tabs`
+  (`cleanTabAt`), `cam_pattern` (`cleanPattern`, `placesOf`), `cam_materials` (`readMaterial`), `cam_machlib`
+  (`readMachineDef`) and `cam_fixtures` (`readFixture`, `readFixtures`). `cc_part::cam_postdef` ports the parser half of
+  `cam-postdef.js` (`parsePost` with `PostError`, `POST_EVENTS`, `POST_VARS`). `part.rs` now registers the
+  `manufacture` study reader, so a part file carrying `studies.manufacture` reads its study and writes it back; an
+  unread key is still refused in the JS words. Checked against the JS under Node by `tests/asm_cam_study_oracle.mjs`
+  (9 FNV-1a hashes; 4 tests in `tests/cam_study_oracle.rs`, including a part-file round trip). Spec gap: `newOp`'s
+  generated id is a counter (`o1`, `o2` …) where the JS appends `Math.random().toString(36)`, and a plain-object table
+  lookup in the JS accepts `Object.prototype` names that the Rust tables answer as unknown. Open (slices 4/6–6/6):
+  `cam.js`'s machine model and model queries (`machineModel`, `stockLoop`, the side/pin helpers `sideLimits`,
+  `turnLine`, `pinDiaOf`, `proposePins`, `pinTwin`, `pinProblem`, `pinsMissingTwin`), `cam-paths.js`, `cam-postdef.js`'s
+  runner (`renderPost`), the workspace panels and the Manufacture commands.
+
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-002
+
+- `PAR-002`: **Holder body, clearance check and holder profile** (`cam-holder.js` at the 0.16.0 PartCraft tag; re-plan
+  gap `ws-manufacture`, slice 2/6): `cc_part::cam_holder` now ports the rest of the module — `new_holder`
+  (`newHolder`), `holder_discs`, `tool_outline`, `tri_top_in_disc`, `part_top` (the mesh's XY triangle bins, each bin
+  highest first, and the exact triangle-in-disc top) over a `Part` value, `stock_top` over a `StockSim` height map
+  with the block cache, `place_offsets`, `create_check` (per-segment sampling at the cap, the holder and shank discs
+  against the part's triangles and the stock left, the undercut face test, the red marks and hit moves, and the
+  `done` result: status, need, depth, stickout, clears, against, shank, undercut, capped, red, hits, samples),
+  `holder_warnings`, `profile_from_mesh` (the largest radius about the axis, joined while straight and down to at
+  most 8 segments, with the JS refusals for no part, height, complexity and width), `flip_segments`, and the named
+  holders (`saved_holders`, `save_holder`, `named_holders`) over the `Storage` callback. Checked against the JS under
+  Node by `tests/asm_cam_holder_oracle.mjs` and `tests/cam_holder_oracle.rs` (4 tests, 14 FNV-1a hashes). Spec gap:
+  the JS WeakMap caches keyed by object identity are fields of the Rust `Part`/`StockSim`. Open (slices 3/6–6/6):
+  `cam.js` (the study model and `readStudy`, so `part.rs` still refuses files carrying `studies`), `cam-paths.js`,
+  `cam-postdef.js`, the workspace panels and the Manufacture commands.
+
+## 2026-12-24 — PartCraft Manufacture workspace re-plan: slice PAR-001
+
+- `PAR-001`: **Tool library model** (`cam-tools.js` at the 0.16.0 PartCraft tag; re-plan gap `ws-manufacture`, slice 1/6):
+  new `cc_part::cam_tools` with the tool record and its kind defaults (`KINDS`, `LATHE_FEED`, `PROBE_FEED`,
+  `MATERIALS`, `SPEEDS_SOURCE`, `HSS_FACTOR`, `new_tool`, `describe_tool`), `validate_tool`, `read_tool` (every field
+  range-checked, the holder record through `cc_part::cam_holder::read_holder`, the JS `mfg.tool.err.*` words),
+  `speeds` / `lathe_speeds` / `lathe_rpm` (clamped by the machine's maximum, HSS factor, the probe's fixed feed),
+  `profile` (`ToolProfile::h` / `tip` for flat, ball, bull, drill, chamfer), `starter_library`, the library file
+  (`export_library`, `read_library`, `same_tool`, `merge_tools` with T-number renumbering and the numbers-run-out
+  refusal), the saved library and tool cribs over a `Storage` callback (`saved_library`, `save_to_library`,
+  `remove_from_library`, `saved_cribs`, `save_crib`, `rename_crib`, `delete_crib`, `import_crib`, the damaged-store
+  keep). `cam_holder` ports the holder record reader only. Checked against the JS under Node by
+  `tests/asm_cam_tools_oracle.mjs` and `tests/cam_tools_oracle.rs` (16 FNV-1a hashes, 12 tests). Spec gap: generated
+  tool ids come from a counter, not `Math.random()`. Open (slices 2/6–6/6): the rest of `cam-holder.js`, `cam.js` (the
+  study model and `readStudy`, so `part.rs` still refuses files carrying `studies`), `cam-paths.js`, `cam-postdef.js`,
+  the workspace panels and the Manufacture commands.
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

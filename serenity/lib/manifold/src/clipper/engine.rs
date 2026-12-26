@@ -2838,6 +2838,27 @@ impl Clipper {
         }
         Ok(out)
     }
+
+    /// `Clipper64::Execute(clip_type, fill_rule, closed_paths)` (clipper.engine.cpp `BuildPaths64`): the paths in the
+    /// integer coordinates the caller gave them in, unscaled.
+    pub(crate) fn execute_64(&mut self, ct: ClipType, fr: FillRule) -> R<Vec<Path64>> {
+        let mut out = Vec::new();
+        if self.execute_internal(ct, fr)? {
+            // the list grows while it is walked (CleanCollinear splits): the C++ rereads its size every step
+            let mut i = 0;
+            while i < self.outrecs.len() {
+                if self.or(i)?.pts != NIL {
+                    self.clean_collinear(i)?;
+                    let pts = self.or(i)?.pts;
+                    if let Some(p) = self.build_path64(pts, self.reverse_solution)? {
+                        out.push(p);
+                    }
+                }
+                i += 1;
+            }
+        }
+        Ok(out)
+    }
 }
 
 #[cfg(test)]

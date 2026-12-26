@@ -13,9 +13,9 @@
 //!
 //! Ported: the constructor (fill rules), `Square`, `Circle`, booleans and `BatchBoolean`, `Area`, `IsEmpty`,
 //! `NumVert`, `NumContour`, `Bounds`, `ToPolygons`, `Translate` / `Rotate` / `Scale` / `Mirror` / `Transform`,
-//! `Simplify` and `Decompose` (through Clipper2's polytree).
-//! Not ported: `Hull`, `Warp`; `Offset` is ported for the joins Square, Bevel, Round and Miter of closed paths (open
-//! paths are not: `CrossSection` has none).
+//! `Simplify` and `Decompose` (through Clipper2's polytree), and `Offset` (Clipper2's `InflatePaths` at 10^precision,
+//! see [`crate::clipper::offset`]).
+//! Not ported: `Hull`, `Warp`.
 
 #[allow(unused_imports)]
 use std::sync::Arc;
@@ -285,27 +285,6 @@ impl CrossSection {
         ([la_min(left, right), la_min(bottom, top)], [la_max(left, right), la_max(bottom, top)])
     }
 
-    /// `Offset(delta, jointype, miter_limit, circularSegments)`: inflate the contours by `delta` (a positive delta
-    /// expands outer contours and retracts holes), joining corners as `join` says (Miter squares off a join longer
-    /// than `miter_limit` times the delta). Round joins use `circular_segments` per 360° (0: the default from the
-    /// delta's size). An empty CrossSection when Clipper2 refuses the coordinates.
-    pub fn offset(&self, delta: f64, join: JoinType, miter_limit: f64, circular_segments: i32) -> CrossSection {
-        if delta == 0.0 {
-            return self.clone();
-        }
-        let mut arc_tol = 0.0;
-        if join == JoinType::Round {
-            let n = if circular_segments > 2 { circular_segments } else { crate::cross_section::circular_segments(delta) };
-            let abs_delta = delta.abs();
-            arc_tol = ((core::f64::consts::PI / f64::from(n)).cos() - 1.0) * -abs_delta;
-        }
-        let paths = self.get_paths();
-        match crate::clipper::inflate_paths_d(&paths, delta, join, miter_limit, PRECISION, arc_tol) {
-            Ok(ps) => CrossSection::from_paths(ps),
-            Err(_) => CrossSection::default(),
-        }
-    }
-
     /// `Simplify(epsilon)`: the contours unioned (Positive) through a polytree, flattened children first, those
     /// narrower than epsilon dropped, the rest simplified (Clipper2's SimplifyPaths, closed).
     pub fn try_simplify(&self, epsilon: f64) -> Result<CrossSection, ClipError> {
@@ -396,6 +375,38 @@ impl CrossSection {
         // mat2(identity) - 2.0 * outerprod(n, n)
         let m = [1.0 - 2.0 * (n.x * n.x), 0.0 - 2.0 * (n.y * n.x), 0.0 - 2.0 * (n.x * n.y), 1.0 - 2.0 * (n.y * n.y), 0.0, 0.0];
         self.transform(m)
+    }
+
+    /// `Offset(delta, jointype, miterLimit, circularSegments)`: the contours inflated by `delta` (holes shrink, outer
+    /// contours grow) through Clipper2's `InflatePaths` on `Paths64` at 10^precision. A Round join's arc tolerance is
+    /// chosen so that Clipper2 gives back the segments count `circularSegments` (or `circular_segments(delta)` when
+    /// it is at most 2). The result is the finisher's paths, as the C++ returns them (no further union); empty on
+    /// a coordinate range error.
+    pub fn try_offset(&self, delta: f64, join: JoinType, miter_limit: f64, circular_segments: i32) -> Result<CrossSection, ClipError> {
+        if delta == 0.0 {
+            return Ok(CrossSection::from_paths((*self.get_paths()).clone()));
+        }
+        let arc_tol = if join == JoinType::Round {
+            let n = if circular_segments > 2 { circular_segments } else { crate::cross_section::circular_segments(delta) };
+            let abs_delta = delta.abs();
+            (f64::cos(core::f64::consts::PI / f64::from(n)) - 1.0) * -abs_delta
+        } else {
+            0.0
+        };
+        let precision = PRECISION;
+        let scale = 10f64.powi(precision);
+        let inv_scale = 1.0 / scale;
+        let paths = self.get_paths();
+        let scaled = crate::clipper::scale_paths_to_64(&paths, scale)?;
+        let out = crate::clipper::offset::inflate_paths_64(&scaled, delta * scale, join, miter_limit, arc_tol * scale);
+        let polys: Vec<PathD> =
+            out.iter().map(|p| p.iter().map(|q| PD { x: q.x as f64 * inv_scale, y: q.y as f64 * inv_scale }).collect()).collect();
+        Ok(CrossSection::from_paths(polys))
+    }
+
+    /// [`CrossSection::try_offset`], empty on error.
+    pub fn offset(&self, delta: f64, join: JoinType, miter_limit: f64, circular_segments: i32) -> CrossSection {
+        self.try_offset(delta, join, miter_limit, circular_segments).unwrap_or_default()
     }
 }
 

@@ -75,6 +75,8 @@ pub struct Out {
     pub warning: Option<String>,
     pub count: Option<usize>,
     pub solve: Option<Value>,
+    /// `out.info`: what a feature tells about itself (sheet metal legs, up-to lengths, formed shapes).
+    pub info: Option<Value>,
 }
 
 /// The rebuild's working state (`ctx`).
@@ -95,6 +97,8 @@ pub struct Ctx<'a> {
     pub tools: OMap<Vec<Tool>>,
     pub ref_geom: OMap<Ref>,
     pub threads: OMap<Value>,
+    /// `ctx.sheetmetal`: feature id → the sheet state after that feature (sheet-mesh.js features).
+    pub sheetmetal: OMap<Value>,
     pub tool_surfs: HashMap<i32, Value>,
     pub edge_surfs: Vec<Value>,
     pub solve_info: Option<Value>,
@@ -122,6 +126,7 @@ impl<'a> Ctx<'a> {
             tools: OMap::new(),
             ref_geom: OMap::new(),
             threads: OMap::new(),
+            sheetmetal: OMap::new(),
             tool_surfs: HashMap::new(),
             edge_surfs: Vec::new(),
             solve_info: None,
@@ -494,7 +499,8 @@ pub fn body_faces(ctx: &Ctx) -> Option<BodyFaces> {
     let body = ctx.body.as_ref()?;
     let gm = body.get_mesh();
     let (mesh, tri_tool, lists, lists_json) = mesh_and_tools(&gm, &ctx.tool_surfs);
-    let named = mf::named_faces(&mesh, &tri_tool, &lists, ctx.resolution_or64());
+    let ord = crate::lineage::order_of(ctx.part);
+    let named = mf::named_faces(&mesh, &tri_tool, &lists, ctx.resolution_or64(), Some(&ord));
     *ctx.last_named.borrow_mut() = Some(NamedCall {
         positions: mesh.positions.clone(),
         indices: mesh.indices.clone(),
@@ -569,7 +575,7 @@ fn feat_sketch(f: &Value, ctx: &mut Ctx) -> FR<Out> {
 }
 
 /// `FEATURES.extrude`.
-fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
+pub(crate) fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let (_, skv, sketch_frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
     // MW.168: Thin wall builds from the wall's own outlines (and a picked contour no longer applies)
     let thin_owned: Option<(Value, Value)> =
@@ -1587,6 +1593,12 @@ impl Resolve for MeshResolve<'_, '_> {
     }
 }
 
+/// `pointOf(ref, ctx)` for the mesh kernel: the world point a point reference stands for (`fixed`, `ref`, `sketch` or
+/// a body `vertex`).
+pub fn resolve_point(r: &Value, ctx: &Ctx) -> FR<V3> {
+    MeshResolve { ctx }.point(r)
+}
+
 /// `FEATURES.plane / axis / point`.
 fn feat_ref(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let g = refgeom::ref_feature(f, &MeshResolve { ctx })?;
@@ -1620,6 +1632,8 @@ pub struct Regen {
     pub faces: Option<Value>,
     pub edges: Option<Value>,
     pub threads: OMap<Value>,
+    /// `sheetmetal`: feature id → the sheet state after that feature (`ctx.sheetmetal` of the rebuild).
+    pub sheetmetal: OMap<Value>,
     /// The sketches as the solver left them (`regenerate` mutates each sketch to its solved state).
     pub solved: OMap<Value>,
     /// The result mesh (positions as f32 values) for callers that keep working on it.
@@ -1668,6 +1682,7 @@ impl Regen {
             ("edges", self.edges.clone().unwrap_or(Value::Null)),
             ("named", self.faces.is_some().into()),
             ("threads", map(self.threads.iter().map(|(k, x)| (k.to_string(), x.clone())).collect())),
+            ("sheetmetal", map(self.sheetmetal.iter().map(|(k, x)| (k.to_string(), x.clone())).collect())),
         ])
     }
 }
@@ -1695,7 +1710,7 @@ pub fn regenerate(part: &Value, up_to: Option<f64>) -> Regen {
             ctx.results.set(&fid, r);
             continue;
         }
-        let blocked = part::depends_on(f).into_iter().find(|d| !ctx.results.get(d).is_some_and(|x| jv::is_str(x.get("status"), "ok")));
+        let blocked = part::build_deps(f).into_iter().find(|d| !ctx.results.get(d).is_some_and(|x| jv::is_str(x.get("status"), "ok")));
         if let Some(d) = blocked {
             jv::set(&mut r, "status", "skipped".into());
             let msg = match ctx.feature(&d) {
@@ -1757,6 +1772,13 @@ fn build_feature(ty: &str, f: &Value, ctx: &mut Ctx, origin: &mut HashMap<i32, S
         "shell" => kernel_edge::shell_tools(f, ctx)?,
         "import" => feat_import(f, ctx)?,
         "draft" => kernel_edge::draft_tools(f, ctx)?,
+        "sheetbase" => crate::sheet_mesh::sheet_base(f, ctx)?,
+        "sheetflange" => crate::sheet_mesh::sheet_flange(f, ctx)?,
+        "sheethem" => crate::sheet_mesh::sheet_hem(f, ctx)?,
+        "sheetcontour" => crate::sheet_mesh::sheet_contour(f, ctx)?,
+        "sheetmiter" => crate::sheet_mesh::sheet_miter(f, ctx)?,
+        "sheetjoin" => crate::sheet_mesh::sheet_join(f, ctx)?,
+        "sheetseam" => crate::sheet_mesh::sheet_seam(f, ctx)?,
         _ => return Err(t("model.kernel.build_failed", &[("error", F::S("FEATURES[f.type] is not a function".into()))])),
     };
     if let Some(s) = out.solve {
@@ -1767,6 +1789,9 @@ fn build_feature(ty: &str, f: &Value, ctx: &mut Ctx, origin: &mut HashMap<i32, S
     }
     if let Some(c) = out.count.filter(|&c| c > 0) {
         jv::set(r, "count", jv::unum(c));
+    }
+    if let Some(i) = out.info {
+        jv::set(r, "info", i);
     }
     let Some(tools) = out.tools else { return Ok(()) };
     let mut placed = Vec::with_capacity(tools.len());
@@ -1856,7 +1881,8 @@ fn finish(ctx: Ctx, origin: HashMap<i32, String>) -> Regen {
             ("bodies", jv::unum(bodies)),
             ("bbox", jv::obj(vec![("min", jv::pt3(mn)), ("max", jv::pt3(mx))])),
         ]);
-        let named = mf::named_faces(&m, &tri_tool, &lists, ctx.resolution_or64());
+        let ord = crate::lineage::order_of(ctx.part);
+        let named = mf::named_faces(&m, &tri_tool, &lists, ctx.resolution_or64(), Some(&ord));
         *ctx.last_named.borrow_mut() = Some(NamedCall {
             positions: m.positions.clone(),
             indices: m.indices.clone(),
@@ -1903,6 +1929,7 @@ fn finish(ctx: Ctx, origin: HashMap<i32, String>) -> Regen {
         faces,
         edges,
         threads,
+        sheetmetal: ctx.sheetmetal,
         solved: ctx.solved,
         raw_mesh,
         last_named: ctx.last_named.into_inner(),

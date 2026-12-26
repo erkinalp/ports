@@ -106,11 +106,32 @@ fn spacing_distance(f: &Value) -> bool {
 fn relief_rect(f: &Value) -> bool {
     jv::is_str(f.get("relief"), "rect")
 }
+fn not_segments(f: &Value) -> bool {
+    !jv::truthy(f.get("segments"))
+}
+fn has_up_to(f: &Value) -> bool {
+    jv::truthy(f.get("upTo"))
+}
+fn unfold_k(f: &Value) -> bool {
+    jv::is_str(f.get("unfold"), "k")
+}
+fn unfold_allowance(f: &Value) -> bool {
+    jv::is_str(f.get("unfold"), "allowance")
+}
+fn join_has_r(f: &Value) -> bool {
+    !matches!(f.get("r"), Some(Value::Null))
+}
+fn rip_has_gap(f: &Value) -> bool {
+    !matches!(f.get("gap"), Some(Value::Null))
+}
+fn seam_has_relief(f: &Value) -> bool {
+    !jv::is_str(f.get("relief"), "none")
+}
 
 use Label::{Axis, Key, Plain, Reg};
 
 /// The field table (`PARAM_FIELDS` after every module's `registerParamField`).
-pub const FIELDS: [Field; 44] = [
+pub const FIELDS: [Field; 65] = [
     fld("extrude", "depth", Key("model.params_part.field.depth"), "length", POS, MAXL, Some(end_blind_mid)),
     fld("extrude", "depth2", Reg("model.params_part.field.second_depth"), "length", POS, MAXL, Some(two)),
     fld("extrude", "taper", Reg("model.params_part.field.taper_angle"), "angle", -89.0, 89.0, None),
@@ -150,9 +171,30 @@ pub const FIELDS: [Field; 44] = [
     fld("sheetbase", "r", Reg("sheet.param.r"), "length", 0.0, 1000.0, None),
     fld("sheetbase", "k", Reg("sheet.param.k"), "number", 0.0, 0.5, None),
     fld("sheetbase", "depth", Reg("sheet.param.depth"), "length", 0.01, 1e5, None),
-    fld("sheetflange", "angle", Reg("sheet.param.angle"), "angle", 1.0, 180.0, None),
-    fld("sheetflange", "length", Reg("sheet.param.length"), "length", 0.01, 1e5, None),
+    fld("sheetflange", "angle", Reg("sheet.param.angle"), "angle", 1.0, 180.0, Some(not_segments)),
+    fld("sheetflange", "length", Reg("sheet.param.length"), "length", 0.01, 1e5, Some(not_segments)),
+    fld("sheetflange", "upOffset", Reg("sheet.param.up_offset"), "length", -1e5, 1e5, Some(has_up_to)),
     fld("sheetflange", "reliefWidth", Reg("sheet.param.relief_width"), "length", 0.01, 100.0, Some(relief_rect)),
+    fld("sheetflange", "ownK", Reg("sheet.param.own_k"), "number", 0.0, 0.5, Some(unfold_k)),
+    fld("sheetflange", "ownBa", Reg("sheet.param.own_ba"), "length", 1e-6, 1e5, Some(unfold_allowance)),
+    fld("sheetmiter", "angle", Reg("sheet.param.angle"), "angle", 1.0, 180.0, None),
+    fld("sheetmiter", "length", Reg("sheet.param.length"), "length", 0.01, 1e5, None),
+    fld("sheetmiter", "gap", Reg("sheet.param.gap"), "length", 0.0, 100.0, None),
+    fld("sheethem", "length", Reg("sheet.param.length"), "length", 0.01, 1e5, None),
+    fld("sheethem", "gap", Reg("sheet.param.gap"), "length", 0.0, 100.0, None),
+    fld("sheethem", "r", Reg("sheet.param.r"), "length", 0.0, 1000.0, None),
+    fld("sheethem", "angle", Reg("sheet.param.angle"), "angle", 181.0, 330.0, None),
+    fld("sheetjog", "offset", Reg("sheet.param.jog_offset"), "length", 0.02, 1e4, None),
+    fld("sheetjog", "angle", Reg("sheet.param.angle"), "angle", 5.0, 150.0, None),
+    fld("sheetbend", "angle", Reg("sheet.param.angle"), "angle", 1.0, 170.0, None),
+    fld("sheetcorner", "gap", Reg("sheet.param.gap"), "length", 0.0, 100.0, None),
+    fld("sheetconvert", "r", Reg("sheet.param.r"), "length", 0.0, 1000.0, None),
+    fld("sheetconvert", "k", Reg("sheet.param.k"), "number", 0.0, 0.5, None),
+    fld("sheetconvert", "bendR", Reg("sheet.ui.bendr"), "length", 0.0, 1000.0, None),
+    fld("sheetseam", "gap", Reg("sheet.param.gap"), "length", 0.0, 100.0, None),
+    fld("sheetjoin", "r", Reg("sheet.param.r"), "length", 0.0, 1000.0, Some(join_has_r)),
+    fld("sheetrip", "gap", Reg("sheet.param.gap"), "length", 0.0, 100.0, Some(rip_has_gap)),
+    fld("sheetseam", "size", Reg("sheet.seam.size"), "length", 0.01, 100.0, Some(seam_has_relief)),
     fld("rib", "t", Reg("rib.param.t"), "length", 1e-4, 1e5, None),
     fld("thread", "length", Reg("thread.param.length"), "length", 1e-3, 1e5, None),
 ];

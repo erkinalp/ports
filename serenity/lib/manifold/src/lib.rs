@@ -19,8 +19,12 @@
 //! `OriginalID`, the properties (`Volume`, `SurfaceArea`, `Genus`, `BoundingBox`, `NumTri`, the `Decompose` count),
 //! the constructors `Cube`, `Sphere` (subdivision.cpp's triangle refinement), `Extrude`, `Revolve`, `TrimByPlane`,
 //! `MinGap` (tri_dist.h), the convex hull (quickhull.cpp) and `MinkowskiSum` / `MinkowskiDifference` (minkowski.cpp).
-//! The 2D `CrossSection` (cross_section.cpp) runs on a pure-Rust port of the parts of Clipper2 it uses (clipper/).
-//! Not ported: SDF, smoothing and refinement, `Split`, `Slice`, `Project`, ray casts, `Warp`, `SetProperties`.
+//! The 2D `CrossSection` (cross_section.cpp) runs on a pure-Rust port of the parts of Clipper2 it uses (clipper/),
+//! including `Offset` (`InflatePaths` on `Paths64` for closed paths, all four joins).
+//! `Warp` (impl.cpp `Impl::Warp`: the same topology with every vertex position moved by the callback) is in
+//! [`Manifold::warp`]; `Slice` (face_op.cpp `Impl::Slice`, wrapped as `new CrossSection(polygons, 'Positive')` as
+//! manifold-3d's JavaScript does) is in [`Manifold::slice`].
+//! Not ported: SDF, smoothing and refinement, `Split`, `Project`, ray casts, `SetProperties`.
 //!
 //! Parity notes:
 //! - The wasm build is single-threaded (`MANIFOLD_PAR=OFF`) with `-ffp-contract=off`: this port follows the sequential
