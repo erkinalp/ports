@@ -357,3 +357,21 @@ lib tests pass. Still absent: the wall-hosted half of the family ops (doors and 
 `updateOpening` / `regenOpenings` / `changeOpenings` family paths in `model-openings.js` — refused here, before
 anything is written, when the family has elements); `family-host.js` (`placeOne`'s `hosting`); `pasteSizes`; and
 the family UI (`family-ui`, `family-editor`).
+
+Slice **BIM-009** (`analysis-bim` 1/2) ports the reading half of the 0.16.0 `app/analysis-bim.js` (0.6 LC.4) as
+`cc_bim::analysis_bim`: `read_frame_elements` — units (`IFCSIUNIT` prefixes, `IFCCONVERSIONBASEDUNIT` such as feet,
+the model's unit name), local placement chains, the body solid (`IfcExtrudedAreaSolid` directly, through an
+unscaled `IfcMappedItem` + `IfcRepresentationMap`, or as the first operand of a boolean result; the skip reasons),
+all profiles the reference reads (I with root fillets, U, L, T, rectangle, rectangle tube, circle, round tube,
+arbitrary outline with voids over polylines and indexed polycurves), the section from its outline (centroid axis,
+principal roll, `J`, the I `shape` record), materials by name through the type relation and material usage /
+layer / list chains, and the concrete slabs and walls as plate shapes; `material_kind` and `rolled_i_shape` (the
+0.7 SU.878 rolled-or-welded honesty fix against the shared section table). The frame math and the section table
+are reused from `cc-detail` (`frame_model::poly_section` / `torsion_j`, `sections::section_rows`); a local
+`torsion_poly` adds the POLY estimate `cc-detail` lacks. Tests: 3 new Node-oracle tests against
+`apps/bimcraft/bim/src/analysis_bim_oracle.json` (`material_kind`, `rolled_i_shape`, and `read_frame_elements` on a
+millimetre model with 16 elements / 10 skips / 2 slabs / 1 wall and on a feet model), generated with Node v26 from
+the 0.14.0 tree whose reading half equals 0.16.0; 300 `cc-bim` lib tests pass. Still absent: `frameOfElements` and
+the rest of the module (`analysedLengths` / `analysedAxes`, `sectionsOfElements`, `analyseIfc`, `readAnalysis` /
+`writeAnalysis`), with `planPlates`, `lockAt`, `cleanAnalysis` and `plate-bim`'s `addPlates` / `floorLoadCases` as
+slice 2/2.

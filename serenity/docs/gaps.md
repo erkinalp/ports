@@ -155,6 +155,39 @@ What landed, and what each item leaves open:
   is model-ui.js `mergeJournals`) are noted in the module header; the family UI (`family-ui`, `family-editor`)
   remains unported.
 
+- **BimCraft structural frame analysis, 1/2 (BIM-009, `analysis-bim` reading half)**: new `cc_bim::analysis_bim`
+  ports the reading half of the 0.16.0 `app/analysis-bim.js` (0.6 LC.4) — `readFrameElements(W, api, mid)`:
+  `material_kind` (concrete / beton / béton / hormigón / cement → concrete; wood / timber / glulam / lumber / madera /
+  holz / clt → timber; else steel), `rolled_i_shape` (0.7 SU.878: a hot-rolled I-shape of the shared section table
+  — AISC W / S, EN 10365 IPE / HEA / HEB, UK UB / UC — whose name normalises (whitespace, case, `HE200A` → `HEA200`)
+  and whose d, bf, tw, tf agree within 1 % (at least 0.5 mm); else welded), and the element reader: length units
+  (SI prefixes, conversion factors such as feet / inches, with the model's unit name), local-placement chains (cached,
+  50 deep, axis placements 2D and 3D), the body solid (one `IfcExtrudedAreaSolid`, through an unscaled
+  `IfcMappedItem` with its representation map and origin, or the first operand of a boolean clipping / result;
+  the skip reasons `no-body`, `scaled`, `not-extrusion`, `solids`, `no-extrusion`, `curved`), profiles I (root
+  fillets, 6-step arcs), U, L, T, rectangle, rectangle tube (rounded corners, 8 steps), circle, round tube and any
+  closed outline (`IfcArbitraryClosedProfileDef` / `…WithVoids` over polylines or indexed polycurves with segments;
+  torsion constant estimated, `approxJ`; `curve` / `profile` skips), the extrusion through the section's centroid
+  (square check → `not-square`, depth → `zero-length`, sign by the profile normal), the section from its outline
+  (`A`, `Iy`, `Iz`, `J`, principal `roll`, the I `shape` record for the design checks), materials by name through the
+  element → type relation and the material usage / layer set / list chains, and the concrete slabs (outline
+  counter-clockwise, holes, level, thickness) and walls (centre line, thickness, height range; `not-vertical`,
+  `plate-shape` skips) that become plates. The frame math and the table are **reused from DetailCraft's engine**
+  (`cc_detail::frame_model::poly_section` / `torsion_j`, `cc_detail::sections::section_rows`), which adds the
+  `cc-bim` → `cc-detail` edge (layer 3 < layer 4); `torsionJ` for POLY (the Saint-Venant estimate) is local because
+  `cc-detail`'s port predates it. Node-oracle tests (`apps/bimcraft/bim/src/analysis_bim_oracle.json`, generated with
+  Node v26 from the 0.14.0 tree — the reading half is byte-identical to 0.16.0, only the imports changed — over two
+  hand-built IFC4 models: `materialKind` 14 cases, `rolledIShape` 10 cases, and `readFrameElements` on a
+  millimetre-legged model (16 elements across beam / column / brace, all profiles, mapped / clipped / cut / curved
+  solids, 10 skips, 2 slabs, 1 wall) and a feet model; 3 new tests, 300 `cc-bim` lib tests pass). Still open (slice
+  2/2): `frameOfElements` (`carryEnds`, nodes and splits, the `MERGE_TOL` / `SPLIT_TOL` rules, releases `beamEnds` /
+  `braces` / `ends`, column-foot supports, `bases`, own supports and springs, load cases with `totalLines` /
+  `totalsOf` / `totalNotes`), `analysedLengths`, `analysedAxes`, `sectionsOfElements`, `analyseIfc` (with
+  `solveFrame`), `readAnalysis` / `writeAnalysis`; and the helpers `frameOfElements` calls that are still
+  unported: `planPlates` (`analysis-bim-plates.js`), `lockAt` (`frame/frame-analytical.js`), `cleanAnalysis`
+  (`frame/frame-panel.js`) and `addPlates` / `floorLoadCases` (`frame/plate-bim.js`, ported in `cc_detail::plate_bim`
+  and reused then); the UI (`analysis-bim-ui`, `-view`, `-drag`, `-plates`) stays with the egui side.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.

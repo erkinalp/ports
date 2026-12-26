@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — BimCraft 0.16.0 re-plan: slice BIM-009
+
+- `BIM-009`: **analysis-bim 1/2 — reading the frame elements from the IFC**: new `cc_bim::analysis_bim` ports the
+  reading half of the 0.16.0 `app/analysis-bim.js` (0.6 LC.4) — `read_frame_elements`: length units (SI prefixes,
+  conversion factors, the unit name), cached local-placement chains, the body solid (one extrusion, through an
+  unscaled mapped item or as the first operand of a boolean result, with the reference's skip reasons), every
+  profile it reads (I with root fillets, U, L, T, rectangle, rectangle tube, circle, round tube, arbitrary outline
+  with voids over polylines and indexed polycurves), the axis through the section's centroid, the section record
+  (A, Iy, Iz, J, principal roll, the I shape the design checks read), materials by name through the element /
+  type / material usage chains, and the concrete slabs and walls as plate shapes; `material_kind` and
+  `rolled_i_shape` (rolled only when the name is a section-table I-shape and the four dimensions agree within 1 %).
+  The frame math and section table come from `cc-detail` (`frame_model::poly_section`, `torsion_j`,
+  `sections::section_rows`); the POLY torsion estimate is local. Node-oracle tests
+  (`apps/bimcraft/bim/src/analysis_bim_oracle.json`: `materialKind` 14 cases, `rolledIShape` 10 cases, and
+  `readFrameElements` on a millimetre model — 16 elements, 10 skips, 2 slabs, 1 wall — and a feet model; 3 new
+  tests, 300 `cc-bim` lib tests pass). Open (slice 2/2): `frameOfElements`, `analysedLengths`, `analysedAxes`,
+  `sectionsOfElements`, `analyseIfc`, `readAnalysis` / `writeAnalysis`, with `planPlates`, `lockAt`,
+  `cleanAnalysis` and `plate-bim` for that half.
+
 ## 2026-12-25 — BimCraft 0.16.0 re-plan: slice BIM-008
 
 - `BIM-008`: **family-ops 2/2 — save, elements, ports and CSV**: `cc_bim::family_ops` gains the writing and
