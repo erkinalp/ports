@@ -22,7 +22,7 @@ type P = [f64; 2];
 /// clip.js `source` of this window's copies (markupcraft.js names its browser tab the same way).
 pub const TAB: &str = "tab-cadcraft";
 /// `PASTE_STEP`: screen pixels down and right for "beside the copy" (each paste of the same copy steps again).
-const PASTE_STEP: f64 = 12.0;
+pub(crate) const PASTE_STEP: f64 = 12.0;
 /// The list shows at most this many rows (renderList's `slice(0, 2000)`).
 const LIST_MAX: usize = 2000;
 /// `\u0001none`: the filter value for "no layer" / "no space".
@@ -50,6 +50,8 @@ pub enum Dialog {
     Pages { kind: &'static str, text: String, error: String },
     /// Save as a tool: the tool's name being typed
     ChestName { name: String, error: String },
+    /// Save as a stamp (0.7.1 71.9): the name being typed and, for page content, its content clip (None = markups)
+    StampName { name: String, content: Option<serde_json::Value>, error: String },
     /// Remove a tool from the chest (confirm)
     RemoveTool { index: usize },
     /// the signature pad: the strokes drawn (pad coordinates)
@@ -260,14 +262,14 @@ impl PdfView {
     }
 
     /// `screenStep(px)`: a move of `px` screen pixels down and to the right, in user space.
-    fn screen_step(&self, px: f64) -> P {
+    pub(crate) fn screen_step(&self, px: f64) -> P {
         let a = self.user_of([0.0, 0.0]);
         let b = self.user_of([px, px]);
         [b[0] - a[0], b[1] - a[1]]
     }
 
     /// Whether a point of the sheet is on screen (before the view was ever drawn: yes).
-    fn in_view(&self, p: P) -> bool {
+    pub(crate) fn in_view(&self, p: P) -> bool {
         let Some(sz) = self.view_size else { return true };
         let s = self.screen_of(p);
         let (x, y) = (s[0] + f64::from(self.pan.x), s[1] + f64::from(self.pan.y));
@@ -275,7 +277,7 @@ impl PdfView {
     }
 
     /// The middle of the view in user space.
-    fn view_center(&self) -> P {
+    pub(crate) fn view_center(&self) -> P {
         let sz = self.view_size.unwrap_or(egui::vec2(0.0, 0.0));
         self.user_of([f64::from(sz.x / 2.0 - self.pan.x), f64::from(sz.y / 2.0 - self.pan.y)])
     }
@@ -337,6 +339,16 @@ impl PdfView {
     /// right on its own sheet, a step more each time; where it was on another sheet; the middle of the view when that
     /// is off screen), place (the same sheet coordinates), pointer (centred on `at`).
     pub fn paste(&mut self, how: &str, at: Option<P>) {
+        // page content copied last pastes as page content (clipboard-ui.js paste: the newer of the two clips wins)
+        let cc_newer = match (&self.content_clip, &self.clip) {
+            (Some(cc), Some(c)) => cc.get("at").and_then(serde_json::Value::as_str).unwrap_or("") > c.at.as_str(),
+            (Some(_), None) => true,
+            _ => false,
+        };
+        if cc_newer && let Some(cc) = self.content_clip.clone() {
+            self.paste_content_clip(&cc, how, at);
+            return;
+        }
         let Some(c) = self.clip.clone() else {
             self.tools.message = t0("paste.empty");
             return;
@@ -1227,6 +1239,35 @@ impl PdfView {
                 }
                 if !close {
                     self.dlg = Some(Dialog::ChestName { name, error });
+                }
+            }
+            Dialog::StampName { mut name, content, mut error } => {
+                let mut save = false;
+                let n = match &content {
+                    Some(c) => c.get("n").and_then(Value::as_f64).unwrap_or(1.0),
+                    None => self.tools.sel.iter().filter_map(|id| self.store.get(id)).filter(|m| !m.locked).count() as f64,
+                };
+                let text = t(if content.is_some() { "stamp.save.text.content" } else { "stamp.save.text" }, &[("n", Fill::N(n))]);
+                crate::shell::Dialog::new(t0("stamp.save.h")).collapsible(false).resizable(false).show(ctx, |ui| {
+                    ui.label(text);
+                    let l = ui.label(t0("chest.dlg.name"));
+                    ui.add(crate::shell::field(&mut name)).labelled_by(l.id);
+                    if !error.is_empty() {
+                        ui.colored_label(ui.visuals().error_fg_color, &error);
+                    }
+                    crate::shell::foot(ui, |ui| {
+                        close = ui.add(crate::shell::Btn::new(t0("dlg.cancel"))).clicked();
+                        save = ui.add(crate::shell::Btn::primary(t0("chest.dlg.save"))).clicked();
+                    });
+                });
+                if save {
+                    match self.save_stamp(&name, content.as_ref()) {
+                        Ok(()) => close = true,
+                        Err(e) => error = e,
+                    }
+                }
+                if !close {
+                    self.dlg = Some(Dialog::StampName { name, content, error });
                 }
             }
             Dialog::SpaceName { pts, mut name, mut error } => {

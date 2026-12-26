@@ -27,6 +27,17 @@ fn cnum(v: Option<&Value>, lo: f64, hi: f64, d: f64) -> f64 {
     if ok { crate::js::max(lo, crate::js::min(hi, n)) } else { d }
 }
 
+/// JS truthiness of a value (`if (t.content)`).
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|x| x != 0.0 && !x.is_nan()),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
 fn num_v(x: f64) -> Value {
     serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
 }
@@ -81,6 +92,20 @@ pub fn clean_tool(env: &Env, t: &Value, i: usize) -> Option<Value> {
     if ty == "stamp" {
         let l = trim(&cstr(o.get("label"), 60)).to_string();
         tool.insert("label".into(), Value::String(if l.is_empty() { stamp_label(STAMPS[0]) } else { l }));
+        if let Some(Value::Array(arr)) = o.get("items") {
+            // a stamp made from markups (0.7.1 71.9): the clip items, checked like a paste from another tab
+            let mut e = env.clone();
+            let items: Vec<Value> =
+                arr.iter().take(crate::clip::CLIP_MAX).filter_map(|d| crate::clip::clean_item(&mut e, d)).map(Value::Object).collect();
+            if items.is_empty() {
+                return None;
+            }
+            tool.insert("items".into(), Value::Array(items));
+        } else if let Some(c) = o.get("content").filter(|c| truthy(c)) {
+            // a stamp made from page content: a content clip, checked like one
+            let c = crate::content_clip::clean_content_clip(c)?;
+            tool.insert("content".into(), c);
+        }
     }
     if ty == "count" {
         let l = trim(&cstr(o.get("label"), 60)).to_string();
@@ -144,6 +169,22 @@ pub fn tool_from_markup(env: &Env, m: &crate::model::Markup, name: &str) -> Opti
     o.insert("subject".into(), Value::from(m.subject.clone()));
     o.insert("label".into(), Value::from(m.label.clone()));
     o.insert("text".into(), Value::from(if m.kind == "stamp" { String::new() } else { m.text.clone() }));
+    clean_tool(env, &Value::Object(o), 0)
+}
+
+/// `stampTool(name, {items, content})`: a stamp from selected markups (clip items) or from copied page content (a
+/// content clip).
+pub fn stamp_tool(env: &Env, name: &str, items: Option<&[Value]>, content: Option<&Value>) -> Option<Value> {
+    let mut o = Map::new();
+    o.insert("name".into(), Value::from(name));
+    o.insert("type".into(), Value::from("stamp"));
+    o.insert("style".into(), Value::Object(Map::new()));
+    o.insert("label".into(), Value::from(name));
+    if let Some(items) = items {
+        o.insert("items".into(), Value::Array(items.to_vec()));
+    } else if let Some(c) = content {
+        o.insert("content".into(), c.clone());
+    }
     clean_tool(env, &Value::Object(o), 0)
 }
 

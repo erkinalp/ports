@@ -1,34 +1,37 @@
 //! `base-ui.js` of 0.16.0 (0.6 DF.14): the Page content tool — select and change the page's own lines, pictures and
 //! text, not markups. The engines are `cc_io_markup::{base_content, base_edit, base_fonts}` and the content clip.
 //!
-//! MRK-003 is slice 1 of 2: the Content tool's state machine (click / Shift-click / window and crossing box select,
-//! hover, move, resize by the eight grips, arrow-key nudge, delete, edit points, put back as it was, put the page back,
-//! edit words), its overlay geometry and its Properties panel, with each edit one `Store::change` step through
-//! `tx.set_base` in `cc_markup::model` (so Undo / Redo / put-back share the markups' history), and the working copy
-//! rebuilt from the original bytes + every sheet's edits (`build_working`) for the view and Save.
+//! MRK-003 landed the Content tool's state machine (click / Shift-click / window and crossing box select, hover, move,
+//! resize by the eight grips, arrow-key nudge, delete, edit points, put back as it was, put the page back, edit words),
+//! its overlay geometry and its Properties panel, with each edit one `Store::change` step through `tx.set_base` in
+//! `cc_markup::model` (so Undo / Redo / put-back share the markups' history), and the working copy rebuilt from the
+//! original bytes + every sheet's edits (`build_working`) for the view and Save.
 //!
-//! Left for slice 2 (MRK-004): copy / cut / paste / duplicate of page content (`content-clip.js`'s `copyContent` /
-//! `isolateState`, not ported), Replace picture (host pick), Save as a stamp, Put markups into the page, the Content
-//! tool's copy / stamp buttons, the `contentKinds` setting persisting, autosave `fileState`/`restore` and the touch
-//! tolerance (`ctx.touch()`).
+//! MRK-004 is slice 2 of 2: copy / cut / paste / duplicate of page content (`content-clip.js` `copyContent` /
+//! `isolateState` in `cc_io_markup::base_edit`, `pasteContent` in `cc_markup::content_clip`), Replace picture (the
+//! host's picture picker), Save as a stamp (`stampTool` with a content clip) and the Copy / Stamp buttons, Put markups
+//! into the page (`contentFromList` + `putIntoPage`), the `contentKinds` setting persisting in the tools' prefs,
+//! autosave `fileState` / `restore`, and the touch tolerances (`touch`).
 //!
 //! Points are PDF user space; `s` is screen pixels (the JS measures "moved" and window direction on screen), `zoom`
 //! screen pixels per PDF point.
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::markupedit::PASTE_STEP;
 use cc_io_markup::base_content::{
     Matrix, ObjEdit, ObjectKind, PageContent, PathSeg, apply, edit_blocker, object_edits, read_page, scale_about, translate,
 };
 use cc_io_markup::base_edit::{
     BaseState, Node, NodeKind, OutlineItem, ShownItem, ShownKind, box_of, clean_base, empty_base, hit_test, in_rect, is_empty_base,
-    move_node, nodes_of, object_geom, outline, shown, with_delete, with_move, with_nodes, with_patch,
+    move_node, nodes_of, object_geom, outline, shown, with_added, with_delete, with_move, with_nodes, with_patch, with_picture,
 };
 use cc_io_markup::libdoc::LibDoc;
+use cc_io_takeoff::pdfread;
 use cc_markup::i18n::{Fill, t, t0};
-use cc_markup::model::{Store, StoreError};
+use cc_markup::model::{Markup, Store, StoreError};
 use egui::Color32;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::theme::Tokens;
 
@@ -156,6 +159,8 @@ struct FileContent {
 pub struct BaseUi {
     /// what to pick (shape / picture / text)
     pub kinds: Vec<String>,
+    /// `ctx.touch()`: a finger is in use, so the hit tolerances are wider (`ST.touchMode`)
+    pub touch: bool,
     /// the selection, in the order it was made (`selKeys`)
     pub sel: Vec<String>,
     pub sel_sheet: String,
@@ -189,6 +194,12 @@ pub struct BaseUi {
     cur_sheet: String,
     cur_blocker: Option<&'static str>,
     cur_why: String,
+    /// the Properties panel asked for the selection to be copied / saved as a stamp / its picture replaced
+    pub want_copy: bool,
+    pub want_stamp: bool,
+    pub ask_picture: Option<String>,
+    /// the paste ids' counter (`Math.random()`'s part of the id)
+    paste_seq: u64,
 }
 
 impl Default for BaseUi {
@@ -217,6 +228,11 @@ impl Default for BaseUi {
             cur_sheet: String::new(),
             cur_blocker: None,
             cur_why: String::new(),
+            touch: false,
+            want_copy: false,
+            want_stamp: false,
+            ask_picture: None,
+            paste_seq: 0,
         }
     }
 }
@@ -299,6 +315,16 @@ impl BaseUi {
 
     pub fn entries(&self) -> usize {
         self.cur_list.len()
+    }
+
+    /// `tol()`: how near the pointer must be to pick an object (5 px, or 14 with a finger).
+    fn tol(&self, zoom: f64) -> f64 {
+        (if self.touch { 14.0 } else { 5.0 }) / zoom
+    }
+
+    /// The current blocker, when the page cannot be edited.
+    pub fn cur_blocker(&self) -> Option<&'static str> {
+        self.cur_blocker
     }
 
     /// Select these keys (`baseUi.select(keys)`).
@@ -423,7 +449,7 @@ impl BaseUi {
         }
         let sel = self.selected();
         let b = box_of(&sel)?;
-        let r = 6.0 / zoom;
+        let r = if self.touch { 16.0 } else { 6.0 } / zoom;
         grips_of(b).into_iter().find(|g| (g.x - p[0]).abs() <= r && (g.y - p[1]).abs() <= r)
     }
 
@@ -519,7 +545,7 @@ impl BaseUi {
             self.message = self.blocker_text();
             return;
         }
-        let tol = 5.0 / zoom;
+        let tol = self.tol(zoom);
         if let Some(nk) = self.node_edit.clone() {
             let found = {
                 let it = self.item(&nk).cloned();
@@ -528,7 +554,7 @@ impl BaseUi {
                         Some(obj) => {
                             let pc = self.pages.get(&(file_id.to_string(), page));
                             pc.and_then(|pc| {
-                                let r = 7.0 / zoom;
+                                let r = if self.touch { 16.0 } else { 7.0 } / zoom;
                                 nodes_of(pc, obj, &it.e).into_iter().find(|q| (q.x - p[0]).abs() <= r && (q.y - p[1]).abs() <= r)
                             })
                         }
@@ -701,7 +727,7 @@ impl BaseUi {
         if self.cur_blocker.is_some() {
             return;
         }
-        if let Some(hit) = hit_test(&self.cur_list, p, 5.0 / zoom) {
+        if let Some(hit) = hit_test(&self.cur_list, p, self.tol(zoom)) {
             let key = hit.key.clone();
             let kind = hit.kind;
             if kind == ShownKind::Text {
@@ -720,7 +746,7 @@ impl BaseUi {
             self.hover = None;
             return;
         }
-        let key = if self.grip_at(p, zoom).is_some() { None } else { hit_test(&self.cur_list, p, 5.0 / zoom).map(|x| x.key.clone()) };
+        let key = if self.grip_at(p, zoom).is_some() { None } else { hit_test(&self.cur_list, p, self.tol(zoom)).map(|x| x.key.clone()) };
         self.hover = key;
     }
 
@@ -889,6 +915,178 @@ impl BaseUi {
             return true;
         }
         false
+    }
+
+    // ---- copy and paste of the page's own content (content-clip.js, 0.7.1 71.6) ----
+
+    /// `copy()`: the selection as a content clip, or None (said why).
+    #[allow(clippy::too_many_arguments)]
+    pub fn copy_selected(
+        &mut self,
+        file_id: &str,
+        bytes: &[u8],
+        page: usize,
+        sheet: &str,
+        store: &Store,
+        tab: &str,
+        rotate: f64,
+    ) -> Option<Value> {
+        self.sync(file_id, bytes, page, sheet, store, true);
+        if self.cur_blocker.is_some() {
+            self.message = self.blocker_text();
+            return None;
+        }
+        let items = self.selected();
+        if items.is_empty() {
+            self.message = t0("base.copy.need");
+            return None;
+        }
+        let r = match self.pc() {
+            Some(pc) => {
+                let now = store.env.now_ms;
+                cc_io_markup::base_edit::copy_content(bytes, page, pc, &self.list_state, &items, tab, sheet, rotate, now)
+            }
+            None => Err("empty".to_string()),
+        };
+        match r {
+            Ok(c) => Some(c),
+            Err(code) => {
+                self.message = match code.as_str() {
+                    "big" => t0("base.copy.big"),
+                    "empty" => t0("base.copy.need"),
+                    other => blocked_say(other, ""),
+                };
+                None
+            }
+        }
+    }
+
+    /// `remove()`: take the selection out (after a copy: cut).
+    pub fn remove_selected(&mut self, store: &mut Store) -> bool {
+        if self.cur_blocker.is_some() || self.sel.is_empty() {
+            return false;
+        }
+        self.delete(store)
+    }
+
+    /// `paste(clip, how, {at, step, inView})`: draw a content clip into this page as one undo step; the paste is
+    /// selected. how: `place` (where it was copied), `pointer` (centred at `at`), `offset` (a step down and right of
+    /// where it was; at `at` when that is out of view).
+    #[allow(clippy::too_many_arguments)]
+    pub fn paste_content(
+        &mut self,
+        file_id: &str,
+        bytes: &[u8],
+        page: usize,
+        sheet: &str,
+        store: &mut Store,
+        clip: &Value,
+        how: &str,
+        at: Option<[f64; 2]>,
+        step: [f64; 2],
+        in_view: &dyn Fn([f64; 2]) -> bool,
+        rotate: f64,
+    ) -> bool {
+        self.sync(file_id, bytes, page, sheet, store, true);
+        if self.cur_blocker.is_some() {
+            self.message = self.blocker_text();
+            return false;
+        }
+        let b: Option<[f64; 4]> = clip.get("box").and_then(Value::as_array).and_then(|a| {
+            let v: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
+            (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
+        });
+        let (mut delta, mut center) = (None, None);
+        if how == "place" {
+            delta = Some([0.0, 0.0]);
+        } else if how == "pointer" && at.is_some() {
+            center = at;
+        } else {
+            delta = Some(step);
+            if let Some(b) = b {
+                let mid = [(b[0] + b[2]) / 2.0 + step[0], (b[1] + b[3]) / 2.0 + step[1]];
+                if !in_view(mid) && at.is_some() {
+                    delta = None;
+                    center = at;
+                }
+            }
+        }
+        self.paste_seq = self.paste_seq.saturating_add(1);
+        let id = format!("p{}{}", cc_markup::js::radix36(cc_markup::js::f2u(store.env.now_ms)), self.paste_seq);
+        let Some(item) = cc_markup::content_clip::paste_content(clip, Some(rotate), delta, center, &id) else {
+            self.message = t0("base.refused.paste");
+            return false;
+        };
+        let Some(add) = cc_io_markup::base_edit::clean_pasted(&item, self.list_state.add.len()) else {
+            self.message = t0("base.refused.paste");
+            return false;
+        };
+        let st = self.list_state.clone();
+        let next = with_added(Some(&st), &[cc_io_markup::base_edit::Added::Pdf(add)]);
+        let n = clip.get("n").and_then(Value::as_f64).unwrap_or(1.0);
+        let label = t("base.undo.paste", &[("n", Fill::N(n))]);
+        let v = next.to_json();
+        let sheet_key = self.cur_sheet.clone();
+        let r = store.change(&label, |tx| {
+            tx.set_base(&sheet_key, Some(&v));
+            Ok::<(), StoreError>(())
+        });
+        if r.is_err() {
+            return false;
+        }
+        self.sel = vec![format!("a:{id}")];
+        self.node_edit = None;
+        self.list_state = next;
+        self.list_key = None;
+        true
+    }
+
+    /// The Properties panel's "Replace picture…": the selected picture's new picture (a checked PNG/JPEG data URL),
+    /// one undo step.
+    pub fn replace_picture(&mut self, store: &mut Store, key: &str, src: &str) -> bool {
+        let st = self.list_state.clone();
+        let next = with_picture(Some(&st), key, src);
+        if self.commit(store, &t0("base.undo.picture"), &[key.to_string()], next) {
+            self.message = t0("base.picture.done");
+            true
+        } else {
+            false
+        }
+    }
+
+    // ---- autosave: each page's edits by page index (base-ui.js `fileState` / `restore`) ----
+
+    /// `fileState(f)`: every page's cleaned edits that are not empty, keyed by page index.
+    pub fn file_state(&self, pages: &[(usize, String)], store: &Store) -> Value {
+        let mut out = Map::new();
+        for (i, key) in pages {
+            let Some(v) = store.base.get(key) else { continue };
+            let st = clean_base(v);
+            if !is_empty_base(Some(&st)) {
+                out.insert(i.to_string(), st.to_json());
+            }
+        }
+        Value::Object(out)
+    }
+
+    /// `restore(f, saved)`: put saved edits back on the open pages (untrusted: `cleanBase`), as unsaved work. Returns
+    /// how many pages got edits.
+    pub fn restore(&mut self, pages: &[(usize, String)], store: &mut Store, saved: &Value) -> usize {
+        let mut n = 0usize;
+        for (i, key) in pages {
+            let st = saved.get(i.to_string()).filter(|v| !v.is_null()).map(clean_base);
+            let Some(st) = st else { continue };
+            if is_empty_base(Some(&st)) {
+                continue;
+            }
+            store.base.insert(key.clone(), st.to_json());
+            store.dirty_sheets.insert(key.clone());
+            n += 1;
+        }
+        if n > 0 {
+            self.list_key = None;
+        }
+        n
     }
 
     // ---- overlay ----
@@ -1083,6 +1281,12 @@ impl BaseUi {
             let mut act: Option<u8> = None;
             ui.horizontal_wrapped(|ui| {
                 if sel.len() == 1
+                    && sel[0].kind == ShownKind::Picture
+                    && ui.add(crate::shell::Btn::new(t0("base.picture.replace"))).on_hover_text(t0("base.picture.replace.title")).clicked()
+                {
+                    act = Some(4);
+                }
+                if sel.len() == 1
                     && sel[0].kind == ShownKind::Shape
                     && sel[0].added_index.is_none()
                     && ui.add(crate::shell::Btn::new(t0("base.points"))).on_hover_text(t0("base.points.title")).clicked()
@@ -1097,6 +1301,12 @@ impl BaseUi {
                 if ui.add(crate::shell::Btn::new(t0("base.delete"))).clicked() {
                     act = Some(3);
                 }
+                if ui.add(crate::shell::Btn::new(t0("base.copy"))).on_hover_text(t0("base.copy.title")).clicked() {
+                    act = Some(5);
+                }
+                if ui.add(crate::shell::Btn::new(t0("base.stamp"))).on_hover_text(t0("base.stamp.title")).clicked() {
+                    act = Some(6);
+                }
             });
             match act {
                 Some(1) => self.start_points(&sel[0].key),
@@ -1106,6 +1316,15 @@ impl BaseUi {
                 }
                 Some(3) => {
                     self.delete(store);
+                }
+                Some(4) => {
+                    self.ask_picture = Some(sel[0].key.clone());
+                }
+                Some(5) => {
+                    self.want_copy = true;
+                }
+                Some(6) => {
+                    self.want_stamp = true;
                 }
                 _ => {}
             }
@@ -1241,7 +1460,7 @@ fn paint_outline(painter: &egui::Painter, at: &dyn Fn(f64, f64) -> egui::Pos2, i
 }
 
 impl crate::pdfview::PdfView {
-    fn base_args(&self) -> (String, std::sync::Arc<Vec<u8>>, usize, String) {
+    pub(crate) fn base_args(&self) -> (String, std::sync::Arc<Vec<u8>>, usize, String) {
         (self.cur.id.clone(), std::sync::Arc::clone(&self.cur.bytes), self.page, self.sheet_key())
     }
 
@@ -1382,8 +1601,236 @@ impl crate::pdfview::PdfView {
         self.base_sync();
         let title = self.baseui.props_title();
         crate::shell::h(ui, tok, &title);
+        self.baseui.want_copy = false;
+        self.baseui.want_stamp = false;
+        self.baseui.ask_picture = None;
         self.baseui.props_ui(ui, tok, &mut self.store);
+        // contentKinds kept in the settings between runs (`settings.contentKinds` → the tools' prefs)
+        if self.tools.content_kinds.as_ref() != Some(&self.baseui.kinds) {
+            self.tools.content_kinds = Some(self.baseui.kinds.clone());
+            self.tools.prefs_dirty = true;
+        }
+        if let Some(key) = self.baseui.ask_picture.take() {
+            self.base_pick_key = Some(key);
+            self.want_pick = Some("base-picture");
+        }
+        if self.baseui.want_copy {
+            self.content_copy("copy");
+        }
+        if self.baseui.want_stamp {
+            self.base_sync();
+            let (file_id, bytes, page, key) = self.base_args();
+            let rot = self.page_rot();
+            let clip = self.baseui.copy_selected(&file_id, &bytes, page, &key, &self.store, crate::markupedit::TAB, rot);
+            if let Some(cc) = clip {
+                self.dlg = Some(crate::markupedit::Dialog::StampName {
+                    name: t0("stamp.save.name.content"),
+                    content: Some(cc),
+                    error: String::new(),
+                });
+            }
+        }
         self.base_sync();
+    }
+
+    /// The clip's `at` (ISO time) as the JS compares it: the newer copy pastes.
+    fn clip_at(v: &Value) -> &str {
+        v.get("at").and_then(Value::as_str).unwrap_or("")
+    }
+
+    /// `hasClip()`: a markup clip or a page-content clip to paste.
+    pub fn has_clip(&self) -> bool {
+        self.clip.is_some() || self.content_clip.is_some()
+    }
+
+    /// `hasClip()` for copy / cut / duplicate: the Content tool's own selection or the markups'.
+    pub fn has_copyable(&self) -> bool {
+        if self.tools.tool == "content" { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() }
+    }
+
+    /// `copyContentSel(verb)`: selected page content → the content clip (`ST.contentClip`); `cut` also takes it out.
+    pub fn content_copy(&mut self, verb: &str) -> bool {
+        self.base_sync();
+        let (file_id, bytes, page, key) = self.base_args();
+        let rot = self.page_rot();
+        let Some(c) = self.baseui.copy_selected(&file_id, &bytes, page, &key, &self.store, crate::markupedit::TAB, rot) else {
+            return false;
+        };
+        let n = c.get("n").and_then(Value::as_f64).unwrap_or(1.0);
+        self.content_clip = Some(c);
+        self.paste_run = (String::new(), 0);
+        // this window keeps the clip in memory only (no browser storage here)
+        self.baseui.message = t(&format!("base.{verb}.done.local"), &[("n", Fill::N(n))]);
+        if verb == "cut" {
+            self.base_sync();
+            self.baseui.remove_selected(&mut self.store);
+        }
+        self.base_sync();
+        true
+    }
+
+    /// `duplicate()` with the Content tool: a copy beside it; the clipboard is left as it was.
+    pub fn content_duplicate(&mut self) {
+        self.base_sync();
+        let (file_id, bytes, page, key) = self.base_args();
+        let rot = self.page_rot();
+        let Some(cc) = self.baseui.copy_selected(&file_id, &bytes, page, &key, &self.store, crate::markupedit::TAB, rot) else {
+            return;
+        };
+        let n = cc.get("n").and_then(Value::as_f64).unwrap_or(1.0);
+        let step = self.screen_step(PASTE_STEP);
+        if self.base_paste(&cc, "offset", None, step) {
+            self.baseui.message = t("base.dup.done", &[("n", Fill::N(n))]);
+        }
+    }
+
+    /// `baseUi.paste(clip, how, {at, step, inView})`: the clip drawn into this page as one undo step (no status line
+    /// of its own; the caller says how it went).
+    pub(crate) fn base_paste(&mut self, cc: &Value, how: &str, at: Option<[f64; 2]>, step: [f64; 2]) -> bool {
+        self.base_sync();
+        let (file_id, bytes, page, key) = self.base_args();
+        let rot = self.page_rot();
+        let sz = self.view_size;
+        let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |i| i.transform);
+        let (zoom, pan) = (self.zoom, self.pan);
+        let in_view = move |q: [f64; 2]| -> bool {
+            let Some(sz) = sz else { return true };
+            let (vx, vy) = pdfread::to_viewport(&tr, q[0], q[1]);
+            let (x, y) = (vx * zoom + f64::from(pan.x), vy * zoom + f64::from(pan.y));
+            x >= 0.0 && y >= 0.0 && x <= f64::from(sz.x) && y <= f64::from(sz.y)
+        };
+        let ok = self.baseui.paste_content(&file_id, &bytes, page, &key, &mut self.store, cc, how, at, step, &in_view, rot);
+        self.base_sync();
+        ok
+    }
+
+    /// `pasteContentClip(cc, how, pt)`: the Content tool comes on, the paste is drawn into the page and selected.
+    pub fn paste_content_clip(&mut self, cc: &Value, how: &str, pt: Option<[f64; 2]>) -> bool {
+        if self.mode == "takeoff" {
+            return false;
+        }
+        let key = self.sheet_key();
+        if self.tools.tool != "content" {
+            self.tools.set_tool(&mut self.store, &key, "content");
+        }
+        self.base_sync();
+        let src = cc.get("source").and_then(Value::as_str).unwrap_or("").to_string();
+        let run = format!("{src}|{}|{key}", Self::clip_at(cc));
+        let rn = if self.paste_run.0 == run { self.paste_run.1.saturating_add(1) } else { 1 };
+        self.paste_run = (run, rn);
+        let same = src == crate::markupedit::TAB && cc.get("sheet").and_then(Value::as_str) == Some(key.as_str());
+        let steps = if how == "offset" { if same { f64::from(rn) } else { f64::from(rn) - 1.0 } } else { 0.0 };
+        let step = self.screen_step(PASTE_STEP * steps);
+        let at = match (how, pt) {
+            ("pointer", Some(p)) => p,
+            _ => self.view_center(),
+        };
+        let n = cc.get("n").and_then(Value::as_f64).unwrap_or(1.0);
+        if self.base_paste(cc, how, Some(at), step) {
+            let h = if how == "place" || how == "pointer" { how } else { "offset" };
+            self.baseui.message = t(&format!("base.paste.done.{h}"), &[("n", Fill::N(n))]);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The picture picked for "Replace picture…" (`pickPicture`): a PNG or JPEG becomes the picture's new picture;
+    /// anything else says why not.
+    pub fn base_set_picture(&mut self, file: &str, bytes: &[u8]) {
+        self.base_sync();
+        let key = self.base_pick_key.take();
+        let lower = file.to_ascii_lowercase();
+        let ok_name = [".png", ".jpg", ".jpeg"].iter().any(|e| lower.ends_with(e));
+        let src = if ok_name { cc_io_markup::picture::picture_from(bytes).unwrap_or_default() } else { String::new() };
+        if src.is_empty() {
+            self.baseui.message = t0("base.picture.bad");
+            self.base_sync();
+            return;
+        }
+        let Some(key) = key else { return };
+        self.baseui.replace_picture(&mut self.store, &key, &src);
+        self.base_sync();
+    }
+
+    // ---- markups into the page (`intoPage` / `putIntoPage`, props-ui.js) ----
+
+    /// `intoPage(list)`: markups that can become the page's own line work (None when none of them can).
+    pub(crate) fn page_added_items(&self, list: &[Markup]) -> Option<Vec<cc_io_markup::base_edit::Added>> {
+        let key = self.sheet_key();
+        if list.is_empty() || list.iter().any(|m| m.sheet() != key || m.locked) {
+            return None;
+        }
+        let stamp = cc_markup::js::radix36(cc_markup::js::f2u(self.store.env.now_ms));
+        let mut k = 0usize;
+        let mut items = Vec::new();
+        for m in list {
+            let env = self.env_of(m);
+            let disp = cc_markup::geom::display_of(m, &env).list;
+            let got = cc_io_markup::base_edit::content_from_list(&disp, "#ffffff", &mut |_| {
+                let id = format!("m{stamp}-{k}");
+                k += 1;
+                id
+            })?;
+            items.extend(got);
+        }
+        Some(items)
+    }
+
+    /// Whether these markups can go into the page (the Properties panel's "Put into the page" button shows then).
+    pub fn can_into_page(&self, list: &[Markup]) -> bool {
+        self.page_added_items(list).is_some()
+    }
+
+    /// `putIntoPage(list)`: opaque line work becomes the page's own content, one undo step (the markups go).
+    pub fn put_into_page(&mut self, list: &[Markup]) -> bool {
+        let key = self.sheet_key();
+        let Some(items) = self.page_added_items(list) else {
+            self.tools.message = t0("base.into.cant");
+            return false;
+        };
+        self.base_sync();
+        if self.baseui.cur_blocker().is_some() {
+            self.baseui.message = self.baseui.blocker_text();
+            return false;
+        }
+        let st = self.store.base.get(&key).map(clean_base).unwrap_or_default();
+        let next = with_added(Some(&st), &items);
+        let label = t("base.undo.into", &[("n", Fill::N(list.len() as f64))]);
+        let v = next.to_json();
+        let sheet = key.clone();
+        let r = self.store.change(&label, |tx| {
+            for m in list {
+                tx.remove(&m.id);
+            }
+            tx.set_base(&sheet, Some(&v));
+            Ok::<(), StoreError>(())
+        });
+        if r.is_err() {
+            return false;
+        }
+        self.baseui.message = t("base.into.done", &[("n", Fill::N(list.len() as f64))]);
+        self.base_sync();
+        true
+    }
+
+    // ---- autosave (base-ui.js `fileState` / `restore`) ----
+
+    /// `baseUi.fileState(f)`: this file's pages' content edits, by page index.
+    pub fn base_file_state(&self) -> Value {
+        let pages: Vec<(usize, String)> = (0..self.cur.pages.len()).map(|i| (i, self.cur.key_of(i))).collect();
+        self.baseui.file_state(&pages, &self.store)
+    }
+
+    /// `baseUi.restore(f, st.base)`: put saved content edits back on this file's open pages as unsaved work.
+    pub fn base_restore(&mut self, saved: &Value) -> usize {
+        let pages: Vec<(usize, String)> = (0..self.cur.pages.len()).map(|i| (i, self.cur.key_of(i))).collect();
+        let n = self.baseui.restore(&pages, &mut self.store, saved);
+        if n > 0 {
+            self.base_rebuild();
+            self.base_sync();
+        }
+        n
     }
 
     /// Draw the page-content tool's overlay: hover and selection outlines, the box and its grips, the points being
@@ -1413,7 +1860,8 @@ impl crate::pdfview::PdfView {
             painter.add(egui::Shape::closed_line(c.to_vec(), egui::Stroke::new(1.0, stroke_c)));
             for g in &ov.grips {
                 let q = at(g.x, g.y);
-                let r = egui::Rect::from_center_size(q, egui::Vec2::splat(9.0));
+                let half = if self.baseui.touch { 7.0 } else { 4.5 };
+                let r = egui::Rect::from_center_size(q, egui::Vec2::splat(half * 2.0));
                 painter.rect_filled(r, 0.0, sheet_c);
                 painter.rect_stroke(r, 0.0, egui::Stroke::new(1.5, stroke_c), egui::StrokeKind::Inside);
             }
@@ -1673,6 +2121,248 @@ mod tests {
         ui.down("f1", &bytes, 0, "f1:0", &store, [100.0, 84.0], [100.0, 84.0], false, 1.0);
         let ov = ui.overlay("#d0021b", "#ffffff", 1.0);
         assert!(ov.grips.is_empty());
+    }
+
+    fn png_url() -> String {
+        let url = cc_io_markup::picture::signature_png(&[vec![[10.0, 10.0], [30.0, 40.0]]]).expect("a png");
+        cc_io_markup::picture::picture_from(&cc_markup::imagestamp::b64_decode(url.split_once(";base64,").unwrap().1)).expect("a data url")
+    }
+
+    fn view_with_content_tool() -> crate::pdfview::PdfView {
+        let bytes = fixture();
+        let mut v = crate::pdfview::PdfView::open("base.pdf", &bytes).expect("opens");
+        let key = v.sheet_key();
+        v.tools.set_tool(&mut v.store, &key, "content");
+        v.base_sync();
+        v
+    }
+
+    #[test]
+    fn content_copy_paste_duplicate_cut_and_replace_picture() {
+        let (bytes, mut store, mut ui) = setup();
+        let shape = ui.cur_list.iter().find(|x| x.kind == ShownKind::Shape).expect("a shape").key.clone();
+        ui.select(vec![shape.clone()]);
+        let clip = ui.copy_selected("f1", &bytes, 0, "f1:0", &store, "tab-1", 0.0).expect("a content clip");
+        assert_eq!(clip["format"], json!("markupcraft-content-clip"));
+        assert_eq!(clip["n"], json!(1));
+        assert_eq!(clip["kinds"], json!({"shape": 1}));
+        assert_eq!(clip["source"], json!("tab-1"));
+        assert_eq!(clip["sheet"], json!("f1:0"));
+        // with nothing selected it says what to do
+        ui.select(vec![]);
+        assert!(ui.copy_selected("f1", &bytes, 0, "f1:0", &store, "tab-1", 0.0).is_none());
+        assert_eq!(ui.message, t0("base.copy.need"));
+        // paste in place: one `add` item of kind pdf, the paste selected, one undo step
+        ui.select(vec![shape.clone()]);
+        assert!(ui.paste_content("f1", &bytes, 0, "f1:0", &mut store, &clip, "place", None, [0.0, 0.0], &|_| true, 0.0));
+        let add_of = |store: &Store| -> Vec<Value> {
+            store.base.get("f1:0").and_then(|v| v.get("add")).and_then(Value::as_array).cloned().unwrap_or_default()
+        };
+        let adds = add_of(&store);
+        assert_eq!(adds.len(), 1);
+        assert_eq!(adds[0]["kind"], json!("pdf"));
+        assert_eq!(ui.sel.len(), 1);
+        assert!(ui.sel[0].starts_with("a:"));
+        assert_eq!(store.undo_stack.last().map(|s| s.label.clone()), Some(t("base.undo.paste", &[("n", Fill::N(1.0))])));
+        // a step down and right moves the pasted content (the paste matrix carries the step)
+        assert!(ui.paste_content(
+            "f1",
+            &bytes,
+            0,
+            "f1:0",
+            &mut store,
+            &clip,
+            "offset",
+            Some([9999.0, 9999.0]),
+            [10.0, -5.0],
+            &|_| true,
+            0.0
+        ));
+        let adds = add_of(&store);
+        assert_eq!(adds.len(), 2);
+        let t2: Vec<f64> = adds[1]["T"].as_array().unwrap().iter().filter_map(Value::as_f64).collect();
+        assert!((t2[4] - 10.0).abs() < 1e-9 && (t2[5] + 5.0).abs() < 1e-9, "T={t2:?}");
+        // off screen with a point: centred there instead of the step
+        assert!(ui.paste_content(
+            "f1",
+            &bytes,
+            0,
+            "f1:0",
+            &mut store,
+            &clip,
+            "offset",
+            Some([200.0, 300.0]),
+            [10.0, 10.0],
+            &|_| false,
+            0.0
+        ));
+        let adds = add_of(&store);
+        assert_eq!(adds.len(), 3);
+        let t3: Vec<f64> = adds[2]["T"].as_array().unwrap().iter().filter_map(Value::as_f64).collect();
+        assert!(t3[4].abs() > 1.0 || t3[5].abs() > 1.0);
+        // undo walks back the pastes
+        store.undo();
+        assert_eq!(add_of(&store).len(), 2);
+        // put the selection back with remove (what cut does): the shape is marked deleted
+        ui.select(vec![shape.clone()]);
+        assert!(ui.remove_selected(&mut store));
+        assert_eq!(base_o(&store).and_then(|o| o.get(&shape)).and_then(|e| e.get("del")), Some(&json!(true)));
+        // replace picture: a picked PNG becomes the picture's new picture
+        let pic = ui.cur_list.iter().find(|x| x.kind == ShownKind::Picture).expect("a picture").key.clone();
+        ui.select(vec![pic.clone()]);
+        let src = png_url();
+        assert!(ui.replace_picture(&mut store, &pic, &src));
+        assert_eq!(ui.message, t0("base.picture.done"));
+        assert_eq!(base_o(&store).and_then(|o| o.get(&pic)).and_then(|e| e.get("img")), Some(&json!(src)));
+        assert_eq!(store.undo_stack.last().map(|s| s.label.clone()), Some(t0("base.undo.picture")));
+    }
+
+    #[test]
+    fn touch_widens_the_tolerances() {
+        let (bytes, store, mut ui) = setup();
+        // the shape with the largest box, so a point 8 px off a corner is 8 px off every grip
+        let item = ui
+            .cur_list
+            .iter()
+            .filter(|x| x.kind == ShownKind::Shape)
+            .max_by(|a, b| {
+                let area = |x: &ShownItem| (x.box_[2] - x.box_[0]) * (x.box_[3] - x.box_[1]);
+                area(a).partial_cmp(&area(b)).unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .expect("a shape")
+            .clone();
+        ui.select(vec![item.key.clone()]);
+        ui.sync("f1", &bytes, 0, "f1:0", &store, true);
+        let b = box_of(&[&item]).expect("a box");
+        let grips = grips_of(b);
+        let g = grips[0]; // nw at (x0, y1)
+        let p = [g.x - 8.0, g.y + 8.0];
+        assert!(grips.iter().all(|q| (q.x - p[0]).hypot(q.y - p[1]) > 8.0), "box {b:?}");
+        // a mouse misses a grip 8*sqrt(2) px away; a finger (touch) catches it
+        ui.touch = false;
+        assert!(ui.grip_at(p, 1.0).is_none());
+        ui.touch = true;
+        assert!(ui.grip_at(p, 1.0).is_some());
+        assert_eq!(ui.tol(1.0), 14.0);
+        ui.touch = false;
+        assert_eq!(ui.tol(1.0), 5.0);
+    }
+
+    #[test]
+    fn content_tool_ui_copy_paste_duplicate_cut_and_stamp() {
+        let mut v = view_with_content_tool();
+        let key = v.sheet_key();
+        let shape = v.baseui.cur_list.iter().find(|x| x.kind == ShownKind::Shape).expect("a shape").key.clone();
+        v.baseui.select(vec![shape.clone()]);
+        assert!(v.content_copy("copy"));
+        let clip = v.content_clip.clone().expect("the content clip");
+        let n = clip["n"].as_f64().unwrap_or(1.0);
+        assert_eq!(v.baseui.message, t("base.copy.done.local", &[("n", Fill::N(n))]));
+        let add_n = |v: &crate::pdfview::PdfView| -> usize {
+            v.store.base.get(&key).and_then(|x| x.get("add")).and_then(Value::as_array).map_or(0, Vec::len)
+        };
+        // duplicate: a copy beside it; the clipboard is left alone
+        v.content_duplicate();
+        assert_eq!(add_n(&v), 1);
+        assert_eq!(v.baseui.message, t("base.dup.done", &[("n", Fill::N(n))]));
+        assert_eq!(v.content_clip.as_ref().map(|c| c["at"].clone()), Some(clip["at"].clone()));
+        // paste in place (through paste(), which picks the newer clip): a second item, the Content tool stays on
+        v.paste("place", None);
+        assert_eq!(add_n(&v), 2);
+        assert_eq!(v.tools.tool, "content");
+        assert_eq!(v.baseui.message, t("base.paste.done.place", &[("n", Fill::N(n))]));
+        // paste at the pointer: centred there
+        v.paste("pointer", Some([123.0, 234.0]));
+        assert_eq!(add_n(&v), 3);
+        assert_eq!(v.baseui.message, t("base.paste.done.pointer", &[("n", Fill::N(n))]));
+        // cut: copy the content selection (the last paste) and take it out
+        v.base_sync();
+        let pasted_sel = v.baseui.sel.clone();
+        assert_eq!(pasted_sel.len(), 1);
+        assert!(v.content_copy("cut"));
+        assert_eq!(add_n(&v), 2);
+        assert_eq!(v.baseui.message, t("base.cut.done.local", &[("n", Fill::N(1.0))]));
+        // save as a stamp from page content: the chest gets the clip as a stamp tool
+        let clip = v.content_clip.clone().unwrap();
+        v.save_stamp("Page detail", Some(&clip)).unwrap();
+        let last = v.tools.chest.last().cloned().expect("the stamp tool");
+        assert_eq!(last["type"], json!("stamp"));
+        assert_eq!(last["name"], json!("Page detail"));
+        assert_eq!(last["content"], clip);
+        assert_eq!(v.tab, "chest");
+        assert_eq!(v.tools.message, t("stamp.saved", &[("tool", Fill::S("Page detail".into()))]));
+        // a click with that stamp places the page content on the sheet
+        v.tools.preset = Some(last.clone());
+        let n_before = add_n(&v);
+        v.place_stamp_tool(&last, [80.0, 90.0]);
+        assert_eq!(add_n(&v), n_before + 1);
+        assert_eq!(v.tools.message, t("stamp.placed", &[("tool", Fill::S("Page detail".into()))]));
+        assert_eq!(v.baseui.message, t("stamp.placed", &[("tool", Fill::S("Page detail".into()))]));
+        // save_stamp_action: with content selected it asks for a name first (the dialog)
+        v.baseui.select(vec![shape.clone()]);
+        v.save_stamp_action();
+        assert!(matches!(v.dlg, Some(crate::markupedit::Dialog::StampName { content: Some(_), .. })));
+    }
+
+    #[test]
+    fn markups_into_the_page_and_autosave_state() {
+        let mut v = view_with_content_tool();
+        let key = v.sheet_key();
+        v.tick();
+        let mk = |v: &mut crate::pdfview::PdfView, f: Value| -> cc_markup::model::Markup {
+            let f: Map<String, Value> = f.as_object().unwrap().clone();
+            let m = cc_markup::model::make_markup(&mut v.store.env, &f);
+            v.store.change("test.add", |tx| tx.add(m)).unwrap()
+        };
+        // a rect's line work goes into the page as the page's own content (one undo step, the markup removed)
+        let rect = mk(&mut v, json!({"sheet": key, "type": "rect", "rect": [50.0, 60.0, 150.0, 110.0]}));
+        assert!(v.can_into_page(std::slice::from_ref(&rect)));
+        assert!(v.put_into_page(std::slice::from_ref(&rect)));
+        assert!(v.store.get(&rect.id).is_none());
+        let adds = v.store.base.get(&key).and_then(|x| x.get("add")).and_then(Value::as_array).cloned().unwrap_or_default();
+        assert_eq!(adds.len(), 1);
+        assert_eq!(adds[0]["id"], json!(format!("m{}-0", cc_markup::js::radix36(cc_markup::js::f2u(v.store.env.now_ms)))));
+        assert_eq!(v.baseui.message, t("base.into.done", &[("n", Fill::N(1.0))]));
+        // text can't go in as line work: the button does not show and the action refuses
+        let text = mk(&mut v, json!({"sheet": key, "type": "text", "rect": [10.0, 10.0, 100.0, 24.0], "text": "Hi"}));
+        assert!(!v.can_into_page(std::slice::from_ref(&text)));
+        assert!(!v.put_into_page(std::slice::from_ref(&text)));
+        assert_eq!(v.tools.message, t0("base.into.cant"));
+        // autosave: fileState gives the page's edits by index; restore puts them back as unsaved work
+        let shape = v.baseui.cur_list.iter().find(|x| x.kind == ShownKind::Shape).expect("a shape").key.clone();
+        v.baseui.select(vec![shape.clone()]);
+        assert!(v.content_copy("cut")); // marks the shape deleted in the page's edits
+        let saved = v.base_file_state();
+        assert!(saved.get("0").is_some(), "saved={saved}");
+        let edits = saved["0"]["o"].as_object().unwrap().clone();
+        assert!(edits.contains_key(&shape));
+        // as after reopening the file: the edits gone, then put back from the autosave
+        v.store.base.clear();
+        v.store.dirty_sheets.clear();
+        v.base_sync();
+        assert_eq!(v.base_restore(&saved), 1);
+        assert!(v.store.base.contains_key(&key));
+        assert!(v.store.dirty_sheets.contains(&key));
+        // untrusted saved data: an empty state is skipped, a damaged one cleans to empty
+        assert_eq!(v.base_restore(&json!({"0": {"o": {}, "add": []}})), 0);
+        assert_eq!(v.base_restore(&json!({"0": "not a state", "9": {"o": {"x": {"del": true}}}})), 0);
+    }
+
+    #[test]
+    fn content_kinds_persist_in_the_prefs() {
+        let mut tools = crate::markuptools::MarkupTools::default();
+        assert!(tools.prefs_json().get("contentKinds").is_none());
+        tools.content_kinds = Some(vec!["shape".into(), "text".into()]);
+        let prefs = tools.prefs_json();
+        assert_eq!(prefs["contentKinds"], json!(["shape", "text"]));
+        let mut other = crate::markuptools::MarkupTools::default();
+        other.load_prefs(&prefs);
+        assert_eq!(other.content_kinds, Some(vec!["shape".into(), "text".into()]));
+        // a damaged list means all three (None), not a partial one
+        other.load_prefs(&json!({"contentKinds": ["shape", "bogus"]}));
+        assert_eq!(other.content_kinds, None);
+        other.load_prefs(&json!({"contentKinds": []}));
+        assert_eq!(other.content_kinds, None);
     }
 
     #[test]

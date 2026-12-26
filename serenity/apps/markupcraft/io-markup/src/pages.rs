@@ -635,6 +635,26 @@ pub fn extract_pages(bytes: &[u8], indices: &[f64], now: f64) -> Result<Vec<u8>,
     Ok(doc.save())
 }
 
+/// `content-clip.js` `copyContent`'s new document: page `index` of `src` copied alone into a fresh document (fonts and
+/// pictures it uses come with it), its annotations and structure entries dropped, `/MediaBox` set to `box`
+/// (`[x0, y0, x1, y1]`) and `/Rotate` to 0 — the saved bytes of that one-page PDF.
+pub fn single_page_pdf(src: &LibDoc, index: usize, box_: [f64; 4], now: f64) -> Result<Vec<u8>, String> {
+    let mut doc = create(now);
+    let copies = copy_pages(&mut doc, src, &[index]);
+    let Some(&p) = copies.first() else {
+        return Err("no page".to_string());
+    };
+    if let Some(d) = doc.get_mut(p).and_then(Obj::as_dict_mut) {
+        for k in ["Annots", "B", "StructParents", "Tabs", "AA", "CropBox", "BleedBox", "TrimBox", "ArtBox"] {
+            d.delete(k);
+        }
+        d.set("MediaBox", Obj::Arr(vec![Obj::Num(box_[0]), Obj::Num(box_[1]), Obj::Num(box_[2] - box_[0]), Obj::Num(box_[3] - box_[1])]));
+        d.set("Rotate", Obj::Num(0.0));
+    }
+    insert_page(&mut doc, 0, p)?;
+    Ok(doc.save())
+}
+
 /// printSheets' PDF (`PDFDocument.create()`, `copyPages` of each part in order, `setTitle`, saved without object
 /// streams) at time `now` → (bytes, pages copied).
 pub fn print_pdf(parts: &[(&[u8], Vec<usize>)], title: &str, now: f64) -> Result<(Vec<u8>, usize), String> {

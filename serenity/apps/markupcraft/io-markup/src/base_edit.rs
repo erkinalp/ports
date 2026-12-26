@@ -25,6 +25,7 @@ use crate::base_content::{
 use crate::base_lex::{ascii, num};
 use crate::libdoc::{LibDoc, Ref, decode_stream, deflate};
 use crate::obj::{Dict, Obj, Stream};
+use cc_markup::content_clip::{clip_str, norm_rotate};
 use cc_markup::imagestamp::{b64_decode, b64_encode, clean_image, image_info};
 use cc_markup::js::{ns, slice16};
 use cc_markup::shapes::{Item, Seg};
@@ -2178,4 +2179,96 @@ pub fn content_from_list<F: FnMut(usize) -> String>(list: &[Item], paper: &str, 
         out.push(Added::Path(a));
     }
     if out.is_empty() { None } else { Some(out) }
+}
+
+// ---- content-clip.js: copying selected page content -------------------------------------------------------------
+
+fn is_leaf(kind: ObjectKind) -> bool {
+    matches!(kind, ObjectKind::Path | ObjectKind::Image | ObjectKind::Text | ObjectKind::Shading)
+}
+
+/// `isolateState(pc, st, keys)`: the page's edits with every object that is not selected taken out. `o` keeps its
+/// edits (moves, colours, words) and gains `del` for each other path, picture, run of text and colour blend; `add`
+/// keeps only the selected added items. Clip paths stay (they cut what they always cut). An object whose removal
+/// would not write (split between two of the page's content streams, a font that can't be rewritten) stays too: the
+/// copy's box cuts it off when it is outside the box.
+pub fn isolate_state(pc: &PageContent, st: &BaseState, keys: &[String]) -> BaseState {
+    let want: HashSet<&str> = keys.iter().map(String::as_str).collect();
+    let mut next = st.clone();
+    let page = pc.contents.get("page");
+    let fits = |ed: &Edit| {
+        ed.key != "page" || page.is_none_or(|pg| pg.segments.len() < 2 || pg.segments.iter().any(|g| ed.s >= g.s && ed.e <= g.e))
+    };
+    for o in &pc.objects {
+        if !is_leaf(o.kind) || (o.kind == ObjectKind::Path && o.clip.is_some()) || want.contains(o.key.as_str()) {
+            continue;
+        }
+        let mut e = next.o.get(&o.key).cloned().unwrap_or_default();
+        e.del = true;
+        let r = object_edits(pc, o, &to_obj_edit(&e));
+        if r.refused.is_some() || !r.edits.iter().all(fits) {
+            continue; // the same trial the Content tool makes before every change
+        }
+        next.o.insert(o.key.clone(), e);
+    }
+    next.add.retain(|a| want.contains(format!("a:{}", a.id()).as_str()));
+    next
+}
+
+/// `copyContent(lib, bytes, index, pc, st, items, {source, sheet, rotate})`: the selected objects (`items` from
+/// `shown`) of page `index` as a content clip, or the refusal (`empty`, `big`, a blocker, `unreadable`).
+#[allow(clippy::too_many_arguments)]
+pub fn copy_content(
+    bytes: &[u8],
+    index: usize,
+    pc: &PageContent,
+    st: &BaseState,
+    items: &[&ShownItem],
+    source: &str,
+    sheet: &str,
+    rotate: f64,
+    now_ms: f64,
+) -> Result<Value, String> {
+    if items.is_empty() {
+        return Err("empty".to_string());
+    }
+    let mut box_ = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for it in items {
+        box_[0] = box_[0].min(it.box_[0]);
+        box_[1] = box_[1].min(it.box_[1]);
+        box_[2] = box_[2].max(it.box_[2]);
+        box_[3] = box_[3].max(it.box_[3]);
+    }
+    // a stroke's half width sits outside its path's box
+    let pad = items.iter().map(|it| if it.lw == 0.0 || it.lw.is_nan() { 0.0 } else { it.lw } / 2.0 + 0.5).fold(f64::NEG_INFINITY, f64::max);
+    box_[0] -= pad;
+    box_[1] -= pad;
+    box_[2] += pad;
+    box_[3] += pad;
+    if !(box_[2] > box_[0] && box_[3] > box_[1]) {
+        return Err("empty".to_string());
+    }
+    let keys: Vec<String> = items.iter().map(|it| it.key.clone()).collect();
+    let iso = isolate_state(pc, st, &keys);
+    let w = match build_working(bytes, &[(index, iso)]) {
+        Ok(w) => w,
+        Err(e) => return Err(e.code().to_string()),
+    };
+    let pdf = crate::pages::single_page_pdf(&w.doc, index, box_, now_ms)?;
+    if pdf.len() as f64 > cc_markup::content_clip::MAX_CONTENT_BYTES {
+        return Err("big".to_string());
+    }
+    let mut kinds = Map::new();
+    for it in items {
+        let k = it.kind.as_str();
+        let n = kinds.get(k).and_then(Value::as_u64).unwrap_or(0) + 1;
+        kinds.insert(k.to_string(), Value::from(n));
+    }
+    Ok(serde_json::json!({
+        "format": cc_markup::content_clip::CONTENT_FORMAT, "v": 1,
+        "source": clip_str(source, 80), "sheet": clip_str(sheet, 80),
+        "at": cc_markup::js::to_iso(now_ms).unwrap_or_default(),
+        "pdf": to_b64(&pdf), "box": [box_[0], box_[1], box_[2], box_[3]],
+        "rotate": norm_rotate(rotate), "n": items.len(), "kinds": Value::Object(kinds),
+    }))
 }

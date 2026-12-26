@@ -1129,6 +1129,9 @@ impl UiApp {
             match pdfview::PdfView::open(&f.name, &f.bytes) {
                 Ok(mut v) => {
                     v.tools.load_prefs(&self.mc_prefs);
+                    if let Some(k) = &v.tools.content_kinds {
+                        v.baseui.kinds = k.clone();
+                    }
                     v.tasks.store = self.services.store.clone();
                     v.tasks_load_auto();
                     v.zone = self.zone;
@@ -3194,6 +3197,10 @@ impl UiApp {
                             "photo" => {
                                 let caption = pdf.tools.selected().and_then(|id| pdf.reply_drafts.get(id)).cloned().unwrap_or_default();
                                 pdf.photo_reply(&f.name, &f.bytes, &caption)
+                            }
+                            "base-picture" => {
+                                pdf.base_set_picture(&f.name, &f.bytes);
+                                Ok(())
                             }
                             "chest-import" => {
                                 pdf.import_chest(&f.name, &f.bytes);

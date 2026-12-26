@@ -529,6 +529,16 @@ impl crate::pdfview::PdfView {
             if ui.add(crate::shell::Btn::new(t0("chest.save.one"))).clicked() {
                 self.dlg = Some(crate::markupedit::Dialog::ChestName { name: self.chest_name_for(&mc), error: String::new() });
             }
+            if ui.add(crate::shell::Btn::new(t0("stamp.save"))).on_hover_text(t0("stamp.save.title")).clicked() {
+                self.save_stamp_action();
+            }
+            // "Put into the page" (0.6 DF.14): opaque line work becomes the page's own content, one undo step
+            if self.can_into_page(std::slice::from_ref(&mc))
+                && ui.add(crate::shell::Btn::new(t0("base.into"))).on_hover_text(t0("base.into.title")).clicked()
+                && self.put_into_page(std::slice::from_ref(&mc))
+            {
+                self.tools.sel.clear();
+            }
             if ui.add(crate::shell::Btn::new(t0("menu.delete"))).clicked() {
                 self.tools.delete_selected(&mut self.store);
             }
@@ -566,6 +576,19 @@ impl crate::pdfview::PdfView {
                 head(ui, t0("props.style"));
                 let st = first.style.clone();
                 style_ui(&mut self.edits, ui, &st, &kinds, &mut style_set);
+            }
+            let list: Vec<cc_markup::model::Markup> = ed.iter().map(|m| (*m).clone()).collect();
+            if !list.is_empty() {
+                if ui.add(crate::shell::Btn::new(t0("stamp.save"))).on_hover_text(t0("stamp.save.title")).clicked() {
+                    self.save_stamp_action();
+                }
+                // "Put into the page": only line work can go in (props-ui.js intoPageButton)
+                if self.can_into_page(&list)
+                    && ui.add(crate::shell::Btn::new(t0("base.into"))).on_hover_text(t0("base.into.title")).clicked()
+                    && self.put_into_page(&list)
+                {
+                    self.tools.sel.clear();
+                }
             }
         } else if draws(&self.tools.tool) {
             let tool = self.tools.tool.clone();

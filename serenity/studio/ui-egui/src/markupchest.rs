@@ -45,6 +45,9 @@ impl MarkupTools {
         o.insert("selDrag".into(), json!(self.sel_drag));
         o.insert("contrast".into(), json!(self.contrast));
         o.insert("pageMode".into(), json!(self.page_mode));
+        if let Some(k) = &self.content_kinds {
+            o.insert("contentKinds".into(), json!(k));
+        }
         if let Some(stored) = self.unit_prefs.stored() {
             o.insert("units".into(), serde_json::from_str::<Value>(&stored).unwrap_or(Value::Null));
         }
@@ -96,6 +99,13 @@ impl MarkupTools {
         }
         if matches!(v.get("pasteAt").and_then(Value::as_str), Some("pointer" | "offset")) {
             self.paste_at = v.get("pasteAt").and_then(Value::as_str).unwrap_or("pointer").to_string();
+        }
+        // contentKinds: only the kinds the Content tool knows; an empty or damaged list means all three
+        if let Some(v) = v.get("contentKinds") {
+            self.content_kinds = v
+                .as_array()
+                .filter(|ks| !ks.is_empty() && ks.iter().all(|k| k.as_str().is_some_and(|s| crate::baseui::KINDS.contains(&s))))
+                .map(|ks| ks.iter().filter_map(|k| k.as_str().map(str::to_string)).collect());
         }
         if let Some(d) = v.get("selDrag").and_then(Value::as_str).filter(|d| cc_markup::markupsettings::SEL_DRAG.contains(d)) {
             self.sel_drag = d.to_string();
@@ -166,6 +176,116 @@ impl PdfView {
     /// The name the Save as a tool dialog starts with (the subject when it is not the type's own, else the type).
     pub fn chest_name_for(&self, m: &Markup) -> String {
         if !m.subject.is_empty() && m.subject != cc_markup::model::type_subject(&m.kind) { m.subject.clone() } else { type_name(&m.kind) }
+    }
+
+    /// `saveStamp({content})` (0.7.1 71.9): keep the selected markups, or a content clip of page content, as one stamp
+    /// in the tool chest. A click with the stamp places the whole selection.
+    pub fn save_stamp(&mut self, name: &str, content: Option<&Value>) -> Result<(), String> {
+        let nm = cc_markup::js::trim(name).to_string();
+        if nm.is_empty() {
+            return Err(t0("chest.dlg.need"));
+        }
+        self.tick();
+        let made = match content {
+            Some(c) => cc_markup::chest::stamp_tool(&self.store.env, &nm, None, Some(c)),
+            None => {
+                let list: Vec<Markup> = self.tools.sel.iter().filter_map(|id| self.store.get(id)).filter(|m| !m.locked).cloned().collect();
+                if list.is_empty() {
+                    self.tools.message = t0(if self.tools.sel.is_empty() { "stamp.save.need" } else { "stamp.save.locked" });
+                    return Ok(());
+                }
+                let refs: Vec<&Markup> = list.iter().collect();
+                let items: Vec<Value> = cc_markup::clip::make_clip(&self.store.env, &refs, crate::markupedit::TAB, &self.sheet_key())
+                    .map(|c| c.items.into_iter().map(Value::Object).collect())
+                    .unwrap_or_default();
+                if items.is_empty() {
+                    self.tools.message = t0("stamp.save.need");
+                    return Ok(());
+                }
+                cc_markup::chest::stamp_tool(&self.store.env, &nm, Some(&items), None)
+            }
+        };
+        let Some(made) = made else {
+            self.tools.message = t0("stamp.save.bad");
+            return Ok(());
+        };
+        let tool = tstr(&made, "name");
+        self.tools.chest.push(made);
+        self.tools.prefs_dirty = true;
+        self.tab = "chest";
+        self.tools.message = t("stamp.saved", &[("tool", Fill::S(tool))]);
+        Ok(())
+    }
+
+    /// `act('save-stamp')`: the Content tool copies its selection and asks for a name (the clip is the stamp); with
+    /// markups selected, their selection is the stamp.
+    pub fn save_stamp_action(&mut self) {
+        if self.tools.tool == "content" {
+            self.base_sync();
+            let (file_id, bytes, page, key) = self.base_args();
+            let rot = self.page_rot();
+            if let Some(cc) = self.baseui.copy_selected(&file_id, &bytes, page, &key, &self.store, crate::markupedit::TAB, rot) {
+                self.dlg = Some(crate::markupedit::Dialog::StampName {
+                    name: t0("stamp.save.name.content"),
+                    content: Some(cc),
+                    error: String::new(),
+                });
+            }
+            return;
+        }
+        let list: Vec<&Markup> = self.tools.sel.iter().filter_map(|id| self.store.get(id)).filter(|m| !m.locked).collect();
+        if list.is_empty() {
+            self.tools.message = t0(if self.tools.sel.is_empty() { "stamp.save.need" } else { "stamp.save.locked" });
+            return;
+        }
+        let name = match list.as_slice() {
+            [one] => type_name(&one.kind),
+            _ => t0("stamp.save.name"),
+        };
+        self.dlg = Some(crate::markupedit::Dialog::StampName { name, content: None, error: String::new() });
+    }
+
+    /// `placeStampTool(preset, center)`: a click with a stamp made from a selection places the whole selection there —
+    /// markups centred at `center`, or the page content pasted as page content.
+    pub fn place_stamp_tool(&mut self, preset: &Value, center: [f64; 2]) {
+        let tool = tstr(preset, "name");
+        if let Some(cc) = preset.get("content") {
+            if self.base_paste(cc, "pointer", Some(center), [0.0, 0.0]) {
+                let msg = t("stamp.placed", &[("tool", Fill::S(tool))]);
+                self.baseui.message = msg.clone();
+                self.tools.message = msg;
+            }
+            return;
+        }
+        let Some(Value::Array(items)) = preset.get("items") else { return };
+        let clip = cc_markup::clip::Clip {
+            source: String::new(),
+            sheet: String::new(),
+            at: String::new(),
+            items: items.iter().filter_map(Value::as_object).cloned().collect(),
+            skipped: None,
+        };
+        let key = self.sheet_key();
+        let opts = cc_markup::clip::PlaceOpts {
+            sheet: key.clone(),
+            author: self.tools.author.clone(),
+            rot: Some(self.page_rot()),
+            delta: None,
+            center: Some(center),
+        };
+        let made = cc_markup::clip::place_clip(&mut self.store.env, &clip, &opts);
+        let mut ids = Vec::new();
+        let label = t("undo.stamp.place", &[("tool", Fill::S(tool.clone()))]);
+        let r = self.store.change(&label, |tx| {
+            for m in made {
+                ids.push(tx.add(m)?.id);
+            }
+            Ok(())
+        });
+        if r.is_ok() {
+            self.tools.sel = ids;
+            self.tools.message = t("stamp.placed", &[("tool", Fill::S(tool))]);
+        }
     }
 
     /// A chest tool clicked: its drawing tool with the tool as the preset.
@@ -309,7 +429,12 @@ impl PdfView {
         for (i, tk) in self.tools.chest.iter().enumerate() {
             let ty = tstr(tk, "type");
             let label = tstr(tk, "label");
-            let meta = if label.is_empty() {
+            let meta = if let Some(items) = tk.get("items").and_then(Value::as_array) {
+                t("chest.meta.group", &[("n", Fill::N(items.len() as f64))])
+            } else if let Some(c) = tk.get("content") {
+                let n = c.get("n").and_then(Value::as_f64).unwrap_or(1.0);
+                t("chest.meta.content", &[("n", Fill::N(n))])
+            } else if label.is_empty() {
                 type_name(&ty)
             } else {
                 t("chest.meta.label", &[("type", Fill::S(type_name(&ty))), ("label", Fill::S(label))])

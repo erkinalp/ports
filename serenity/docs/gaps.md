@@ -106,9 +106,9 @@ What landed, and what each item leaves open:
   read-back of the saved PDF) and 9 refusals, plus `retarget`/`drop_unreachable` directly on a clean file (8
   destinations rewritten, nothing dropped). After MRK-010 the MarkupCraft 0.16.0 queue is UI-only: MRK-003/004
   (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
-  touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 landed the first half of
-  the egui Content tool UI (below); still open: its second slice (MRK-004), the other UI slices (MRK-006/008/011/012/013/014/015) and
-  `content-clip`'s `copyContent`/`isolateState`. Spec gaps: content
+  touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 and MRK-004 landed the egui Content
+  tool UI and `content-clip`'s `copyContent`/`isolateState` (below); still open: the other UI slices
+  (MRK-006/008/011/012/013/014/015). Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -124,7 +124,8 @@ What landed, and what each item leaves open:
   call would throw, and `order_replace` clamps hostile non-integer or negative array lengths (JS `Array(...)`
   throws `RangeError`); `retarget` and `drop_unreachable` are public helpers for tests and later wiring where the
   JS keeps them module-private, and the replace-pages UI dialog itself is not built (UI slice; worklist pages-ui).
-- **MarkupCraft page content tool UI, slice 1/2 (MRK-003; 0.16.0 `base-ui.js`, the `props-ui.js` content branch).**
+- **MarkupCraft page content tool UI (MRK-003 slot 1/2, MRK-004 slice 2/2; 0.16.0 `base-ui.js`, `content-clip.js`,
+  `clipboard-ui.js` Content branches, `chest.js` stamps, the `props-ui.js` content branch).**
   `cc_markup::model::Store` gains `base` (sheet key → the cleaned `base-edit.js` state as JSON so layer 2 stays under
   `cc-io-markup`), `Op::Base` and `Tx::set_base` (an empty state or null removes the sheet; undo / redo / put-back
   share the markups' history; `drop_sheets` forgets a file's edits), with `tests/base_state.rs`.
@@ -143,12 +144,36 @@ What landed, and what each item leaves open:
   as the JS `rebuild` / `bytesFor` do. Tests: 10 `baseui` unit tests on `base-content-1.pdf` and
   `base-edit-curve.pdf` (grips and scale, shown objects and click / Shift-click, window and crossing select,
   move / undo / reset / nudge, grip resize, delete and the `gone` refusal, edit points, words, overlay, blocked and
-  scan notes) plus `tests/base_state.rs`. Still open (MRK-004, slice 2): copy / cut / paste / duplicate page content
-  (needs `content-clip.js`'s `copyContent` / `isolateState`), Replace picture (host pick), Save as a stamp and the
-  Copy / Stamp buttons, Put markups into the page, `contentKinds` persisted in settings, autosave
-  `fileState`/`restore`, the touch tolerances and the `B` tool shortcut. Spec gaps: the box select keeps its corners
-  in page space and reads crossing from the screen x (the JS direction test); a page whose content cannot be read
-  shows the blocked message instead of the JS exception; another window's replayed ops ignore `base`.
+  scan notes) plus `tests/base_state.rs`. MRK-004 landed slice 2: `cc_io_markup::base_edit::isolate_state`
+  (`isolateState`: every unselected path, picture, text run and colour blend marked deleted, clip paths and objects
+  whose removal would not write kept, `add` filtered to the selected items) and `copy_content` (`copyContent`: box
+  with half the widest stroke + 0.5 padding, the isolated working copy, the page copied alone into a new document
+  by `cc_io_markup::pages::single_page_pdf` — annotations, `/B`, `/StructParents`, `/Tabs`, `/AA` and the boxes
+  dropped, `/MediaBox` the box, `/Rotate` 0 — base64, `kinds` counted; refused `empty`, `big`, a blocker or
+  `unreadable`) with `tests/base_content_clip.rs` (3 tests); `cc_markup::content_clip`'s `paste_content` and new
+  `clip_str`/`norm_rotate`; `cc_markup::chest` takes `items` and `content` stamps and `stamp_tool` (with
+  `tests/chest_stamp.rs`, 3 tests); the Content tool in `baseui.rs` copies / cuts / pastes (place, pointer, offset
+  with the page's rotation) / duplicates its selection, replaces a picture from the host's PNG/JPEG picker, puts
+  markups into the page (`content_from_list`, one undo step removing them and adding their paths), asks the stamp's
+  name (`Dialog::StampName`), stores the page's edits for autosave (`file_state`/`restore`, `base_file_state` /
+  `base_restore`), widens its tolerances with `touch` (14/16/7 px, bigger grips) and keeps `contentKinds` in the
+  tools' prefs (`content_kinds`, read at open into `BaseUi::kinds`); `pdfview` keeps the content clip in memory,
+  `paste` takes whichever clip is newer, the Content branches of Ctrl+C/X/V/D, the toolbar's Copy / Paste buttons and
+  More ("Edit") menu act on the Content selection, the single-letter tool keys are wired (`cc_markup::toolkeys`,
+  `b` = Content, Shift+C = cloud) and a click with a stamp made from a selection places it (content clip pasted at
+  the pointer, clip items placed with `place_clip`); the Properties panel has Copy, Save as a stamp…, Replace
+  picture…, and Save as a stamp… / Put into the page for markups. 5 new `baseui` tests (15 in all). Spec gaps:
+  the box select keeps its corners in page space and reads crossing from the screen x (the JS direction test); a
+  page whose content cannot be read shows the blocked message instead of the JS exception; another window's
+  replayed ops ignore `base`; `copyContent`'s one-page PDF is built by this crate's writer (the document structure
+  matches — one page, the box as `/MediaBox`, `/Rotate` 0, no annotations — but it is not byte-compared with
+  pdf-lib); the content clip is kept in memory only (the JS localStorage copy is not read or written, so another
+  window does not see it); the JS right-click context menu is not in the egui app (right-click pans), so its
+  Content branches live on the toolbar's More ("Edit") menu, the keys and the Properties buttons; `touch` is a
+  `BaseUi` flag with no toggle in the window yet (the touch pointer is a later UI slice); MarkupCraft has no
+  autosave document in the egui shell yet (only CadCraft and TakeoffCraft keep recovery copies), so `file_state` /
+  `restore` are ported and tested but called by nothing yet; `contentKinds` lives in the tools' prefs
+  (`contentKinds`), not a separate settings store.
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).

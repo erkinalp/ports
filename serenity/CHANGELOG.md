@@ -4,6 +4,39 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: page content tool UI, slice 2/2 (MRK-004)
+
+- `MRK-004`: **Page content tool UI, slice 2 of 2** (`content-clip.js`, `base-ui.js` copy/paste, `clipboard-ui.js`'s
+  Content branches, `chest.js` stamps, `props-ui.js`, 0.16.0). `cc_io_markup::base_edit` gains `isolate_state`
+  (`isolateState`: the sheet's edits with every unselected path, picture, run of text and colour blend marked
+  deleted — clip paths stay, and an object whose removal would not write stays too — and `add` kept only for the
+  selected items, cell by cell through `object_edits` as a dry run) and `copy_content` (`copyContent`: the union of
+  the selected items' boxes padded by half the widest stroke + 0.5, the isolated working copy, then the page copied
+  alone into a fresh document — its annotations, `/B`, `/StructParents`, `/Tabs`, `/AA` and the four boxes dropped,
+  `/MediaBox` the copied box, `/Rotate` 0 — base64, `kinds` counted, refused `empty`, `big`, a blocker or
+  `unreadable`), plus `cc_io_markup::pages::single_page_pdf`. `cc_markup::content_clip` exposes `clip_str` and
+  `norm_rotate`; `cc_markup::chest` `clean_tool` takes the `items` (clip items, like a paste) and `content` (a
+  content clip) branches for stamps, with `stamp_tool`. `studio/ui-egui/src/baseui.rs` gains the Content tool's
+  copy / cut / paste / duplicate (`copy_selected`, `remove_selected`, `paste_content`; place, pointer and step-offset
+  pastes with the page's rotation, one undo step, the paste selected), Replace picture (`replace_picture`; the
+  host's PNG/JPEG picker through `want_pick = "base-picture"` → `base_set_picture`), the Copy / Replace picture… /
+  Save as a stamp… buttons, Put markups into the page (`into_page_items`/`can_into_page`/`put_into_page` through
+  `content_from_list`: one undo step that removes the markups and adds their paths to the page), autosave
+  `file_state`/`restore` (`base_file_state`/`base_restore`), the touch tolerances (`touch`: 14/16/7 px picking and
+  grips instead of 5/6/7, bigger grip squares) and the `contentKinds` setting in the tools' prefs (`content_kinds`
+  in `prefs_json`/`load_prefs`, loaded into `BaseUi::kinds` at open, written back when the Pick boxes change).
+  Wiring: `pdfview.rs` keeps the last copied page content (`content_clip`), `paste()` pastes whichever of the markup
+  clip and the content clip is newer, Ctrl+C/X/V/D and the toolbar's More ("Edit") menu and copy/paste buttons take
+  the Content tool's branches, the single-letter tool shortcuts are wired (`cc_markup::toolkeys`: `b` = Content,
+  `v` = Select … and Shift+C = cloud), a click with a stamp made from a selection places it (content clip pasted at
+  the pointer, clip items placed by `place_clip`), `Dialog::StampName` asks the stamp's name, the chest rows say how
+  many items or how much page content a stamp holds, and the Properties panel gains Save as a stamp and Put into the
+  page. Tests: `cc_io_markup` `tests/base_content_clip.rs` (3: isolateState, copyContent's one-page PDF and a paste
+  back into a working copy, the refusals), `cc_markup` `tests/chest_stamp.rs` (3: content stamps, items stamps, a
+  chest file round trip), 5 new `baseui` tests (15 in all) and a check of the prefs round trip. Spec gaps and what is
+  still open are in `docs/gaps.md` ("Against 0.16.0"), the plan table in
+  `docs/forward-port-markupcraft-0.14.md`.
+
 ## 2026-12-26 — MarkupCraft 0.16.0: page content tool UI, slice 1/2 (MRK-003)
 
 - `MRK-003`: **Page content tool UI, slice 1 of 2** (`base-ui.js` 0.16.0, 0.6 DF.14; the `props-ui.js` content branch):

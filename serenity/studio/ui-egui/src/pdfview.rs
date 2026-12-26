@@ -318,6 +318,12 @@ pub struct PdfView {
     /// the clipboard (clip.js: this window's copy) and the run of "beside the copy" pastes on one sheet
     pub clip: Option<cc_markup::clip::Clip>,
     pub(crate) paste_run: (String, u32),
+    /// the last copied page content (content-clip.js, 0.7.1 71.6: `ST.contentClip`), kept in memory for pastes
+    pub content_clip: Option<serde_json::Value>,
+    /// the picture key "Replace picture…" asked for (the host's picker opens; the choice replaces its picture)
+    pub(crate) base_pick_key: Option<String>,
+    /// a press with a stamp tool made from a selection (a content clip or clip items): where it began, user and screen
+    pub(crate) stamp_press: Option<([f64; 2], [f64; 2])>,
     /// where the pointer is over the sheet (PDF user space), None when it is elsewhere (Ctrl+V pastes there)
     pub pointer: Option<[f64; 2]>,
     /// the view's size (points) the last time it was drawn (None before that)
@@ -437,6 +443,9 @@ impl PdfView {
             cmp_pick: String::new(),
             clip: None,
             paste_run: (String::new(), 0),
+            content_clip: None,
+            base_pick_key: None,
+            stamp_press: None,
             pointer: None,
             view_size: None,
             tab: "props",
@@ -681,6 +690,14 @@ impl PdfView {
             self.base_down(q, s, shift, dbl);
             return;
         }
+        // a stamp tool made from a selection (items or page content) places it where the click is (draw-ui.js finishBox)
+        if self.mode != "takeoff"
+            && self.tools.tool == "stamp"
+            && self.tools.preset.as_ref().is_some_and(|p| p.get("content").is_some() || p.get("items").is_some())
+        {
+            self.stamp_press = Some((q, s));
+            return;
+        }
         if self.cmp.aligning.is_some() {
             // Compare › Align by two points takes the clicks
             self.align_click(q);
@@ -712,6 +729,15 @@ impl PdfView {
     pub fn gesture_up(&mut self, q: [f64; 2], s: [f64; 2], shift: bool) {
         if self.tools.tool == "content" && self.mode != "takeoff" {
             self.base_up(q, s, shift);
+            return;
+        }
+        if let Some((a, s0)) = self.stamp_press.take() {
+            let moved = (s[0] - s0[0]).hypot(s[1] - s0[1]) > 4.0;
+            let center = if moved { [(a[0] + q[0]) / 2.0, (a[1] + q[1]) / 2.0] } else { a };
+            if let Some(preset) = self.tools.preset.clone() {
+                self.place_stamp_tool(&preset, center);
+            }
+            self.base_sync();
             return;
         }
         self.tick();
@@ -1503,15 +1529,25 @@ impl PdfView {
                     i.modifiers.command && i.key_pressed(egui::Key::A),
                 )
             });
-            // the Content tool's copy / cut / paste / duplicate are MRK-004 (content-clip's copyContent is not ported)
+            // the Content tool has its own selection (base-ui.js key): copy / cut / duplicate page content
             let content = self.tools.tool == "content";
-            if copy && !content && !self.tools.sel.is_empty() {
-                self.copy("copy");
+            let has = if content { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() };
+            if copy && has {
+                if content {
+                    self.content_copy("copy");
+                } else {
+                    self.copy("copy");
+                }
             }
-            if cut && !content && !self.tools.sel.is_empty() {
-                self.cut();
+            if cut && has {
+                if content {
+                    self.content_copy("cut");
+                } else {
+                    self.cut();
+                }
             }
-            if paste && !content {
+            if paste {
+                // page content copied last pastes as page content (clipboard-ui.js paste chooses the newer clip)
                 let at = if self.tools.paste_at == "pointer" { self.pointer } else { None };
                 if shift {
                     self.paste("place", None);
@@ -1519,14 +1555,46 @@ impl PdfView {
                     self.paste(if at.is_some() { "pointer" } else { "offset" }, at);
                 }
             }
-            if dup && !content {
-                self.duplicate();
+            if dup && has {
+                if content {
+                    self.content_duplicate();
+                } else {
+                    self.duplicate();
+                }
             }
             if all {
                 if content {
                     self.base_key_select_all();
                 } else {
                     self.select_all();
+                }
+            }
+        }
+        // the single-letter tool shortcuts (keys-ui.js `ctx.KEYS`, cc_markup::toolkeys): b = Content, v = Select, ...
+        if !typing && self.mode != "takeoff" && !ui.input(|i| i.modifiers.command || i.modifiers.alt) {
+            let keys: Vec<(egui::Key, bool)> = ui.input(|i| {
+                i.events
+                    .iter()
+                    .filter_map(|e| match e {
+                        egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } if !modifiers.command && !modifiers.alt => {
+                            Some((*key, modifiers.shift))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            });
+            for (key, shift) in keys {
+                let name = format!("{key:?}");
+                let Some(ch) = name.chars().next().filter(|c| c.is_ascii_alphabetic()) else { continue };
+                let lk = ch.to_ascii_lowercase().to_string();
+                if shift && lk == "c" {
+                    let sk = self.sheet_key();
+                    self.tools.set_tool(&mut self.store, &sk, "cloud");
+                    continue;
+                }
+                if let Some(tool) = cc_markup::toolkeys::tool_for_key(&lk).filter(|t| crate::markuptools::TOOLS.contains(t)) {
+                    let sk = self.sheet_key();
+                    self.tools.set_tool(&mut self.store, &sk, tool);
                 }
             }
         }
@@ -2127,8 +2195,8 @@ impl PdfView {
                     } else {
                         !self.store.redo_stack.is_empty()
                     }),
-                    Tool::new("act:copy", "copy", t0("menu.copy")).enabled(!self.tools.sel.is_empty()),
-                    Tool::new("act:paste", "clipboard-plus", t0("menu.paste")).enabled(self.clip.is_some()),
+                    Tool::new("act:copy", "copy", t0("menu.copy")).enabled(self.has_copyable()),
+                    Tool::new("act:paste", "clipboard-plus", t0("menu.paste")).enabled(self.has_clip()),
                     Tool::new("menu:more", "three-dots", t0("menu.more")),
                 ],
             });
@@ -2146,29 +2214,55 @@ impl PdfView {
             });
             if let Some(resp) = more {
                 egui::Popup::menu(&resp).show(|ui| {
-                    let sel = !self.tools.sel.is_empty();
+                    // the Content tool's own selection (base-ui.js): the Edit menu's commands act on it
+                    let content = self.tools.tool == "content";
+                    let sel = if content { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() };
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.cut"))).clicked() {
-                        self.cut();
+                        if content {
+                            self.content_copy("cut");
+                        } else {
+                            self.cut();
+                        }
                         ui.close();
                     }
-                    if ui.add_enabled(self.clip.is_some(), crate::shell::Btn::new(t0("menu.paste_in_place"))).clicked() {
+                    if ui.add_enabled(self.has_clip(), crate::shell::Btn::new(t0("menu.paste_in_place"))).clicked() {
                         self.paste("place", None);
                         ui.close();
                     }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.duplicate"))).clicked() {
-                        self.duplicate();
+                        if content {
+                            self.content_duplicate();
+                        } else {
+                            self.duplicate();
+                        }
                         ui.close();
                     }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.delete"))).clicked() {
-                        self.tools.delete_selected(&mut self.store);
+                        if content {
+                            self.base_key_delete();
+                        } else {
+                            self.tools.delete_selected(&mut self.store);
+                        }
+                        ui.close();
+                    }
+                    if ui.add_enabled(sel, crate::shell::Btn::new(t0("stamp.save"))).on_hover_text(t0("stamp.save.title")).clicked() {
+                        self.save_stamp_action();
                         ui.close();
                     }
                     if ui.add(crate::shell::Btn::new(t0("menu.select_all"))).clicked() {
-                        self.select_all();
+                        if content {
+                            self.base_key_select_all();
+                        } else {
+                            self.select_all();
+                        }
                         ui.close();
                     }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.select_none"))).clicked() {
-                        self.tools.sel.clear();
+                        if content {
+                            self.baseui.select(Vec::new());
+                        } else {
+                            self.tools.sel.clear();
+                        }
                         ui.close();
                     }
                 });
@@ -2178,7 +2272,11 @@ impl PdfView {
                 Some("act:undo") => self.history(false),
                 Some("act:redo") => self.history(true),
                 Some("act:copy") => {
-                    let _ = self.copy("copy");
+                    if self.tools.tool == "content" {
+                        self.content_copy("copy");
+                    } else {
+                        self.copy("copy");
+                    }
                 }
                 Some("act:paste") => {
                     self.paste("offset", None);

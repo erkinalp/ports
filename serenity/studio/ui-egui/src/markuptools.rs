@@ -167,6 +167,8 @@ pub struct MarkupTools {
     /// settings.stamp, settings.countLabel
     pub stamp: String,
     pub count_label: String,
+    /// settings.contentKinds: what the Content tool picks (shape / picture / text), None = all three
+    pub content_kinds: Option<Vec<String>>,
     /// who markups are by, and the layer new ones go on ('' = none)
     pub author: String,
     pub cur_layer: String,
@@ -250,6 +252,7 @@ impl Default for MarkupTools {
             styles: BTreeMap::new(),
             stamp: cc_markup::model::STAMPS.first().copied().unwrap_or("Approved").into(),
             count_label: String::new(),
+            content_kinds: None,
             author: String::new(),
             cur_layer: String::new(),
             drag: None,

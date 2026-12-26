@@ -9,12 +9,19 @@ pub const CONTENT_FORMAT: &str = "markupcraft-content-clip";
 pub const CONTENT_KEY: &str = "markupcraft.contentclip";
 pub const MAX_CONTENT_BYTES: f64 = 6.0 * 1024.0 * 1024.0;
 
-fn norm(r: f64) -> f64 {
+/// `norm(r)` of content-clip.js: the page rotation turned to 0, 90, 180 or 270.
+pub fn norm_rotate(r: f64) -> f64 {
     (((r / 90.0).round() * 90.0) % 360.0 + 360.0) % 360.0
 }
 
+/// content-clip.js `str(v, max)`: every control character dropped, ≤ max UTF-16 units.
+pub fn clip_str(v: &str, max: usize) -> String {
+    let s: String = v.chars().filter(|c| !((*c as u32) < 0x20 || *c as u32 == 0x7f)).collect();
+    slice16(&s, max)
+}
+
 fn str_of(v: Option<&Value>, max: usize) -> String {
-    slice16(v.and_then(Value::as_str).unwrap_or(""), max)
+    clip_str(v.and_then(Value::as_str).unwrap_or(""), max)
 }
 
 fn base64_ok(s: &str) -> bool {
@@ -60,7 +67,7 @@ pub fn clean_content_clip(raw: &Value) -> Option<Value> {
     Some(json!({
         "format": CONTENT_FORMAT, "v": 1,
         "source": str_of(o.get("source"), 80), "sheet": str_of(o.get("sheet"), 80), "at": str_of(o.get("at"), 40),
-        "pdf": pdf, "box": [b[0], b[1], b[2], b[3]], "rotate": norm(o.get("rotate").and_then(Value::as_f64).unwrap_or(0.0)),
+        "pdf": pdf, "box": [b[0], b[1], b[2], b[3]], "rotate": norm_rotate(o.get("rotate").and_then(Value::as_f64).unwrap_or(0.0)),
         "n": n, "kinds": Value::Object(kinds),
     }))
 }
@@ -78,7 +85,8 @@ pub fn paste_content(clip: &Value, rotate: Option<f64>, delta: Option<[f64; 2]>,
     }
     let (x0, y0, x1, y1) = (b[0], b[1], b[2], b[3]);
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-    let turn = rotate.map_or(0.0, |r| (norm(r) - norm(clip.get("rotate").and_then(Value::as_f64).unwrap_or(0.0)) + 360.0) % 360.0);
+    let turn =
+        rotate.map_or(0.0, |r| (norm_rotate(r) - norm_rotate(clip.get("rotate").and_then(Value::as_f64).unwrap_or(0.0)) + 360.0) % 360.0);
     let r = match turn.round() as i64 {
         90 => [0.0, 1.0, -1.0, 0.0],
         180 => [-1.0, 0.0, 0.0, -1.0],
