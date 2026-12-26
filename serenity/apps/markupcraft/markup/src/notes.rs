@@ -154,6 +154,85 @@ pub fn adopt_lists(keychain: &Keychain, sealed: &[Value], store_blobs: &[Value])
     (add, left_sealed, left_store)
 }
 
+/// `adopt(f)`: as [`adopt_lists`], with each sealed markup's `sheet` being its page index in the file it came from
+/// (a page index past the pages stays on the last page, as `notes-ui.js` does). `page_keys` are that file's sheets
+/// in page order; a file with no pages opens nothing.
+pub fn adopt_lists_on_pages(
+    keychain: &Keychain,
+    sealed: &[Value],
+    store_blobs: &[Value],
+    page_keys: &[String],
+) -> (Vec<Markup>, Vec<Value>, Vec<Value>) {
+    let open = |blob: &Value| -> Option<(Vec<Markup>, bool)> {
+        let p = keychain.open_payload(&clean_blob(blob));
+        let p = match p {
+            Some(p) => p,
+            None => return Some((Vec::new(), false)),
+        };
+        let list = match p.get("markups").and_then(Value::as_array) {
+            Some(l) => l,
+            None => return Some((Vec::new(), false)),
+        };
+        let mut out = Vec::new();
+        for d in list {
+            let idx = d.get("sheet").and_then(Value::as_f64).filter(|i| i.is_finite() && *i >= 0.0);
+            let key = idx.and_then(|i| page_keys.get(i as usize)).or_else(|| page_keys.last());
+            let Some(key) = key else { continue };
+            let mut m = markup_from_value(d);
+            m.sheet = Some(key.clone());
+            m.scope = Some("private".into());
+            out.push(m);
+        }
+        Some((out, true))
+    };
+    let mut add = Vec::new();
+    let mut left_sealed = Vec::new();
+    for b in sealed {
+        match open(b) {
+            Some((mut ms, true)) => add.append(&mut ms),
+            _ => left_sealed.push(b.clone()),
+        }
+    }
+    let mut left_store = Vec::new();
+    for b in store_blobs {
+        match open(b) {
+            Some((mut ms, true)) => add.append(&mut ms),
+            _ => left_store.push(b.clone()),
+        }
+    }
+    (add, left_sealed, left_store)
+}
+
+/// `sealMine(f, remap)`'s sealed half: this writer's private notes as one new sealed blob, each markup's `sheet`
+/// written as its page index in the file (`page_index` maps a sheet key to that index, `None` for a sheet not in
+/// the file), `v: 1` and `scope: "private"` as `notes-ui.js` writes them. `None` when there are none.
+pub fn seal_private_on_pages(
+    markups: &[Markup],
+    writer: &str,
+    keychain: &mut Keychain,
+    page_index: &dyn Fn(&str) -> Option<usize>,
+) -> Result<Option<Value>, String> {
+    let mut mine = Vec::new();
+    for m in markups {
+        if m.kind == "foreign" || !m.is_private() {
+            continue;
+        }
+        let Some(i) = page_index(m.sheet()) else { continue };
+        let mut v = markup_value(m);
+        if let Some(o) = v.as_object_mut() {
+            o.insert("sheet".into(), json!(i));
+            o.insert("v".into(), json!(1));
+            o.insert("scope".into(), json!("private"));
+        }
+        mine.push(v);
+    }
+    if mine.is_empty() {
+        return Ok(None);
+    }
+    let blob = keychain.seal_payload(&json!({"writer": writer, "markups": mine})).ok_or("notes: the keychain is locked")?;
+    Ok(Some(blob))
+}
+
 /// The host's file store for private notes (`hostStore()` in `notes-ui.js`): blobs filed under a 32-hex uid.
 pub trait NotesHost {
     fn read(&mut self, uid: &str) -> Vec<Value>;
@@ -211,5 +290,18 @@ pub fn pack_for_host(
 pub fn adopt_from_host(keychain: &Keychain, host: &mut dyn NotesHost, uid: &str) -> (Vec<Markup>, Vec<Value>) {
     let blobs = host.read(uid);
     let (add, left_store, _) = adopt_lists(keychain, &[], &blobs);
+    (add, left_store)
+}
+
+/// `adopt(f)` with the host store and the file's pages: the private markups on their sheets and the blobs that did
+/// not open.
+pub fn adopt_from_host_on_pages(
+    keychain: &Keychain,
+    host: &mut dyn NotesHost,
+    uid: &str,
+    page_keys: &[String],
+) -> (Vec<Markup>, Vec<Value>) {
+    let blobs = host.read(uid);
+    let (add, left_store, _) = adopt_lists_on_pages(keychain, &[], &blobs, page_keys);
     (add, left_store)
 }

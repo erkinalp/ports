@@ -287,10 +287,45 @@ impl Markup {
     pub fn is_shared(&self, off_page: bool) -> bool {
         self.scope.is_none() && !off_page
     }
+    /// `roughBox(m)`: the box of its `rect` and `pts` (None when it has neither).
+    pub fn rough_box(&self) -> Option<[f64; 4]> {
+        rough_box(self)
+    }
     /// `m.pts || []`.
     pub fn pts(&self) -> &[P] {
         self.pts.as_deref().unwrap_or(&[])
     }
+}
+
+/// `roughBox(m)` (model.js): the box around a markup's `rect` and `pts`, without its style's width or a curve's
+/// sweep; None when it has neither (a point-less note).
+pub fn rough_box(m: &Markup) -> Option<[f64; 4]> {
+    let mut x0 = f64::INFINITY;
+    let mut y0 = f64::INFINITY;
+    let mut x1 = f64::NEG_INFINITY;
+    let mut y1 = f64::NEG_INFINITY;
+    let mut add = |x: f64, y: f64| {
+        if x < x0 {
+            x0 = x;
+        }
+        if y < y0 {
+            y0 = y;
+        }
+        if x > x1 {
+            x1 = x;
+        }
+        if y > y1 {
+            y1 = y;
+        }
+    };
+    if let Some(r) = m.rect {
+        add(r[0], r[1]);
+        add(r[2], r[3]);
+    }
+    for p in m.pts() {
+        add(p[0], p[1]);
+    }
+    if x0.is_finite() { Some([x0, y0, x1, y1]) } else { None }
 }
 
 /// The clock and the random words `newId` uses (Date.now and crypto.getRandomValues in the JS).
@@ -350,6 +385,19 @@ pub fn clean_layer_str(s: &str) -> String {
     let s: String = s.chars().filter(|c| !is_c0(*c)).collect();
     slice16(trim(&s), 60)
 }
+/// `cleanLayerColor(v)`: '#rrggbb' lowercased, or '' (none) for anything else.
+pub fn clean_layer_color(v: Option<&Value>) -> String {
+    clean_layer_color_str(&str_or_empty(v))
+}
+/// `cleanLayerColor(s)` for text.
+pub fn clean_layer_color_str(s: &str) -> String {
+    let t = trim(s);
+    let hex = t.strip_prefix('#').unwrap_or("");
+    if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) { format!("#{}", hex.to_ascii_lowercase()) } else { String::new() }
+}
+/// The fixed palette a layer without its own color takes from, by its place in the layer list (0.15 VX.9): eight hues
+/// that show on white and on dark.
+pub const LAYER_PALETTE: [&str; 8] = ["#1e48c8", "#b3122e", "#17703a", "#9a1f86", "#b85c00", "#00778b", "#6a4bc4", "#5c6b00"];
 
 /// `[+p[0], +p[1]]` for each point of a JSON list (non-arrays read as `[NaN, NaN]`).
 pub fn pts_of(v: &Value) -> Vec<P> {
@@ -574,10 +622,12 @@ pub struct SheetName {
 }
 
 /// A layer's view state.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct LayerState {
     pub hidden: bool,
     pub locked: bool,
+    /// its own colour '#rrggbb' when set by hand, else '' (the palette's by its place stands in)
+    pub color: String,
 }
 
 /// One recorded edit of an undo step.
@@ -622,6 +672,13 @@ pub enum Op {
         after: Option<Box<FieldRecord>>,
         sheet: String,
     },
+    /// `op: 'base'`: a sheet's page-content edits (0.6 DF.14; null = none). `before`/`after` are the `base-edit.js`
+    /// state as JSON, owned by the caller; the store never looks inside.
+    Base {
+        sheet: String,
+        before: Option<Box<Value>>,
+        after: Option<Box<Value>>,
+    },
 }
 
 impl Op {
@@ -634,6 +691,7 @@ impl Op {
             Op::Punch { .. } => "punch",
             Op::Name { .. } => "name",
             Op::Rec { .. } => "rec",
+            Op::Base { .. } => "base",
         }
     }
     /// `o.sheet` (the sheet it marks changed; '' = none)
@@ -644,7 +702,8 @@ impl Op {
             | Op::Remove { sheet, .. }
             | Op::Cal { sheet, .. }
             | Op::Name { sheet, .. }
-            | Op::Rec { sheet, .. } => sheet,
+            | Op::Rec { sheet, .. }
+            | Op::Base { sheet, .. } => sheet,
             Op::Punch { .. } => "",
         }
     }
@@ -676,7 +735,7 @@ impl std::fmt::Display for StoreError {
 }
 
 /// The markups of an open plan set.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Store {
     /// id → markup (insertion order = drawing order)
     pub markups: IndexMap<String, Markup>,
@@ -687,6 +746,9 @@ pub struct Store {
     pub punch_next: f64,
     /// sheet key → number and title typed by hand
     pub sheet_names: IndexMap<String, SheetName>,
+    /// sheet key → edits to the page's own content (0.16.0 `base-edit.js` state, `setBase`): a `Value` so this layer
+    /// stays under `cc-io-markup`; undoable through [`Op::Base`].
+    pub base: IndexMap<String, Value>,
     pub undo_stack: Vec<Step>,
     pub redo_stack: Vec<Step>,
     pub version: u64,
@@ -696,7 +758,33 @@ pub struct Store {
     pub layers: IndexMap<String, LayerState>,
     /// the set's custom columns (not undoable)
     pub columns: Vec<Column>,
+    /// 0.9 NOTES.1: the "Show notes" switch (a view state, not undoable; `true` at start)
+    pub notes_shown: bool,
+    /// 0.9 NOTES.1: what new markups are (`None` regular, `Some("note")`, `Some("private")`)
+    pub default_scope: Option<String>,
     pub env: Env,
+}
+
+impl Default for Store {
+    fn default() -> Self {
+        Store {
+            markups: IndexMap::new(),
+            records: IndexMap::new(),
+            calibrations: IndexMap::new(),
+            punch_next: 0.0,
+            sheet_names: IndexMap::new(),
+            base: IndexMap::new(),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            version: 0,
+            dirty_sheets: IndexSet::new(),
+            layers: IndexMap::new(),
+            columns: Vec::new(),
+            notes_shown: true,
+            default_scope: None,
+            env: Env::default(),
+        }
+    }
 }
 
 /// The transaction handed to [`Store::change`].
@@ -714,6 +802,14 @@ impl Tx<'_> {
     }
     /// `tx.add(markup)` for a typed markup (cloned).
     pub fn add(&mut self, mk: Markup) -> Result<Markup, StoreError> {
+        let mut mk = mk;
+        // 0.9 NOTES.1: the "New markups are" choice becomes a note's scope when the markup has none
+        if let Some(ds) = self.store.default_scope.as_deref()
+            && mk.scope.is_none()
+            && mk.kind != "foreign"
+        {
+            mk.scope = Some(ds.to_string());
+        }
         if self.store.markups.contains_key(&mk.id) {
             return Err(StoreError::Duplicate);
         }
@@ -809,6 +905,30 @@ impl Tx<'_> {
         self.ops.push(Op::Rec { id: rec.id.clone(), before: before.map(Box::new), after: Some(Box::new(after)), sheet: rec.sheet.clone() });
         rec
     }
+    /// `tx.setBase(sheet, state)`: a sheet's page-content edits; `None`, or a state with no `o` entries and no `add`
+    /// items, removes it. The state is cloned as the JS does.
+    pub fn set_base(&mut self, sheet: &str, state: Option<&Value>) {
+        let empty = match state {
+            None => true,
+            Some(v) => {
+                let o = v.get("o").and_then(Value::as_object).map_or(0, |m| m.len());
+                let add = v.get("add").and_then(Value::as_array).map_or(0, |a| a.len());
+                o == 0 && add == 0
+            }
+        };
+        let before = self.store.base.get(sheet).cloned();
+        match (empty, state) {
+            (true, _) => {
+                self.store.base.shift_remove(sheet);
+            }
+            (false, Some(v)) => {
+                self.store.base.insert(sheet.to_string(), v.clone());
+            }
+            (false, None) => {}
+        }
+        let after = if empty { None } else { state.cloned() };
+        self.ops.push(Op::Base { sheet: sheet.to_string(), before: before.map(Box::new), after: after.map(Box::new) });
+    }
     /// `tx.get(id)`.
     pub fn get(&self, id: &str) -> Option<&Markup> {
         self.store.markups.get(id)
@@ -846,10 +966,21 @@ impl Store {
     }
     /// `layerState(name)`.
     pub fn layer_state(&self, name: &str) -> LayerState {
-        self.layers.get(name).copied().unwrap_or_default()
+        self.layers.get(name).cloned().unwrap_or_default()
     }
-    /// `setLayer(name, patch)`.
-    pub fn set_layer(&mut self, name: &str, hidden: Option<bool>, locked: Option<bool>) {
+    /// `layerColor(name)`: its own when set, else the palette's by its place in the layer list; '' for no layer.
+    pub fn layer_color(&self, name: &str) -> String {
+        if name.is_empty() {
+            return String::new();
+        }
+        if let Some(own) = self.layers.get(name).map(|s| s.color.as_str()).filter(|c| !c.is_empty()) {
+            return own.to_string();
+        }
+        let i = self.layer_names().iter().position(|n| n == name).unwrap_or(0);
+        LAYER_PALETTE[i % LAYER_PALETTE.len()].to_string()
+    }
+    /// `setLayer(name, patch)`: `None` leaves a field as it was; `color = Some(c)` sets its own colour (cleaned, '' removes it).
+    pub fn set_layer(&mut self, name: &str, hidden: Option<bool>, locked: Option<bool>, color: Option<&str>) {
         let n = clean_layer_str(name);
         if n.is_empty() {
             return;
@@ -860,6 +991,9 @@ impl Store {
         }
         if let Some(l) = locked {
             st.locked = l;
+        }
+        if let Some(c) = color {
+            st.color = clean_layer_color_str(c);
         }
         self.layers.insert(n, st);
         self.emit();
@@ -875,9 +1009,15 @@ impl Store {
         self.columns = clean_columns(cols);
         self.emit();
     }
-    /// `shown(m)`.
+    /// `store.isShared(m)`: a regular markup (no scope and not wholly on the pasteboard) is what `all`/`onSheet`
+    /// hand out; the pasteboard half needs the page box, which the store does not hold, so callers that know the
+    /// pages filter with [`Markup::is_shared`] (the `PdfView` does).
+    pub fn is_shared(&self, m: &Markup) -> bool {
+        m.scope.is_none()
+    }
+    /// `shown(m)`: notes hide with the "Show notes" switch; hidden layers hide everything.
     pub fn shown(&self, m: &Markup) -> bool {
-        m.layer.is_empty() || !self.layer_state(&m.layer).hidden
+        (self.notes_shown || self.is_shared(m)) && (m.layer.is_empty() || !self.layer_state(&m.layer).hidden)
     }
     /// `open(m)`.
     pub fn open(&self, m: &Markup) -> bool {
@@ -887,12 +1027,21 @@ impl Store {
     pub fn get(&self, id: &str) -> Option<&Markup> {
         self.markups.get(id)
     }
-    /// `onSheet(sheet)`.
+    /// `onSheet(sheet)`: the sheet's regular markups (notes stay out of lists and exports by default).
     pub fn on_sheet(&self, sheet: &str) -> Vec<&Markup> {
+        self.markups.values().filter(|m| m.sheet.as_deref() == Some(sheet) && self.is_shared(m)).collect()
+    }
+    /// `everyOn(sheet)`: every markup on the sheet, notes and private notes included (what draws and edits on the
+    /// screen see: `paintTags`, `boardBox`, picking, selection).
+    pub fn every_on(&self, sheet: &str) -> Vec<&Markup> {
         self.markups.values().filter(|m| m.sheet.as_deref() == Some(sheet)).collect()
     }
     /// `all()`.
     pub fn all(&self) -> Vec<&Markup> {
+        self.markups.values().filter(|m| self.is_shared(m)).collect()
+    }
+    /// `everything()`: every markup of the open files, notes and private notes included.
+    pub fn everything(&self) -> Vec<&Markup> {
         self.markups.values().collect()
     }
 
@@ -1049,6 +1198,14 @@ impl Store {
                     self.records.shift_remove(id);
                 }
             }
+            Op::Base { sheet, before, after, .. } => {
+                let v = if back { before } else { after };
+                if let Some(st) = v {
+                    self.base.insert(sheet.clone(), (**st).clone());
+                } else {
+                    self.base.shift_remove(sheet);
+                }
+            }
         }
     }
 
@@ -1072,9 +1229,14 @@ impl Store {
                 let n = clean_layer_name(name);
                 if !n.is_empty() && !self.layers.contains_key(&n) {
                     let o = l.as_object();
+                    let color = clean_layer_color(o.and_then(|o| o.get("color")));
                     self.layers.insert(
                         n,
-                        LayerState { hidden: truthy(o.and_then(|o| o.get("hidden"))), locked: truthy(o.and_then(|o| o.get("locked"))) },
+                        LayerState {
+                            hidden: truthy(o.and_then(|o| o.get("hidden"))),
+                            locked: truthy(o.and_then(|o| o.get("locked"))),
+                            color,
+                        },
                     );
                 }
             }
@@ -1106,6 +1268,7 @@ impl Store {
         self.records.retain(|_, r| !r.sheet.starts_with(prefix));
         self.calibrations.retain(|k, _| !k.starts_with(prefix));
         self.sheet_names.retain(|k, _| !k.starts_with(prefix));
+        self.base.retain(|k, _| !k.starts_with(prefix));
         if prefix.is_empty() {
             self.layers.clear();
             self.columns.clear();

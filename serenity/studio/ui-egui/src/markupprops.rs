@@ -224,7 +224,7 @@ impl MarkupTools {
             }
             "layer" => {
                 if !v.is_empty() {
-                    store.set_layer(v, None, None);
+                    store.set_layer(v, None, None, None);
                 }
                 patch.insert("layer".into(), json!(v));
                 t0("undo.layer")
@@ -338,6 +338,11 @@ fn percent(
 impl crate::pdfview::PdfView {
     /// The Properties panel (right of the sheet in MarkupCraft mode).
     pub fn props_panel(&mut self, ui: &mut egui::Ui, tok: &Tokens) {
+        // props-ui.js `ST.tool === 'content'` → baseUi.props(): the Page content tool's own panel
+        if self.tools.tool == "content" {
+            self.base_props(ui, tok);
+            return;
+        }
         let key = self.sheet_key();
         let sel: Vec<_> = self.tools.sel.iter().filter_map(|id| self.store.get(id).cloned()).collect();
         let mut style_set: Vec<(&str, String)> = Vec::new();
@@ -467,24 +472,15 @@ impl crate::pdfview::PdfView {
             }
             let l = ui.label(RichText::new(t0("props.layer")).small());
             let shown = if m.layer.is_empty() { t0("layer.none") } else { m.layer.clone() };
-            egui::ComboBox::from_id_salt("mc-p-layer")
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    if ui.selectable_label(m.layer.is_empty(), t0("layer.none")).clicked() && !m.layer.is_empty() {
-                        prop_set.push(("layer", String::new()));
-                    }
-                    for n in self.store.layer_names() {
-                        if ui.selectable_label(m.layer == n, &n).clicked() && m.layer != n {
-                            prop_set.push(("layer", n));
-                        }
-                    }
-                })
-                .response
-                .labelled_by(l.id);
-            if let Some(v) = field(&mut self.edits, ui, "new-layer", "", &t0("layer.new_option"), false)
-                && !v.trim().is_empty()
-            {
-                prop_set.push(("layer", v));
+            // layerSelect: No layer, each layer, New layer… (which asks for its name first)
+            let (resp, pick) = crate::markuplayers::layer_select(ui, "mc-p-layer", &self.store, &m.layer, &shown);
+            resp.labelled_by(l.id);
+            if let Some(v) = pick {
+                if v == crate::markuplayers::LAYER_NEW {
+                    self.tools.layer_dlg = Some(crate::markuplayers::LayerDlg::new(crate::markuplayers::LayerThen::SetSelection));
+                } else {
+                    prop_set.push(("layer", v));
+                }
             }
             if m.kind == "count"
                 && let Some(v) = field(&mut self.edits, ui, &format!("{}:label", m.id), &m.label, &t0("props.group"), false)
@@ -521,8 +517,20 @@ impl crate::pdfview::PdfView {
             self.props_extra(ui, tok, &mc);
             ui.add_space(4.0);
             self.thread_section(ui, tok, &mc);
+            // 0.9 NOTES.1: what the markup is (a regular markup, a note or a private note)
+            self.notes_scope_control(ui, &[&mc]);
             if ui.add(crate::shell::Btn::new(t0("chest.save.one"))).clicked() {
                 self.dlg = Some(crate::markupedit::Dialog::ChestName { name: self.chest_name_for(&mc), error: String::new() });
+            }
+            if ui.add(crate::shell::Btn::new(t0("stamp.save"))).on_hover_text(t0("stamp.save.title")).clicked() {
+                self.save_stamp_action();
+            }
+            // "Put into the page" (0.6 DF.14): opaque line work becomes the page's own content, one undo step
+            if self.can_into_page(std::slice::from_ref(&mc))
+                && ui.add(crate::shell::Btn::new(t0("base.into"))).on_hover_text(t0("base.into.title")).clicked()
+                && self.put_into_page(std::slice::from_ref(&mc))
+            {
+                self.tools.sel.clear();
             }
             if ui.add(crate::shell::Btn::new(t0("menu.delete"))).clicked() {
                 self.tools.delete_selected(&mut self.store);
@@ -561,6 +569,23 @@ impl crate::pdfview::PdfView {
                 head(ui, t0("props.style"));
                 let st = first.style.clone();
                 style_ui(&mut self.edits, ui, &st, &kinds, &mut style_set);
+            }
+            if !ed.is_empty() {
+                // 0.9 NOTES.1: this markup is… (the editable selection)
+                self.notes_scope_control(ui, &ed);
+            }
+            let list: Vec<cc_markup::model::Markup> = ed.iter().map(|m| (*m).clone()).collect();
+            if !list.is_empty() {
+                if ui.add(crate::shell::Btn::new(t0("stamp.save"))).on_hover_text(t0("stamp.save.title")).clicked() {
+                    self.save_stamp_action();
+                }
+                // "Put into the page": only line work can go in (props-ui.js intoPageButton)
+                if self.can_into_page(&list)
+                    && ui.add(crate::shell::Btn::new(t0("base.into"))).on_hover_text(t0("base.into.title")).clicked()
+                    && self.put_into_page(&list)
+                {
+                    self.tools.sel.clear();
+                }
             }
         } else if draws(&self.tools.tool) {
             let tool = self.tools.tool.clone();

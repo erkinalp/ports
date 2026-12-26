@@ -31,6 +31,7 @@ pub mod inputdlg;
 pub mod keycode;
 pub mod partgizmo;
 pub use cc_engine::inputprof;
+pub mod baseui;
 pub mod canvas;
 pub mod civil3d;
 pub mod civilcad;
@@ -113,9 +114,12 @@ pub mod lispdlg;
 pub mod live;
 pub mod liveapps;
 pub mod livestate;
+pub mod markup_touch;
 pub mod markuparc;
+pub mod markuparea;
 pub mod markupbatch;
 pub mod markupbcf;
+pub mod markupblank;
 pub mod markupchest;
 pub mod markupclass;
 pub mod markupcompare;
@@ -125,9 +129,11 @@ pub mod markupfind;
 pub mod markupfollow;
 pub mod markupforms;
 pub mod markupissues;
+pub mod markuplayers;
 pub mod markuplive;
 pub mod markupmyobj;
 pub mod markupnotes;
+pub mod markupnotestools;
 pub mod markupoptions;
 pub mod markuppages;
 pub mod markuppen;
@@ -673,6 +679,10 @@ pub struct UiApp {
     /// what MarkupCraft keeps between runs (the tool chest, the picture and signature, tool settings): the desktop
     /// app reads and writes it as `markupcraft.json`
     pub mc_prefs: serde_json::Value,
+    /// MarkupCraft's New blank pages dialog (`blank-ui.js` `askBlank`: paper, orientation, grid, pages), when it is open
+    pub blank_dlg: Option<markupblank::BlankDlg>,
+    /// `ST.untitledSeq` of `blank-ui.js`: the last number the New blank pages dialog gave (`Untitled-N.pdf`)
+    pub untitled_seq: f64,
     /// MarkupCraft's My objects panel (my-objects.js mountMyObjects)
     pub myobj: markupmyobj::MyObjPanel,
     /// what CivilCraft keeps between runs (Settings › CivilCraft, the mass haul factor; 0.5: localStorage)
@@ -865,6 +875,8 @@ impl Default for UiApp {
             live_cad_lids: cadlive::Lids::default(),
             zone: cc_clock::Zone::System,
             mc_prefs: serde_json::Value::Null,
+            blank_dlg: None,
+            untitled_seq: 0.0,
             myobj: markupmyobj::MyObjPanel::default(),
             cv_prefs: serde_json::Value::Null,
             dc_prefs: serde_json::Value::Null,
@@ -1128,6 +1140,12 @@ impl UiApp {
             match pdfview::PdfView::open(&f.name, &f.bytes) {
                 Ok(mut v) => {
                     v.tools.load_prefs(&self.mc_prefs);
+                    v.notes_load_prefs(&self.mc_prefs);
+                    if let Some(k) = &v.tools.content_kinds {
+                        v.baseui.kinds = k.clone();
+                    }
+                    v.areacopy.load_prefs(self.mc_prefs.get("areaCopy"));
+                    v.shared = self.services.store.clone();
                     v.tasks.store = self.services.store.clone();
                     v.tasks_load_auto();
                     v.zone = self.zone;
@@ -2175,14 +2193,15 @@ impl UiApp {
             }
             "markup.tool" => {
                 // MarkupCraft tool on the sheet view: select, pan, pen, highlight, line, arrow, rect, ellipse, cloudrect, callout,
-                // text, measure, area, calibrate
+                // text, measure, area, calibrate; areacopy is the Copy area tool (not in the toolbar's groups; Edit › More)
                 let n = params.name.clone().ok_or("markup.tool: name is required")?;
-                if !markuptools::TOOLS.contains(&n.as_str()) {
+                if n != "areacopy" && !markuptools::TOOLS.contains(&n.as_str()) {
                     return Err(format!("markup.tool: unknown tool {n}"));
                 }
                 let p = self.pdf.as_mut().ok_or("markup.tool: open a PDF first")?;
                 let key = p.sheet_key();
                 p.tools.set_tool(&mut p.store, &key, &n);
+                p.area_sync();
             }
             "takeoff.mode" => {
                 // the sheet view's TakeoffCraft tools ("markup" goes back)
@@ -2954,7 +2973,12 @@ impl UiApp {
             self.run_ui("view.fit", &Params::default());
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) {
-            self.run_ui("file.new", &Params::default());
+            // MRK-014: MarkupCraft's Ctrl+N is File › New = the New blank pages dialog (`keys-ui.js` act('new'))
+            if self.editor.is_none() && self.pdf.as_ref().is_some_and(|p| p.mode == "markup") {
+                self.run_ui("markup.new", &Params::default());
+            } else {
+                self.run_ui("file.new", &Params::default());
+            }
         }
         if self.editor.is_some() && ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
             self.run_ui("file.save", &Params::default());
@@ -2992,6 +3016,7 @@ impl UiApp {
         }
         self.status_bar(ui);
         bimedit::new_dialog(self, &ctx);
+        markupblank::dialog(self, &ctx);
         bimplace::dialog(self, &ctx);
         if self.editor.is_some() {
             self.command_line(ui);
@@ -3049,6 +3074,8 @@ impl UiApp {
         if self.ws_block("viewbar").is_some_and(|b| b.place == "view-bottom") {
             self.ws_viewbar(ui);
         }
+        // MRK-014: the sheet view's New button (File › New: blank.js `newBlank`) asks for the dialog after the frame
+        let mut want_new = false;
         if self.part.is_some() {
             partpanel::ui(self, ui);
         } else if self.detail.is_some() {
@@ -3061,6 +3088,7 @@ impl UiApp {
             egui::Panel::top("pdf_tools").frame(egui::Frame::new().fill(t.app_bar)).show(ui, |ui| {
                 save = pdf.tool_bar(ui, &t);
             });
+            want_new = std::mem::take(&mut pdf.want_new);
             let frame = shell::panel_frame(&t);
             let inset = egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 8, bottom: 4 });
             crate::shell::side(
@@ -3173,6 +3201,7 @@ impl UiApp {
             pdf.take_space();
             pdf.dialogs(ui.ctx(), &t);
             pdf.find_dialogs(ui.ctx(), &t);
+            pdf.layers_dialog(ui.ctx());
             pdf.tasks_dialog(ui.ctx());
             pdf.batch_dialogs(ui.ctx(), &t);
             pdf.units_dialog(ui.ctx());
@@ -3194,6 +3223,10 @@ impl UiApp {
                                 let caption = pdf.tools.selected().and_then(|id| pdf.reply_drafts.get(id)).cloned().unwrap_or_default();
                                 pdf.photo_reply(&f.name, &f.bytes, &caption)
                             }
+                            "base-picture" => {
+                                pdf.base_set_picture(&f.name, &f.bytes);
+                                Ok(())
+                            }
                             "chest-import" => {
                                 pdf.import_chest(&f.name, &f.bytes);
                                 Ok(())
@@ -3211,6 +3244,23 @@ impl UiApp {
                                 Ok(())
                             }
                             "sidecar-open" => pdf.sidecar_open(&f.name, &f.bytes),
+                            "answers-open" => {
+                                pdf.redline_answers(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "permit-import" => {
+                                pdf.import_permit_csv(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "progress-import" => {
+                                pdf.import_progress_json(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "hazop-import" => {
+                                pdf.import_hazop_json(&String::from_utf8_lossy(&f.bytes));
+                                Ok(())
+                            }
+                            "voice-pick" => pdf.voice_add(&f.name, &f.bytes),
                             "issues-import" => {
                                 if let Ok(text) = String::from_utf8(f.bytes.clone()) {
                                     pdf.issue_import_json(&text);
@@ -3241,9 +3291,18 @@ impl UiApp {
                     None => {}
                 }
             }
-            if pdf.tools.prefs_dirty {
+            if pdf.tools.prefs_dirty || pdf.areacopy.prefs_dirty {
                 pdf.tools.prefs_dirty = false;
-                self.mc_prefs = pdf.tools.prefs_json();
+                pdf.areacopy.prefs_dirty = false;
+                let mut prefs = pdf.tools.prefs_json();
+                if let Some(o) = prefs.as_object_mut() {
+                    o.insert("areaCopy".into(), pdf.areacopy.opts_json());
+                    // 0.9 NOTES.1: the Show notes switch (`localStorage['markupcraft.notesShown']`)
+                    o.insert("notesShown".into(), pdf.notes_prefs());
+                }
+                // MRK-014: the New blank pages dialog's last choices (`localStorage 'markupcraft.blank'`)
+                markupblank::keep_prefs(&self.mc_prefs, &mut prefs);
+                self.mc_prefs = prefs;
             }
             for (name, bytes) in std::mem::take(&mut pdf.outbox) {
                 match self.services.save.as_mut().map(|f| f(&name, bytes)) {
@@ -3253,7 +3312,15 @@ impl UiApp {
                 }
             }
             self.message = pdf.status();
-            let said = if pdf.mode == "takeoff" { &pdf.takeoff.message } else { &pdf.tools.message };
+            let said = if pdf.mode == "takeoff" {
+                &pdf.takeoff.message
+            } else if pdf.tools.tool == "content" {
+                &pdf.baseui.message
+            } else if pdf.tools.tool == "areacopy" {
+                &pdf.areacopy.message
+            } else {
+                &pdf.tools.message
+            };
             if !said.is_empty() {
                 self.message = format!("{}   · {}", self.message, said);
             }
@@ -3388,6 +3455,9 @@ impl UiApp {
         // what the sheet view asked of the host this frame (Print, Close the set)
         if let Err(e) = pdfcmd::host(self) {
             self.error = Some(e);
+        }
+        if want_new {
+            self.run_ui("markup.new", &Params::default());
         }
         if self.bench.is_some() && self.doc.is_some() {
             self.bench_step(&ctx);

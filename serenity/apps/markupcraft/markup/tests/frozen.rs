@@ -13,8 +13,8 @@ use cc_markup::font::{text_width, win_ansi_hex, wrap_text};
 use cc_markup::geom::{apply, apply_grip, grips, inv, move_by, pick, pick_window, similarity, simplify};
 use cc_markup::model::{Env, Markup, Store, geometry_ok, make_markup, stamp_color};
 use cc_markup::pages::{
-    blank_info, clean_blank, clean_bookmarks, count_bookmarks, from_sheets, grid_content, order_delete, order_insert, order_move, papers,
-    parse_page_list, untitled_name,
+    Frame, blank_info, clean_blank, clean_bookmarks, count_bookmarks, from_sheets, grid_content, order_delete, order_insert, order_move,
+    order_replace, papers, parse_page_list, same_frame, untitled_name,
 };
 use cc_markup::shapes::{Item, PathItem, ShapeEnv, TextItem, cloud_path, list_bounds, place_text, shapes};
 use cc_markup::slip::{SlipSheet, carry_markups, match_sheets, superseded_stamp};
@@ -473,6 +473,12 @@ fn page_orders_and_lists() {
     assert_eq!(order_delete(4.0, &[1.0, 3.0]), vec![0.0, 2.0]);
     assert_eq!(order_move(4.0, &[3.0], 1.0), vec![0.0, 3.0, 1.0, 2.0]);
     assert_eq!(order_insert(3.0, 1.0, 2.0), vec![Some(0.0), None, None, Some(1.0), Some(2.0)]);
+    assert_eq!(order_replace(4.0, 0.0, 2.0, 2.0), vec![Some(0.0), Some(1.0), Some(2.0), Some(3.0)], "as many in as out");
+    assert_eq!(order_replace(4.0, 0.0, 2.0, 1.0), vec![Some(0.0), Some(2.0), Some(3.0)], "first for first");
+    let frame = Frame { x: 0.0, y: 0.0, w: 612.0, h: 792.0, rot: 0.0, uu: 1.0 };
+    let off = Frame { x: 0.4, y: 0.0, w: 612.0, h: 792.0, rot: 0.0, uu: 1.0 };
+    assert!(same_frame(Some(&frame), Some(&frame), 0.5) && same_frame(Some(&frame), Some(&off), 0.5));
+    assert!(!same_frame(Some(&frame), Some(&off), 0.2) && !same_frame(None, Some(&frame), 0.5));
     assert_eq!(parse_page_list("1-2, 4 6-", 7.0).unwrap(), vec![0.0, 1.0, 3.0, 5.0, 6.0], "typed page lists: ranges, open ends");
     assert!(parse_page_list("9", 7.0).is_err() && parse_page_list("x", 7.0).is_err() && parse_page_list("", 7.0).is_err(), "refusals");
 }
@@ -603,13 +609,37 @@ fn layers() {
         a.layer == "Mechanical" && st.layer_names() == vec!["Architect", "Electrical", "Mechanical"],
         "layer names are cleaned and listed"
     );
-    st.set_layer("Architect", None, Some(true));
-    st.set_layer("Mechanical", Some(true), None);
+    st.set_layer("Architect", None, Some(true), None);
+    st.set_layer("Mechanical", Some(true), None, None);
     let g = |id: &str| st.get(id).unwrap().clone();
     assert!(
         !st.shown(&g(&a.id)) && st.shown(&g(&b.id)) && !st.open(&g(&b.id)) && st.open(&g(&c.id)),
         "hidden layers do not show; locked layers do not pick"
     );
+    // 0.15 VX.9: a layer's own colour, else the palette's by its place in the layer list; '' for no layer
+    assert_eq!(cc_markup::model::clean_layer_color(Some(&json!(" #B3122E "))), "#b3122e", "trimmed, lowercased");
+    assert_eq!(cc_markup::model::clean_layer_color(Some(&json!("#12345"))), "", "five digits is none");
+    assert_eq!(cc_markup::model::clean_layer_color(Some(&json!("red"))), "");
+    assert_eq!(cc_markup::model::clean_layer_color(None), "");
+    assert_eq!(st.layer_color(""), "");
+    assert_eq!(st.layer_color("Architect"), "#1e48c8");
+    assert_eq!(st.layer_color("Electrical"), "#b3122e");
+    assert_eq!(st.layer_color("Mechanical"), "#17703a");
+    assert_eq!(st.layer_color("Elsewhere"), "#1e48c8", "a name not in the list takes the first");
+    st.set_layer("Architect", None, None, Some("#9A1F86"));
+    assert_eq!(st.layer_color("Architect"), "#9a1f86");
+    assert!(st.layer_state("Architect").color == "#9a1f86");
+    st.set_layer("Architect", Some(false), None, None);
+    assert_eq!(st.layer_state("Architect").color, "#9a1f86", "a patch without a colour keeps it");
+    st.set_layer("Architect", None, None, Some("not a colour"));
+    assert_eq!(st.layer_color("Architect"), "#1e48c8", "an invalid colour drops its own");
+    let with_color = json!([{ "name": "Electrical", "hidden": true, "color": "#B85C00" }, { "name": "Mechanical", "color": "#12" }]);
+    let mut st2 = Store::new();
+    st2.env = env();
+    st2.load(Vec::new(), Vec::new(), Vec::new(), Some(&with_color), None);
+    assert_eq!(st2.layer_state("Electrical").color, "#b85c00", "a loaded layer keeps its colour");
+    assert_eq!(st2.layer_state("Mechanical").color, "", "an invalid loaded colour is dropped");
+    assert_eq!(st2.layer_color("Mechanical"), "#b3122e", "and falls back to the palette");
     let clip = make_clip(&st.env, &[&a], "", "").unwrap();
     assert_eq!(
         place_clip(&mut e, &clip, &PlaceOpts { sheet: "L:1".into(), ..PlaceOpts::default() })[0].layer,

@@ -22,6 +22,7 @@ type P = [f64; 2];
 pub const TOOLS: &[&str] = &[
     "select",
     "pan",
+    "content",
     "pen",
     "highlight",
     "line",
@@ -166,6 +167,8 @@ pub struct MarkupTools {
     /// settings.stamp, settings.countLabel
     pub stamp: String,
     pub count_label: String,
+    /// settings.contentKinds: what the Content tool picks (shape / picture / text), None = all three
+    pub content_kinds: Option<Vec<String>>,
     /// who markups are by, and the layer new ones go on ('' = none)
     pub author: String,
     pub cur_layer: String,
@@ -177,6 +180,9 @@ pub struct MarkupTools {
     pub message: String,
     /// PDF units per screen pixel (`1 / view.z`), set by the view each frame
     pub px: f64,
+    /// `ctx.touch()`: the last pointer down was a finger, so picking and grips take a bigger target
+    /// (`ST.touchMode`, pointer-ui.js)
+    pub touch: bool,
     /// the page's rotation as seen (`view.seenRotate`)
     pub rot: f64,
     /// the measuring line of the calibrate tool: its length in PDF units, waiting for the real distance
@@ -205,16 +211,18 @@ pub struct MarkupTools {
     /// Settings › General › Units (`unit-prefs.js`): the on/starred unit lists and whether the dialog is open
     pub unit_prefs: cc_markup::unitprefs::UnitPrefs,
     pub units_open: bool,
-    /// the Notes panel (`markupnotes.rs`) and whether notes are shown
-    pub notes_open: bool,
-    pub notes_shown: bool,
-    /// the private-notes keychain (passphrase, remember switch, stored key record, status)
+    /// the Notes tab's `pnotes` block (`markupnotes.rs`): the private-notes keychain (passphrase, remember switch,
+    /// stored key record, status)
     pub notes_pass: String,
     pub notes_remember: bool,
     pub notes_key: Option<serde_json::Value>,
     pub notes_status: String,
     /// the last sealed private-notes blob made in the Notes panel
     pub notes_blob: Option<serde_json::Value>,
+    /// the file's sealed private-note blobs that this person cannot open (written back untouched)
+    pub notes_sealed: Vec<serde_json::Value>,
+    /// the passphrase / forget prompt open over the sheet (`notes-ui.js`'s `ensureOpen`/`forget` dialog)
+    pub notes_prompt: Option<crate::markupnotes::NotesPrompt>,
     pub notes_host: std::collections::BTreeMap<String, Vec<serde_json::Value>>,
     pub notes_uid: Option<String>,
     pub notes_host_seq: u64,
@@ -231,6 +239,8 @@ pub struct MarkupTools {
     /// the Forms panel (`markup.forms`) and the values being edited there
     pub forms_open: bool,
     pub form_edit: std::collections::BTreeMap<String, String>,
+    /// the layer name dialog (`askLayerName`, layers-ui.js)
+    pub layer_dlg: Option<crate::markuplayers::LayerDlg>,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -249,6 +259,7 @@ impl Default for MarkupTools {
             styles: BTreeMap::new(),
             stamp: cc_markup::model::STAMPS.first().copied().unwrap_or("Approved").into(),
             count_label: String::new(),
+            content_kinds: None,
             author: String::new(),
             cur_layer: String::new(),
             drag: None,
@@ -257,6 +268,7 @@ impl Default for MarkupTools {
             sel: Vec::new(),
             message: String::new(),
             px: 1.0,
+            touch: false,
             rot: 0.0,
             cal_len: None,
             cal_text: String::new(),
@@ -275,13 +287,13 @@ impl Default for MarkupTools {
             arc_typed: None,
             unit_prefs: cc_markup::unitprefs::UnitPrefs::default(),
             units_open: false,
-            notes_open: false,
-            notes_shown: true,
             notes_pass: String::new(),
             notes_remember: false,
             notes_key: None,
             notes_status: String::new(),
             notes_blob: None,
+            notes_sealed: Default::default(),
+            notes_prompt: None,
             notes_host: Default::default(),
             notes_uid: None,
             notes_host_seq: 0,
@@ -295,6 +307,7 @@ impl Default for MarkupTools {
             pages_open: false,
             forms_open: false,
             form_edit: Default::default(),
+            layer_dlg: None,
         }
     }
 }
@@ -440,6 +453,31 @@ impl MarkupTools {
         self.space_draw = false;
         self.arc_pending = None;
         self.arc_typed = None;
+    }
+
+    /// `pressTool()` (pointer-ui.js): the tools whose press waits for the finger to lift on a touch screen — a
+    /// record, a count, a note, an outline, a three-click angle, the Arc tool, or the second click of a two-point tool.
+    pub fn press_tool(&self) -> bool {
+        self.tool != "select"
+            && (self.tool == "record"
+                || matches!(kind(&self.tool), "count" | "note" | "poly" | "three" | "arcm")
+                || matches!(self.pending, Some(Pending::Two { .. })))
+    }
+
+    /// An outline is under way (`ST.pending?.kind === 'poly'`): a long press ends it.
+    pub fn pending_poly(&self) -> bool {
+        matches!(self.pending, Some(Pending::Poly { .. }))
+    }
+
+    /// Drops only the drag under way (`ST.drag = null`, the second finger of a pinch; pointer-ui.js), keeping any
+    /// pending corners.
+    pub fn cancel_drag(&mut self) {
+        self.drag = None;
+    }
+
+    /// `tolerance()`: how near the pointer must be to pick a markup (5 px, or 14 with a finger).
+    pub fn tolerance(&self) -> f64 {
+        (if self.touch { 14.0 } else { 5.0 }) / self.z()
     }
 
     /// `constrain(from, p, e)`.
@@ -630,7 +668,7 @@ impl MarkupTools {
                 let user: Vec<P> = pts.iter().map(|q| to_user(*q)).collect();
                 let poly: Vec<cc_markup::lasso_core::Pt> = user.iter().map(|p| cc_markup::lasso_core::Pt { x: p[0], y: p[1] }).collect();
                 let env = Self::env_of(store, badge);
-                let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+                let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
                 let hits: Vec<String> = if self.sel_drag == "lasso" {
                     list.into_iter()
                         .filter(|m| {
@@ -681,7 +719,7 @@ impl MarkupTools {
                 let (ua, ub) = (to_user(a), to_user(b));
                 let r = [ua[0].min(ub[0]), ua[1].min(ub[1]), ua[0].max(ub[0]), ua[1].max(ub[1])];
                 let crossing = b[0] < a[0];
-                let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+                let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
                 let env = Self::env_of(store, badge);
                 let hits: Vec<String> = pick_window(&list, r, crossing, &env).iter().map(|m| m.id.clone()).collect();
                 if shift {
@@ -723,7 +761,8 @@ impl MarkupTools {
         if let Some(id) = self.selected().map(str::to_string)
             && let Some(m) = store.get(&id).filter(|m| m.sheet() == sheet)
         {
-            let tol = 6.0 / z;
+            // pointer-ui.js: with a finger the grips take a bigger target (16 px against 6)
+            let tol = (if self.touch { 16.0 } else { 6.0 }) / z;
             let mut gs = grips(m);
             gs.sort_by_key(|g| g.kind == "box");
             if let Some(g) = gs.into_iter().find(|g| (g.x - p[0]).abs() <= tol && (g.y - p[1]).abs() <= tol) {
@@ -731,9 +770,9 @@ impl MarkupTools {
                 return;
             }
         }
-        let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+        let list: Vec<&Markup> = store.every_on(sheet).into_iter().filter(|m| store.open(m)).collect();
         let env = Self::env_of(store, badge);
-        let hit = pick(&list, p, 5.0 / z, &env).map(|m| m.id.clone());
+        let hit = pick(&list, p, self.tolerance(), &env).map(|m| m.id.clone());
         if let Some(id) = hit {
             if shift {
                 if let Some(i) = self.sel.iter().position(|x| *x == id) {

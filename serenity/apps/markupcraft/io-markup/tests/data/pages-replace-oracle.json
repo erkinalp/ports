@@ -1,0 +1,4042 @@
+{
+ "orderReplace": [
+  {
+   "n": 4,
+   "at": 0,
+   "count": 1,
+   "added": 1,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 0,
+   "count": 2,
+   "added": 1,
+   "out": [
+    0,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 0,
+   "count": 2,
+   "added": 2,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 0,
+   "count": 2,
+   "added": 3,
+   "out": [
+    0,
+    null,
+    null,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 1,
+   "count": 1,
+   "added": 2,
+   "out": [
+    0,
+    1,
+    null,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 1,
+   "count": 3,
+   "added": 3,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 1,
+   "count": 3,
+   "added": 1,
+   "out": [
+    0,
+    1
+   ]
+  },
+  {
+   "n": 4,
+   "at": 3,
+   "count": 1,
+   "added": 5,
+   "out": [
+    0,
+    1,
+    2,
+    3,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "n": 4,
+   "at": -1,
+   "count": 2,
+   "added": 2,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 8,
+   "count": 2,
+   "added": 1,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 0,
+   "count": 1,
+   "added": 0,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 4,
+   "at": 2,
+   "count": 3,
+   "added": 2,
+   "out": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "n": 1,
+   "at": 0,
+   "count": 5,
+   "added": 1,
+   "out": [
+    0
+   ]
+  },
+  {
+   "n": 1,
+   "at": 0,
+   "count": 5,
+   "added": 4,
+   "out": [
+    0,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "n": 3,
+   "at": 0,
+   "count": 1,
+   "added": 0,
+   "out": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "n": 5,
+   "at": 2,
+   "count": 0,
+   "added": 1,
+   "out": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "n": 5,
+   "at": 2,
+   "count": 2,
+   "added": 4,
+   "out": [
+    0,
+    1,
+    2,
+    null,
+    null,
+    null,
+    4
+   ]
+  }
+ ],
+ "frames": {
+  "pages-replace-base.pdf": [
+   {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 792,
+    "h": 612,
+    "rot": 90,
+    "uu": 1
+   },
+   {
+    "x": 10,
+    "y": 20,
+    "w": 280,
+    "h": 260,
+    "rot": 0,
+    "uu": 1
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 180,
+    "uu": 1
+   }
+  ],
+  "pages-replace-src.pdf": [
+   {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 792,
+    "h": 612,
+    "rot": 90,
+    "uu": 1
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 2
+   },
+   {
+    "x": 10,
+    "y": 20,
+    "w": 280,
+    "h": 260,
+    "rot": 0,
+    "uu": 1
+   }
+  ],
+  "pages-replace-frames.pdf": [
+   {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 270,
+    "uu": 3
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 0,
+    "uu": 1
+   },
+   {
+    "x": 5,
+    "y": 6,
+    "w": 100,
+    "h": 200,
+    "rot": 180,
+    "uu": 1
+   }
+  ]
+ },
+ "sameFrame": [
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": null,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 2
+   },
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 792,
+    "h": 612,
+    "rot": 90,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 792,
+    "h": 612,
+    "rot": 90,
+    "uu": 1
+   },
+   "tol": null,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 792,
+    "h": 612,
+    "rot": 90,
+    "uu": 1
+   },
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": {
+    "x": 10,
+    "y": 20,
+    "w": 280,
+    "h": 260,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 10,
+    "y": 20,
+    "w": 280,
+    "h": 260,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": null,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 10,
+    "y": 20,
+    "w": 280,
+    "h": 260,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 10,
+    "y": 20,
+    "w": 280,
+    "h": 260,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": 0,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 270,
+    "uu": 3
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 270,
+    "uu": 3
+   },
+   "b": {
+    "x": 5,
+    "y": 6,
+    "w": 100,
+    "h": 200,
+    "rot": 180,
+    "uu": 1
+   },
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 180,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 400,
+    "h": 500,
+    "rot": 180,
+    "uu": 1
+   },
+   "tol": null,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0.5,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": null,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0.5,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": 0.4,
+   "out": false
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1.0000005
+   },
+   "tol": null,
+   "out": true
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "rot": 90,
+    "uu": 1
+   },
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": null,
+   "b": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": {
+    "x": 0,
+    "y": 0,
+    "w": 612,
+    "h": 792,
+    "rot": 0,
+    "uu": 1
+   },
+   "b": null,
+   "tol": null,
+   "out": false
+  },
+  {
+   "a": null,
+   "b": null,
+   "tol": null,
+   "out": false
+  }
+ ],
+ "replace": [
+  {
+   "name": "replace-0-1-src0",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    "B-4"
+   ],
+   "keepMarkups": false,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-2"
+     ],
+     [
+      2,
+      "B-3"
+     ],
+     [
+      3,
+      "B-4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 21
+   }
+  },
+  {
+   "name": "replace-0-1-src0-keep",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    "B-4"
+   ],
+   "keepMarkups": true,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 4,
+    "sameFrame": true,
+    "freed": 5
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 1,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-2"
+     ],
+     [
+      2,
+      "B-3"
+     ],
+     [
+      3,
+      "B-4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 24
+   }
+  },
+  {
+   "name": "replace-0-2-src01-keep",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0,
+    1
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    "B-4"
+   ],
+   "keepMarkups": true,
+   "count": 2,
+   "result": {
+    "count": 2,
+    "kept": 5,
+    "sameFrame": true,
+    "freed": 9
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 1,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "src-hl-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Ink",
+        "ours": false,
+        "contents": "src-direct-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-2"
+     ],
+     [
+      2,
+      "B-3"
+     ],
+     [
+      3,
+      "B-4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 24
+   }
+  },
+  {
+   "name": "replace-0-2-src0-first",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    "B-4"
+   ],
+   "keepMarkups": false,
+   "count": 2,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-3"
+     ],
+     [
+      2,
+      "B-4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": "detached"
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 1
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      "detached"
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      1
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 21
+   }
+  },
+  {
+   "name": "replace-0-2-src-all",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": null,
+   "labels": null,
+   "keepMarkups": false,
+   "count": 2,
+   "result": {
+    "count": 4,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-SRC-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-1\",\"src\":\"src-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "src-hl-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Ink",
+        "ours": false,
+        "contents": "src-direct-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 2,
+      "sheet": "S-SRC-2",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-2\",\"src\":\"src-cal-2\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-SRC-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-3\",\"src\":\"src-cal-3\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": "detached"
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 4
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      "detached"
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      4
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 29
+   }
+  },
+  {
+   "name": "replace-1-1-src0",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 1,
+   "indices": [
+    0
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    "B-4"
+   ],
+   "keepMarkups": true,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 1,
+    "sameFrame": false,
+    "freed": 4
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 0,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-plain-0",
+        "p": "this",
+        "parentIdx": 4,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-plain-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-nullmark-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-0\",\"src\":\"src-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-2"
+     ],
+     [
+      2,
+      "B-3"
+     ],
+     [
+      3,
+      "B-4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 25
+   }
+  },
+  {
+   "name": "replace-2-1-src2",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 2,
+   "indices": [
+    2
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "",
+    "B-4"
+   ],
+   "keepMarkups": false,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": false,
+    "freed": 2
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 0,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-plain-0",
+        "p": "this",
+        "parentIdx": 4,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-plain-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-nullmark-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 2,
+      "sheet": "S-SRC-2",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-2\",\"src\":\"src-cal-2\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-2"
+     ],
+     [
+      2,
+      "3"
+     ],
+     [
+      3,
+      "B-4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 25
+   }
+  },
+  {
+   "name": "replace-2-1-src3-match",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 2,
+   "indices": [
+    3
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 2
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 0,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-plain-0",
+        "p": "this",
+        "parentIdx": 4,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-plain-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-nullmark-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-SRC-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-3\",\"src\":\"src-cal-3\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 25
+   }
+  },
+  {
+   "name": "replace-3-1-src2-last",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 3,
+   "indices": [
+    2
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    ""
+   ],
+   "keepMarkups": false,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": false,
+    "freed": 2
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 0,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-plain-0",
+        "p": "this",
+        "parentIdx": 4,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-plain-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-nullmark-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 2,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-2\",\"src\":\"src-cal-2\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ],
+     [
+      1,
+      "B-2"
+     ],
+     [
+      2,
+      "B-3"
+     ],
+     [
+      3,
+      "4"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 25
+   }
+  },
+  {
+   "name": "replace-1-1-src-all",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 1,
+   "indices": null,
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "result": {
+    "count": 4,
+    "kept": 0,
+    "sameFrame": false,
+    "freed": 5
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 0,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-plain-0",
+        "p": "this",
+        "parentIdx": 4,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-plain-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-nullmark-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-0\",\"src\":\"src-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-SRC-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-1\",\"src\":\"src-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "src-hl-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Ink",
+        "ours": false,
+        "contents": "src-direct-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 2,
+      "sheet": "S-SRC-2",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-2\",\"src\":\"src-cal-2\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-SRC-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-3\",\"src\":\"src-cal-3\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 5
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      5
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 32
+   }
+  },
+  {
+   "name": "replace-0-1-src0-empty-labels",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": [
+    "",
+    "",
+    "",
+    ""
+   ],
+   "keepMarkups": false,
+   "count": 1,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 21
+   }
+  },
+  {
+   "name": "replace-0-1-src0-count-0",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 0,
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 21
+   }
+  },
+  {
+   "name": "replace-0-2-src01-count-frac",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0,
+    1
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 2.9,
+   "result": {
+    "count": 2,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 13
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "src-hl-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Ink",
+        "ours": false,
+        "contents": "src-direct-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 20
+   }
+  },
+  {
+   "name": "replace-0-2-src01-count-neg",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0,
+    1
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": -3,
+   "result": {
+    "count": 2,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-SRC-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-1\",\"src\":\"src-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "src-hl-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Ink",
+        "ours": false,
+        "contents": "src-direct-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 2
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 3
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      2
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      3
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 25
+   }
+  },
+  {
+   "name": "replace-2-1-src2-count-big",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 2,
+   "indices": null,
+   "labels": null,
+   "keepMarkups": false,
+   "count": 99,
+   "result": {
+    "count": 4,
+    "kept": 0,
+    "sameFrame": false,
+    "freed": 4
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 0,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-plain-0",
+        "p": "this",
+        "parentIdx": 4,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-plain-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-nullmark-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 1
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-SRC-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-0\",\"src\":\"src-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-SRC-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-1\",\"src\":\"src-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "src-hl-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Ink",
+        "ours": false,
+        "contents": "src-direct-1",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 2,
+      "sheet": "S-SRC-2",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-2\",\"src\":\"src-cal-2\"}",
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-SRC-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"src-cal-3\",\"src\":\"src-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 33
+   }
+  },
+  {
+   "name": "replace-0-1-src0-count-nan",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": "NaN",
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 8
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       792,
+       612
+      ],
+      "rot": 90,
+      "uu": 1,
+      "sheet": "S-OLD-1",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-1\",\"src\":\"old-cal-1\"}",
+      "annots": [
+       {
+        "sub": "Highlight",
+        "ours": false,
+        "contents": "old-hl-1",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": false,
+        "contents": "old-link-1-to-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       }
+      ],
+      "aa": [
+       0
+      ]
+     },
+     {
+      "box": [
+       10,
+       20,
+       280,
+       260
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": null,
+      "vp": null,
+      "cal": null,
+      "annots": [],
+      "aa": []
+     },
+     {
+      "box": [
+       0,
+       0,
+       400,
+       500
+      ],
+      "rot": 180,
+      "uu": 1,
+      "sheet": "S-OLD-3",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-3\",\"src\":\"old-cal-3\"}",
+      "annots": [],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": 1
+     },
+     {
+      "title": "Chapter 3",
+      "dest": 2
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      1
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      2
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 21
+   }
+  },
+  {
+   "name": "replace-0-1-src0-count-inf",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": "Infinity",
+   "result": {
+    "count": 1,
+    "kept": 0,
+    "sameFrame": true,
+    "freed": 10
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       }
+      ],
+      "aa": []
+     }
+    ],
+    "labels": null,
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": "detached"
+     },
+     {
+      "title": "Chapter 3",
+      "dest": "detached"
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      "detached"
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      "detached"
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 19
+   }
+  },
+  {
+   "name": "replace-0-1-src0-keep-count-inf",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": [
+    "B-1",
+    "B-2",
+    "B-3",
+    "B-4"
+   ],
+   "keepMarkups": true,
+   "count": "Infinity",
+   "result": {
+    "count": 1,
+    "kept": 4,
+    "sameFrame": true,
+    "freed": 7
+   },
+   "summary": {
+    "pages": [
+     {
+      "box": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rot": 0,
+      "uu": 1,
+      "sheet": "S-OLD-0",
+      "vp": "MarkupCraft",
+      "cal": "{\"mmPerPt\":2.834645669291339,\"unit\":\"mm\",\"label\":\"old-cal-0\",\"src\":\"old-cal-0\"}",
+      "annots": [
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "src-square-0",
+        "p": "other",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Square",
+        "ours": false,
+        "contents": "old-square-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Link",
+        "ours": true,
+        "contents": "old-ours-link-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": 0
+       },
+       {
+        "sub": "Text",
+        "ours": false,
+        "contents": "old-direct-text-0",
+        "p": "this",
+        "parentIdx": null,
+        "dest": null
+       },
+       {
+        "sub": "Popup",
+        "ours": false,
+        "contents": "old-popup-0",
+        "p": "this",
+        "parentIdx": 1,
+        "dest": null
+       }
+      ],
+      "aa": []
+     }
+    ],
+    "labels": [
+     [
+      0,
+      "B-1"
+     ]
+    ],
+    "outlines": [
+     {
+      "title": "Chapter 1",
+      "dest": 0
+     },
+     {
+      "title": "Chapter 2",
+      "dest": "detached"
+     },
+     {
+      "title": "Chapter 3",
+      "dest": "detached"
+     }
+    ],
+    "names": [
+     [
+      "d0",
+      0
+     ],
+     [
+      "d1",
+      "detached"
+     ],
+     [
+      "d2",
+      "named:d0"
+     ]
+    ],
+    "dests": [
+     [
+      "old0",
+      0
+     ],
+     [
+      "old2",
+      "detached"
+     ]
+    ],
+    "open": 0,
+    "aa": [
+     0
+    ],
+    "objectCount": 22
+   }
+  },
+  {
+   "name": "err-at-neg",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": -1,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-at-n",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 4,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-at-frac",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 1.5,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-at-nan",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": "NaN",
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-at-inf",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": "Infinity",
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-indices-empty",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-indices-out",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    9
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-at-on-empty-base",
+   "base": "pages-replace-empty.pdf",
+   "src": "pages-replace-src.pdf",
+   "at": 0,
+   "indices": [
+    0
+   ],
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  },
+  {
+   "name": "err-src-empty",
+   "base": "pages-replace-base.pdf",
+   "src": "pages-replace-empty.pdf",
+   "at": 0,
+   "indices": null,
+   "labels": null,
+   "keepMarkups": false,
+   "count": 1,
+   "error": "Choose at least one page."
+  }
+ ]
+}

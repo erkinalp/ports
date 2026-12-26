@@ -19,6 +19,393 @@ tested against the 0.16.0 JavaScript run under node. Library level only: no comm
 - **FP17.122 metafile** (`io-cad/src/metafile.rs`): Windows metafiles (WMF, placeable WMF, EMF) read into poly, text, gradient and picture items.
 - **FP17.123 hosted-client** (`cad/src/hosted_client.rs`): the hosted connector's levels, tool groups, path scrubber and request handling, with the socket behind a trait.
 
+## 2026-12-26 — MarkupCraft 0.16.0: Save a clean copy UI (MRK-015)
+
+- `MRK-015`: **Save a clean copy UI** (0.16.0 `save-ui.js` 188–207 `saveClean`, 0.9 NOTES.1; over the already ported
+  `cc_markup::notes::clean_copy`; the last item of MarkupCraft's 0.16.0 queue):
+  - **Clean copy** (`studio/ui-egui/src/markupslip.rs`, beside saveFlat): `PdfView::clean_markups` cleans the open
+    file's markups with `cc_markup::notes::clean_copy` (no notes, no private notes) and then drops everything wholly
+    on the pasteboard through `PdfView::is_shared_markup` (`offPage`); `PdfView::save_clean` writes over a clone of
+    the store with only those markups through the same `PdfFile::bake_with` as Save (`Flatten::None`; the JS passes
+    only `burn: true`, and the port has no flatten-when-saved flag), names the PDF `<name> (clean).pdf` from
+    `pnotes.clean.file` on the `stem` (strips `.pdf` and " (marked up)"), puts it in the outbox for the host to save
+    and sets `pnotes.clean.done` in the status line. The open file is untouched.
+  - **Entry points**: the Notes tab's `pnotes` block draws the `pnotes.clean` button after the "Sending this file"
+    words (`notes-ui.js` `btn('clean', …)`); the File group's Pages menu gains "Save a clean copy…"
+    (`input.cmd.file.save-clean`) beside Save a flattened copy…; the command is `markup.clean` (empty name; any
+    other name is refused; documented in `pdfcmd.rs`).
+  - **i18n**: no overlay needed — `pnotes.clean`, `pnotes.clean.file`, `pnotes.clean.done`,
+    `input.cmd.file.save-clean` and `input.lbl.ribbon.clean` are already in the 0.14.0 MarkupCraft catalog overlay
+    (`en.json`, `es-MX.json`).
+  - **Docs**: `docs/gaps.md` ("Against 0.16.0") gains the MRK-015 bullet and marks the MarkupCraft 0.16.0 queue
+    (MRK-001…MRK-015) complete; MRK-011's gap note about the clean button is updated; the forward-port doc's queue
+    sentence is updated; `ROADMAP.md` records the slice.
+  - Tests: `markupslip` 3 unit tests (the stem; `save_clean` over a regular markup, a plain note, a private note and
+    a pasteboard markup — the outbox name and `pnotes.clean.done`, the copy read back holds only the regular
+    on-page markup, the open file untouched; `markup.clean` running it and refusing other names). cc-ui-egui
+    `cargo check --locked` clean; lib tests (`markupslip`, `markupnotes`) and `lang_keys` pass;
+    `cargo fmt --all -- --check` clean.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no busy line (`save.loading` / `save.saving`); a failed write
+    goes to the status bar instead of the `ask(save.failed, …)` dialog; the `input-markupcraft.js` key/menu profile
+    (the ribbon's Clean copy button, the File menu's key binding) is not ported, so `input.lbl.ribbon.clean` has no
+    button of its own; the 0.16.0 catalog additions beyond this slice are still not laid over (the 0.15.0 note).
+
+## 2026-12-26 — MarkupCraft 0.16.0: New blank pages UI (MRK-014)
+
+- `MRK-014`: **New blank pages dialog UI** (0.16.0 `blank-ui.js` `askBlank` / `newBlank`, over the already ported
+  `cc_markup::pages` and `cc_io_markup::pages` blank-set engine):
+  - **UI** (`studio/ui-egui/src/markupblank.rs`, new; drawn from `lib.rs` beside `bimedit::new_dialog`):
+    `BlankDlg` holds the paper, orientation, grid, pages as typed and the error; `BlankDlg::spec()` is the JS's
+    `check()` — `Number(pages.value)` (`cc_markup::js::str_to_number`) must be an integer 1–`MAX_PAGES` (20), else
+    `new.err.pages`, and the result is `clean_blank` of the fields. `markupblank::dialog` draws `new.title`,
+    `new.text`, the paper ComboBox with its Inches (`new.paper.inch`) and Metric (`new.paper.metric`) groups over
+    `papers()` (Letter, Tabloid or ANSI B, ARCH D, ARCH E; A4, A3, A1), the Orientation (`ORIENTS`) and Grid
+    (`GRIDS`: None, Dots, Squares) radios, the pages field labelled `new.pages` with `{max}`, the `new.grid.hint`
+    line, the error line, Cancel and Create (`new.ok` primary).
+  - **Prefs** (`blank`, the JS `localStorage 'markupcraft.blank'`): `load_prefs` cleans what the prefs hold on read
+    (`clean_blank`), `store_prefs` writes `{paper, orient, grid, pages}`, `keep_prefs` carries the choices through
+    the shell's rewrite of `mc_prefs` from the tools' prefs (`lib.rs` beside `areaCopy`/`notesShown`, and the two
+    `markupcraft.json` writes in `pdfcmd.rs`).
+  - **Make** (`UiApp::blank_make`; `UiApp::blank_new` is `newBlank(given)`): `commitEdit(); cancelOps()`
+    (`PdfView::settle`), the choices kept, `untitled_name` over the open files' names with `UiApp::untitled_seq`
+    (`ST.untitledSeq`: `Untitled-1.pdf`, then past the names the open files carry), `blank_pdf` with the title (the
+    name without `.pdf`), the PDF opened like any other file (`open_file`), and `new.done` in the status line
+    (`tools.message`), the orientation word lowercased as the JS does.
+  - **Entry points**: `markup.new` (empty name: ask; JSON `{paper, orient, grid, pages}`: made at once, as
+    `newBlank(given)`) in `pdfcmd.rs` before the PDF requirement; the sheet toolbar's New (`tool.new` /
+    `tool.new.title`, `PdfView::want_new` taken in `lib.rs`); Ctrl+N in MarkupCraft (`keys-ui.js` `act('new')`); the
+    start screen's MarkupCraft "Start with a blank page" (`hint.button.new`).
+  - **i18n**: no overlay needed — every `new.*` key is already in the frozen 0.5 MarkupCraft catalog (`en.json`,
+    `es-MX.json`).
+  - Tests: `markupblank` 3 unit tests (prefs clean/keep and the `check()` errors; `markup.new` making
+    Untitled-1/2/3.pdf, opening and adding them, `new.done`, the dialog's kept choices, bad JSON; the dialog drawing
+    with its hint and error). cc-ui-egui `cargo check --locked` and `clippy -D warnings` clean; lib 512
+    passed, 2 ignored (incl. the 3 new); `lang_keys` 3 passed; `cargo fmt --all -- --check` clean.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no busy line (`new.making`), a failed make stays in the dialog
+    with its error in the status bar (no `new.failed` ask dialog), no `cc-doc-new` document-details start, Create
+    submits (no Enter binding).
+
+## 2026-12-26 — MarkupCraft 0.16.0: Layers UI (MRK-013)
+
+- `MRK-013`: **Layers panel UI** (0.16.0 `layers-ui.js`, over `cc_markup::model` and the layer colour model of 0.15 VX.9):
+  - **Engine** (`apps/markupcraft/markup/src/model.rs`): `clean_layer_color` / `clean_layer_color_str` (`#rrggbb`
+    trimmed and lowercased, anything else `''`), `LAYER_PALETTE` (the eight hues), `LayerState.color` (own colour,
+    else `''`), `Store::layer_color` (own colour, else the palette's by the layer's place in `layer_names`, `''` for
+    no layer), `Store::set_layer(name, hidden, locked, color)` (a `None` field is left as it was, `color = Some(c)`
+    sets or clears the own colour), `Store::load` reading a layer's `color`; `layer_state` returns a clone (the state
+    is no longer `Copy`); `script.rs` `setLayer` passes the patch's `color`.
+  - **Save** (`apps/markupcraft/io-markup/src/write.rs`, `studio/ui-egui/src/pdfview.rs`,
+    `studio/cadcraft-cli/src/markup.rs`): `LayerIn.color`; the `/MarkupCraftLayers` entries carry `color` only when it
+    is a valid `#rrggbb` (lowercased, as `pdf-write.js`), so reopening a set keeps each layer's colour; the OCG list
+    is unchanged.
+  - **UI** (`studio/ui-egui/src/markuplayers.rs`, new): the Layers fold row in the Sheets panel after Spaces
+    (`PdfView::layers_panel`), its summary carrying the current layer (`layer.current`) via `shell::fold_row_note`;
+    the "No layer" row and each layer in name order — eye (show/hide), lock (lock/unlock), colour swatch
+    (`color_edit_button_srgb`), the name button that makes it current (`layer_current`, unhiding a hidden layer), the
+    markup count (`store.all()`), the pencil rename button — and the New layer button.
+    `layer_toggle_hidden`/`layer_hide`/`layer_toggle_locked`/`layer_lock` filter the selection by `store.open` when
+    hiding or locking (an unknown id stays, as `open({})` is true); `layer_new`; `layer_set_color`; `layer_rename`
+    moves the layer's state to the new name, drops the old entry, moves its markups in one undo step
+    `undo.layer.rename` with `touch: false`, follows the current layer and sets `layer.renamed`. The layer name
+    dialog (`LayerDlg`, `layers_dialog`, `layer_dlg_submit`): `layer.name.need` on an empty name, title and OK text
+    by rename/new, closing on cancel; `layer_select` is `layerSelect` (No layer, each layer, New layer…) and
+    `markupprops` now uses it for one markup in place of its inline New layer field (New layer… opens the dialog and
+    puts the selected markup on it). The dialog is drawn from `lib.rs` beside `find_dialogs`; `markup.layers` =
+    `new:NAME | rename:FROM|TO | current:NAME (empty = No layer) | hide:NAME | show:NAME | lock:NAME | unlock:NAME |
+    color:NAME|#rrggbb`.
+  - **i18n**: `layer.color` is new in 0.15.0's catalog — `assets/lang/markupcraft/0.15.0/{en,es-MX}.json` hold the
+    37 keys 0.15.0 adds to the 0.5 and 0.14.0 catalogs, layered in `cc_markup::i18n::LATER_0150` and
+    `lang::MARKUPCRAFT_0150` (and the key check).
+  - Tests: `markuplayers` 6 unit tests (layer list/count/current layer/No layer; hide/lock selection filtering;
+    colour clean/palette/patch; rename state/markups/undo/dates/current layer; dialog check and applies; panel,
+    select and dialog drawing under egui in `sheets_and_spaces`), the model `layers` test (colour helpers, palette,
+    `set_layer`, `load`) and `frozen_pdf`'s layer round trip with a colour and an invalid one. cc-markup and
+    cc-io-markup suites pass; cc-ui-egui: 509 passed, 2 ignored (lib), `lang_keys` 3 passed.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no multi-selection layer select in Properties (props-ui.js
+    FX.1338); the 0.15 VX.9 layer-coloured selection handles (`handles-layer.js`/`handlecolor.js`) remain unported;
+    the hide/lock filter follows `Store::open` (no off-page half); the 43 keys 0.16.0's MarkupCraft catalog adds to
+    0.15.0's are not laid over; egui's colour button stands in for `<input type="color">`; the dialog's OK button
+    submits (no Enter binding).
+
+## 2026-12-26 — MarkupCraft 0.16.0: pointer-ui touch path and wheel pad (MRK-012)
+
+- `MRK-012`: **pointer-ui touch path and wheel pad** (0.16.0 `pointer-ui.js` lines 15–110 and the wheel listener, over
+  `cc_markup::wheel_pad`):
+  - **`studio/ui-egui/src/markup_touch.rs`** (new): the touch state machine of `pointer-ui.js` — `Touch` (`touches`
+    in the order the fingers went down, `gesture` = `{mid, d}` or `Ending`, `tap`, `lastTap`, `press`, `touchMode`),
+    `Down` (`view.page`, `pressTool()`, editing, aligning), `Consumed` (each event's `stopImmediatePropagation`) and
+    `Step` (`SecondFinger`, `Tap` with `dbl`, `LongPress`, `Pinch`, `Cancel`); the pinch reads the first two fingers;
+    `LONG_PRESS_MS` 500, press/tap slop 10/12 px, double tap 400 ms / 24 px, the browser's cancelled-finger long
+    press 350 ms; `is_swipe` / `wheel_zoom` map egui's wheel event (content-movement sign, line ×16, page ×400,
+    ctrl pinch) to `PadDetector::is_swipe` and `exp(-dy * (ctrl ? 0.01 : 0.0018))`.
+  - **`PdfView::show`** (MarkupCraft mode) processes every frame's `egui::Event::Touch` in order (Start / Move / End /
+    Cancel, ids tracked) plus the `Event::PointerButton` press that turns `touchMode` off. A press tool's finger
+    (`MarkupTools::press_tool`: count, note, poly, three-click angle, Arc, a pending two-point second click, or the
+    Field placing — the JS 'record' tool) has its press deferred to the lift (`Step::Tap` → `gesture_down`, `detail`
+    2 for a double tap) and consumes the pointer press; the second finger clears the deferred tap and whatever the
+    first began (`MarkupTools::cancel_drag`, `stamp_press`) and starts the pinch; gesture or tap moves/ends consume
+    the pointer stream, so the first finger of a pinch never leaves a mark. The pinch does `zoom_about(d /
+    gesture.d, mid)` then pans by the midpoint's move. A held-still finger (500 ms, or a cancelled finger held
+    ≥350 ms) ends a pending outline (`finishPoly`), opens a text / callout / note's editor with Select, and selects
+    any other unlocked markup; `Step::Cancel` runs the pointercancel listener (`baseui.cancel`, drag dropped);
+    `PdfView::pointer` is null while a finger is down. `touchMode` (`ST.touchMode` / is-touch) drives
+    `MarkupTools::touch` (pick tolerance 14 vs 5 px, grips 16 vs 6, Ctrl+click link pick), `BaseUi::touch` and
+    `FieldState::touch` (pins 30 + 6 vs 22 + 2, drawn bigger). The Select double-click branch of the `dblclick`
+    handler is wired too (an unlocked markup opens its editor; Content already had `base_down`'s double-click).
+  - **Wheel** (`PdfView::wheel_frame`): the sheet's wheel listener — `PadDetector::is_swipe` pans with the fingers;
+    otherwise `zoomAt(exp(-dy …))` about the pointer (egui's delta sign, line/page multipliers, ctrl pinch), and
+    platform `Event::Zoom` pinches zoom too. TakeoffCraft's sheet keeps its earlier wheel handler.
+  - Tests: `markup_touch` 9 unit tests and `pdfview` 7 (press-tool mark on lift + touchMode on a mouse press,
+    two-finger pinch about the midpoint with no mark, long-press outline end and text edit, wheel/swipe/pinch zooms
+    about the pointer, double-click Select edit + locked refusal, and two headless `show()` frames with
+    egui-winit-like Touch and emulated pointer events: deferred count press on lift, pinch leaving no mark).
+    cc-ui-egui: 503 passed, 2 ignored (lib), `lang_keys` 3 passed.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no desktop touch-input mode setting (`touchMode` is automatic
+    from the pointer type, as the JS); no finger / right-click context menu (a long press selects a non-text markup
+    instead); no MarkupCraft input profile (`wheelFactor` 1, panButton defaults) and no scroll-mode sheet column
+    (`view.strip`); egui's wheel event has no `wheelDeltaY` (the legacy 120-step rule is the integer-|dy| ≥ 50 one);
+    the JS form-field branch of the double-click is the Forms panel here (no 'fill' tool); markup hover/cursor and
+    grip painting stay as the port had them.
+
+## 2026-12-26 — MarkupCraft 0.16.0: Notes UI (MRK-011)
+
+- `MRK-011`: **Notes UI** (0.16.0 `notes-ui.js`, over `cc_markup::{notes,private_notes}` and the model's note semantics):
+  - **Model**: `Markup::rough_box`/`model::rough_box`, `Store.notes_shown` (the Show notes switch; `Store::shown` hides
+    notes when off), `Store.default_scope` (applied by `Tx::add` to a markup with no scope that is not `foreign`),
+    `Store::every_on`/`everything` beside the now shared-only `on_sheet`/`all` (lists, exports, copies and scripts
+    leave notes out; drawing, tags, picking, selection, textures and the page count use `every_on`), and
+    `notes::{seal_private_on_pages, adopt_lists_on_pages, adopt_from_host_on_pages}` (a sealed markup's `sheet` is its
+    page index, as `sealMine`/`noteFromData` write and read it).
+  - **`studio/ui-egui/src/markupnotes.rs`** (rewritten from the old read-only Notes panel): the Notes tab's `pnotes`
+    block (`notes_pnotes_panel`, at the top of `notes_tools_panel`): Show notes; New markups are (regular/note/private);
+    Show the pasteboard and Snapshot to the pasteboard; the private-notes state (`pnotes.state.<state>` with the open
+    count) and Set a passphrase / Unlock / Lock / Open notes from another device / Forget on this device;
+    `pnotes.send.h`/`pnotes.send.note`; the list of non-foreign, non-shared markups (text/label/comment or type name,
+    80 chars, sheet title, click = show notes and jump). The passphrase/more/forget dialogs (`notes_dialog`, setup and
+    unlock validation `pnotes.pass.short`/`differ`/`wrong`, `pnotes.pass.warn`/`remember.note`, Forget asks first).
+    Pasteboard: `notes_board_box` (`boardBox`), `notes_show_board` (`showBoard`, `zoom_to_box(b, 0.95)`),
+    `notes_place_snapshot` (`placeSnapshot`: an image beside the sheet at its paper size with the default scope or a
+    note, one undo step). Tags: `note_tag_items`/`paint_note_tags` (`paintTags`: Note/Private bars at each note's top
+    left when notes show; shared and foreign get none). Properties: `notes_scope_control` (single unlocked markup and
+    multi-selection; `pnotes.scope.*`, mixed when they differ) and `notes_set_scope`/`notes_set_default_scope`
+    (`setScope`, `pnotes.undo`, passphrase first for private). Lock seals with page indices, drops private notes and
+    the undo history, clears the selection and the private default scope (`pnotes.locked`); unlock adopts the sealed
+    blobs (`pnotes.opened`/`ready`), More adds a passphrase, Forget clears the keys (`pnotes.forgotten`).
+  - **Wiring**: `Store.notes_shown` replaces `MarkupTools.notes_shown` and rides in `markupcraft.json` prefs as
+    `notesShown` (`notes_prefs`/`notes_load_prefs`, `prefs_dirty`); Shift+H toggles notes; `markup.notes` accepts
+    `open | close | toggle | shown:on|off | board | scope:regular|note|private | new:regular|note|private | seal |
+    adopt | file` (the last three keep the old Notes panel's direct keychain/host actions); `markup.notes open` selects
+    the Notes tab. `PdfView::off_page`/`is_shared_markup`/`zoom_to_box`/`sheet_view_box`; `markuparea.rs` adds the
+    Copy area bar's "To the pasteboard" button (`pnotes.snapshot.bar`, `area_to_board` = `toBoard()`).
+  - Tests: `markupnotes` 7 UI unit tests (scope + passphrase setup, default scope + toggle + prefs, pasteboard box /
+    show board / snapshot, tags + list filter + sheet title, lock/unlock/forget, wrong passphrase + private default,
+    the pnotes block/dialogs/Properties scope control drawn headlessly) and `tests/notes_ui.rs` 3 engine tests
+    (`rough_box`, default scope and shared/shown/everyOn, indexed sealing/adoption). Existing markup UI tests: 69
+    passed. Spec gaps (no IndexedDB host binding / host store is the in-memory map, `/MarkupCraftNotes` writer/reader
+    and Save/recovery packing not wired, the clean-copy button left to MRK-012, off-page `isShared` only in the view,
+    tag font, deterministic RNG) are in `docs/gaps.md` ("Against 0.16.0").
+
+## 2026-12-26 — MarkupCraft 0.16.0: Notes-tab tools UI (MRK-008)
+
+- `MRK-008`: **Notes-tab tools UI** (0.16.0 `tasks-ui.js`, over `cc_markup::{redline,permit,progress,hazop,voice,changes}`):
+  `studio/ui-egui/src/markupnotestools.rs` is `installActions`' tools in egui — the Tasks tab's Redline to revision
+  (revision field, Export redline file, Load answers file…, status), Permit review comments (CSV → Open notes down the
+  open sheet's left margin, one undo step), HAZOP node boxes (JSON → rectangles at the typed print scale, comma or dot
+  decimal, outside nodes counted) and Site progress (JSON → notes newest first, off-plan ones Open), each with the
+  reference's status lines (`permit.done`/`progress.done`/`hazop.done` + `permit.bad` / `hazop.outside`, the
+  `*_none`/`*_no_sheet`/`hazop.badscale`/`permit.fail` refusals) and undo labels; a new right-panel **Notes** tab
+  (`tab.notes`, `markup.tab=notes`) with Record a voice note (the host's picker for an audio file, its bytes imported
+  as the recording, length from WAV/Ogg-Opus/WebM/MP4 or the 24 kbit/s estimate), Pin a decision and its form
+  (decision text, the earlier-decision picker, Pin it / Cancel), the status line and the voice/decision list (title,
+  sheet/author/date or seconds, chip, click to jump, Play); and the Compare tab's **List the changes** over the first
+  and last open files (`match_sheets`, `diff_segments`, `text_content` words, `describe_changes`, `changes_text`) with
+  the changes box, Copy the list and `What changed.csv`. Redline export (`build_redline`, `redline_file_name`,
+  one-space pretty JSON into the outbox) and redline answers (`apply_answers` with the "CadCraft" fallback author)
+  are wired too, closing the redline export/import panel item open since M.8/M.14. Wiring: `PdfView::notestools`,
+  `Compare.changes`/`changes_text`, `want_pick` (`answers-open`, `permit-import`, `progress-import`, `hazop-import`,
+  `voice-pick`), commands `markup.redline` (`export[:REV]`, `answers:PATH`), `markup.permit PATH`,
+  `markup.progress PATH`, `markup.hazop PATH`, `markup.voice PATH`, `markup.decision TEXT`, `markup.changes`; tasks
+  tab details below the task list, the `notes` tab in the right panel. Tests: 9 `markupnotestools` unit tests
+  (container durations and the fallback, permit CSV, progress JSON, HAZOP at scale, redline answers, redline export,
+  voice note + Play + too-long refusal, decisions pinned/superseded/refused, changes between two files and the CSV).
+  Spec gaps (no microphone capture or audio playback in the egui shell, the recording picker/outbox Play path, the
+  Notes tab's `pnotes` block left to the notes-ui slice, no agent commands for pins/decisions/redline answers) are in
+  `docs/gaps.md` ("Against 0.16.0").
+
+## 2026-12-26 — MarkupCraft 0.16.0: Copy area tool UI (MRK-006)
+
+- `MRK-006`: **Copy area tool UI** (0.16.0 `areacopy-ui.js`, `clipboard-ui.js`'s `currentAreaClip` / `pasteArea`, over
+  `cc_markup::areaclip`): `studio/ui-egui/src/markuparea.rs` is the tool in egui — drag a rectangle, an ellipse or a
+  freeform outline on the sheet (screen points while dragging, the outline kept in PDF user space at the release; a
+  freeform point every 3 px, at least 3 points; a box under 4 px says "too small"), the bar over the sheet (shape
+  buttons, Include markups, Resolution: As on screen / 72 / 150 / 300 dpi, Copy, Save as PNG, Copy as overlay, Color
+  over `TINTS`, Strength 10–100 % step 5), the options kept in the tools' prefs as `areaCopy`, the entry
+  Edit › More › Copy an area of the page… (`menu.copy_area`), `markup.tool=areacopy`, the `markup.area` command, and
+  Ctrl+C / Enter copy, Esc clears; the outline is painted with an 8 % action fill and a 1.25 px dashed stroke.
+  `cc_io_takeoff::pdfread::render_region_rgba` renders a region of a page through the crop transform with hayro (so a
+  small area of a big sheet is drawn at 300 dpi without rasterising the whole page); Copy renders the area on the
+  working copy (page-content edits included), flattens the sheet's shown markups into the copied page when Include
+  markups is on (`write_marked_up`, `Flatten::All`, the file's `remove_refs`, locked markups unlocked in the throwaway
+  copy), cuts an ellipse or freeform with a 4×4 sub-scanline nonzero clip, runs `overlay_pixels` for Copy as overlay,
+  lowers the resolution (6 tries) until the PNG fits `AREA_MAX_BYTES`, builds the clip with `make_area_clip` (the sheet
+  scale's `real {mmPerPx, unit}` when the sheet has one, the overlay's `{opacity, tint}`, the sheet key, `TAB`) and
+  writes it to the shared store under `AREA_KEY` (`SharedStore`) and to `PdfView::area_clip`; the status line is
+  `area.copied` / `.overlay` + `.apps` / `.tab`, `area.lowered` and `area.no_scale`. Save as PNG puts
+  `<sheet> (area).png` in the view's outbox. `has_clip` sees an area clip and Paste takes an area copied last as an
+  image markup at its size (`paste_area`: `real.mmPerPx / cal.mmPerPt` on a scaled sheet else `ptPerPx`, `place_rect`
+  with the page's rotation at the pointer or stepped, an overlay's opacity in the style, one undo step, the
+  `area.paste.*` lines), `current_area_clip` choosing the newer of the window's clip and the shared store's cleaned
+  one. Wiring: `pdfview.rs` fields and show() pointer / keys / overlay / bar and the More menu, `baseui.rs`
+  `has_clip` / `has_copyable`, `markupedit.rs` `copy` routing and paste dispatch, `pdfcmd.rs` pointer keys, Enter/Esc
+  and `markup.area`, prefs load/save and the status line in `lib.rs`. Tests: 6 `markuparea` unit tests on
+  `base-content-1.pdf` (shapes and too-small, options round trip and hostile prefs, copy + AREA_KEY + clip fields and
+  pixels, overlay + real size + ellipse cut, Save as PNG + paste at its size across scales and from another window's
+  shared store + overlay style, newest-clip paste and `has_clip`). Spec gaps and what remains (no image clipboard
+  service in the port, the notes pasteboard button, line-up with two points, system clipboard picture paste) are in
+  `docs/gaps.md` ("Against 0.16.0").
+
+## 2026-12-26 — MarkupCraft 0.16.0: page content tool UI, slice 2/2 (MRK-004)
+
+- `MRK-004`: **Page content tool UI, slice 2 of 2** (`content-clip.js`, `base-ui.js` copy/paste, `clipboard-ui.js`'s
+  Content branches, `chest.js` stamps, `props-ui.js`, 0.16.0). `cc_io_markup::base_edit` gains `isolate_state`
+  (`isolateState`: the sheet's edits with every unselected path, picture, run of text and colour blend marked
+  deleted — clip paths stay, and an object whose removal would not write stays too — and `add` kept only for the
+  selected items, cell by cell through `object_edits` as a dry run) and `copy_content` (`copyContent`: the union of
+  the selected items' boxes padded by half the widest stroke + 0.5, the isolated working copy, then the page copied
+  alone into a fresh document — its annotations, `/B`, `/StructParents`, `/Tabs`, `/AA` and the four boxes dropped,
+  `/MediaBox` the copied box, `/Rotate` 0 — base64, `kinds` counted, refused `empty`, `big`, a blocker or
+  `unreadable`), plus `cc_io_markup::pages::single_page_pdf`. `cc_markup::content_clip` exposes `clip_str` and
+  `norm_rotate`; `cc_markup::chest` `clean_tool` takes the `items` (clip items, like a paste) and `content` (a
+  content clip) branches for stamps, with `stamp_tool`. `studio/ui-egui/src/baseui.rs` gains the Content tool's
+  copy / cut / paste / duplicate (`copy_selected`, `remove_selected`, `paste_content`; place, pointer and step-offset
+  pastes with the page's rotation, one undo step, the paste selected), Replace picture (`replace_picture`; the
+  host's PNG/JPEG picker through `want_pick = "base-picture"` → `base_set_picture`), the Copy / Replace picture… /
+  Save as a stamp… buttons, Put markups into the page (`into_page_items`/`can_into_page`/`put_into_page` through
+  `content_from_list`: one undo step that removes the markups and adds their paths to the page), autosave
+  `file_state`/`restore` (`base_file_state`/`base_restore`), the touch tolerances (`touch`: 14/16/7 px picking and
+  grips instead of 5/6/7, bigger grip squares) and the `contentKinds` setting in the tools' prefs (`content_kinds`
+  in `prefs_json`/`load_prefs`, loaded into `BaseUi::kinds` at open, written back when the Pick boxes change).
+  Wiring: `pdfview.rs` keeps the last copied page content (`content_clip`), `paste()` pastes whichever of the markup
+  clip and the content clip is newer, Ctrl+C/X/V/D and the toolbar's More ("Edit") menu and copy/paste buttons take
+  the Content tool's branches, the single-letter tool shortcuts are wired (`cc_markup::toolkeys`: `b` = Content,
+  `v` = Select … and Shift+C = cloud), a click with a stamp made from a selection places it (content clip pasted at
+  the pointer, clip items placed by `place_clip`), `Dialog::StampName` asks the stamp's name, the chest rows say how
+  many items or how much page content a stamp holds, and the Properties panel gains Save as a stamp and Put into the
+  page. Tests: `cc_io_markup` `tests/base_content_clip.rs` (3: isolateState, copyContent's one-page PDF and a paste
+  back into a working copy, the refusals), `cc_markup` `tests/chest_stamp.rs` (3: content stamps, items stamps, a
+  chest file round trip), 5 new `baseui` tests (15 in all) and a check of the prefs round trip. Spec gaps and what is
+  still open are in `docs/gaps.md` ("Against 0.16.0"), the plan table in
+  `docs/forward-port-markupcraft-0.14.md`.
+
+## 2026-12-26 — MarkupCraft 0.16.0: page content tool UI, slice 1/2 (MRK-003)
+
+- `MRK-003`: **Page content tool UI, slice 1 of 2** (`base-ui.js` 0.16.0, 0.6 DF.14; the `props-ui.js` content branch):
+  `cc_markup::model::Store` gains `base` (sheet key → cleaned `base-edit.js` state as JSON), `Op::Base` and
+  `Tx::set_base` — an empty state or null removes the sheet, undo / redo / put-back share the markups' history, and
+  `drop_sheets` forgets a file's edits (`tests/base_state.rs`). `studio/ui-egui/src/baseui.rs` is the Content tool in
+  egui: pick Shapes / Pictures / Text; click and Shift-click selection, window and crossing box select; hover; move
+  (Shift locks to one axis); resize by the eight box grips (Shift keeps proportions); arrow-key nudge (1 pt, 10 with
+  Shift); Delete / Backspace; Enter or double-click edits a path's points (drag an anchor or curve handle); a
+  double-click on a line of text edits its words in the line's own font, with the Helvetica fallback notice and the
+  disabled reason for a font without metrics, a cmap problem or Type3; line colour, fill colour and line width (0–72
+  pt) on the selected shapes; Put back as it was (one object) and Put this page back as it was; the changes count
+  and the hint / scan / empty / note / refusal / blocked lines. The overlay draws hover and selection outlines, the
+  box and grips, the points or handles and the selection window. The tool is wired into `markuptools::TOOLS` and the
+  toolbar (`content`, `vector-pen`), the sheet view's pointer, keys and overlay, and the Properties panel's content
+  branch; `markuplive` skips `Op::Base`. Every edit is a dry run (`object_edits` and the page stream ranges, with
+  the catalog's refusal words) and one `Store::change` step; after a change the working copy is rebuilt
+  (`build_working`) for the view and Save writes markups into it, as the JS `rebuild` / `bytesFor` do. 10 `baseui`
+  unit tests on the `base-content-1.pdf` and `base-edit-curve.pdf` fixtures plus the store test. Open for MRK-004
+  (slice 2): copy / cut / paste / duplicate page content (needs `content-clip`'s `copyContent` / `isolateState`),
+  Replace picture, Save as a stamp and the Copy / Stamp buttons, Put markups into the page, `contentKinds`
+  persistence, autosave `fileState`/`restore`, touch tolerances and the `B` shortcut.
+
+## 2026-12-24 — MarkupCraft 0.16.0: replace pages (MRK-010)
+
+- `MRK-010`: **Replace pages** (`pages.js` 1/1 of MarkupCraft 0.16.0, FX.848): `cc_io_markup::pages` gains
+  `replace_pages` (the run of `count` pages from `at` taken out and another PDF's chosen pages put in their place:
+  page for page or first for first; the old first page's `/MarkupCraftSheet` carried over, `/VP` and
+  `/MarkupCraftCal` when the frames match, `keep_markups` carrying the markup annotations and their pop-ups with
+  `/P` moved to the new page, `orderReplace` relabelling, then unreachable old objects let go; returns the bytes,
+  `count`, `kept`, `same_frame` and `freed`), `retarget` (rewrites `/Outlines`, `/Names`, `/Dests`, `/OpenAction`,
+  `/AA` and link actions from old page references to new, never climbing into pages), `drop_unreachable`, and
+  `frame_of`/`page_frames` (inheritable `/CropBox` else inheritable `/MediaBox`, inheritable `/Rotate`, the page's
+  own `/UserUnit`). `cc_markup::pages` gains `order_replace`, `Frame` and `same_frame`. 4 node-oracle tests in
+  `tests/pages_replace.rs` (`tests/data/pages-replace-oracle.json`, the 0.16.0 `pages.js` under node with pdf-lib;
+  fixtures `pages-replace-base.pdf`, `pages-replace-src.pdf`, `pages-replace-frames.pdf`,
+  `pages-replace-empty.pdf`): 18 `orderReplace` cases, page frames and 16 `sameFrame` cases, 18 `replacePages`
+  cases (outlines, named destinations, old-style `/Dests`, open action, catalog and page `/AA`, links, direct and
+  indirect annotations, pop-ups, `/CropBox`, inherited `/MediaBox` and `/Rotate`, `/UserUnit`, labels, refuse
+  cases) whose saved PDFs are read back and compared field by field, plus `retarget`/`drop_unreachable` on a clean
+  file. After this slice MarkupCraft's 0.16.0 queue is UI-only: MRK-003/004 and MRK-006/008/011/012/013/014/015.
+  Spec gaps in `docs/gaps.md` (`frame_of` error text, non-name `/Subtype` annotations ignored, hostile array
+  lengths clamped in `order_replace`; the replace-pages UI dialog itself remains unbuilt).
+
+## 2026-12-24 — MarkupCraft 0.16.0: content-stream writer and token values (MRK-007)
+
+- `MRK-007`: **Content-stream writer and token values** (`base-lex.js` 1/1 of MarkupCraft 0.16.0): `cc_io_markup::base_lex`
+  gains `write_ops` (with no edits the stream comes back byte for byte from its operations; with edits it is
+  `splice`; an operation range that goes backwards or past the stream is refused) and `token_value` (numbers, names
+  and keywords as themselves, strings and hex strings as byte arrays, arrays as arrays, dicts as objects keyed by
+  their keys with JS property-key spelling, bracket tokens as `undefined`). `num` now matches JavaScript's
+  `toFixed(4)`: magnitudes of 1e21 and above keep their JS spelling (and the trailing-zero strip that follows it).
+  7 node-oracle tests in `tests/base_lex_writer.rs` (`tests/data/base-lex-oracle.json`, the 0.16.0 `base-lex.js`
+  under node): 23 streams covering every token kind, escapes and continuations, nesting, inline images and damaged
+  streams with op ranges, problems and token values; 54 `write_ops` edit cases; `num`/`stringToken`/`ascii`
+  cases; synthetic `tokenValue` tokens (duplicate keys, undefined values and elements, JS number keys). Spec gaps:
+  `write_ops` refuses overlapping or out-of-range operation ranges where the JS `subarray` would duplicate bytes;
+  `token_value` turns a non-finite number into null.
+
+## 2026-12-24 — MarkupCraft 0.16.0: page content edits and working copy (MRK-005)
+
+- `MRK-005`: **Page content edits as data and the working copy they make** (`base-edit.js` of MarkupCraft 0.16.0):
+  new `cc_io_markup::base_edit` with `clean_base`/`clean_pasted` (untrusted state and autosave data; `LIMITS`),
+  `empty_base`/`is_empty_base`, `with_move`/`with_patch`/`with_delete`/`with_added`/`with_nodes`/`with_picture`
+  (each returns a new state), `pasted_d`, `added_bytes`, `page_edits`, `build_working` (original bytes + every
+  sheet's edits: replacement pictures embedded and named `McPicN` in the resources of the content that draws the
+  old one; Helvetica named `McHelv` in a run's fonts when its font lacks letters; `apply_edits`; pasted pages
+  embedded once per file as form XObjects and appended with the added paths, pdf-lib's `q`/`Q` page
+  normalization and resources), `object_geom`/`flatten_d`/`hit_test`/`in_rect`/`box_of`/`outline`/`shown`/
+  `nodes_of`/`move_node`, `content_from_list`, `from_b64`/`to_b64` and the state/geometry JSON shapes.
+  `base_content` exposes its resource helpers (`resource_slot`/`read_res`/`write_res`) to the same crate. 13
+  node-oracle tests in `tests/base_edit.rs` (`tests/data/base-edit-oracle.json`, `base-edit-curve.pdf`; state
+  cleaning, pasted PDFs, every `with*`, edited geometry, `shown`/hit/marquee/box/outline, `pageEdits`,
+  `build_working` with pictures, the text fallback, pastes, refusals and blocked files on the `base-*.pdf`
+  fixtures, and the caps). Open: MRK-003/004 (egui Content tool UI), `content-clip` `copyContent`/`isolateState`,
+  `base_lex` `write_ops`/`token_value` (MRK-007). Spec gaps: a replacement picture or pasted page whose bytes this
+  crate's PNG/stream decoders cannot read is refused (`picture`/`paste`) where pdf-lib would throw or decode
+  LZW/ASCIIHex/ASCII85/RunLength or an interlaced PNG; the pasted page copy caps recursion depth (64) and copied
+  objects (500,000) for hostile input; an inherited direct `/Resources` dictionary is copied, not shared.
+
+## 2026-12-24 — MarkupCraft 0.16.0: page content editor and writer (MRK-002)
+
+- `MRK-002`: **Page content editor and writer** (`base-content.js` 2/2, `base-lex.js` writer helpers of MarkupCraft
+  0.16.0): `cc_io_markup::base_content` gains `object_range`, `transform_edits`, `recolor_edits`, `delete_edits`,
+  `run_advance`, `text_edits`, `object_edits` (with `ObjEdit`/`Recolor`), `text_run` (Helvetica/WinAnsi fallback for
+  letters the run's font lacks), `path_op_bytes`, `name_token`, `apply_edits` (each touched Content rewritten as a
+  new Flate stream through the crate's writer; untouched streams keep their bytes; a page stream shared with another
+  page is copied first; a form XObject drawn more than once is copied per edited use with a new `/XObject` name and
+  the `Do` renamed; across-streams/unknown-key refusals) and `append_content` (page streams wrapped in `q … Q` by a
+  stream before and after them). `base_lex` gains `splice` with `ByteEdit`, `num`, `ascii` and `string_token`. 7
+  node-oracle tests in `tests/base_content_writer.rs` (`tests/data/base-writer-oracle.json`, `base-shared.pdf`; 75
+  edit cases, 16 apply cases, 3 append cases; expected JSON from the 0.16.0 JS run under node with pdf-lib).
+  Open: `base_lex` `write_ops`/`token_value` (MRK-007); `apply_edits` refuses an unreferenced direct
+  form XObject (`direct-form`) and does not follow resources inherited through a direct parent dictionary.
+
+## 2026-12-24 — MarkupCraft 0.16.0: page content reader (MRK-001)
+
+- `MRK-001`: **Page content reader** (`base-content.js`, `base-lex.js`, `base-fonts.js` of MarkupCraft 0.16.0): new
+  `cc_io_markup::base_content` with `read_page` (the page's `/Contents` streams joined with their byte ranges, form
+  XObjects by ref with `MAX_FORM_DEPTH` and a loop seen-set, paths/clips/text/images/forms/shadings in painting
+  order with boxes, matrices, path data, colour, line width and text-run geometry), `edit_blocker` (encrypted,
+  `/Perms`, `/SigFlags`, a `/Sig` field with `/V`), `content_streams`, `content_use_counts`, `stream_bytes`,
+  `color_rgb`, the matrix helpers, `objects_of_kind` and `objects_in`. Prerequisites in the same crate: `base_lex`
+  (`next_token`, `parse_ops`, inline images, byte ranges, operation/token/nesting caps) and `base_fonts` (`font_info`
+  with encodings, Annex D names, ToUnicode, `/W`/`/DW`, `/Widths`, `have`/`seen`/`encode`, `cmap`/`metrics`). 9 tests
+  in `tests/base_content.rs`, expected JSON from the 0.16.0 JS run under node with pdf-lib on six fixtures. Open:
+  MRK-002 (edits and the writer half: `object_edits`, `transform_edits`, `recolor_edits`, `delete_edits`,
+  `text_edits`, `apply_edits`, `append_content`), and `base_lex`'s round-trip writer (`write_ops`, MRK-007).
+
 ## 2026-12-20 — roadmap SP.3 wording
 
 - **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu

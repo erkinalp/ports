@@ -188,6 +188,7 @@ pub fn write_opts(v: &Value) -> WriteOpts {
                         name: l.get("name").cloned().unwrap_or(Value::Null),
                         hidden: cc_markup::js::truthy(l.get("hidden")),
                         locked: cc_markup::js::truthy(l.get("locked")),
+                        color: l.get("color").and_then(Value::as_str).unwrap_or("").to_string(),
                     })
                     .collect()
             })

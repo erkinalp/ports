@@ -11,7 +11,7 @@ use crate::csv::{Cell, CsvColumn, SheetRef, markup_rows, punch_rows, to_csv};
 use crate::font::{text_width, win_ansi_hex, wrap_text};
 use crate::geom::{GripPatch, apply_grip, bounds_of, grips, move_by, nums_value, pick, pick_window, pts_value, similarity, simplify};
 use crate::json::{cal_of, markup_from_value, write_cal, write_markup};
-use crate::model::{Env, Markup, SheetName, Store, StoreError, clean_reply, geometry_ok, make_markup, status_reply};
+use crate::model::{Env, Markup, SheetName, Store, StoreError, clean_layer_color, clean_reply, geometry_ok, make_markup, status_reply};
 use crate::shapes::{LegendRow, ShapeEnv, shapes, write_list};
 use crate::titleblock::{TextPiece, Viewport, is_wording, read_title_block};
 use crate::units::{
@@ -313,7 +313,8 @@ fn run_step(st: &mut Store, step: &Map<String, Value>, o: &mut Out) {
             state = true;
             let p = step.get("patch").and_then(Value::as_object);
             let flag = |k: &str| p.and_then(|p| p.get(k)).map(|v| crate::js::truthy(Some(v)));
-            st.set_layer(&s(step.get("name")), flag("hidden"), flag("locked"));
+            let color = p.and_then(|p| p.get("color")).map(|v| clean_layer_color(Some(v)));
+            st.set_layer(&s(step.get("name")), flag("hidden"), flag("locked"), color.as_deref());
             o.raw("null");
         }
         "dropLayer" => {

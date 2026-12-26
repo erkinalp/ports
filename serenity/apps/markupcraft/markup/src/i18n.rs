@@ -64,7 +64,7 @@ fn lookup(key: &str) -> Option<Msg> {
 
 /// Is there a string for this key?
 pub fn has(key: &str) -> bool {
-    lookup(key).is_some() || LATER.has(key)
+    lookup(key).is_some() || LATER.has(key) || LATER_0150.has(key)
 }
 
 /// `fill(text, vars)`: `{name}` → the value (unknown fills stay as written), `{{` / `}}` → literal braces.
@@ -127,6 +127,13 @@ pub static LATER: Catalog = Catalog::new(
     include_str!("../../../../assets/lang/markupcraft/0.14.0/en.json"),
     include_str!("../../../../assets/lang/markupcraft/0.14.0/es-MX.json"),
 );
+/// The words MarkupCraft 0.15.0's catalog adds to the ones above (its `app/lang/en.json` of
+/// `getcadcraft/markupcraft` at `markupcraft-v0.15.0`, only the keys the 0.5 table and 0.14.0 file lack), looked up
+/// after them. It holds 0.15 VX.9's `layer.color`, the Layers panel's colour swatch tip.
+pub static LATER_0150: Catalog = Catalog::new(
+    include_str!("../../../../assets/lang/markupcraft/0.15.0/en.json"),
+    include_str!("../../../../assets/lang/markupcraft/0.15.0/es-MX.json"),
+);
 
 /// `t(key, vars)`.
 pub fn t(key: &str, vars: &[(&str, Fill)]) -> String {
@@ -135,7 +142,7 @@ pub fn t(key: &str, vars: &[(&str, Fill)]) -> String {
         return fill(s, vars);
     }
     match lookup(key) {
-        None => match LATER.get(key) {
+        None => match LATER.get(key).or_else(|| LATER_0150.get(key)) {
             Some(Value::String(s)) => fill(s, vars),
             Some(Value::Object(forms)) => {
                 let text = cc_lang::plural(forms, n.as_deref()).unwrap_or(key);

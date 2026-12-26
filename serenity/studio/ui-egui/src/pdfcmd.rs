@@ -69,12 +69,16 @@
 //! - `markup.filter` name = `key=value` (sheet: "" | current | a sheet key; author, status, type, layer, space, field,
 //!   sort); `markup.jump` name = a row of the list (0-based) or a markup id; `markup.export` name = csv | xlsx | pdf.
 //! - `markup.slip` name = open:PATH[|PATH] (the revised set joins; the review opens) | skip:on|off | stamp:on|off |
-//!   ok | ok:I,J… | cancel; `markup.flatten` (the window) | all | sel | cancel; `markup.print` (this sheet, or the window
-//!   with several sheets) | pages (the window) | sheet | file | set | pages:LIST | cancel; `markup.close` (the unsaved
-//!   question when there are changes) | discard | save | cancel.
+//!   ok | ok:I,J… | cancel; `markup.flatten` (the window) | all | sel | cancel; `markup.clean` (MRK-015: the clean copy,
+//!   0.16.0 `save-ui.js` `saveClean`: no notes, private notes or pasteboard items, "<name> (clean).pdf" to the outbox);
+//!   `markup.print` (this sheet, or the window with several sheets) | pages (the window) | sheet | file | set |
+//!   pages:LIST | cancel; `markup.close` (the unsaved question when there are changes) | discard | save | cancel.
 //! - `markup.prop` name = `field:<column key>=value`: the selected markup's value in a custom column.
 //! - `markup.sidecar` name = `save` (the tasks file `<name>.markups.json` to the host's save) | `open:PATH` (read a
 //!   tasks file through the host and put its tasks on the markups it names; one undo step).
+//! - `markup.new` (MRK-014) name = empty (the New blank pages dialog, `blank-ui.js` `askBlank`: paper, orientation,
+//!   grid, pages, remembered in the prefs' `blank`) | JSON `{paper, orient, grid, pages}` (`newBlank(given)`, made at
+//!   once): a blank PDF named `Untitled-N.pdf` (after the open files' names) opened like any other file.
 //! - `tasks_list` name = JSON filter options (`state`, `assignee`, `open`, `overdue`, `sheet`, `offset`, `limit`):
 //!   the task rows as `{total, offset, tasks}` (agents.js `tasks_list`), written to the trace note.
 //! - `tasks_set` name = JSON task patch (`id`, `title`, `assignee`, `assigneeKind`, `due`, `state`, `link`, `element`,
@@ -83,6 +87,14 @@
 //! - `tasks_check` name = JSON (`ids`, `elements`, `tolerance`): check open tasks against the reported element states
 //!   and the newer sheets; the first element state is kept as the baseline, what changed is closed (agents.js
 //!   `tasks_check`); the result object is the trace note.
+//! - `markup.redline` (MRK-008) name = `export[:REV]` (the open markups as `<set>[-REV].redline.json` in the outbox) |
+//!   `answers:PATH` (a redline answers file through the host: status Accepted/Rejected/Completed, one undo step).
+//! - `markup.permit` name = PATH (BimCraft's `01-review-comments.csv` → notes down the open sheet's left margin);
+//!   `markup.progress` name = PATH (CivilCraft's progress JSON → notes); `markup.hazop` name = PATH (CadCraft's
+//!   `cadcraft-hazop-markers` JSON → rectangles at the typed HAZOP print scale); `markup.voice` name = PATH (a
+//!   recording → a voice note at the middle of the open sheet); `markup.decision` name = TEXT (pin a decision there).
+//! - `markup.changes` (MRK-008): the plain list of changes between the first and last open files, kept in
+//!   `cmp.changes`/`cmp.changes_text` (Compare › Compare two sets › List the changes).
 //! - `markup.find` name = go=TEXT (Find) | scope=all|sheet | case=on|off | word=on|off | show=I (the hit's sheet,
 //!   zoomed) | cloud (Cloud all); `markup.autolink` (look for sheet callouts: the review opens) | ok | ok:I,J… (only
 //!   those rows ticked) | cancel; `markup.bookmarks` name = build | add:TITLE | rename:I:TITLE | remove:I | go:I (the
@@ -94,6 +106,18 @@
 //!   existing `linkView`s are cleaned as hostile input).
 //! - `markup.arc` (M.7) name = method:3P|SCE|SCA|SCL|SEA|SED|SER|CSE|CSA|CSL | type:TEXT | back | cancel: the Arc tool's
 //!   ten-method state machine (clicks come through `markup.tool=arc` and `markup.down` / `markup.move`).
+//! - `markup.area` (MRK-006) name = shape:rect|ellipse|free | markups:on|off | dpi:screen|72|150|300 | tint:#rrggbb|none |
+//!   opacity:V | copy | overlay | png | clear: the Copy area tool's bar and actions; the drag comes through
+//!   `markup.tool=areacopy` and `markup.down` / `markup.move` / `markup.up` (screen pixels from the page's top-left),
+//!   Enter copies and Esc clears the area.
+//! - `markup.notes` (MRK-011) name = open | close | toggle | shown:on|off | board | scope:regular|note|private |
+//!   new:regular|note|private | seal | adopt | file: the Notes UI (notes-ui.js) — the Notes tab, the Show notes switch,
+//!   the pasteboard view, the selection's scope and what new markups are, plus the port's direct seal/adopt/file.
+//! - `markup.layers` (MRK-013) name = new:NAME | rename:FROM|TO | current:NAME (empty = No layer) | hide:NAME |
+//!   show:NAME | lock:NAME | unlock:NAME | color:NAME|#rrggbb: the Layers panel (layers-ui.js) — a new layer made
+//!   current, a rename (its state moves and its markups follow in one undo step `undo.layer.rename`), the current
+//!   layer (`layer_current`: a hidden one shows), hiding/showing and locking/unlocking (the selection keeps only what
+//!   is still open), and a layer's own colour (`cleanLayerColor`, or the palette's by its place).
 //! - `markup.issues` (M.8) name = open | issue | issue:{json} | issue-cancel | changes:ID | changes-close | record |
 //!   record:ID | record-cancel | record-save:{json} | record-remove:ID | issue-remove:ID | mark | export | csv |
 //!   import-json:TEXT | import:PATH: the Issues panel and issues-markup glue over `cc_markup::issuelog` (the history
@@ -119,6 +143,10 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
     if id == "markup.myobjects" {
         return crate::markupmyobj::run(app, &name);
     }
+    if id == "markup.new" {
+        // MRK-014: File › New (blank-ui.js newBlank): no PDF is needed yet — the blank set makes the first one
+        return crate::markupblank::run(app, &name);
+    }
     if id == "markup.save" {
         // Save marked-up PDF through the host's save
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
@@ -143,6 +171,8 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "markup.chest" => name.strip_prefix("import:"),
         "markup.record" => name.strip_prefix("merge:"),
         "markup.sidecar" => name.strip_prefix("open:"),
+        "markup.redline" => name.strip_prefix("answers:"),
+        "markup.permit" | "markup.progress" | "markup.hazop" | "markup.voice" => Some(name.as_str()),
         _ => None,
     };
     if let Some(path) = file_arg {
@@ -160,11 +190,18 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             "markup.bcf" => p.import_bcf(&f.name, &f.bytes),
             "markup.record" => p.field_merge_bytes(&f.name, &f.bytes),
             "markup.sidecar" => p.sidecar_open(&f.name, &f.bytes)?,
+            "markup.redline" => p.redline_answers(&String::from_utf8_lossy(&f.bytes)),
+            "markup.permit" => p.import_permit_csv(&String::from_utf8_lossy(&f.bytes)),
+            "markup.progress" => p.import_progress_json(&String::from_utf8_lossy(&f.bytes)),
+            "markup.hazop" => p.import_hazop_json(&String::from_utf8_lossy(&f.bytes)),
+            "markup.voice" => p.voice_add(&f.name, &f.bytes)?,
             _ => p.import_chest(&f.name, &f.bytes),
         }
         if p.tools.prefs_dirty {
             p.tools.prefs_dirty = false;
+            let old = app.mc_prefs.clone();
             app.mc_prefs = p.tools.prefs_json();
+            crate::markupblank::keep_prefs(&old, &mut app.mc_prefs);
         }
         return Ok(());
     }
@@ -350,7 +387,9 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         && p.tools.prefs_dirty
     {
         p.tools.prefs_dirty = false;
+        let old = app.mc_prefs.clone();
         app.mc_prefs = p.tools.prefs_json();
+        crate::markupblank::keep_prefs(&old, &mut app.mc_prefs);
     }
     // files the command made (exports, extracted pages) go to the host's save
     if let Some(p) = app.pdf.as_mut() {
@@ -900,6 +939,16 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             let q = pt(&parts.iter().take(2).copied().collect::<Vec<_>>().join(","), id)?;
             let shift = parts.contains(&"shift");
             let s = p.screen_of(q);
+            if p.tools.tool == "areacopy" && p.mode != "takeoff" {
+                match id {
+                    "markup.down" | "markup.dbl" => p.area_down(s),
+                    "markup.up" => p.area_up(s),
+                    _ => {
+                        p.area_move(s);
+                    }
+                }
+                return Ok(());
+            }
             match id {
                 "markup.down" => p.gesture_down(q, s, shift, false),
                 "markup.dbl" => p.gesture_down(q, s, shift, true),
@@ -909,6 +958,12 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "markup.enter" => {
+            if p.tools.tool == "areacopy" && p.mode != "takeoff" {
+                if p.areacopy.area.is_some() {
+                    p.area_copy(false);
+                }
+                return Ok(());
+            }
             p.tick();
             let key = p.sheet_key();
             p.tools.enter(&mut p.store, &key);
@@ -916,6 +971,9 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "markup.esc" => {
+            if p.tools.tool == "areacopy" && p.mode != "takeoff" {
+                let _ = p.area_key_escape();
+            }
             p.tools.cancel();
             p.tools.cancel_edit();
             p.field_cancel_place();
@@ -949,9 +1007,11 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "markup.find" | "markup.autolink" | "markup.bookmarks" | "markup.columns" => crate::markupfind::run(p, id, &name),
         "markup.batchlinks" => crate::markupbatch::run(p, &name),
         "markup.arc" => crate::markuparc::run(p, &name),
+        "markup.area" => crate::markuparea::run(p, &name),
         "markup.issues" => crate::markupissues::run(p, &name),
         "markup.units" => p.units_act(&name),
         "markup.notes" => p.notes_act(&name),
+        "markup.layers" => p.layers_act(&name),
         "markup.settings" => p.settings_act(&name),
         "markup.pagesizes" => p.pages_size_act(&name),
         "markup.forms" => p.forms_act(&name),
@@ -965,10 +1025,27 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             other => Err(format!("markup.sidecar: unknown action {other} (save, open:PATH)")),
         },
+        "markup.redline" => match name.strip_prefix("export") {
+            Some("") => {
+                p.redline_export(false);
+                Ok(())
+            }
+            Some(rev) => {
+                p.notestools.redline_rev = rev.strip_prefix(':').unwrap_or("").to_string();
+                p.redline_export(false);
+                Ok(())
+            }
+            None => Err("markup.redline: unknown action (export[:REV], answers:PATH)".to_string()),
+        },
+        "markup.changes" => {
+            p.changes_run();
+            Ok(())
+        }
+        "markup.decision" => p.decision_save(),
         "tasks_set" => p.tasks_set_command(&name),
         "tasks_check" => p.tasks_check_command(&name),
         "tasks_list" => p.tasks_list_command(&name),
-        "markup.slip" | "markup.flatten" | "markup.print" | "markup.close" => p.slip_run(id, &name),
+        "markup.slip" | "markup.flatten" | "markup.clean" | "markup.print" | "markup.close" => p.slip_run(id, &name),
         "markup.cal" => {
             // the calibrate line's real distance (in the sheet's unit, else feet-and-inches), then Set scale
             let key = p.sheet_key();
@@ -1016,7 +1093,8 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 "compare" => "compare",
                 "field" => "field",
                 "tasks" => "tasks",
-                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field, tasks)")),
+                "notes" => "notes",
+                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field, tasks, notes)")),
             };
             Ok(())
         }

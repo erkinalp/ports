@@ -46,6 +46,11 @@ pub struct PdfFile {
     /// a DWG / DXF opened as sheets: the drawing's set (the CAD count / geometry / layer tools read its `cad`), with
     /// `hash` set to the vector PDF's hash so marks planned from the set key the same sheets as the takeoff
     pub cad: Option<serde_json::Value>,
+    /// the working copy with every sheet's page-content edits (`base-edit.js` `buildWorking`), when there are any:
+    /// the view renders it and Save writes markups into it (`base-ui.js` `bytesFor`)
+    pub(crate) base_work: Option<Vec<u8>>,
+    /// the working copy's PDF for rendering (`reshape`); the opened `doc` keeps its identity (`hash`)
+    pub(crate) base_doc: Option<Doc>,
 }
 
 impl PdfFile {
@@ -110,6 +115,8 @@ impl PdfFile {
             bookmarks_edited: false,
             shell,
             cad: None,
+            base_work: None,
+            base_doc: None,
         })
     }
 
@@ -223,7 +230,7 @@ impl PdfFile {
             .into_iter()
             .map(|n| {
                 let st = store.layer_state(&n);
-                cc_io_markup::write::LayerIn { name: serde_json::Value::String(n), hidden: st.hidden, locked: st.locked }
+                cc_io_markup::write::LayerIn { name: serde_json::Value::String(n), hidden: st.hidden, locked: st.locked, color: st.color }
             })
             .collect();
         // the records of this file's sheets, by page index (records.js packRecords; another file's records are left out)
@@ -246,7 +253,9 @@ impl PdfFile {
             records,
             shell: self.shell.clone(),
         };
-        let (pdf, report) = cc_io_markup::write::write_marked_up(&self.bytes, &opts)?;
+        // the working copy with the page-content edits when there are any (base-ui.js `bytesFor`), else the file as opened
+        let src = self.base_work.as_deref().unwrap_or(&self.bytes);
+        let (pdf, report) = cc_io_markup::write::write_marked_up(src, &opts)?;
         let stem = self.name.rsplit_once('.').map_or(self.name.as_str(), |(a, _)| a);
         Ok((format!("{stem}-marked.pdf"), pdf, report))
     }
@@ -273,6 +282,12 @@ pub struct PdfView {
     pub store: cc_markup::model::Store,
     /// MarkupCraft's drawing tools
     pub tools: crate::markuptools::MarkupTools,
+    /// the Page content tool (0.16.0 `base-ui.js`, MRK-003)
+    pub baseui: crate::baseui::BaseUi,
+    /// the Copy area tool (0.16.0 `areacopy-ui.js`, MRK-006)
+    pub areacopy: crate::markuparea::AreaCopy,
+    /// the sheet edits the working copy was last built from (`base-ui.js` `rebuild`)
+    pub(crate) base_built: Vec<(usize, cc_io_markup::base_edit::BaseState)>,
     /// "markup" or "takeoff": which app's tools the sheet view has
     pub mode: &'static str,
     /// TakeoffCraft's takeoff of this plan set
@@ -285,6 +300,8 @@ pub struct PdfView {
     pub live_req: Option<bool>,
     pub live_can: (bool, bool),
     pub want_live: bool,
+    /// File › New on the sheet view (0.16.0 `blank-ui.js` `newBlank`): the host opens the New blank pages dialog
+    pub want_new: bool,
     /// the Sheets list grouped by paper size (`ST.bySize`, sheet-list-ui.js)
     /// the Sheets list grouped by paper size (TakeoffCraft 0.11, sheet-list-ui.js)
     pub by_size: bool,
@@ -305,8 +322,23 @@ pub struct PdfView {
     /// the clipboard (clip.js: this window's copy) and the run of "beside the copy" pastes on one sheet
     pub clip: Option<cc_markup::clip::Clip>,
     pub(crate) paste_run: (String, u32),
+    /// the last copied page content (content-clip.js, 0.7.1 71.6: `ST.contentClip`), kept in memory for pastes
+    pub content_clip: Option<serde_json::Value>,
+    /// the last copied area (areacopy-ui.js `ST.areaClip`), kept in memory for pastes (the shared store has AREA_KEY)
+    pub area_clip: Option<serde_json::Value>,
+    /// the values shared with this user's other windows (0.5's localStorage: the copied area's AREA_KEY)
+    pub shared: Option<crate::SharedStore>,
+    /// the picture key "Replace picture…" asked for (the host's picker opens; the choice replaces its picture)
+    pub(crate) base_pick_key: Option<String>,
+    /// a press with a stamp tool made from a selection (a content clip or clip items): where it began, user and screen
+    pub(crate) stamp_press: Option<([f64; 2], [f64; 2])>,
     /// where the pointer is over the sheet (PDF user space), None when it is elsewhere (Ctrl+V pastes there)
     pub pointer: Option<[f64; 2]>,
+    /// the touch path on the sheet (`pointer-ui.js`, MRK-012): the fingers down, the pinch, the deferred tap, the
+    /// held-still finger and `touchMode`
+    pub touch: crate::markup_touch::Touch,
+    /// `PadDetector` of the wheel handler: a trackpad's two-finger swipe pans, a wheel or a pinch zooms
+    wheel_pad: cc_markup::wheel_pad::PadDetector,
     /// the view's size (points) the last time it was drawn (None before that)
     pub(crate) view_size: Option<Vec2>,
     /// the right panel's tab: props, list, punch, chest, compare
@@ -347,6 +379,8 @@ pub struct PdfView {
     pub field: crate::markupfield::FieldState,
     /// MarkupCraft's Tasks tab (tasks-ui.js): filters, the task dialog and the project's auto-close setting
     pub tasks: crate::markuptasks::TasksState,
+    /// The Tasks/Notes tabs' tools (tasks-ui.js, MRK-008): redline, permit, progress, HAZOP, voice/decisions
+    pub notestools: crate::markupnotestools::NotesToolsState,
     /// what a panel or window says after the last command (the Find count line, a window's text): for the trace
     pub note: String,
     /// what the host is to do next (show a PDF to print, close the set)
@@ -385,6 +419,18 @@ pub fn render_scale(zoom_px: f64, page_w: f64, page_h: f64) -> f64 {
     s.min(cap).min(budget).max(0.05)
 }
 
+/// `view.zoomAt(f, x, y)`: zoom by `f` about the stage point `at`, keeping that point where it is (the pan is the
+/// page's top-left, the same stage pixels).
+fn zoom_about(pan: &mut Vec2, zoom: &mut f64, at: Vec2, f: f64) {
+    if !(f.is_finite() && f > 0.0) || (f - 1.0).abs() < 1e-12 {
+        return;
+    }
+    let nz = (*zoom * f).clamp(ZOOM_MIN, ZOOM_MAX);
+    let k = (nz / *zoom) as f32;
+    *pan = at - (at - *pan) * k;
+    *zoom = nz;
+}
+
 impl PdfView {
     /// Open the bytes as a PDF (no scripts, no forms: the page tree and content only).
     pub fn open(name: &str, bytes: &[u8]) -> Result<PdfView, String> {
@@ -402,6 +448,9 @@ impl PdfView {
         Ok(PdfView {
             store,
             tools: crate::markuptools::MarkupTools::default(),
+            baseui: crate::baseui::BaseUi::default(),
+            areacopy: crate::markuparea::AreaCopy::default(),
+            base_built: Vec::new(),
             mode: "markup",
             takeoff,
             follow: cc_takeoff::live_follow::FollowTracker::default(),
@@ -409,6 +458,7 @@ impl PdfView {
             live_req: None,
             live_can: (false, false),
             want_live: false,
+            want_new: false,
             cur,
             others: Vec::new(),
             file_seq: 1,
@@ -422,7 +472,14 @@ impl PdfView {
             cmp_pick: String::new(),
             clip: None,
             paste_run: (String::new(), 0),
+            content_clip: None,
+            area_clip: None,
+            shared: None,
+            base_pick_key: None,
+            stamp_press: None,
             pointer: None,
+            touch: crate::markup_touch::Touch::default(),
+            wheel_pad: cc_markup::wheel_pad::PadDetector::new(),
             view_size: None,
             tab: "props",
             list: crate::markupedit::ListState::default(),
@@ -444,6 +501,7 @@ impl PdfView {
             split: Default::default(),
             field: crate::markupfield::FieldState::default(),
             tasks: crate::markuptasks::TasksState::default(),
+            notestools: crate::markupnotestools::NotesToolsState::default(),
             note: String::new(),
             host_act: None,
             page: 0,
@@ -662,6 +720,22 @@ impl PdfView {
 
     /// A press with the markup tool at `q` (screen `s`).
     pub fn gesture_down(&mut self, q: [f64; 2], s: [f64; 2], shift: bool, dbl: bool) {
+        if self.tools.tool == "content" && self.mode != "takeoff" {
+            self.base_down(q, s, shift, dbl);
+            return;
+        }
+        if self.tools.tool == "areacopy" && self.mode != "takeoff" {
+            self.area_down(s);
+            return;
+        }
+        // a stamp tool made from a selection (items or page content) places it where the click is (draw-ui.js finishBox)
+        if self.mode != "takeoff"
+            && self.tools.tool == "stamp"
+            && self.tools.preset.as_ref().is_some_and(|p| p.get("content").is_some() || p.get("items").is_some())
+        {
+            self.stamp_press = Some((q, s));
+            return;
+        }
         if self.cmp.aligning.is_some() {
             // Compare › Align by two points takes the clicks
             self.align_click(q);
@@ -686,11 +760,45 @@ impl PdfView {
         self.tools.down(&mut self.store, &key, badge, q, s, shift, dbl);
         if dbl {
             self.tools.dblclick(&mut self.store, &key);
+            // pointer-ui.js dblclick: with Select an unlocked markup under the double-click opens its editor (the
+            // mouse form of the touch long press); the JS form-field branch has no 'fill' tool here (Forms panel)
+            if self.tools.tool == "select" && self.tools.editing.is_none() {
+                let hit = {
+                    let list: Vec<&cc_markup::model::Markup> =
+                        self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
+                    cc_markup::geom::pick(&list, q, self.tools.tolerance(), &|m| self.env_of(m)).filter(|m| !m.locked).map(|m| m.id.clone())
+                };
+                if let Some(id) = hit
+                    && let Some(m) = self.store.get(&id).cloned()
+                {
+                    // what the second press began is dropped, as onUp would have (the dblclick fires after pointerup)
+                    self.tools.cancel_drag();
+                    self.tools.sel = vec![id];
+                    self.tools.start_edit(m, false);
+                }
+            }
         }
     }
 
     /// The release.
     pub fn gesture_up(&mut self, q: [f64; 2], s: [f64; 2], shift: bool) {
+        if self.tools.tool == "content" && self.mode != "takeoff" {
+            self.base_up(q, s, shift);
+            return;
+        }
+        if self.tools.tool == "areacopy" && self.mode != "takeoff" {
+            self.area_up(s);
+            return;
+        }
+        if let Some((a, s0)) = self.stamp_press.take() {
+            let moved = (s[0] - s0[0]).hypot(s[1] - s0[1]) > 4.0;
+            let center = if moved { [(a[0] + q[0]) / 2.0, (a[1] + q[1]) / 2.0] } else { a };
+            if let Some(preset) = self.tools.preset.clone() {
+                self.place_stamp_tool(&preset, center);
+            }
+            self.base_sync();
+            return;
+        }
         self.tick();
         let key = self.sheet_key();
         let badge = self.badge_of(self.page);
@@ -701,6 +809,207 @@ impl PdfView {
             [x, y]
         };
         self.tools.up(&mut self.store, &key, badge, q, s, shift, &to_user);
+    }
+
+    /// The per-frame touch handling of the sheet view (`pointer-ui.js`'s touch listeners, MRK-012): every
+    /// `egui::Event::Touch` in order (Start / Move / End / Cancel), the mouse press that turns `touchMode` off, the
+    /// long-press timer and the repaint it asks for. Returns what the pointer handling below must skip this frame.
+    fn touch_frame(
+        &mut self,
+        ctx: &egui::Context,
+        events: &[egui::Event],
+        time: f64,
+        shift: bool,
+        rect: Rect,
+    ) -> crate::markup_touch::Consumed {
+        use crate::markup_touch::{Consumed, Down};
+        let mut consumed = Consumed::default();
+        self.tools.px = 1.0 / self.zoom;
+        self.tools.rot = self.page_rot();
+        let mut touch_start = false;
+        for ev in events {
+            match ev {
+                egui::Event::Touch { id, phase, pos, .. } => {
+                    // localXY(e): the stage's own pixels
+                    let p = [f64::from(pos.x - rect.min.x), f64::from(pos.y - rect.min.y)];
+                    match phase {
+                        egui::TouchPhase::Start => {
+                            touch_start = true;
+                            let down = Down {
+                                has_page: !self.cur.pages.is_empty(),
+                                // pressTool(): the view's record placing is the JS 'record' tool
+                                press_tool: self.tools.press_tool() || self.field.placing.is_some(),
+                                editing: self.tools.editing.is_some(),
+                                aligning: self.cmp.aligning.is_some(),
+                            };
+                            let (step, c) = self.touch.down(id.0, p, time, shift, down);
+                            consumed.merge(c);
+                            self.sync_touch_mode();
+                            if let Some(s) = step {
+                                self.touch_act(s);
+                            }
+                        }
+                        egui::TouchPhase::Move => {
+                            let (step, c) = self.touch.mov(id.0, p);
+                            consumed.merge(c);
+                            if let Some(s) = step {
+                                self.touch_act(s);
+                            }
+                        }
+                        egui::TouchPhase::End | egui::TouchPhase::Cancel => {
+                            let cancel = matches!(phase, egui::TouchPhase::Cancel);
+                            let (steps, c) = self.touch.up(id.0, time, cancel);
+                            consumed.merge(c);
+                            for s in steps {
+                                self.touch_act(s);
+                            }
+                        }
+                    }
+                }
+                egui::Event::PointerButton { pressed: true, pos, .. } => {
+                    // ST.touchMode = e.pointerType === 'touch': a real mouse press on the stage turns it off (the
+                    // pointer events egui-winit emulates for the first finger follow that finger's Start event)
+                    if !touch_start && rect.contains(*pos) {
+                        self.touch.touch_mode = false;
+                        self.sync_touch_mode();
+                    }
+                    touch_start = false;
+                }
+                _ => {}
+            }
+        }
+        // the long press (LONG_PRESS_MS after the finger went down, still the only one and no gesture)
+        if let Some((x, y)) = self.touch.long_press_due(time) {
+            self.touch_long_press(x, y);
+        }
+        if let Some(left) = self.touch.long_press_left(time) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
+        // touchMode widens the pick/grip tolerances and draws bigger pins (`ST.touchMode` / the root's is-touch)
+        self.sync_touch_mode();
+        consumed
+    }
+
+    /// `ST.touchMode` / the root's `is-touch` class: a finger in use widens markup picking and grips (`MarkupTools`)
+    /// and the Content tool's tolerances, and draws the Field tab's pins bigger.
+    fn sync_touch_mode(&mut self) {
+        self.baseui.touch = self.touch.touch_mode;
+        self.tools.touch = self.touch.touch_mode;
+        self.field.touch = self.touch.touch_mode;
+    }
+
+    /// What one touch step does to the view (`pointer-ui.js`'s listeners and `longPress`).
+    fn touch_act(&mut self, step: crate::markup_touch::Step) {
+        match step {
+            crate::markup_touch::Step::SecondFinger => {
+                // "the second finger: drop whatever the first one started and move the view instead" (ST.drag = null)
+                self.tools.cancel_drag();
+                self.stamp_press = None;
+            }
+            crate::markup_touch::Step::Pinch { at, f, dx, dy } => {
+                // view.zoomAt(g.d / ST.gesture.d, g.mid[0], g.mid[1]); view.panBy(g.mid - ST.gesture.mid)
+                zoom_about(&mut self.pan, &mut self.zoom, Vec2::new(at[0] as f32, at[1] as f32), f);
+                self.pan += Vec2::new(dx as f32, dy as f32);
+                self.tools.px = 1.0 / self.zoom;
+                self.takeoff.px = 1.0 / self.zoom;
+            }
+            crate::markup_touch::Step::Tap { x, y, shift, dbl } => {
+                // onDown({...t.e, button: 0, detail: dbl ? 2 : 1})
+                let s = [x - f64::from(self.pan.x), y - f64::from(self.pan.y)];
+                let q = self.user_of(s);
+                self.gesture_down(q, s, shift, dbl);
+            }
+            crate::markup_touch::Step::LongPress { x, y } => self.touch_long_press(x, y),
+            crate::markup_touch::Step::Cancel => {
+                // pointercancel: baseUi.cancel(), ST.drag = null, view.hidden = null
+                self.baseui.cancel();
+                self.tools.cancel_drag();
+                self.stamp_press = None;
+            }
+        }
+    }
+
+    /// `longPress(x, y)` (pointer-ui.js): the touch form of Enter / double-click. An outline under way ends; with
+    /// the Select tool a text, callout or note opens its editor, and any other markup would open the finger's context
+    /// menu (not in the egui shell: right-click pans, so the markup is selected instead).
+    fn touch_long_press(&mut self, x: f64, y: f64) {
+        if self.tools.editing.is_some() {
+            return;
+        }
+        self.tick();
+        let key = self.sheet_key();
+        if self.tools.pending_poly() {
+            // ST.tap = null; finishPoly()
+            self.touch.tap = None;
+            self.tools.enter(&mut self.store, &key);
+            return;
+        }
+        if self.tools.tool != "select" {
+            return;
+        }
+        // ST.drag = null; view.hidden = null: what the pressed finger began is dropped
+        self.tools.cancel_drag();
+        self.stamp_press = None;
+        let s = [x - f64::from(self.pan.x), y - f64::from(self.pan.y)];
+        let q = self.user_of(s);
+        let hit = {
+            let list: Vec<&cc_markup::model::Markup> = self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
+            cc_markup::geom::pick(&list, q, self.tools.tolerance(), &|m| self.env_of(m)).map(|m| (m.id.clone(), m.kind.clone(), m.locked))
+        };
+        let Some((id, kind, locked)) = hit else { return };
+        if locked {
+            return;
+        }
+        if crate::markuptools::text_type(&kind) || kind == "note" {
+            self.tools.sel = vec![id.clone()];
+            if let Some(m) = self.store.get(&id).cloned() {
+                self.tools.start_edit(m, false);
+            }
+        } else {
+            self.tools.sel = vec![id];
+        }
+    }
+
+    /// The wheel on the MarkupCraft sheet (`pointer-ui.js`'s wheel listener): a trackpad's two-finger swipe pans the
+    /// sheet with the fingers (`PadDetector`), a mouse wheel or a trackpad pinch zooms about the pointer. The DOM's
+    /// sheet style (`wheelFactor`) is 1 (the egui shell has no input profile for MarkupCraft) and the scroll-mode
+    /// column (`view.strip`) is not built here; the event's `deltaMode` multipliers and ctrl pinch are as the JS.
+    fn wheel_frame(&mut self, hover: Option<Pos2>, rect: Rect, events: &[egui::Event], time: f64) {
+        // the listener is on the stage: a wheel with the pointer elsewhere is not ours
+        let Some(hover) = hover.filter(|p| rect.contains(*p)) else { return };
+        let at = Vec2::new(hover.x - rect.min.x, hover.y - rect.min.y);
+        let mut had_ctrl_wheel = false;
+        let mut zoomed = false;
+        for ev in events {
+            match ev {
+                egui::Event::MouseWheel { unit, delta, modifiers, .. } => {
+                    let ctrl = modifiers.ctrl || modifiers.command;
+                    if ctrl {
+                        had_ctrl_wheel = true;
+                    }
+                    if crate::markup_touch::is_swipe(&mut self.wheel_pad, *delta, *unit, ctrl, time) {
+                        // D7.56: two fingers pan (the sheet follows them): view.panBy(-e.deltaX, -e.deltaY)
+                        self.pan += *delta;
+                        continue;
+                    }
+                    let f = crate::markup_touch::wheel_zoom(delta.y, *unit, ctrl, 1.0);
+                    zoom_about(&mut self.pan, &mut self.zoom, at, f);
+                    zoomed = true;
+                }
+                egui::Event::Zoom(f) => {
+                    // a platform pinch gesture (macOS's Trackpad pinch; elsewhere a ctrl wheel arrives as a wheel)
+                    if !had_ctrl_wheel {
+                        zoom_about(&mut self.pan, &mut self.zoom, at, f64::from(*f));
+                        zoomed = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if zoomed {
+            self.tools.px = 1.0 / self.zoom;
+            self.takeoff.px = 1.0 / self.zoom;
+        }
     }
 
     fn size(&self) -> (f64, f64) {
@@ -748,7 +1057,8 @@ impl PdfView {
     fn render(&mut self, ctx: &egui::Context, scale: f64) {
         let t0 = web_time::Instant::now();
         let own = self.show_markups && self.cur.annots_drawn.get(self.page).copied().unwrap_or(false);
-        match pdfread::render_rgba(&self.cur.doc, self.page, scale, !own) {
+        let doc = self.cur.base_doc.as_ref().unwrap_or(&self.cur.doc);
+        match pdfread::render_rgba(doc, self.page, scale, !own) {
             Ok((mut rgba, w, h)) => {
                 if self.tools.contrast != "normal" {
                     apply_page_contrast(&mut rgba, &self.tools.contrast);
@@ -990,6 +1300,8 @@ impl PdfView {
                 None,
                 |ui| self.spaces_list(ui, t),
             );
+            // layers-ui.js: the Layers row, then the Sheets head
+            self.layers_panel(ui, t);
             ui.add_space(12.0);
             crate::shell::h_plain(ui, t, &cc_markup::i18n::t0("sheets.h"));
             self.sheets(ui, t);
@@ -1015,10 +1327,36 @@ impl PdfView {
         if !self.fitted {
             self.fit_to(rect.size());
         }
-        let origin = rect.min + self.pan;
         self.view_size = Some(rect.size());
-        self.pointer = resp.hover_pos().map(|p| self.to_pdf(origin, p));
+        // Touch on the MarkupCraft sheet (`pointer-ui.js`, MRK-012) and its wheel: the pinch, deferred tap and long
+        // press run here; the pointer handling below skips what the touch path consumed (`stopImmediatePropagation`).
+        let mut touch = crate::markup_touch::Consumed::default();
+        if self.mode != "takeoff" {
+            let (events, time, shift) = ui.input(|i| {
+                let ev: Vec<egui::Event> = i
+                    .events
+                    .iter()
+                    .filter(|e| {
+                        matches!(
+                            e,
+                            egui::Event::Touch { .. }
+                                | egui::Event::PointerButton { pressed: true, .. }
+                                | egui::Event::MouseWheel { .. }
+                                | egui::Event::Zoom(_)
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                (ev, i.time, i.modifiers.shift)
+            });
+            touch = self.touch_frame(ui.ctx(), &events, time, shift, rect);
+            self.wheel_frame(ui.input(|i| i.pointer.hover_pos()), rect, &events, time);
+        }
+        let origin = rect.min + self.pan;
+        // pointer-ui.js pointermove: a finger has no pointer to show (null while it is down)
+        self.pointer = if self.touch.busy() { None } else { resp.hover_pos().map(|p| self.to_pdf(origin, p)) };
         self.poll_autocount(ui.ctx());
+        self.areacopy.dpr = f64::from(ui.ctx().pixels_per_point());
         if self.mode == "takeoff" && self.autocount_busy() {
             if resp.dragged() {
                 self.pan += resp.drag_delta();
@@ -1221,7 +1559,10 @@ impl PdfView {
                 }
             }
         }
+        self.base_sync();
+        self.area_sync();
         let pan_drag = self.mode != "takeoff"
+            && !(touch.press || touch.release || touch.mov)
             && (resp.dragged_by(egui::PointerButton::Middle)
                 || resp.dragged_by(egui::PointerButton::Secondary)
                 || (resp.dragged_by(egui::PointerButton::Primary) && self.tools.tool == "pan"));
@@ -1235,7 +1576,25 @@ impl PdfView {
             // the tools take raw pointer events, as markupcraft.js's pointerdown / move / up / dblclick
             let (pressed, released, pos, shift, time) = ui
                 .input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.latest_pos(), i.modifiers.shift, i.time));
-            if let Some(pos) = pos {
+            // what the touch path consumed this frame is not the mouse's (a deferred tap's press, a pinch's moves)
+            let (pressed, released) = (pressed && !touch.press, released && !touch.release);
+            let moving = !touch.mov && !touch.press && !touch.release;
+            if self.tools.tool == "areacopy" {
+                // areacopy-ui.js: down / move / up take screen pixels from the page's top-left
+                if let Some(pos) = pos {
+                    let s = [f64::from(pos.x - origin.x), f64::from(pos.y - origin.y)];
+                    let mut went_down = false;
+                    if pressed && resp.hovered() {
+                        self.area_down(s);
+                        went_down = true;
+                    }
+                    if released && (!(pressed && resp.hovered()) || went_down) {
+                        self.area_up(s);
+                    } else if moving && (resp.hovered() || self.areacopy.dragging()) {
+                        self.area_move(s);
+                    }
+                }
+            } else if let Some(pos) = pos {
                 let s = [f64::from(pos.x - origin.x), f64::from(pos.y - origin.y)];
                 let q = self.to_pdf(origin, pos);
                 let ctrl = ui.input(|i| i.modifiers.command);
@@ -1243,22 +1602,29 @@ impl PdfView {
                     .then(|| {
                         let key = self.sheet_key();
                         let list: Vec<&cc_markup::model::Markup> =
-                            self.store.on_sheet(&key).into_iter().filter(|m| self.store.open(m)).collect();
-                        cc_markup::geom::pick(&list, q, 5.0 / self.zoom, &|m| self.env_of(m))
+                            self.store.every_on(&key).into_iter().filter(|m| self.store.open(m)).collect();
+                        cc_markup::geom::pick(&list, q, self.tools.tolerance(), &|m| self.env_of(m))
                             .filter(|m| !m.link.is_empty())
                             .map(|m| m.id.clone())
                     })
                     .flatten();
+                let mut went_down = false;
                 if let Some(id) = link_hit {
                     let _ = self.follow_link(&id);
                 } else if pressed && resp.hovered() {
                     let dbl = self.last_press.is_some_and(|(t0, s0)| time - t0 < 0.4 && (s0[0] - s[0]).hypot(s0[1] - s[1]) < 5.0);
                     self.last_press = Some((time, s));
                     self.gesture_down(q, s, shift, dbl);
-                } else if released {
+                    went_down = true;
+                }
+                if released && (!(pressed && resp.hovered()) || went_down) {
                     self.gesture_up(q, s, shift);
-                } else if resp.hovered() || self.tools.busy() {
-                    self.tools.mv(&self.store, q, s, shift);
+                } else if moving && !pressed && !released && (resp.hovered() || self.tools.busy()) {
+                    if self.tools.tool == "content" {
+                        self.base_move(q, s, shift);
+                    } else {
+                        self.tools.mv(&self.store, q, s, shift);
+                    }
                 }
             }
         }
@@ -1270,14 +1636,30 @@ impl PdfView {
                 self.go_back();
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                self.tools.cancel();
+                if self.tools.tool == "areacopy" {
+                    if !self.area_key_escape() {
+                        self.tools.cancel();
+                    }
+                } else if self.tools.tool == "content" {
+                    self.base_key_escape();
+                } else {
+                    self.tools.cancel();
+                }
                 if self.cmp.aligning.take().is_some() {
                     self.cmp.pic = None;
                 }
             }
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let key = self.sheet_key();
-                self.tools.enter(&mut self.store, &key);
+                if self.tools.tool == "areacopy" {
+                    if self.areacopy.area.is_some() {
+                        self.area_copy(false);
+                    }
+                } else if self.tools.tool == "content" {
+                    self.base_key_enter();
+                } else {
+                    let key = self.sheet_key();
+                    self.tools.enter(&mut self.store, &key);
+                }
             }
         }
         let typing = ui.ctx().egui_wants_keyboard_input();
@@ -1296,8 +1678,40 @@ impl PdfView {
                 } else {
                     let _ = self.takeoff.edit(&self.takeoff.cur_sheet.clone(), "delete");
                 }
+            } else if self.tools.tool == "content" {
+                self.base_key_delete();
             } else {
                 self.tools.delete_selected(&mut self.store);
+            }
+        }
+        // Arrow keys move the Content tool's selection (1 px, 10 with Shift)
+        if !typing && self.mode != "takeoff" && self.tools.tool == "content" {
+            let (l, r, u, d, shift) = ui.input(|i| {
+                (
+                    i.key_pressed(egui::Key::ArrowLeft),
+                    i.key_pressed(egui::Key::ArrowRight),
+                    i.key_pressed(egui::Key::ArrowUp),
+                    i.key_pressed(egui::Key::ArrowDown),
+                    i.modifiers.shift,
+                )
+            });
+            let step = if shift { 10.0 } else { 1.0 };
+            if l || r || u || d {
+                let dx = if l {
+                    -step
+                } else if r {
+                    step
+                } else {
+                    0.0
+                };
+                let dy = if u {
+                    -step
+                } else if d {
+                    step
+                } else {
+                    0.0
+                };
+                self.base_key_nudge(dx, dy);
             }
         }
         if !typing && ui.input(|i| i.modifiers.command && (i.key_pressed(egui::Key::Z) || i.key_pressed(egui::Key::Y))) {
@@ -1434,13 +1848,28 @@ impl PdfView {
                     i.modifiers.command && i.key_pressed(egui::Key::A),
                 )
             });
-            if copy && !self.tools.sel.is_empty() {
-                self.copy("copy");
+            // the Content tool has its own selection (base-ui.js key): copy / cut / duplicate page content
+            let content = self.tools.tool == "content";
+            let areacopy = self.tools.tool == "areacopy";
+            let has = if content { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() };
+            if copy && areacopy {
+                self.area_copy(false);
+            } else if copy && has {
+                if content {
+                    self.content_copy("copy");
+                } else {
+                    self.copy("copy");
+                }
             }
-            if cut && !self.tools.sel.is_empty() {
-                self.cut();
+            if cut && has {
+                if content {
+                    self.content_copy("cut");
+                } else {
+                    self.cut();
+                }
             }
             if paste {
+                // page content copied last pastes as page content (clipboard-ui.js paste chooses the newer clip)
                 let at = if self.tools.paste_at == "pointer" { self.pointer } else { None };
                 if shift {
                     self.paste("place", None);
@@ -1448,14 +1877,57 @@ impl PdfView {
                     self.paste(if at.is_some() { "pointer" } else { "offset" }, at);
                 }
             }
-            if dup {
-                self.duplicate();
+            if dup && has {
+                if content {
+                    self.content_duplicate();
+                } else {
+                    self.duplicate();
+                }
             }
             if all {
-                self.select_all();
+                if content {
+                    self.base_key_select_all();
+                } else {
+                    self.select_all();
+                }
             }
         }
-        if let Some(p) = resp.hover_pos() {
+        // the single-letter tool shortcuts (keys-ui.js `ctx.KEYS`, cc_markup::toolkeys): b = Content, v = Select, ...
+        if !typing && self.mode != "takeoff" && !ui.input(|i| i.modifiers.command || i.modifiers.alt) {
+            let keys: Vec<(egui::Key, bool)> = ui.input(|i| {
+                i.events
+                    .iter()
+                    .filter_map(|e| match e {
+                        egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } if !modifiers.command && !modifiers.alt => {
+                            Some((*key, modifiers.shift))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            });
+            for (key, shift) in keys {
+                let name = format!("{key:?}");
+                let Some(ch) = name.chars().next().filter(|c| c.is_ascii_alphabetic()) else { continue };
+                let lk = ch.to_ascii_lowercase().to_string();
+                if shift && lk == "c" {
+                    let sk = self.sheet_key();
+                    self.tools.set_tool(&mut self.store, &sk, "cloud");
+                    continue;
+                }
+                if shift && lk == "h" {
+                    // Shift+H: the Show notes switch (`keys-ui.js` / input-markupcraft.js view.notes-toggle)
+                    self.notes_toggle(None);
+                    continue;
+                }
+                if let Some(tool) = cc_markup::toolkeys::tool_for_key(&lk).filter(|t| crate::markuptools::TOOLS.contains(t)) {
+                    let sk = self.sheet_key();
+                    self.tools.set_tool(&mut self.store, &sk, tool);
+                }
+            }
+        }
+        if self.mode == "takeoff"
+            && let Some(p) = resp.hover_pos()
+        {
             let (scroll, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let f = f64::from(zoom_delta) * (f64::from(scroll) / 400.0).exp();
             if (f - 1.0).abs() > 1e-6 {
@@ -1495,11 +1967,20 @@ impl PdfView {
         if self.show_markups || crate::markuptools::draws(&self.tools.tool) {
             // picture stamps: their textures first (decoded once, under limits)
             let key = self.sheet_key();
-            let srcs: Vec<String> = self.store.on_sheet(&key).iter().filter(|m| m.kind == "image").map(|m| m.img.clone()).collect();
+            let srcs: Vec<String> = self.store.every_on(&key).iter().filter(|m| m.kind == "image").map(|m| m.img.clone()).collect();
             for s in srcs {
                 self.picture_texture(ui.ctx(), &s);
             }
             self.draw_markups(&painter, page_rect.min);
+            if self.mode != "takeoff" {
+                self.paint_note_tags(&painter, page_rect.min);
+            }
+        }
+        if self.mode != "takeoff" && self.tools.tool == "content" {
+            self.draw_base(&painter, page_rect.min, t);
+        }
+        if self.mode != "takeoff" && self.tools.tool == "areacopy" {
+            self.area_paint(&painter, page_rect.min, t);
         }
         if self.mode != "takeoff" {
             self.draw_field_pins(&painter, page_rect.min);
@@ -1600,7 +2081,7 @@ impl PdfView {
         let hidden = self.tools.hidden();
         let list: Vec<&cc_markup::model::Markup> = self
             .store
-            .on_sheet(key)
+            .every_on(key)
             .into_iter()
             .filter(|m| self.store.shown(m) && m.kind != "foreign" && !hidden.contains(&m.id))
             .chain(preview.iter())
@@ -1700,9 +2181,9 @@ impl PdfView {
         tex
     }
 
-    /// How many markups the open page has.
+    /// How many markups the open page has (the shown markups of the sheet, notes included when they show).
     pub fn page_markups(&self) -> usize {
-        self.cur.page_keys.get(self.page).map_or(0, |k| self.store.on_sheet(k).len())
+        self.cur.page_keys.get(self.page).map_or(0, |k| self.store.every_on(k).into_iter().filter(|m| self.store.shown(m)).count())
     }
 
     /// TakeoffCraft's panel for the open sheet.
@@ -1870,6 +2351,49 @@ impl PdfView {
         self.cur.page_keys.get(self.page).cloned().unwrap_or_else(|| format!("f1:{}", self.page))
     }
 
+    /// A sheet's page view box (crop ∩ media box) among the open files (`sheetByKey(key)?.page.view`).
+    pub fn sheet_view_box(&self, key: &str) -> Option<[f64; 4]> {
+        self.files().into_iter().find_map(|f| f.page_keys.iter().position(|k| k == key).and_then(|i| f.page_views.get(i)).map(|(v, _)| *v))
+    }
+
+    /// `store.offPage(m)` (markupcraft.js): a markup wholly beside the sheet, on the pasteboard, counts as a note
+    /// whatever it is. A foreign annotation is never one.
+    pub fn off_page(&self, m: &cc_markup::model::Markup) -> bool {
+        if m.kind == "foreign" {
+            return false;
+        }
+        let Some(v) = self.sheet_view_box(m.sheet()) else { return false };
+        let Some(b) = m.rough_box() else { return false };
+        b[2] < v[0] || b[0] > v[2] || b[3] < v[1] || b[1] > v[3]
+    }
+
+    /// `store.isShared(m)`: a regular markup not wholly on the pasteboard is the only kind that may leave the app.
+    pub fn is_shared_markup(&self, m: &cc_markup::model::Markup) -> bool {
+        m.is_shared(self.off_page(m))
+    }
+
+    /// `view.zoomTo(box, fill)` (viewer.js): centre the user-space box in the view at the zoom that fits `fill`
+    /// of the view; the smallest box side is 20 viewport units. Does nothing before the view has a size.
+    pub fn zoom_to_box(&mut self, b: [f64; 4], fill: f64) {
+        let Some(view) = self.view_size else { return };
+        let info = self.cur.pages.get(self.page).cloned();
+        let tr = info.as_ref().map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |i| i.transform);
+        let (ax, ay) = pdfread::to_viewport(&tr, b[0], b[1]);
+        let (bx, by) = pdfread::to_viewport(&tr, b[2], b[3]);
+        let bw = (bx - ax).abs().max(20.0);
+        let bh = (by - ay).abs().max(20.0);
+        let (vw, vh) = info.as_ref().map_or((612.0, 792.0), |i| (i.width.max(1e-6), i.height.max(1e-6)));
+        // clampZ: no smaller than a quarter of the fit, capped at 5 %, and no larger than 64 px per point
+        let fit_z = (f64::from(view.x) / vw).min(f64::from(view.y) / vh);
+        let lo = (fit_z * 0.25).min(0.05);
+        let z = (f64::from(view.x) * fill / bw).min(f64::from(view.y) * fill / bh).clamp(lo, ZOOM_MAX);
+        self.zoom = z;
+        let cx = (ax + bx) / 2.0;
+        let cy = (ay + by) / 2.0;
+        self.pan = Vec2::new((f64::from(view.x) / 2.0 - cx * z) as f32, (f64::from(view.y) / 2.0 - cy * z) as f32);
+        self.fitted = true;
+    }
+
     /// A screen point → PDF user space of the open page.
     pub(crate) fn to_pdf(&self, origin: Pos2, p: Pos2) -> [f64; 2] {
         let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |i| i.transform);
@@ -1999,7 +2523,7 @@ impl PdfView {
             // scale, the pages and Save on the row under it
             use crate::shell::{Tool, ToolGroup};
             const GROUPS: &[(&str, &[(&str, &str)])] = &[
-                ("group.select", &[("select", "cursor"), ("pan", "hand-index-thumb")]),
+                ("group.select", &[("select", "cursor"), ("pan", "hand-index-thumb"), ("content", "vector-pen")]),
                 (
                     "group.draw",
                     &[
@@ -2049,8 +2573,8 @@ impl PdfView {
                     } else {
                         !self.store.redo_stack.is_empty()
                     }),
-                    Tool::new("act:copy", "copy", t0("menu.copy")).enabled(!self.tools.sel.is_empty()),
-                    Tool::new("act:paste", "clipboard-plus", t0("menu.paste")).enabled(self.clip.is_some()),
+                    Tool::new("act:copy", "copy", t0("menu.copy")).enabled(self.has_copyable()),
+                    Tool::new("act:paste", "clipboard-plus", t0("menu.paste")).enabled(self.has_clip()),
                     Tool::new("menu:more", "three-dots", t0("menu.more")),
                 ],
             });
@@ -2068,29 +2592,62 @@ impl PdfView {
             });
             if let Some(resp) = more {
                 egui::Popup::menu(&resp).show(|ui| {
-                    let sel = !self.tools.sel.is_empty();
+                    // the Content tool's own selection (base-ui.js): the Edit menu's commands act on it
+                    let content = self.tools.tool == "content";
+                    let sel = if content { !self.baseui.sel.is_empty() } else { !self.tools.sel.is_empty() };
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.cut"))).clicked() {
-                        self.cut();
+                        if content {
+                            self.content_copy("cut");
+                        } else {
+                            self.cut();
+                        }
                         ui.close();
                     }
-                    if ui.add_enabled(self.clip.is_some(), crate::shell::Btn::new(t0("menu.paste_in_place"))).clicked() {
+                    if ui.add_enabled(self.has_clip(), crate::shell::Btn::new(t0("menu.paste_in_place"))).clicked() {
                         self.paste("place", None);
                         ui.close();
                     }
+                    if ui.add(crate::shell::Btn::new(t0("menu.copy_area"))).clicked() {
+                        // Edit › More › Copy an area of the page… (`copy-area`: setTool('areacopy'))
+                        let key = self.sheet_key();
+                        self.tools.set_tool(&mut self.store, &key, "areacopy");
+                        self.area_sync();
+                        ui.close();
+                    }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.duplicate"))).clicked() {
-                        self.duplicate();
+                        if content {
+                            self.content_duplicate();
+                        } else {
+                            self.duplicate();
+                        }
                         ui.close();
                     }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.delete"))).clicked() {
-                        self.tools.delete_selected(&mut self.store);
+                        if content {
+                            self.base_key_delete();
+                        } else {
+                            self.tools.delete_selected(&mut self.store);
+                        }
+                        ui.close();
+                    }
+                    if ui.add_enabled(sel, crate::shell::Btn::new(t0("stamp.save"))).on_hover_text(t0("stamp.save.title")).clicked() {
+                        self.save_stamp_action();
                         ui.close();
                     }
                     if ui.add(crate::shell::Btn::new(t0("menu.select_all"))).clicked() {
-                        self.select_all();
+                        if content {
+                            self.base_key_select_all();
+                        } else {
+                            self.select_all();
+                        }
                         ui.close();
                     }
                     if ui.add_enabled(sel, crate::shell::Btn::new(t0("menu.select_none"))).clicked() {
-                        self.tools.sel.clear();
+                        if content {
+                            self.baseui.select(Vec::new());
+                        } else {
+                            self.tools.sel.clear();
+                        }
                         ui.close();
                     }
                 });
@@ -2100,7 +2657,11 @@ impl PdfView {
                 Some("act:undo") => self.history(false),
                 Some("act:redo") => self.history(true),
                 Some("act:copy") => {
-                    let _ = self.copy("copy");
+                    if self.tools.tool == "content" {
+                        self.content_copy("copy");
+                    } else {
+                        self.copy("copy");
+                    }
                 }
                 Some("act:paste") => {
                     self.paste("offset", None);
@@ -2127,6 +2688,10 @@ impl PdfView {
                 ui.separator();
                 self.scale_row(ui);
                 self.pages_menu(ui);
+                // 0.16.0 ui.inc File group: New = blank pages to mark up without opening a PDF (`newBlank`)
+                if ui.add(crate::shell::Btn::new(t0("tool.new"))).on_hover_text(t0("tool.new.title")).clicked() {
+                    self.want_new = true;
+                }
                 if ui.add(crate::shell::Btn::new(t0("tool.save"))).on_hover_text(t0("tool.save.title")).clicked() {
                     save = true;
                 }
@@ -2164,6 +2729,9 @@ impl PdfView {
                     ui.label(egui::RichText::new(self.tools.arc_hint()).small().color(t.text_dim));
                 });
             });
+        }
+        if self.tools.tool == "areacopy" && self.mode != "takeoff" {
+            self.area_bar(ui, t);
         }
         save
     }
@@ -2371,6 +2939,248 @@ mod tests {
         // on an A0 sheet at the renderer's pixel budget first (it refuses bigger rasters: "raster too large")
         let s = render_scale(40.0, 3370.0, 2384.0);
         assert!(3370.0 * s <= MAX_SIDE && (3370.0 * s).ceil() * (2384.0 * s).ceil() <= cc_takeoff::matcher::MAX_PIXELS as f64, "{s}");
+    }
+
+    fn sheet_rect() -> Rect {
+        Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))
+    }
+
+    fn touch_ev(id: u64, phase: egui::TouchPhase, x: f32, y: f32) -> egui::Event {
+        egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(id), phase, pos: egui::pos2(x, y), force: None }
+    }
+
+    fn touch_view() -> (PdfView, egui::Context) {
+        let blank = cc_io_markup::pages::blank_pdf(Some(&serde_json::json!({ "paper": "letter", "grid": "none", "pages": 1 })), "", 0.0);
+        let mut v = PdfView::open("a.pdf", &blank).unwrap();
+        v.set_zoom(1.0);
+        v.clock = Some(1_791_806_400_000.0);
+        (v, egui::Context::default())
+    }
+
+    /// One headless frame of the sheet view with the events egui-winit reports for a finger.
+    fn run_show(v: &mut PdfView, ctx: &egui::Context, events: Vec<egui::Event>, time: f64) {
+        let tok = crate::theme::Preset::Light;
+        let tok = crate::theme::Tokens::preset(tok);
+        let rect = sheet_rect();
+        let raw = egui::RawInput { screen_rect: Some(rect), events, time: Some(time), ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| v.show(ui, rect, &tok));
+        out.textures_delta.clear();
+    }
+
+    fn pointer_button(pos: Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
+    #[test]
+    fn the_sheet_view_defers_a_touch_press_until_the_finger_lifts() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        let pos = Pos2::new(100.0, 100.0);
+        // prime egui's hit test with the frame before (the widget must exist to be hovered)
+        run_show(&mut v, &ctx, vec![egui::Event::PointerMoved(pos)], 0.0);
+        // a finger down: egui-winit reports the Touch and the pointer press it emulates for the first finger
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::Start, 100.0, 100.0), egui::Event::PointerMoved(pos), pointer_button(pos, true)],
+            1.0,
+        );
+        assert!(v.store.on_sheet("f1:0").is_empty(), "the count waits for the lift");
+        assert!(v.touch.touch_mode && v.tools.touch);
+        // the lift: Touch End, the emulated release, and PointerGone
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::End, 100.0, 100.0), pointer_button(pos, false), egui::Event::PointerGone],
+            1.1,
+        );
+        assert_eq!(v.store.on_sheet("f1:0").len(), 1, "the deferred tap pressed the count");
+    }
+
+    #[test]
+    fn the_sheet_view_pinches_with_two_fingers_and_leaves_no_mark() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        let p1 = Pos2::new(100.0, 200.0);
+        run_show(&mut v, &ctx, vec![egui::Event::PointerMoved(p1)], 0.0);
+        // the first finger on a press tool defers its press
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::Start, 100.0, 200.0), egui::Event::PointerMoved(p1), pointer_button(p1, true)],
+            1.0,
+        );
+        assert!(v.touch.tap.is_some());
+        // the second finger drops the deferred press and starts the pinch (no emulated pointer press for it)
+        run_show(&mut v, &ctx, vec![touch_ev(2, egui::TouchPhase::Start, 200.0, 200.0)], 1.01);
+        assert!(v.touch.tap.is_none() && v.touch.gesture.is_some());
+        // spread: distance 100 → 200 (×2) about the new midpoint (200, 200), then pan by (+50, 0)
+        run_show(&mut v, &ctx, vec![touch_ev(2, egui::TouchPhase::Move, 300.0, 200.0)], 1.02);
+        assert!((v.zoom - 2.0).abs() < 1e-9, "zoom {}", v.zoom);
+        assert!((v.pan.x - (-150.0)).abs() < 1e-3 && (v.pan.y - (-200.0)).abs() < 1e-3, "pan {:?}", v.pan);
+        // the first finger lifts: ending, the emulated release is consumed
+        run_show(
+            &mut v,
+            &ctx,
+            vec![touch_ev(1, egui::TouchPhase::End, 100.0, 200.0), pointer_button(p1, false), egui::Event::PointerGone],
+            1.03,
+        );
+        // the second lifts: the gesture is over
+        run_show(&mut v, &ctx, vec![touch_ev(2, egui::TouchPhase::End, 300.0, 200.0)], 1.04);
+        assert!(!v.touch.busy());
+        assert!(v.store.on_sheet("f1:0").is_empty(), "the pinch left no mark");
+    }
+
+    #[test]
+    fn a_finger_on_a_press_tool_places_its_mark_when_it_lifts() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        // the finger goes down: the count waits for the lift (the first finger of a pinch leaves no mark)
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, 100.0, 100.0)], 10.0, false, sheet_rect());
+        assert!(c.press, "the pointer press is consumed");
+        assert!(v.store.on_sheet("f1:0").is_empty());
+        assert!(v.touch.touch_mode && v.tools.touch, "touchMode is on");
+        // its lift: the deferred tap presses at the finger's place
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, 100.0, 100.0)], 10.1, false, sheet_rect());
+        assert!(c.release);
+        assert_eq!(v.store.on_sheet("f1:0").len(), 1);
+        // a real mouse press on the stage turns touchMode off (the next frame's tools are mouse-sized again)
+        let c = v.touch_frame(
+            &ctx,
+            &[egui::Event::PointerButton {
+                pos: egui::pos2(200.0, 200.0),
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            11.0,
+            false,
+            sheet_rect(),
+        );
+        assert!(!c.press && !c.release && !c.mov);
+        assert!(!v.touch.touch_mode && !v.tools.touch);
+    }
+
+    #[test]
+    fn two_fingers_pinch_about_their_midpoint_and_the_first_leaves_no_mark() {
+        let (mut v, ctx) = touch_view();
+        v.tools.set_tool(&mut v.store, "f1:0", "count");
+        // the first finger on a count tool defers its press
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, 100.0, 100.0)], 1.0, false, sheet_rect());
+        assert!(c.press);
+        // the second finger drops that press and starts the pinch
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::Start, 200.0, 100.0)], 1.01, false, sheet_rect());
+        assert!(c.press && v.touch.tap.is_none());
+        assert!(v.touch.gesture.is_some());
+        // spread them: distance 100 → 200 (f 2) about the new midpoint (200, 100), then pan by (+50, 0)
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::Move, 300.0, 100.0)], 1.02, false, sheet_rect());
+        assert!(c.mov);
+        assert!((v.zoom - 2.0).abs() < 1e-9, "zoom {}", v.zoom);
+        assert!((v.pan.x - (-150.0)).abs() < 1e-3 && (v.pan.y - (-100.0)).abs() < 1e-3, "pan {:?}", v.pan);
+        // lifts are consumed while the gesture ends; nothing was drawn
+        let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, 100.0, 100.0)], 1.03, false, sheet_rect());
+        assert!(c.release);
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::End, 300.0, 100.0)], 1.04, false, sheet_rect());
+        assert!(c.release);
+        assert!(!v.touch.busy());
+        assert!(v.store.on_sheet("f1:0").is_empty(), "the pinch left no mark");
+    }
+
+    #[test]
+    fn a_held_finger_ends_an_outline_and_opens_a_text_for_editing() {
+        let (mut v, ctx) = touch_view();
+        // an outline under way (two corners): a long press finishes it (2 points: a polyline is enough)
+        v.tools.set_tool(&mut v.store, "f1:0", "polyline");
+        for (i, p) in [[100.0f32, 100.0f32], [200.0, 100.0]].into_iter().enumerate() {
+            let t = 1.0 + 0.3 * i as f64;
+            v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, p[0], p[1])], t, false, sheet_rect());
+            let c = v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, p[0], p[1])], t + 0.05, false, sheet_rect());
+            assert!(c.release);
+        }
+        assert!(v.tools.pending_poly());
+        v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::Start, 300.0, 150.0)], 2.0, false, sheet_rect());
+        assert!(v.tools.pending_poly(), "the third press waits for its lift");
+        // held still: 500 ms later the outline ends
+        v.touch_frame(&ctx, &[], 2.6, false, sheet_rect());
+        assert!(!v.tools.pending_poly());
+        assert_eq!(v.store.on_sheet("f1:0").len(), 1);
+        v.touch_frame(&ctx, &[touch_ev(1, egui::TouchPhase::End, 300.0, 150.0)], 2.7, false, sheet_rect());
+        // a text markup with the Select tool: a held finger is the touch form of a double-click, it opens the editor
+        v.tools.set_tool(&mut v.store, "f1:0", "select");
+        let fields = serde_json::json!({"sheet": "f1:0", "type": "text", "rect": [100.0, 600.0, 200.0, 640.0], "text": "hello"});
+        let fields = fields.as_object().cloned().unwrap_or_default();
+        let id = v.store.change("add", |tx| Ok(tx.add_fields(&fields)?.id)).unwrap();
+        let pt = v.screen_of([150.0, 620.0]);
+        let c = v.touch_frame(&ctx, &[touch_ev(2, egui::TouchPhase::Start, pt[0] as f32, pt[1] as f32)], 3.0, false, sheet_rect());
+        assert!(!c.press, "Select is not a press tool: the press runs through the pointer path");
+        assert!(v.tools.editing.is_none());
+        v.touch_frame(&ctx, &[], 3.6, false, sheet_rect());
+        let ed = v.tools.editing.as_ref().expect("the long press opened the text");
+        assert_eq!(ed.m.id, id);
+        assert_eq!(v.tools.sel, vec![id]);
+    }
+
+    #[test]
+    fn a_trackpad_swipe_pans_and_a_wheel_or_pinch_zooms_about_the_pointer() {
+        let (mut v, _ctx) = touch_view();
+        let hover = Some(Pos2::new(300.0, 200.0));
+        let wheel = |unit, dx: f32, dy: f32, ctrl: bool| egui::Event::MouseWheel {
+            unit,
+            delta: Vec2::new(dx, dy),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: egui::Modifiers { ctrl, ..egui::Modifiers::NONE },
+        };
+        // a trackpad's two-finger swipe (small fractional deltas): the sheet follows the fingers, no zoom
+        let ev = vec![wheel(egui::MouseWheelUnit::Point, 2.5, 30.25, false)];
+        v.wheel_frame(hover, sheet_rect(), &ev, 1.0);
+        assert_eq!(v.zoom, 1.0);
+        assert_eq!((v.pan.x, v.pan.y), (2.5, 30.25));
+        // a mouse wheel's line step: zooms in about the pointer (30/16 down... a line notch is ×16)
+        let ev = vec![wheel(egui::MouseWheelUnit::Line, 0.0, 1.0, false)];
+        v.wheel_frame(hover, sheet_rect(), &ev, 2.0);
+        let f = (16.0 * 0.0018f64).exp();
+        assert!((v.zoom - f).abs() < 1e-9, "zoom {} vs {f}", v.zoom);
+        // zoom about the pointer keeps the point under it at the same place: pan = at - (at - pan) * k
+        let at = Vec2::new(300.0, 200.0);
+        let k = f as f32;
+        assert!((v.pan.x - (at.x - (at.x - 2.5) * k)).abs() < 1e-3);
+        assert!((v.pan.y - (at.y - (at.y - 30.25) * k)).abs() < 1e-3);
+        // a ctrl wheel (a trackpad pinch): zooms by exp(0.01 * dy) relative to the DOM's sign
+        let z = v.zoom;
+        let ev = vec![wheel(egui::MouseWheelUnit::Point, 0.0, 2.0, true)];
+        v.wheel_frame(hover, sheet_rect(), &ev, 3.0);
+        assert!((v.zoom - z * (2.0 * 0.01f64).exp()).abs() < 1e-9, "zoom {}", v.zoom);
+        // a wheel with the pointer off the sheet is not the stage's
+        let z = v.zoom;
+        v.wheel_frame(Some(Pos2::new(900.0, 700.0)), sheet_rect(), &[wheel(egui::MouseWheelUnit::Line, 0.0, 1.0, false)], 4.0);
+        assert_eq!(v.zoom, z);
+    }
+
+    #[test]
+    fn a_double_click_with_select_opens_the_markups_editor_like_the_long_press() {
+        let (mut v, _ctx) = touch_view();
+        let fields = serde_json::json!({"sheet": "f1:0", "type": "text", "rect": [100.0, 600.0, 200.0, 640.0], "text": "hello"});
+        let fields = fields.as_object().cloned().unwrap_or_default();
+        let id = v.store.change("add", |tx| Ok(tx.add_fields(&fields)?.id)).unwrap();
+        let s = v.screen_of([150.0, 620.0]);
+        let q = v.user_of(s);
+        // the second press of a double-click (e.detail 2) on the text
+        v.gesture_down(q, s, false, true);
+        let ed = v.tools.editing.as_ref().expect("the double-click opened the text");
+        assert_eq!(ed.m.id, id);
+        assert_eq!(v.tools.sel, vec![id]);
+        assert!(!v.tools.busy(), "the press's drag is dropped before editing");
+        // a locked markup is not editable
+        let locked =
+            serde_json::json!({"sheet": "f1:0", "type": "text", "locked": true, "rect": [300.0, 600.0, 400.0, 640.0], "text": "no"});
+        let locked = locked.as_object().cloned().unwrap_or_default();
+        v.tools.editing = None;
+        let _locked = v.store.change("add", |tx| Ok(tx.add_fields(&locked)?.id)).unwrap();
+        let s = v.screen_of([350.0, 620.0]);
+        let q = v.user_of(s);
+        v.gesture_down(q, s, false, true);
+        assert!(v.tools.editing.is_none(), "a locked markup does not open");
     }
 }
 

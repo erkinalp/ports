@@ -234,9 +234,9 @@ fn markup_layers_in_the_pdf() {
         mk(&mut e, json!({ "sheet": "L:0", "type": "cloudrect", "rect": [300, 300, 400, 380], "author": AUTHOR, "layer": "Architect" }));
     let c = mk(&mut e, json!({ "sheet": "L:0", "type": "text", "rect": [60, 400, 260, 430], "text": "no layer", "author": AUTHOR }));
     let layers = vec![
-        LayerIn { name: json!("Architect"), hidden: false, locked: true },
-        LayerIn { name: json!("Mechanical"), hidden: true, locked: false },
-        LayerIn { name: json!("Électrique"), hidden: false, locked: false },
+        LayerIn { name: json!("Architect"), hidden: false, locked: true, color: "#B3122E".into() },
+        LayerIn { name: json!("Mechanical"), hidden: true, locked: false, color: " red ".into() },
+        LayerIn { name: json!("Électrique"), hidden: false, locked: false, color: String::new() },
     ];
     let (bytes, _) = write_marked_up(
         &base,
@@ -251,7 +251,7 @@ fn markup_layers_in_the_pdf() {
     );
     assert_eq!(
         cc_markup::json::stringify(&re.layers),
-        "[{\"name\":\"Architect\",\"hidden\":false,\"locked\":true},{\"name\":\"Mechanical\",\"hidden\":true,\"locked\":false},{\"name\":\"Électrique\",\"hidden\":false,\"locked\":false}]",
+        "[{\"name\":\"Architect\",\"hidden\":false,\"locked\":true,\"color\":\"#b3122e\"},{\"name\":\"Mechanical\",\"hidden\":true,\"locked\":false},{\"name\":\"Électrique\",\"hidden\":false,\"locked\":false}]",
         "the layers with their state"
     );
 }

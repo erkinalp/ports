@@ -1,0 +1,3517 @@
+{
+ "fixture": "base-content-1.pdf",
+ "page": 0,
+ "ranges": {
+  "5": {
+   "key": "page",
+   "s": 51,
+   "e": 67
+  },
+  "10": {
+   "key": "page",
+   "s": 88,
+   "e": 106
+  },
+  "13": {
+   "key": "page",
+   "s": 107,
+   "e": 131
+  },
+  "33": {
+   "key": "page",
+   "s": 227,
+   "e": 243
+  },
+  "35": {
+   "key": "page",
+   "s": 247,
+   "e": 263
+  },
+  "36": {
+   "key": "page",
+   "s": 264,
+   "e": 275
+  },
+  "38": {
+   "key": "page",
+   "s": 286,
+   "e": 293
+  },
+  "43": {
+   "key": "page",
+   "s": 319,
+   "e": 340
+  },
+  "45": {
+   "key": "page",
+   "s": 350,
+   "e": 373
+  },
+  "49": {
+   "key": "page",
+   "s": 397,
+   "e": 404
+  },
+  "50": {
+   "key": "page",
+   "s": 405,
+   "e": 417
+  },
+  "52": {
+   "key": "page",
+   "s": 431,
+   "e": 438
+  },
+  "54": {
+   "key": "page",
+   "s": 441,
+   "e": 475
+  },
+  "55": {
+   "key": "page",
+   "s": 476,
+   "e": 483
+  },
+  "49/1": {
+   "key": "7 0 R",
+   "s": 6,
+   "e": 20
+  }
+ },
+ "runAdvance": [
+  {
+   "object": "33",
+   "bytes": "Goodbye",
+   "adv": 48.696
+  },
+  {
+   "object": "33",
+   "bytes": "Hello World",
+   "adv": 62.004000000000005
+  },
+  {
+   "object": "43",
+   "bytes": "ABCD",
+   "adv": 33
+  },
+  {
+   "object": "45",
+   "bytes": "AB",
+   "adv": 16.5
+  },
+  {
+   "object": "49/8",
+   "bytes": "Fm",
+   "adv": 11.552
+  }
+ ],
+ "objectsMeta": {
+  "5": {
+   "id": 1,
+   "kind": "path",
+   "where": "page",
+   "first": 5,
+   "last": 6,
+   "parent": null,
+   "ctm": [
+    0.5,
+    0,
+    0,
+    0.5,
+    10,
+    20
+   ]
+  },
+  "10": {
+   "id": 2,
+   "kind": "clip",
+   "where": "page",
+   "first": 10,
+   "last": 12,
+   "parent": null,
+   "ctm": [
+    0.5,
+    0,
+    0,
+    0.5,
+    10,
+    20
+   ]
+  },
+  "13": {
+   "id": 3,
+   "kind": "path",
+   "where": "page",
+   "first": 13,
+   "last": 17,
+   "parent": null,
+   "ctm": [
+    0.5,
+    0,
+    0,
+    0.5,
+    10,
+    20
+   ]
+  },
+  "18": {
+   "id": 4,
+   "kind": "path",
+   "where": "page",
+   "first": 18,
+   "last": 21,
+   "parent": null,
+   "ctm": [
+    0.5,
+    0,
+    0,
+    0.5,
+    10,
+    20
+   ]
+  },
+  "33": {
+   "id": 6,
+   "kind": "text",
+   "where": "page",
+   "first": 33,
+   "last": 33,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "size": 12,
+   "adv": 62.004000000000005,
+   "th": 1,
+   "tc": 0,
+   "tw": 0,
+   "text": "Hello World",
+   "font": "F1",
+   "startX": 0,
+   "tlm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    80
+   ],
+   "tm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    80
+   ]
+  },
+  "35": {
+   "id": 7,
+   "kind": "text",
+   "where": "page",
+   "first": 35,
+   "last": 35,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "size": 12,
+   "adv": 62.7,
+   "th": 1,
+   "tc": 0,
+   "tw": 0,
+   "text": "Second line",
+   "font": "F1",
+   "startX": 0,
+   "tlm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    66
+   ],
+   "tm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    66
+   ]
+  },
+  "36": {
+   "id": 8,
+   "kind": "text",
+   "where": "page",
+   "first": 36,
+   "last": 36,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "size": 12,
+   "adv": 8.504000000000001,
+   "th": 1,
+   "tc": 0.5,
+   "tw": 2,
+   "text": "A",
+   "font": "F1",
+   "startX": 0,
+   "tlm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    52
+   ],
+   "tm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    52
+   ]
+  },
+  "38": {
+   "id": 9,
+   "kind": "text",
+   "where": "page",
+   "first": 38,
+   "last": 38,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "size": 10,
+   "adv": 18.73,
+   "th": 1,
+   "tc": 0.5,
+   "tw": 2,
+   "text": "Foo",
+   "font": "F1",
+   "startX": 0,
+   "tlm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    38
+   ],
+   "tm": [
+    1,
+    0,
+    0,
+    1,
+    72,
+    38
+   ]
+  },
+  "43": {
+   "id": 10,
+   "kind": "text",
+   "where": "page",
+   "first": 43,
+   "last": 43,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "size": 16,
+   "adv": 42,
+   "th": 1,
+   "tc": 0.5,
+   "tw": 2,
+   "text": "ABCD",
+   "font": "F3",
+   "startX": 0,
+   "tlm": [
+    1,
+    0,
+    0,
+    1,
+    20,
+    20
+   ],
+   "tm": [
+    1,
+    0,
+    0,
+    1,
+    20,
+    20
+   ]
+  },
+  "45": {
+   "id": 11,
+   "kind": "text",
+   "where": "page",
+   "first": 45,
+   "last": 45,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "size": 16,
+   "adv": 23.4,
+   "th": 1,
+   "tc": 0.5,
+   "tw": 2,
+   "text": "AB",
+   "font": "F3",
+   "startX": 0,
+   "tlm": [
+    1,
+    0,
+    0,
+    1,
+    20,
+    0
+   ],
+   "tm": [
+    1,
+    0,
+    0,
+    1,
+    20,
+    0
+   ]
+  },
+  "49": {
+   "id": 12,
+   "kind": "form",
+   "where": "page",
+   "first": 49,
+   "last": 49,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    100,
+    10
+   ]
+  },
+  "52": {
+   "id": 20,
+   "kind": "image",
+   "where": "page",
+   "first": 52,
+   "last": 52,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    100,
+    10
+   ]
+  },
+  "54": {
+   "id": 21,
+   "kind": "image",
+   "where": "page",
+   "first": 54,
+   "last": 54,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  "55": {
+   "id": 22,
+   "kind": "shading",
+   "where": "page",
+   "first": 55,
+   "last": 55,
+   "parent": null,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  "49/1": {
+   "id": 13,
+   "kind": "path",
+   "where": "7 0 R",
+   "first": 1,
+   "last": 2,
+   "parent": 12,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    110,
+    30
+   ]
+  },
+  "50/1": {
+   "id": 17,
+   "kind": "path",
+   "where": "10 0 R",
+   "first": 1,
+   "last": 2,
+   "parent": 16,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    100,
+    10
+   ]
+  },
+  "51/1": {
+   "id": 19,
+   "kind": "path",
+   "where": "10 0 R",
+   "first": 1,
+   "last": 2,
+   "parent": 18,
+   "ctm": [
+    1,
+    0,
+    0,
+    1,
+    100,
+    10
+   ]
+  }
+ },
+ "nameToken": [
+  {
+   "name": "F1",
+   "token": "/F1"
+  },
+  {
+   "name": "A B",
+   "token": "/A#20B"
+  },
+  {
+   "name": "a/b",
+   "token": "/a#2fb"
+  },
+  {
+   "name": "()",
+   "token": "/#28#29"
+  },
+  {
+   "name": "%#<>[]{}",
+   "token": "/#25#23#3c#3e#5b#5d#7b#7d"
+  },
+  {
+   "name": "ü",
+   "token": "/#fc"
+  },
+  {
+   "name": "☃",
+   "token": "/#03"
+  },
+  {
+   "name": "x y\tz",
+   "token": "/x#20y#09z"
+  }
+ ],
+ "pathOpBytes": [
+  {
+   "op": "re",
+   "v": [
+    10,
+    20,
+    30,
+    40
+   ],
+   "U": [
+    1,
+    0,
+    0,
+    1,
+    5,
+    -5
+   ],
+   "bytes": "15 15 30 40 re"
+  },
+  {
+   "op": "re",
+   "v": [
+    10,
+    20,
+    30,
+    40
+   ],
+   "U": [
+    0,
+    1,
+    -1,
+    0,
+    0,
+    0
+   ],
+   "bytes": "-20 10 m -20 40 l -60 40 l -60 10 l h"
+  },
+  {
+   "op": "re",
+   "v": [
+    10,
+    20,
+    30,
+    40
+   ],
+   "U": [
+    2,
+    0,
+    0,
+    3,
+    4,
+    5
+   ],
+   "bytes": "24 65 60 120 re"
+  },
+  {
+   "op": "m",
+   "v": [
+    1,
+    2
+   ],
+   "U": [
+    2,
+    0,
+    0,
+    3,
+    4,
+    5
+   ],
+   "bytes": "6 11 m"
+  },
+  {
+   "op": "l",
+   "v": [
+    1,
+    2
+   ],
+   "U": [
+    0,
+    1,
+    -1,
+    0,
+    0,
+    0
+   ],
+   "bytes": "-2 1 l"
+  },
+  {
+   "op": "c",
+   "v": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "U": [
+    1,
+    0,
+    0,
+    1,
+    10,
+    20
+   ],
+   "bytes": "11 22 13 24 15 26 c"
+  },
+  {
+   "op": "v",
+   "v": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "U": [
+    0.5,
+    0,
+    0,
+    0.5,
+    10,
+    20
+   ],
+   "bytes": "10.5 21 11.5 22 v"
+  },
+  {
+   "op": "y",
+   "v": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "U": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "bytes": "12 16 20 28 y"
+  }
+ ],
+ "edits": [
+  {
+   "id": "range-path",
+   "object": "5",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     3,
+     -4
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 65,
+      "bytes": "16 2 30 20 re",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "range-re-turn",
+   "object": "5",
+   "op": "transform",
+   "arg": {
+    "t": [
+     0,
+     1,
+     -1,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 65,
+      "bytes": "-70 -10 m -70 20 l -90 20 l -90 -10 l h",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "range-re-scale",
+   "object": "5",
+   "op": "transform",
+   "arg": {
+    "t": [
+     2,
+     0,
+     0,
+     2,
+     5,
+     7
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 65,
+      "bytes": "50 74 60 40 re",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "path13-scale",
+   "object": "13",
+   "op": "transform",
+   "arg": {
+    "t": [
+     2,
+     0,
+     0,
+     2,
+     5,
+     7
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 107,
+      "e": 112,
+      "bytes": "40 64 m",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 113,
+      "e": 119,
+      "bytes": "70 64 l",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 120,
+      "e": 127,
+      "bytes": "70 94 l",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "path18-turn",
+   "object": "18",
+   "op": "transform",
+   "arg": {
+    "t": [
+     0,
+     1,
+     -1,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 132,
+      "e": 137,
+      "bytes": "-60 -20 m",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 138,
+      "e": 144,
+      "bytes": "-60 -10 l",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 145,
+      "e": 152,
+      "bytes": "-70 -10 l",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "path5-identity",
+   "object": "5",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 65,
+      "bytes": "10 10 30 20 re",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "clip-refused",
+   "object": "10",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [],
+    "refused": "clip",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "image-transform",
+   "object": "52",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 431,
+      "bytes": "q 1 0 0 1 5 5 cm ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 438,
+      "e": 438,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "form-transform",
+   "object": "49",
+   "op": "transform",
+   "arg": {
+    "t": [
+     2,
+     0,
+     0,
+     2,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 397,
+      "e": 397,
+      "bytes": "q 2 0 0 2 100 10 cm ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 404,
+      "e": 404,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "inline-image-transform",
+   "object": "54",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 441,
+      "e": 441,
+      "bytes": "q 1 0 0 1 5 5 cm ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 475,
+      "e": 475,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "shading-transform",
+   "object": "55",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [],
+    "refused": "shading",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "text-transform",
+   "object": "33",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [],
+    "refused": "text",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "form-path-transform",
+   "object": "49/1",
+   "op": "transform",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "7 0 R",
+      "s": 6,
+      "e": 18,
+      "bytes": "2 3 20 20 re",
+      "use": 12
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-all",
+   "object": "5",
+   "op": "recolor",
+   "arg": {
+    "stroke": "#ff0000",
+    "fill": "#00ff80",
+    "lw": 2.5
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 51,
+      "bytes": "q 1 0 0 RG 0 1 0.502 rg 2.5 w ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 67,
+      "e": 67,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-fill",
+   "object": "5",
+   "op": "recolor",
+   "arg": {
+    "fill": "#123456"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 51,
+      "bytes": "q 0.0706 0.2039 0.3373 rg ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 67,
+      "e": 67,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-lw-zero",
+   "object": "13",
+   "op": "recolor",
+   "arg": {
+    "lw": 0
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 107,
+      "e": 107,
+      "bytes": "q 0 w ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 131,
+      "e": 131,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-empty",
+   "object": "13",
+   "op": "recolor",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 107,
+      "e": 107,
+      "bytes": "q ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 131,
+      "e": 131,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-clip",
+   "object": "10",
+   "op": "recolor",
+   "arg": {
+    "stroke": "#ff0000"
+   },
+   "result": {
+    "edits": [],
+    "refused": "clip",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-text",
+   "object": "33",
+   "op": "recolor",
+   "arg": {
+    "stroke": "#ff0000"
+   },
+   "result": {
+    "edits": [],
+    "refused": "text",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-form",
+   "object": "49",
+   "op": "recolor",
+   "arg": {
+    "fill": "#ff0000"
+   },
+   "result": {
+    "edits": [],
+    "refused": "form",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "recolor-form-path",
+   "object": "49/1",
+   "op": "recolor",
+   "arg": {
+    "stroke": "#abcdef",
+    "lw": 1.5
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "7 0 R",
+      "s": 6,
+      "e": 6,
+      "bytes": "q 0.6706 0.8039 0.9373 RG 1.5 w ",
+      "use": 12
+     },
+     {
+      "key": "7 0 R",
+      "s": 20,
+      "e": 20,
+      "bytes": " Q",
+      "use": 12
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-path",
+   "object": "5",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 67,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-clip",
+   "object": "10",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 88,
+      "e": 106,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-text",
+   "object": "33",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[() -5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": []
+   }
+  },
+  {
+   "id": "delete-text-tick",
+   "object": "38",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 286,
+      "e": 293,
+      "bytes": "T* [() -1873] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": []
+   }
+  },
+  {
+   "id": "delete-form",
+   "object": "49",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 397,
+      "e": 404,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-form-path",
+   "object": "49/1",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "7 0 R",
+      "s": 6,
+      "e": 20,
+      "bytes": "",
+      "use": 12
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-image",
+   "object": "52",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 438,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-inline",
+   "object": "54",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 441,
+      "e": 475,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "delete-shading",
+   "object": "55",
+   "op": "delete",
+   "arg": {},
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 476,
+      "e": 483,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "text-hello",
+   "object": "33",
+   "op": "text",
+   "arg": {
+    "str": "Goodbye"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[(Goodbye) -1109] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "Goodbye",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-short",
+   "object": "33",
+   "op": "text",
+   "arg": {
+    "str": "ABC"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[(ABC) -3111] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "ABC",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-empty",
+   "object": "33",
+   "op": "text",
+   "arg": {
+    "str": ""
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[() -5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": []
+   }
+  },
+  {
+   "id": "text-missing",
+   "object": "33",
+   "op": "text",
+   "arg": {
+    "str": "A☃B"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[(AB) -3833] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "☃",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": "☃",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-type0",
+   "object": "43",
+   "op": "text",
+   "arg": {
+    "str": "ABC"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<000100020003> -731.25] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "ABC",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-type0-missing",
+   "object": "43",
+   "op": "text",
+   "arg": {
+    "str": "A☃B"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<00010002> -1462.5] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "☃",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": "☃",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-tj",
+   "object": "45",
+   "op": "text",
+   "arg": {
+    "str": "AB"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 350,
+      "e": 373,
+      "bytes": "[<00010002> -300] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "AB",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-dquote",
+   "object": "36",
+   "op": "text",
+   "arg": {
+    "str": "B"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 264,
+      "e": 275,
+      "bytes": "2 Tw 0.5 Tc T* [(B)] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-squote",
+   "object": "38",
+   "op": "text",
+   "arg": {
+    "str": "Bar"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 286,
+      "e": 293,
+      "bytes": "T* [(Bar) -167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "Bar",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "text-non-text",
+   "object": "5",
+   "op": "text",
+   "arg": {
+    "str": "XX"
+   },
+   "result": {
+    "edits": [],
+    "refused": "path",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-path-nodes",
+   "object": "5",
+   "op": "object",
+   "arg": {
+    "nodes": {
+     "5": [
+      11,
+      12,
+      30,
+      20
+     ]
+    }
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 65,
+      "bytes": "11 12 30 20 re",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-path-node-wrong-len",
+   "object": "5",
+   "op": "object",
+   "arg": {
+    "nodes": {
+     "5": [
+      1,
+      2
+     ]
+    }
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 65,
+      "bytes": "10 10 30 20 re",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-path-move",
+   "object": "13",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     4,
+     6
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 107,
+      "e": 112,
+      "bytes": "13 17 m",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 113,
+      "e": 119,
+      "bytes": "28 17 l",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 120,
+      "e": 127,
+      "bytes": "28 32 l",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-path-move-nodes",
+   "object": "13",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     4,
+     6
+    ],
+    "nodes": {
+     "13": [
+      6,
+      6
+     ]
+    }
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 107,
+      "e": 112,
+      "bytes": "14 18 m",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 113,
+      "e": 119,
+      "bytes": "28 17 l",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 120,
+      "e": 127,
+      "bytes": "28 32 l",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-path-color",
+   "object": "5",
+   "op": "object",
+   "arg": {
+    "stroke": "#ff0000",
+    "fill": "#00ff00",
+    "lw": 2
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 51,
+      "e": 51,
+      "bytes": "q 1 0 0 RG 0 1 0 rg 4 w ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 67,
+      "e": 67,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-path-identity",
+   "object": "5",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "edits": [],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-clip",
+   "object": "10",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     1,
+     1
+    ]
+   },
+   "result": {
+    "edits": [],
+    "refused": "clip",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-shading-refused",
+   "object": "55",
+   "op": "object",
+   "arg": {},
+   "result": {
+    "edits": [],
+    "refused": "shading",
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-shading-del",
+   "object": "55",
+   "op": "object",
+   "arg": {
+    "del": true
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 476,
+      "e": 483,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-image-del",
+   "object": "52",
+   "op": "object",
+   "arg": {
+    "del": true
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 438,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-image-name",
+   "object": "52",
+   "op": "object",
+   "arg": {
+    "imgName": "Im2",
+    "imgW": 200,
+    "imgH": 100
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 438,
+      "bytes": "q 1 0 0 0.5 0 0.25 cm /Im2 Do Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-image-name-tall",
+   "object": "52",
+   "op": "object",
+   "arg": {
+    "imgName": "Im2",
+    "imgW": 50,
+    "imgH": 200
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 438,
+      "bytes": "q 0.25 0 0 1 0.375 0 cm /Im2 Do Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-image-name-default",
+   "object": "52",
+   "op": "object",
+   "arg": {
+    "imgName": "Im2"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 438,
+      "bytes": "q 1 0 0 1 0 0 cm /Im2 Do Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-image-name-huge-ctm",
+   "object": "52",
+   "op": "object",
+   "arg": {
+    "imgName": "Im2",
+    "imgW": 4,
+    "imgH": 2,
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 431,
+      "bytes": "q 1 0 0 1 5 5 cm ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 431,
+      "e": 438,
+      "bytes": "q 1 0 0 0.5 0 0.25 cm /Im2 Do Q",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 438,
+      "e": 438,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-image-name-move",
+   "object": "52",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 431,
+      "e": 431,
+      "bytes": "q 1 0 0 1 5 5 cm ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 438,
+      "e": 438,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-form-del",
+   "object": "49",
+   "op": "object",
+   "arg": {
+    "del": true
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 397,
+      "e": 404,
+      "bytes": "",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-form-move",
+   "object": "49",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 397,
+      "e": 397,
+      "bytes": "q 1 0 0 1 5 5 cm ",
+      "use": null
+     },
+     {
+      "key": "page",
+      "s": 404,
+      "e": 404,
+      "bytes": " Q",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-form-path",
+   "object": "49/1",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ],
+    "fill": "#112233",
+    "lw": 1
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "7 0 R",
+      "s": 6,
+      "e": 18,
+      "bytes": "5 5 20 20 re",
+      "use": 12
+     },
+     {
+      "key": "7 0 R",
+      "s": 6,
+      "e": 6,
+      "bytes": "q 0.0667 0.1333 0.2 rg 1 w ",
+      "use": 12
+     },
+     {
+      "key": "7 0 R",
+      "s": 20,
+      "e": 20,
+      "bytes": " Q",
+      "use": 12
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-text-hello",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "text": "Goodbye"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[(Goodbye)] TJ [-1109] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "Goodbye",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-move",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "1 0 0 1 77 85 Tm (Hello World) Tj 1 0 0 1 72 80 Tm [-5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-text-move-text",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ],
+    "text": "Goodbye"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "1 0 0 1 77 85 Tm [(Goodbye)] TJ [-1109] TJ 1 0 0 1 72 80 Tm [-5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "Goodbye",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-del",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "del": true
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[()] TJ [-5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": []
+   }
+  },
+  {
+   "id": "obj-text-del-move",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "del": true,
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     5,
+     5
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[()] TJ [-5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": []
+   }
+  },
+  {
+   "id": "obj-text-fallback",
+   "object": "43",
+   "op": "object",
+   "arg": {
+    "text": "A☃B",
+    "fbName": "Helv"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<0001>] TJ /Helv 16 Tf <3f> Tj /F3 16 Tf [<0002>] TJ [-875.25] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "☃",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": "☃",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-fallback-empty",
+   "object": "43",
+   "op": "object",
+   "arg": {
+    "text": "A☃B",
+    "fbName": ""
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<00010002>] TJ [-1462.5] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "☃",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": "☃",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-fallback-space",
+   "object": "43",
+   "op": "object",
+   "arg": {
+    "text": "A ☃ B",
+    "fbName": "Helv"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<0001>] TJ /Helv 16 Tf <203f20> Tj /F3 16 Tf [<0002>] TJ [-6.75] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": " ☃ ",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": " ☃ ",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-nofallback",
+   "object": "43",
+   "op": "object",
+   "arg": {
+    "text": "A☃B"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<00010002>] TJ [-1462.5] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "☃",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": "☃",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-type0-plain",
+   "object": "43",
+   "op": "object",
+   "arg": {
+    "text": "AB"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<00010002>] TJ [-1462.5] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "AB",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-dquote",
+   "object": "36",
+   "op": "object",
+   "arg": {
+    "text": "B"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 264,
+      "e": 275,
+      "bytes": "2 Tw 0.5 Tc T* [(B)] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-squote",
+   "object": "38",
+   "op": "object",
+   "arg": {
+    "text": "Bar"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 286,
+      "e": 293,
+      "bytes": "T* [(Bar)] TJ [-167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "Bar",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-tj",
+   "object": "45",
+   "op": "object",
+   "arg": {
+    "text": "AB"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 350,
+      "e": 373,
+      "bytes": "[<00010002>] TJ [-300] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": [
+     {
+      "text": "AB",
+      "have": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "obj-text-tj-move",
+   "object": "45",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     3,
+     4
+    ]
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 350,
+      "e": 373,
+      "bytes": "1 0 0 1 23 4 Tm [<0001> -300 <0002>] TJ 1 0 0 1 20 0 Tm [-1462.5] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-text-empty",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "text": ""
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 227,
+      "e": 243,
+      "bytes": "[()] TJ [-5167] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "",
+    "runs": []
+   }
+  },
+  {
+   "id": "obj-text-move-nochange",
+   "object": "33",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "edits": [],
+    "refused": null,
+    "missing": "",
+    "runs": null
+   }
+  },
+  {
+   "id": "obj-text-fallback-identity-text",
+   "object": "43",
+   "op": "object",
+   "arg": {
+    "t": [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    "text": "A☃B",
+    "fbName": "Helv"
+   },
+   "result": {
+    "edits": [
+     {
+      "key": "page",
+      "s": 319,
+      "e": 340,
+      "bytes": "[<0001>] TJ /Helv 16 Tf <3f> Tj /F3 16 Tf [<0002>] TJ [-875.25] TJ",
+      "use": null
+     }
+    ],
+    "refused": null,
+    "missing": "☃",
+    "runs": [
+     {
+      "text": "A",
+      "have": true
+     },
+     {
+      "text": "☃",
+      "have": false
+     },
+     {
+      "text": "B",
+      "have": true
+     }
+    ]
+   }
+  }
+ ],
+ "apply": [
+  {
+   "id": "page-text",
+   "steps": [
+    {
+     "object": "33",
+     "op": "text",
+     "arg": {
+      "str": "Goodbye"
+     }
+    }
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n[(Goodbye) -1109] TJ\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "page-path-move",
+   "steps": [
+    {
+     "object": "5",
+     "op": "transform",
+     "arg": {
+      "t": [
+       1,
+       0,
+       0,
+       1,
+       3,
+       4
+      ]
+     }
+    }
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n16 18 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "page-path-color",
+   "steps": [
+    {
+     "object": "18",
+     "op": "recolor",
+     "arg": {
+      "stroke": "#ff0000",
+      "lw": 2
+     }
+    }
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\nq 1 0 0 RG 2 w 0 0 m 10 0 l 10 10 l\ns Q\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "page-delete-shading",
+   "steps": [
+    {
+     "object": "55",
+     "op": "delete"
+    }
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "page-multi-edits",
+   "steps": [
+    {
+     "object": "33",
+     "op": "object",
+     "arg": {
+      "text": "Goodbye"
+     }
+    },
+    {
+     "object": "36",
+     "op": "object",
+     "arg": {
+      "text": "B"
+     }
+    },
+    {
+     "object": "52",
+     "op": "object",
+     "arg": {
+      "imgName": "Im1",
+      "imgW": 2,
+      "imgH": 2
+     }
+    }
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n[(Goodbye)] TJ [-1109] TJ\nT*\n(Second line) Tj\n2 Tw 0.5 Tc T* [(B)] TJ\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\nq 1 0 0 1 0 0 cm /Im1 Do Q\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "shared-page-stream",
+   "fixture": "base-shared.pdf",
+   "steps": [
+    {
+     "raw": {
+      "key": "page",
+      "s": 13,
+      "e": 23,
+      "bytes": "5 5 re S"
+     }
+    }
+   ],
+   "extraPages": [
+    1
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "1 0 0 RG 0 0 5 5 re S\n"
+    ],
+    "xobjects": {}
+   },
+   "extra": [
+    {
+     "pageContents": [
+      "1 0 0 RG 0 0 10 10 re S\n"
+     ],
+     "xobjects": {}
+    }
+   ]
+  },
+  {
+   "id": "form-single",
+   "steps": [
+    {
+     "object": "49/1",
+     "op": "recolor",
+     "arg": {
+      "stroke": "#abcdef",
+      "lw": 1.5
+     }
+    }
+   ],
+   "changed": [
+    "7 0 R"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g q 0.6706 0.8039 0.9373 RG 1.5 w 0 0 20 20 re f Q 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "form-shared-one-use",
+   "steps": [
+    {
+     "object": "50/1",
+     "op": "recolor",
+     "arg": {
+      "fill": "#ff0000",
+      "lw": 2
+     }
+    }
+   ],
+   "changed": [
+    "10 0 R → FmShared_mc1",
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared_mc1 Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "FmShared_mc1": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG q 1 0 0 rg 2 w 0 0 5 5 re S Q",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "form-shared-other-use",
+   "steps": [
+    {
+     "object": "51/1",
+     "op": "object",
+     "arg": {
+      "t": [
+       1,
+       0,
+       0,
+       1,
+       5,
+       5
+      ]
+     }
+    }
+   ],
+   "changed": [
+    "10 0 R → FmShared_mc1",
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared_mc1 Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "FmShared_mc1": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 5 5 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "form-shared-both-uses",
+   "steps": [
+    {
+     "object": "50/1",
+     "op": "object",
+     "arg": {
+      "fill": "#ff0000",
+      "lw": 2
+     }
+    },
+    {
+     "object": "51/1",
+     "op": "object",
+     "arg": {
+      "t": [
+       1,
+       0,
+       0,
+       1,
+       5,
+       5
+      ]
+     }
+    }
+   ],
+   "changed": [
+    "10 0 R → FmShared_mc1",
+    "10 0 R → FmShared_mc2",
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared_mc1 Do\n/FmShared_mc2 Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "FmShared_mc1": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG q 1 0 0 rg 2 w 0 0 5 5 re S Q",
+      "xobjects": {}
+     },
+     "FmShared_mc2": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 5 5 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "form-shared-plus-page",
+   "steps": [
+    {
+     "object": "50/1",
+     "op": "recolor",
+     "arg": {
+      "fill": "#00ff00"
+     }
+    },
+    {
+     "object": "33",
+     "op": "text",
+     "arg": {
+      "str": "Hello"
+     }
+    }
+   ],
+   "changed": [
+    "10 0 R → FmShared_mc1",
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n[(Hello) -2889] TJ\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared_mc1 Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "FmShared_mc1": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG q 0 1 0 rg 0 0 5 5 re S Q",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "form-nested-in-form",
+   "steps": [
+    {
+     "object": "49/8",
+     "op": "text",
+     "arg": {
+      "str": "FmX"
+     }
+    },
+    {
+     "object": "49",
+     "op": "transform",
+     "arg": {
+      "t": [
+       1,
+       0,
+       0,
+       1,
+       5,
+       6
+      ]
+     }
+    }
+   ],
+   "changed": [
+    "7 0 R",
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\nq 1 0 0 1 5 6 cm /Fm1 Do Q\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td [(FmX) 667] TJ ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "apply-unknown-key",
+   "steps": [
+    {
+     "raw": {
+      "key": "nope",
+      "s": 0,
+      "e": 0,
+      "bytes": "x"
+     }
+    }
+   ],
+   "changed": [],
+   "refused": "unknown nope",
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "apply-across-streams",
+   "steps": [
+    {
+     "raw": {
+      "key": "page",
+      "s": 189,
+      "e": 192,
+      "bytes": "X"
+     }
+    }
+   ],
+   "changed": [],
+   "refused": "across-streams",
+   "snapshot": {
+    "pageContents": [
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "apply-overlap",
+   "steps": [
+    {
+     "raw": {
+      "key": "page",
+      "s": 0,
+      "e": 3,
+      "bytes": "A"
+     }
+    },
+    {
+     "raw": {
+      "key": "page",
+      "s": 2,
+      "e": 4,
+      "bytes": "B"
+     }
+    }
+   ],
+   "error": "overlapping edits"
+  },
+  {
+   "id": "apply-raw-insert-page",
+   "steps": [
+    {
+     "raw": {
+      "key": "page",
+      "s": 0,
+      "e": 0,
+      "bytes": "% hi\n"
+     }
+    }
+   ],
+   "changed": [
+    "page"
+   ],
+   "refused": null,
+   "snapshot": {
+    "pageContents": [
+     "% hi\nq\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  }
+ ],
+ "append": [
+  {
+   "id": "append-simple",
+   "fixture": "base-content-1.pdf",
+   "page": 0,
+   "bytes": "0 0 10 10 re f\n",
+   "snapshot": {
+    "pageContents": [
+     "q\n",
+     "q\n0.5 0 0 0.5 10 20 cm\n1 0 0 rg\n0.2 0.3 0.4 RG\n2 w\n10 10 30 20 re\nB\nq\n0 1 0 RG\n0 0 1 rg\n0 0 100 100 re W n\n5 5 m 20 5 l 20 20 l h\nf\n0 0 m 10 0 l 10 10 l\ns\nQ\nQ\nq\n0 0 0 1 k\n0 0 100 100 re B\nQ\n",
+     "BT\n/F1 12 Tf\n14 TL\n1 0 0 1 72 80 Tm\n(Hello World) Tj\nT*\n(Second line) Tj\n2 0.5 (A) \"\n/F1 10 Tf\n(Foo) '\nET\nBT\n/F3 16 Tf\n20 20 Td\n<0001000200030004> Tj\n0 -20 TD\n[<0001> -300 <0002>] TJ\nET\nq\n1 0 0 1 100 10 cm\n/Fm1 Do\n/FmShared Do\n/FmShared Do\n/Im1 Do\nQ\nBI /W 1 /H 1 /BPC 8 /CS /G ID \u0000 EI\n/Sh1 sh\n",
+     "\nQ\n0 0 10 10 re f\n"
+    ],
+    "xobjects": {
+     "Fm1": {
+      "subtype": "Form",
+      "bytes": "0.5 g 0 0 20 20 re f 0 0 10 10 re S BT /F1 8 Tf 2 2 Td (Fm) Tj ET",
+      "xobjects": {}
+     },
+     "FmShared": {
+      "subtype": "Form",
+      "bytes": "1 0 0 RG 0 0 5 5 re S",
+      "xobjects": {}
+     },
+     "Im1": {
+      "subtype": "Image"
+     }
+    }
+   }
+  },
+  {
+   "id": "append-plain",
+   "fixture": "base-plain.pdf",
+   "page": 0,
+   "bytes": "BT (Hi) Tj ET\n",
+   "snapshot": {
+    "pageContents": [
+     "q\n",
+     "% comment\nq ] 1 0 d\n0 0 10 10 re f ] Q",
+     "\nQ\nBT (Hi) Tj ET\n"
+    ],
+    "xobjects": {}
+   }
+  },
+  {
+   "id": "append-plain-empty-page",
+   "fixture": "base-plain.pdf",
+   "page": 1,
+   "bytes": "0 0 5 5 re f\n",
+   "snapshot": {
+    "pageContents": [
+     "q\n",
+     "\nQ\n0 0 5 5 re f\n"
+    ],
+    "xobjects": {}
+   }
+  }
+ ]
+}
