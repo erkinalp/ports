@@ -31,6 +31,7 @@ pub mod inputdlg;
 pub mod keycode;
 pub mod partgizmo;
 pub use cc_engine::inputprof;
+pub mod baseui;
 pub mod canvas;
 pub mod civil3d;
 pub mod civilcad;
@@ -3253,7 +3254,13 @@ impl UiApp {
                 }
             }
             self.message = pdf.status();
-            let said = if pdf.mode == "takeoff" { &pdf.takeoff.message } else { &pdf.tools.message };
+            let said = if pdf.mode == "takeoff" {
+                &pdf.takeoff.message
+            } else if pdf.tools.tool == "content" {
+                &pdf.baseui.message
+            } else {
+                &pdf.tools.message
+            };
             if !said.is_empty() {
                 self.message = format!("{}   · {}", self.message, said);
             }

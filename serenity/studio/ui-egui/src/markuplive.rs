@@ -161,6 +161,8 @@ pub fn ops_of(records: &[Op], reverse: bool) -> Vec<J> {
             }
             // live.js opsOf: a field-record change is not a markup op and does not go on the wire
             Op::Rec { .. } => {}
+            // page-content edits are this window's own (`base-ui.js`); another person's steps carry no base op
+            Op::Base { .. } => {}
         }
     }
     out

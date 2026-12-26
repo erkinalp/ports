@@ -46,6 +46,11 @@ pub struct PdfFile {
     /// a DWG / DXF opened as sheets: the drawing's set (the CAD count / geometry / layer tools read its `cad`), with
     /// `hash` set to the vector PDF's hash so marks planned from the set key the same sheets as the takeoff
     pub cad: Option<serde_json::Value>,
+    /// the working copy with every sheet's page-content edits (`base-edit.js` `buildWorking`), when there are any:
+    /// the view renders it and Save writes markups into it (`base-ui.js` `bytesFor`)
+    pub(crate) base_work: Option<Vec<u8>>,
+    /// the working copy's PDF for rendering (`reshape`); the opened `doc` keeps its identity (`hash`)
+    pub(crate) base_doc: Option<Doc>,
 }
 
 impl PdfFile {
@@ -110,6 +115,8 @@ impl PdfFile {
             bookmarks_edited: false,
             shell,
             cad: None,
+            base_work: None,
+            base_doc: None,
         })
     }
 
@@ -246,7 +253,9 @@ impl PdfFile {
             records,
             shell: self.shell.clone(),
         };
-        let (pdf, report) = cc_io_markup::write::write_marked_up(&self.bytes, &opts)?;
+        // the working copy with the page-content edits when there are any (base-ui.js `bytesFor`), else the file as opened
+        let src = self.base_work.as_deref().unwrap_or(&self.bytes);
+        let (pdf, report) = cc_io_markup::write::write_marked_up(src, &opts)?;
         let stem = self.name.rsplit_once('.').map_or(self.name.as_str(), |(a, _)| a);
         Ok((format!("{stem}-marked.pdf"), pdf, report))
     }
@@ -273,6 +282,10 @@ pub struct PdfView {
     pub store: cc_markup::model::Store,
     /// MarkupCraft's drawing tools
     pub tools: crate::markuptools::MarkupTools,
+    /// the Page content tool (0.16.0 `base-ui.js`, MRK-003)
+    pub baseui: crate::baseui::BaseUi,
+    /// the sheet edits the working copy was last built from (`base-ui.js` `rebuild`)
+    pub(crate) base_built: Vec<(usize, cc_io_markup::base_edit::BaseState)>,
     /// "markup" or "takeoff": which app's tools the sheet view has
     pub mode: &'static str,
     /// TakeoffCraft's takeoff of this plan set
@@ -402,6 +415,8 @@ impl PdfView {
         Ok(PdfView {
             store,
             tools: crate::markuptools::MarkupTools::default(),
+            baseui: crate::baseui::BaseUi::default(),
+            base_built: Vec::new(),
             mode: "markup",
             takeoff,
             follow: cc_takeoff::live_follow::FollowTracker::default(),
@@ -662,6 +677,10 @@ impl PdfView {
 
     /// A press with the markup tool at `q` (screen `s`).
     pub fn gesture_down(&mut self, q: [f64; 2], s: [f64; 2], shift: bool, dbl: bool) {
+        if self.tools.tool == "content" && self.mode != "takeoff" {
+            self.base_down(q, s, shift, dbl);
+            return;
+        }
         if self.cmp.aligning.is_some() {
             // Compare › Align by two points takes the clicks
             self.align_click(q);
@@ -691,6 +710,10 @@ impl PdfView {
 
     /// The release.
     pub fn gesture_up(&mut self, q: [f64; 2], s: [f64; 2], shift: bool) {
+        if self.tools.tool == "content" && self.mode != "takeoff" {
+            self.base_up(q, s, shift);
+            return;
+        }
         self.tick();
         let key = self.sheet_key();
         let badge = self.badge_of(self.page);
@@ -748,7 +771,8 @@ impl PdfView {
     fn render(&mut self, ctx: &egui::Context, scale: f64) {
         let t0 = web_time::Instant::now();
         let own = self.show_markups && self.cur.annots_drawn.get(self.page).copied().unwrap_or(false);
-        match pdfread::render_rgba(&self.cur.doc, self.page, scale, !own) {
+        let doc = self.cur.base_doc.as_ref().unwrap_or(&self.cur.doc);
+        match pdfread::render_rgba(doc, self.page, scale, !own) {
             Ok((mut rgba, w, h)) => {
                 if self.tools.contrast != "normal" {
                     apply_page_contrast(&mut rgba, &self.tools.contrast);
@@ -1221,6 +1245,7 @@ impl PdfView {
                 }
             }
         }
+        self.base_sync();
         let pan_drag = self.mode != "takeoff"
             && (resp.dragged_by(egui::PointerButton::Middle)
                 || resp.dragged_by(egui::PointerButton::Secondary)
@@ -1258,7 +1283,11 @@ impl PdfView {
                 } else if released {
                     self.gesture_up(q, s, shift);
                 } else if resp.hovered() || self.tools.busy() {
-                    self.tools.mv(&self.store, q, s, shift);
+                    if self.tools.tool == "content" {
+                        self.base_move(q, s, shift);
+                    } else {
+                        self.tools.mv(&self.store, q, s, shift);
+                    }
                 }
             }
         }
@@ -1270,14 +1299,22 @@ impl PdfView {
                 self.go_back();
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                self.tools.cancel();
+                if self.tools.tool == "content" {
+                    self.base_key_escape();
+                } else {
+                    self.tools.cancel();
+                }
                 if self.cmp.aligning.take().is_some() {
                     self.cmp.pic = None;
                 }
             }
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let key = self.sheet_key();
-                self.tools.enter(&mut self.store, &key);
+                if self.tools.tool == "content" {
+                    self.base_key_enter();
+                } else {
+                    let key = self.sheet_key();
+                    self.tools.enter(&mut self.store, &key);
+                }
             }
         }
         let typing = ui.ctx().egui_wants_keyboard_input();
@@ -1296,8 +1333,40 @@ impl PdfView {
                 } else {
                     let _ = self.takeoff.edit(&self.takeoff.cur_sheet.clone(), "delete");
                 }
+            } else if self.tools.tool == "content" {
+                self.base_key_delete();
             } else {
                 self.tools.delete_selected(&mut self.store);
+            }
+        }
+        // Arrow keys move the Content tool's selection (1 px, 10 with Shift)
+        if !typing && self.mode != "takeoff" && self.tools.tool == "content" {
+            let (l, r, u, d, shift) = ui.input(|i| {
+                (
+                    i.key_pressed(egui::Key::ArrowLeft),
+                    i.key_pressed(egui::Key::ArrowRight),
+                    i.key_pressed(egui::Key::ArrowUp),
+                    i.key_pressed(egui::Key::ArrowDown),
+                    i.modifiers.shift,
+                )
+            });
+            let step = if shift { 10.0 } else { 1.0 };
+            if l || r || u || d {
+                let dx = if l {
+                    -step
+                } else if r {
+                    step
+                } else {
+                    0.0
+                };
+                let dy = if u {
+                    -step
+                } else if d {
+                    step
+                } else {
+                    0.0
+                };
+                self.base_key_nudge(dx, dy);
             }
         }
         if !typing && ui.input(|i| i.modifiers.command && (i.key_pressed(egui::Key::Z) || i.key_pressed(egui::Key::Y))) {
@@ -1434,13 +1503,15 @@ impl PdfView {
                     i.modifiers.command && i.key_pressed(egui::Key::A),
                 )
             });
-            if copy && !self.tools.sel.is_empty() {
+            // the Content tool's copy / cut / paste / duplicate are MRK-004 (content-clip's copyContent is not ported)
+            let content = self.tools.tool == "content";
+            if copy && !content && !self.tools.sel.is_empty() {
                 self.copy("copy");
             }
-            if cut && !self.tools.sel.is_empty() {
+            if cut && !content && !self.tools.sel.is_empty() {
                 self.cut();
             }
-            if paste {
+            if paste && !content {
                 let at = if self.tools.paste_at == "pointer" { self.pointer } else { None };
                 if shift {
                     self.paste("place", None);
@@ -1448,11 +1519,15 @@ impl PdfView {
                     self.paste(if at.is_some() { "pointer" } else { "offset" }, at);
                 }
             }
-            if dup {
+            if dup && !content {
                 self.duplicate();
             }
             if all {
-                self.select_all();
+                if content {
+                    self.base_key_select_all();
+                } else {
+                    self.select_all();
+                }
             }
         }
         if let Some(p) = resp.hover_pos() {
@@ -1500,6 +1575,9 @@ impl PdfView {
                 self.picture_texture(ui.ctx(), &s);
             }
             self.draw_markups(&painter, page_rect.min);
+        }
+        if self.mode != "takeoff" && self.tools.tool == "content" {
+            self.draw_base(&painter, page_rect.min, t);
         }
         if self.mode != "takeoff" {
             self.draw_field_pins(&painter, page_rect.min);
@@ -1999,7 +2077,7 @@ impl PdfView {
             // scale, the pages and Save on the row under it
             use crate::shell::{Tool, ToolGroup};
             const GROUPS: &[(&str, &[(&str, &str)])] = &[
-                ("group.select", &[("select", "cursor"), ("pan", "hand-index-thumb")]),
+                ("group.select", &[("select", "cursor"), ("pan", "hand-index-thumb"), ("content", "vector-pen")]),
                 (
                     "group.draw",
                     &[

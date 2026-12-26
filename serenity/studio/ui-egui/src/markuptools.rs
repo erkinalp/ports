@@ -22,6 +22,7 @@ type P = [f64; 2];
 pub const TOOLS: &[&str] = &[
     "select",
     "pan",
+    "content",
     "pen",
     "highlight",
     "line",

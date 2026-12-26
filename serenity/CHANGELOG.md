@@ -4,6 +4,29 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: page content tool UI, slice 1/2 (MRK-003)
+
+- `MRK-003`: **Page content tool UI, slice 1 of 2** (`base-ui.js` 0.16.0, 0.6 DF.14; the `props-ui.js` content branch):
+  `cc_markup::model::Store` gains `base` (sheet key → cleaned `base-edit.js` state as JSON), `Op::Base` and
+  `Tx::set_base` — an empty state or null removes the sheet, undo / redo / put-back share the markups' history, and
+  `drop_sheets` forgets a file's edits (`tests/base_state.rs`). `studio/ui-egui/src/baseui.rs` is the Content tool in
+  egui: pick Shapes / Pictures / Text; click and Shift-click selection, window and crossing box select; hover; move
+  (Shift locks to one axis); resize by the eight box grips (Shift keeps proportions); arrow-key nudge (1 pt, 10 with
+  Shift); Delete / Backspace; Enter or double-click edits a path's points (drag an anchor or curve handle); a
+  double-click on a line of text edits its words in the line's own font, with the Helvetica fallback notice and the
+  disabled reason for a font without metrics, a cmap problem or Type3; line colour, fill colour and line width (0–72
+  pt) on the selected shapes; Put back as it was (one object) and Put this page back as it was; the changes count
+  and the hint / scan / empty / note / refusal / blocked lines. The overlay draws hover and selection outlines, the
+  box and grips, the points or handles and the selection window. The tool is wired into `markuptools::TOOLS` and the
+  toolbar (`content`, `vector-pen`), the sheet view's pointer, keys and overlay, and the Properties panel's content
+  branch; `markuplive` skips `Op::Base`. Every edit is a dry run (`object_edits` and the page stream ranges, with
+  the catalog's refusal words) and one `Store::change` step; after a change the working copy is rebuilt
+  (`build_working`) for the view and Save writes markups into it, as the JS `rebuild` / `bytesFor` do. 10 `baseui`
+  unit tests on the `base-content-1.pdf` and `base-edit-curve.pdf` fixtures plus the store test. Open for MRK-004
+  (slice 2): copy / cut / paste / duplicate page content (needs `content-clip`'s `copyContent` / `isolateState`),
+  Replace picture, Save as a stamp and the Copy / Stamp buttons, Put markups into the page, `contentKinds`
+  persistence, autosave `fileState`/`restore`, touch tolerances and the `B` shortcut.
+
 ## 2026-12-24 — MarkupCraft 0.16.0: replace pages (MRK-010)
 
 - `MRK-010`: **Replace pages** (`pages.js` 1/1 of MarkupCraft 0.16.0, FX.848): `cc_io_markup::pages` gains

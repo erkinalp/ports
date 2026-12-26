@@ -106,8 +106,9 @@ What landed, and what each item leaves open:
   read-back of the saved PDF) and 9 refusals, plus `retarget`/`drop_unreachable` directly on a clean file (8
   destinations rewritten, nothing dropped). After MRK-010 the MarkupCraft 0.16.0 queue is UI-only: MRK-003/004
   (egui Content tool) and MRK-006/008/011/012/013/014/015 (the worklist's UI rows: copy area, layers, notes,
-  touch pointer, Notes-tab tools, Save a clean copy, New blank set). Still open: the egui Content tool UI
-  (MRK-003/004), those UI slices and `content-clip`'s `copyContent`/`isolateState` are not built. Spec gaps: content
+  touch pointer, Notes-tab tools, Save a clean copy, New blank set). MRK-003 landed the first half of
+  the egui Content tool UI (below); still open: its second slice (MRK-004), the other UI slices (MRK-006/008/011/012/013/014/015) and
+  `content-clip`'s `copyContent`/`isolateState`. Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -123,6 +124,31 @@ What landed, and what each item leaves open:
   call would throw, and `order_replace` clamps hostile non-integer or negative array lengths (JS `Array(...)`
   throws `RangeError`); `retarget` and `drop_unreachable` are public helpers for tests and later wiring where the
   JS keeps them module-private, and the replace-pages UI dialog itself is not built (UI slice; worklist pages-ui).
+- **MarkupCraft page content tool UI, slice 1/2 (MRK-003; 0.16.0 `base-ui.js`, the `props-ui.js` content branch).**
+  `cc_markup::model::Store` gains `base` (sheet key → the cleaned `base-edit.js` state as JSON so layer 2 stays under
+  `cc-io-markup`), `Op::Base` and `Tx::set_base` (an empty state or null removes the sheet; undo / redo / put-back
+  share the markups' history; `drop_sheets` forgets a file's edits), with `tests/base_state.rs`.
+  `studio/ui-egui/src/baseui.rs` is the Content tool in egui: pick Shapes / Pictures / Text; click and Shift-click
+  selection, window and crossing box select; hover; move (Shift locks to one axis); resize by the eight box grips
+  (Shift keeps proportions); arrow-key nudge (1 pt, 10 with Shift); Delete / Backspace; Enter or double-click edits a
+  path's points (drag an anchor or curve handle); a double-click on a line of text edits its words in the line's own
+  font, with the Helvetica fallback notice and the disabled reason (no metrics, cmap problem, Type3); line colour,
+  fill colour and line width (0–72 pt) on the selected shapes; Put back as it was (one object) and Put this page back
+  as it was; the changes count and the hint / scan / empty / note / refusal / blocked lines. The overlay draws hover
+  and selection outlines, the box and grips, the points or handles and the selection window. It is wired into
+  `markuptools::TOOLS` and the toolbar (`content`, `vector-pen`), the sheet view's pointer, keys and overlay, and the
+  Properties panel's content branch; `markuplive` skips `Op::Base`. Every edit is a dry run (`object_edits` and the
+  page stream ranges, refusals in the catalog's words) and one `Store::change` step; after a change the working copy
+  is rebuilt (`build_working`) for the view (`PdfFile::base_doc`) and Save writes markups into it (`PdfFile::base_work`),
+  as the JS `rebuild` / `bytesFor` do. Tests: 10 `baseui` unit tests on `base-content-1.pdf` and
+  `base-edit-curve.pdf` (grips and scale, shown objects and click / Shift-click, window and crossing select,
+  move / undo / reset / nudge, grip resize, delete and the `gone` refusal, edit points, words, overlay, blocked and
+  scan notes) plus `tests/base_state.rs`. Still open (MRK-004, slice 2): copy / cut / paste / duplicate page content
+  (needs `content-clip.js`'s `copyContent` / `isolateState`), Replace picture (host pick), Save as a stamp and the
+  Copy / Stamp buttons, Put markups into the page, `contentKinds` persisted in settings, autosave
+  `fileState`/`restore`, the touch tolerances and the `B` tool shortcut. Spec gaps: the box select keeps its corners
+  in page space and reads crossing from the screen x (the JS direction test); a page whose content cannot be read
+  shows the blocked message instead of the JS exception; another window's replayed ops ignore `base`.
 - **Block matching (FP16.32)** can match copies that differ only in a plain text; the far-point search of a pattern now
   uses the kind of the object that holds the point (a pattern anchored on a text beside lines found nothing before). The
   text-to-attribute plan of BCONVERT is not ported (no BCONVERT).

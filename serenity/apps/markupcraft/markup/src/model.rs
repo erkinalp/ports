@@ -622,6 +622,13 @@ pub enum Op {
         after: Option<Box<FieldRecord>>,
         sheet: String,
     },
+    /// `op: 'base'`: a sheet's page-content edits (0.6 DF.14; null = none). `before`/`after` are the `base-edit.js`
+    /// state as JSON, owned by the caller; the store never looks inside.
+    Base {
+        sheet: String,
+        before: Option<Box<Value>>,
+        after: Option<Box<Value>>,
+    },
 }
 
 impl Op {
@@ -634,6 +641,7 @@ impl Op {
             Op::Punch { .. } => "punch",
             Op::Name { .. } => "name",
             Op::Rec { .. } => "rec",
+            Op::Base { .. } => "base",
         }
     }
     /// `o.sheet` (the sheet it marks changed; '' = none)
@@ -644,7 +652,8 @@ impl Op {
             | Op::Remove { sheet, .. }
             | Op::Cal { sheet, .. }
             | Op::Name { sheet, .. }
-            | Op::Rec { sheet, .. } => sheet,
+            | Op::Rec { sheet, .. }
+            | Op::Base { sheet, .. } => sheet,
             Op::Punch { .. } => "",
         }
     }
@@ -687,6 +696,9 @@ pub struct Store {
     pub punch_next: f64,
     /// sheet key → number and title typed by hand
     pub sheet_names: IndexMap<String, SheetName>,
+    /// sheet key → edits to the page's own content (0.16.0 `base-edit.js` state, `setBase`): a `Value` so this layer
+    /// stays under `cc-io-markup`; undoable through [`Op::Base`].
+    pub base: IndexMap<String, Value>,
     pub undo_stack: Vec<Step>,
     pub redo_stack: Vec<Step>,
     pub version: u64,
@@ -808,6 +820,30 @@ impl Tx<'_> {
         self.store.records.insert(rec.id.clone(), rec.clone());
         self.ops.push(Op::Rec { id: rec.id.clone(), before: before.map(Box::new), after: Some(Box::new(after)), sheet: rec.sheet.clone() });
         rec
+    }
+    /// `tx.setBase(sheet, state)`: a sheet's page-content edits; `None`, or a state with no `o` entries and no `add`
+    /// items, removes it. The state is cloned as the JS does.
+    pub fn set_base(&mut self, sheet: &str, state: Option<&Value>) {
+        let empty = match state {
+            None => true,
+            Some(v) => {
+                let o = v.get("o").and_then(Value::as_object).map_or(0, |m| m.len());
+                let add = v.get("add").and_then(Value::as_array).map_or(0, |a| a.len());
+                o == 0 && add == 0
+            }
+        };
+        let before = self.store.base.get(sheet).cloned();
+        match (empty, state) {
+            (true, _) => {
+                self.store.base.shift_remove(sheet);
+            }
+            (false, Some(v)) => {
+                self.store.base.insert(sheet.to_string(), v.clone());
+            }
+            (false, None) => {}
+        }
+        let after = if empty { None } else { state.cloned() };
+        self.ops.push(Op::Base { sheet: sheet.to_string(), before: before.map(Box::new), after: after.map(Box::new) });
     }
     /// `tx.get(id)`.
     pub fn get(&self, id: &str) -> Option<&Markup> {
@@ -1049,6 +1085,14 @@ impl Store {
                     self.records.shift_remove(id);
                 }
             }
+            Op::Base { sheet, before, after, .. } => {
+                let v = if back { before } else { after };
+                if let Some(st) = v {
+                    self.base.insert(sheet.clone(), (**st).clone());
+                } else {
+                    self.base.shift_remove(sheet);
+                }
+            }
         }
     }
 
@@ -1106,6 +1150,7 @@ impl Store {
         self.records.retain(|_, r| !r.sheet.starts_with(prefix));
         self.calibrations.retain(|k, _| !k.starts_with(prefix));
         self.sheet_names.retain(|k, _| !k.starts_with(prefix));
+        self.base.retain(|k, _| !k.starts_with(prefix));
         if prefix.is_empty() {
             self.layers.clear();
             self.columns.clear();

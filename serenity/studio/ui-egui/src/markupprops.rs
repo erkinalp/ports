@@ -338,6 +338,11 @@ fn percent(
 impl crate::pdfview::PdfView {
     /// The Properties panel (right of the sheet in MarkupCraft mode).
     pub fn props_panel(&mut self, ui: &mut egui::Ui, tok: &Tokens) {
+        // props-ui.js `ST.tool === 'content'` → baseUi.props(): the Page content tool's own panel
+        if self.tools.tool == "content" {
+            self.base_props(ui, tok);
+            return;
+        }
         let key = self.sheet_key();
         let sel: Vec<_> = self.tools.sel.iter().filter_map(|id| self.store.get(id).cloned()).collect();
         let mut style_set: Vec<(&str, String)> = Vec::new();
