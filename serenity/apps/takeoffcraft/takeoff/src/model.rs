@@ -2831,6 +2831,68 @@ impl Takeoff {
         })?;
         Ok(r.unwrap_or(Value::Null))
     }
+    /// `addCountedMany(groups, label)`: count marks for several count items in ONE undo step (0.8 EG.67 Count
+    /// everything). groups = [{ item (id) | create ({ name, … }), list: [{ sheet, pts }] }] → [{ item, ids }] in the
+    /// same order (an empty list still makes a `create` item: the person asked for it).
+    pub fn add_counted_many(&mut self, groups: &[Value], label: &str) -> Res<Vec<Value>> {
+        for g in groups {
+            if let Some(id) = g.get("item").and_then(Value::as_str).filter(|s| !s.is_empty())
+                && !kinds_of(self.item(id)).iter().any(|k| k == "count")
+            {
+                return Err(t("err.mark.kind"));
+            }
+        }
+        let label = if label.is_empty() { t("undo.marks.count") } else { label.to_string() };
+        let out = self.change(&label, |s| {
+            let ctx = extras_ctx(s);
+            let mut out: Vec<Value> = Vec::new();
+            for g in groups {
+                let item_opt = g.get("item").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+                let item_id = match item_opt {
+                    Some(i) => i,
+                    None => {
+                        if list_mut(s, "items").len() >= limits::ITEMS {
+                            return Err(t("err.items.many"));
+                        }
+                        let id = next_id(s, "i");
+                        let items = list_mut(s, "items");
+                        let mut f = g.get("create").and_then(Value::as_object).cloned().unwrap_or_default();
+                        f.insert("id".into(), Value::String(id.clone()));
+                        f.insert("type".into(), Value::String("count".into()));
+                        if !f.get("color").is_some_and(|c| jv::truthy(Some(c))) {
+                            let color = PALETTE.get(items.len().checked_rem(PALETTE.len()).unwrap_or(0)).copied().unwrap_or("#2f6fde");
+                            f.insert("color".into(), Value::String(color.to_string()));
+                        }
+                        items.push(Value::Object(normal_item(&f)));
+                        id
+                    }
+                };
+                let list = g.get("list").and_then(Value::as_array).cloned().unwrap_or_default();
+                if list_mut(s, "marks").len().saturating_add(list.len()) > limits::MARKS {
+                    return Err(t("err.marks.many"));
+                }
+                let mut ids: Vec<Value> = Vec::new();
+                for m in &list {
+                    let id = next_id(s, "m");
+                    ids.push(Value::String(id.clone()));
+                    let mut nm = Self::new_mark(
+                        &id,
+                        &item_id,
+                        m.get("sheet").unwrap_or(&Value::Null),
+                        "count",
+                        m.get("pts").unwrap_or(&Value::Array(Vec::new())),
+                        Some(&Value::Array(Vec::new())),
+                    );
+                    let ex = read_extras(Some(m), &nm, &ctx);
+                    jv::assign(&mut nm, &ex);
+                    list_mut(s, "marks").push(Value::Object(nm));
+                }
+                out.push(json!({ "item": item_id, "ids": ids }));
+            }
+            Ok(Ch::Commit(out))
+        })?;
+        Ok(out.unwrap_or_default())
+    }
     pub fn update_mark(&mut self, id: &str, patch: &Obj, label: Option<&str>) -> Res<bool> {
         let label = label.map_or_else(|| t("undo.mark.edit"), str::to_string);
         let r = self.change(&label, |s| {

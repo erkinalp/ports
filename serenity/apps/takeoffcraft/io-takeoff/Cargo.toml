@@ -31,6 +31,8 @@ arithmetic_side_effects = "allow"
 [dependencies]
 cc-clock.workspace = true
 cc-takeoff.workspace = true
+# MarkupCraft's pdf.js-shaped positioned text (the legend rows' words)
+cc-io-markup.workspace = true
 serde_json.workspace = true
 cc-m3d.workspace = true
 libm = "0.2.16"
@@ -40,3 +42,5 @@ miniz_oxide = "0.8.9"
 hayro = "0.8"
 # the plan set's file hashes (MIT OR Apache-2.0)
 sha2 = "0.10"
+# Instant for the run's duration on desktop and web (already in the lock file)
+web-time = "1"

@@ -56,14 +56,11 @@ What landed, and what each item leaves open:
   `cadSheetRows`, `cadCatalog`, `runCount`/`cadCount`/`cadCountAdd`/`cadMeasure` over the CAD engines;
   `prices_list`/`prices_apply`, `supply_check`, `carbon_check`; `takeoff_export` with `format: "sheets"`; and
   `marks_select` in the window. Opening a DWG / DXF now applies the drawing's scales (one undo step, clean stays
-  clean). Open: **the Count everything tools** (`legend_open`, `legend_count_start`, `legend_count_status`,
-  `legend_count_result`, `legend_count_add`) answer with an error: the legend panel's read and search
-  (`countall-ui.js`, which rasterizes pages and reads their positioned text) is not ported to the Rust window, and
-  there is no positioned PDF text reader for the legend labels; **`usd_export`** answers with an error:
-  `usd-takeoffcraft.js` and the 3D view's USD export are not ported (DetailCraft has USD file writers but no scene
-  builder here); **price memory** is kept in the window (`TakeoffMode.prices`) but nothing records a saved takeoff's
-  prices into it yet (`prices-ui.js` `saved()` is not wired and the store is not persisted), so `prices_list` is empty
-  until that writer lands.
+  clean). Open: **`usd_export`** answers with an error: `usd-takeoffcraft.js` and the 3D view's USD export are not
+  ported (DetailCraft has USD file writers but no scene builder here); **price memory** is kept in the window
+  (`TakeoffMode.prices`) but nothing records a saved takeoff's prices into it yet (`prices-ui.js` `saved()` is not
+  wired and the store is not persisted), so `prices_list` is empty until that writer lands. (The Count everything
+  tools and panel landed in TAK-005, below.)
 - **TakeoffCraft review follow-up (TAK-004)**: the window's sheet list names a sheet by its own number as 0.16
   pdfset.js `sheetTitle` does (`cc_io_takeoff::pdf::sheet_title` over a PDF page's /PageLabels number, or a drawing's
   layout label that `cadset.js` sets as `page.number` and `open_cad_file` keeps in the store's sheet names; the file
@@ -84,6 +81,47 @@ What landed, and what each item leaves open:
   reviewed `cad_count`/`cad_count_add`/`cad_measure` answers and the two office-standard `layout` branches of
   `takeoff_estimate`/`takeoff_quantities` still have no pinned oracle answer (only the legend count through
   `cadcount`'s own pinned tests).
+- **Count everything (TAK-005, 0.8 EG.67 `countall-ui.js`)**: the panel and the page side are ported.
+  `cc_io_takeoff::countall_page` is `countall-ui.js`'s PDF glue: `text_pieces` (a page's positioned text from
+  `cc_io_markup::text::text_content` — pdf.js's `getTextContent` items — placed in the viewport at a working scale,
+  upright only), `read_box` (the box in PDF user space → the page rendered at the working scale, the box cropped,
+  its words grouped with `legend::group_labels`, the symbols beside them read with `legend::read_legend`, and a
+  second pass at `legend::run_scale`'s 18 px scale when the first is far from it) and `run_job` (`countall::run_count_all`
+  over the open sheets with `pdfread::render_ink`, the inverse viewport as `unit`, and `legend::search_sheet`'s
+  worker defaults gate [0.4, 2.5], soften 1; the legend's own box is blanked on its sheet). `cc_ui_egui::countall_ui`
+  is the JS session (`CountAllUi`): review → run → results, the match level (`decide`/`without`/`tally`), a click on a
+  find turns it off (by the hit's identity, as the JS `off` Set holds the hit objects), the summary (`sheet_links`,
+  look-alikes, skipped sheets), `plan_items` and `accept` over the new `Takeoff::add_counted_many` (model.js
+  `addCountedMany`: several count items and their marks in ONE undo step, the current bid area on each mark).
+  0.16 quirk kept as the JS behaves: `countall.js` `planItems` reads existing marks as `pts: [[x, y]]`
+  (`m.pts[0][0]`), while the takeoff's marks (JS `model.state.marks` and this port's `tk.marks()`) keep `{x, y}`, so
+  the "hand mark near a find is not doubled" check is inert when the panel calls it (in the JS too); the array-point
+  path is the engine's oracle-tested one and is exercised by the session tests. The
+  window: a "Count everything" tool in the TakeoffCraft panel (drag a legend box on the sheet, the symbols with
+  thumbnails and editable names, any-angle option, Start with a progress bar and Cancel; then the summary, the level
+  slider, look-alike note, counts per symbol with links to their sheets, Add / Discard), the finds drawn on the
+  sheet (filled in the matching item's colour, dashed and grey when turned off; a click toggles, Esc closes), the
+  search on one background thread on the desktop (`countall_ui::spawn_run`), the script command `takeoff.countall`,
+  and the five assistant tools (`legend_open`, `legend_count_start`, `legend_count_status`, `legend_count_result`,
+  `legend_count_add`) in `studio/cadcraft/src/control.rs`'s `legend_run` with agents.js's answers and refusals
+  ("No legend has been read yet.", "The count is still running.", "The count is not finished.", the one-click
+  `legend_count_add` "Assistant: count everything (legend)" undo step). Tests: `io-takeoff/tests/countall_page.rs`
+  on a self-generated two-page PDF (text pieces, the legend read with both names and the working scale, a box with
+  no legend and a too-small box refused, the run finding the two squares and the triangle on the plan sheet and
+  nothing in the legend box, `decide` at 0.75), `takeoff/tests/countall.rs` (`add_counted_many` one undo step, the
+  reused item, the area, refusals, an empty create), `ui-egui/src/countall_ui.rs` (the session: level, clicks,
+  summary, choose, accept, the near hand mark check over array points and the inert one over the takeoff's object
+  points), and `control.rs`
+  (`count_everything_tools_read_the_legend_and_add_one_undo_step` through the channel: open, status, run in the
+  background, result with the level moved both ways, add as one undo step, the existing item reused). Open (0.16
+  differences): the JS worker pool becomes one background thread (the pure engine is sequential; the results and the
+  progress are the same); `ctx.learn(...)` after Add is not called (Auto count's local memory, `learn-ui.js`, has no
+  egui counterpart), so confirmed symbols do not teach a later Auto count; the "Same as last job" suggestion and the
+  save of a legend read as a saved condition set live in `learn-ui.js`/`learn.js` and are not ported; the panel is
+  not exercised through egui's widget tests (only the session, the page glue and the channel path have tests) and
+  has not been screenshot-compared; the legend open is synchronous on the window thread (one page render) while the
+  count runs on its thread; `legend_count_add`'s `preview` dry run (host.js `preview`) is still not in the dispatcher
+  (TAK-004's Open).
 - **TakeoffCraft's model wall face (TAK-002, 0.10 BK.11/BK.42)**: `cc_takeoff::model` carries the openings and
   junctions on marks (`MARK_EXTRAS`/`markExtras`/`readExtras` validate `opens` and `junc`, 500 openings); `measureMark`
   reports `openSqft`/`openN`/`openKeptSqft`/`juncSqft`/`headSqft`; the item and per-sheet totals carry
@@ -1774,9 +1812,10 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   around each find, a hand mark within `near` of a find on the same sheet counted as already there), `sheet_links`.
   One test (`tests/countall.rs`) pinned against the JS modules run under node (labels, likeness, scales, keepBest,
   tally, decide at three thresholds, without, planItems with and without `near`, sheetLinks, suppress, workScale).
-  Open: the image parts of `match.js` (`to_ink`, `crop`, `rotate`, `blur`, `trim`, `template_problem`, `integrals`,
-  `find_symbol`), `legend.js`'s `strip_rules`/`read_legend`/`search_sheet` and `distinct_turns`, `run_count_all` (the
-  async run), the review panel, `learn*.js`.
+  The image parts (`to_ink`, `crop`, `rotate`, `blur`, `trim`, `template_problem`, `integrals`, `find_symbol`),
+  `legend.js`'s `strip_rules`/`read_legend`/`search_sheet`/`distinct_turns`, `run_count_all`, the page side
+  (`cc_io_takeoff::countall_page`) and the panel (`cc_ui_egui::countall_ui`, TAK-005 above) have since landed.
+  Open: `learn*.js` (Auto count's local memory and the saved condition sets).
 
 - **K.2, unit lists and preferences (0.7/0.9, shared `lib/units`), in part.** `cc_takeoff::unittable` is
   `unit-table.js`: the 69 units (KINDS, base, units_of, unit, factor, exact), `convert`/`to_base`/`from_base`,

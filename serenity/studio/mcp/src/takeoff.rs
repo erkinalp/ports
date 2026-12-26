@@ -1022,7 +1022,7 @@ pub struct LiveSheet {
 
 /// agents.js `findSheet(q)`: the sheet the assistant named (a number from 1, part of its title, or its key; default the
 /// sheet shown).
-fn find_sheet<'a>(sheets: &'a [LiveSheet], current: Option<&str>, q: &Value) -> Result<&'a LiveSheet, String> {
+pub fn find_sheet<'a>(sheets: &'a [LiveSheet], current: Option<&str>, q: &Value) -> Result<&'a LiveSheet, String> {
     let none = || "No sheet is open.".to_string();
     if q.is_null() || q.as_str() == Some("") {
         let k = current.ok_or_else(none)?;
@@ -1193,7 +1193,9 @@ pub fn live_run(w: &mut Live<'_>, name: &str, a: &Value) -> Result<Value, String
         "takeoff_export" => Err("takeoff_export writes a file: the window runs it.".into()),
         "marks_select" => Err("marks_select selects in the window: the window runs it.".into()),
         "legend_open" | "legend_count_start" | "legend_count_status" | "legend_count_result" | "legend_count_add" => {
-            Err("Count everything (the legend panel and its sheet search, countall-ui.js) is not ported to this window.".into())
+            // the window's own glue (cadcraft control.rs, over cc-ui-egui's countall_ui) reads the legend box and
+            // runs the search on the open PDFs; called without a window there are no sheets to rasterize
+            Err("Count everything needs the window's open PDF sheets: call it on the window (legend_open, then legend_count_start / legend_count_status / legend_count_result / legend_count_add).".into())
         }
         "usd_export" => Err("USD export (usd-takeoffcraft.js and the 3D view's export) is not ported to this window.".into()),
         other => Err(format!("{other} is not one of TakeoffCraft's tools.")),
@@ -1332,15 +1334,15 @@ mod tests {
         );
         // the list addItemsTo hands `model.addItems`: agents.js's own output for these arguments (run under node)
         assert_eq!(
-            stringify(
-                &items_for_add(
+            stringify(&Value::Array(
+                items_for_add(
                     &want(r##"[{"name":"Paint","type":"area","unit":"SF","material":"$1,250.50","labor":3.5,"waste":"7.5%","heightFt":8,"color":"#abcdef"},{"name":"Posts","type":"count","material":"0","lab":"12"}]"##)
                         .as_array()
                         .cloned()
                         .unwrap_or_default()
                 )
                 .expect("items normalized")
-            ),
+            )),
             stringify(&want(
                 r##"[{"name":"Paint","type":"area","unit":"SF","color":"#abcdef","heightFt":8,"waste":750,"mat":12505000,"lab":35000},{"name":"Posts","type":"count","waste":0,"mat":0,"lab":0}]"##
             ))
@@ -1496,7 +1498,7 @@ mod tests {
                 r#"{"priced":1,"items":[{"name":"Door","from":"Door","jobs":1}],"skipped":[],"undo":"Assistant: price 1 item from memory"}"#
             ))
         );
-        let door = tk.items().into_iter().find(|it| it.get("id").and_then(Value::as_str) == Some("i3")).unwrap_or(Value::Null);
+        let door = tk.items().iter().find(|it| it.get("id").and_then(Value::as_str) == Some("i3")).cloned().unwrap_or(Value::Null);
         assert_eq!((door.get("mat").and_then(Value::as_f64), door.get("lab").and_then(Value::as_f64)), (Some(2500.0), Some(1200.0)));
         assert_eq!(tk.undo_stack.last().map(|s| s.label.as_str()), Some("Assistant: price 1 item from memory"));
     }
@@ -1582,7 +1584,17 @@ mod tests {
         let untrusted: Vec<&str> = defs.iter().filter(|d| d.untrusted).map(|d| d.name.as_str()).collect();
         assert_eq!(
             untrusted,
-            ["sheets_list", "items_list", "takeoff_quantities", "takeoff_estimate", "legend_open", "legend_count_result", "prices_list", "supply_check", "carbon_check"]
+            [
+                "sheets_list",
+                "items_list",
+                "takeoff_quantities",
+                "takeoff_estimate",
+                "legend_open",
+                "legend_count_result",
+                "prices_list",
+                "supply_check",
+                "carbon_check"
+            ]
         );
         let rollback: Vec<&str> = defs.iter().filter(|d| d.rollback_preview).map(|d| d.name.as_str()).collect();
         assert_eq!(rollback, ["items_add", "marks_add", "prices_apply", "cad_count_add", "cad_measure"]);

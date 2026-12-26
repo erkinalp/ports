@@ -5,6 +5,7 @@
 
 use cc_io_takeoff::pdfread::{self, Doc, PageInfo};
 use egui::{Color32, Pos2, Rect, Sense, Vec2};
+use serde_json::{Value, json};
 
 use cc_markup::i18n::t0;
 
@@ -1063,7 +1064,18 @@ impl PdfView {
         self.view_size = Some(rect.size());
         self.pointer = resp.hover_pos().map(|p| self.to_pdf(origin, p));
         self.poll_autocount(ui.ctx());
-        if self.mode == "takeoff" && self.autocount_busy() {
+        self.poll_countall();
+        if self.takeoff.ca_job_active() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if std::mem::take(&mut self.takeoff.ca_start) && self.mode == "takeoff" {
+            self.start_countall(true);
+        }
+        if self.mode == "takeoff" && self.ca_busy() {
+            if resp.dragged() {
+                self.pan += resp.drag_delta();
+            }
+        } else if self.mode == "takeoff" && self.autocount_busy() {
             if resp.dragged() {
                 self.pan += resp.drag_delta();
             }
@@ -1103,6 +1115,46 @@ impl PdfView {
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.takeoff.ac = None;
+            }
+        } else if self.mode == "takeoff" && self.takeoff.ca.as_ref().is_some_and(|c| c.phase == crate::countall_ui::Phase::Results) {
+            // Count everything's review: a click turns a find off (or on again), Esc closes the session
+            if resp.dragged() {
+                self.pan += resp.drag_delta();
+            } else if resp.clicked()
+                && let Some(p) = resp.interact_pointer_pos()
+            {
+                let q = self.to_pdf(origin, p);
+                let key = self.takeoff.sheet(self.page);
+                if let Some(ca) = self.takeoff.ca.as_mut() {
+                    ca.toggle_at(&key, q);
+                }
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.takeoff.ca_stop();
+            }
+        } else if self.mode == "takeoff" && self.takeoff.ca_tool && self.takeoff.ca.is_none() {
+            // Count everything: a primary drag boxes the legend, release reads it on this sheet
+            let key = self.takeoff.sheet(self.page);
+            if resp.drag_started_by(egui::PointerButton::Primary)
+                && let Some(p) = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos())
+            {
+                let q = self.to_pdf(origin, p);
+                self.takeoff.ca_box = Some((q, q));
+            } else if resp.dragged_by(egui::PointerButton::Primary)
+                && let (Some(p), Some((a, _))) = (resp.interact_pointer_pos(), self.takeoff.ca_box)
+            {
+                self.takeoff.ca_box = Some((a, self.to_pdf(origin, p)));
+            } else if resp.drag_stopped()
+                && let Some((a, b)) = self.takeoff.ca_box.take()
+            {
+                let _ = self.countall_read_box(&key, a, b);
+            } else if resp.dragged() {
+                self.pan += resp.drag_delta();
+            }
+        } else if self.mode == "takeoff" && self.takeoff.ca.is_some() {
+            // the legend's symbols (review) or a run under way: pan only, the panel drives the rest
+            if resp.dragged() {
+                self.pan += resp.drag_delta();
             }
         } else if self.mode == "takeoff" {
             self.sync_takeoff();
@@ -1891,6 +1943,156 @@ impl PdfView {
         false
     }
 
+    /// Whether a Count everything search is running (its phase, or its thread on the desktop).
+    pub fn ca_busy(&self) -> bool {
+        self.takeoff.ca_job_active() || self.takeoff.ca.as_ref().is_some_and(|c| c.phase == crate::countall_ui::Phase::Run)
+    }
+
+    /// Count everything's `open(sheet, a, b)` / `readBox`: the legend boxed in PDF user space on `sheet` is read
+    /// (rasterized ink + the page's positioned text, `countall_ui::read_box`) and its symbols open the review. A
+    /// failure is shown in the message line, as `ctx.status(r.why)` does, and returns the reason.
+    pub fn countall_read_box(&mut self, sheet: &str, a: [f64; 2], b: [f64; 2]) -> Result<(), String> {
+        let (hash, idx) = sheet.split_once(':').unwrap_or((sheet, "0"));
+        let idx = idx.parse::<usize>().unwrap_or(0);
+        self.takeoff.message = cc_takeoff::i18n::t("eg67.reading");
+        let r = {
+            let files = self.files();
+            match files.iter().find(|f| f.hash() == hash) {
+                None => Err(cc_takeoff::i18n::tf("eg67.err.failed", &[("reason", cc_takeoff::i18n::F::S("no such sheet".into()))])),
+                Some(f) => match f.pages.get(idx) {
+                    None => Err(cc_takeoff::i18n::tf("eg67.err.failed", &[("reason", cc_takeoff::i18n::F::S("no such page".into()))])),
+                    Some(info) => crate::countall_ui::read_box(&f.doc, info, f.bytes.as_slice(), sheet, a, b),
+                },
+            }
+        };
+        match r {
+            Ok(read) => {
+                self.takeoff.ca = Some(crate::countall_ui::CountAllUi::new(sheet, &read, crate::autocount::THRESHOLD));
+                self.takeoff.ca_box = None;
+                let line = self.takeoff.ca.as_ref().map(crate::countall_ui::CountAllUi::read_line).unwrap_or_default();
+                self.takeoff.message = line;
+                Ok(())
+            }
+            Err(why) => {
+                self.takeoff.ca = None;
+                self.takeoff.ca_box = None;
+                self.takeoff.message = why.clone();
+                Err(why)
+            }
+        }
+    }
+
+    /// Count everything's `start()`: the legend's symbols on every open sheet (`countall_ui::run_job` over
+    /// `run_count_all`). The window runs it on its own thread (`background`) or inline (scripts, the web build); the
+    /// result is picked up by [`Self::poll_countall`].
+    pub fn start_countall(&mut self, background: bool) -> bool {
+        if self.takeoff.ca_job_active() {
+            return false;
+        }
+        let (entries, w, any, legend) = {
+            let Some(ca) = self.takeoff.ca.as_mut() else { return false };
+            if ca.phase == crate::countall_ui::Phase::Run {
+                return false;
+            }
+            // drive.start: a finished run starts again from the review (the any-angle setting may have changed)
+            if ca.phase == crate::countall_ui::Phase::Results {
+                ca.phase = crate::countall_ui::Phase::Review;
+            }
+            ca.phase = crate::countall_ui::Phase::Run;
+            ca.progress = 0.0;
+            ca.at.clear();
+            ca.hits.clear();
+            (ca.entries.clone(), ca.w, ca.any_angle, json!({"key": ca.legend_sheet, "box": ca.box_}))
+        };
+        let mut sheets = Vec::new();
+        for f in self.files() {
+            let hash = f.hash().to_string();
+            for (i, info) in f.pages.iter().enumerate() {
+                let key = format!("{hash}:{i}");
+                let ft = self.takeoff.ft_per_unit(&key);
+                sheets.push(crate::countall_ui::SheetInput { key, info: info.clone(), bytes: std::sync::Arc::clone(&f.bytes), ft });
+            }
+        }
+        if sheets.is_empty() {
+            self.finish_countall(Err("no sheet is open".into()));
+            return false;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if background {
+            match crate::countall_ui::spawn_run(entries, w, legend, any, sheets) {
+                Ok(job) => {
+                    self.takeoff.ca_job = Some(job);
+                    return true;
+                }
+                Err(e) => {
+                    self.finish_countall(Err(e));
+                    return false;
+                }
+            }
+        }
+        let _ = background;
+        match crate::countall_ui::run_job(&entries, w, &legend, any, &sheets, &|_, _| {}) {
+            Ok(r) => {
+                self.finish_countall(Ok(r));
+                true
+            }
+            Err(e) => {
+                self.finish_countall(Err(e));
+                false
+            }
+        }
+    }
+
+    /// A finished Count everything run (or its failure): the session takes the finds and the message line says how
+    /// many on how many sheets (`eg67.done`).
+    fn finish_countall(&mut self, r: Result<Value, String>) {
+        match r {
+            Ok(v) => {
+                let n = self.takeoff.sheet_order().len();
+                if let Some(ca) = self.takeoff.ca.as_mut() {
+                    ca.apply_run(&v);
+                    self.takeoff.message = ca.done_line(n);
+                }
+            }
+            Err(e) => {
+                if let Some(ca) = self.takeoff.ca.as_mut() {
+                    ca.phase = crate::countall_ui::Phase::Review;
+                }
+                self.takeoff.message = cc_takeoff::i18n::tf("eg67.err.failed", &[("reason", cc_takeoff::i18n::F::S(e))]);
+            }
+        }
+    }
+
+    /// A background Count everything search's messages: progress into the session, a finished run into the review.
+    pub fn poll_countall(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        loop {
+            if self.takeoff.ca_job.is_none() {
+                break;
+            }
+            let msg = self.takeoff.ca_job.as_ref().map(|j| j.rx.try_recv());
+            match msg {
+                Some(Ok(crate::countall_ui::JobMsg::Progress(f, k))) => {
+                    if let Some(ca) = self.takeoff.ca.as_mut() {
+                        ca.progress(f, &k);
+                    }
+                }
+                Some(Ok(crate::countall_ui::JobMsg::Done(r))) => {
+                    self.takeoff.ca_job = None;
+                    self.finish_countall(r);
+                    break;
+                }
+                Some(Err(std::sync::mpsc::TryRecvError::Empty)) => break,
+                Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                    self.takeoff.ca_job = None;
+                    self.finish_countall(Err("stopped".into()));
+                    break;
+                }
+                None => break,
+            }
+        }
+    }
+
     /// A TakeoffCraft export of this plan set (see `TakeoffMode::export_file`).
     pub fn takeoff_export(&self, kind: &str, now_ms: f64) -> Result<(String, Vec<u8>), String> {
         self.takeoff.export_file(kind, self.cur.hash(), &self.cur.bytes, &self.cur.name, now_ms, self.zone)
@@ -2377,7 +2579,8 @@ mod tests {
     /// step on its undo stack.
     #[test]
     fn opening_a_drawing_sets_scales_as_one_undo_step() {
-        let blank = |grid: &str| cc_io_markup::pages::blank_pdf(Some(&serde_json::json!({ "paper": "letter", "grid": grid, "pages": 1 })), "", 0.0);
+        let blank =
+            |grid: &str| cc_io_markup::pages::blank_pdf(Some(&serde_json::json!({ "paper": "letter", "grid": grid, "pages": 1 })), "", 0.0);
         let dxf: &[u8] = include_bytes!("../../../apps/cadcraft/cadcraft-serenity/sample/plan.dxf");
         // clean stays clean
         let mut v = PdfView::open("blank.pdf", &blank("square")).unwrap();

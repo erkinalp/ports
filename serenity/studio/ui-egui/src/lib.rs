@@ -26,6 +26,7 @@ pub mod cad3dtab;
 pub mod cadlive;
 pub mod cadprops;
 pub mod cadset;
+pub mod countall_ui;
 pub mod gizmo3;
 pub mod inputdlg;
 pub mod keycode;
@@ -2246,6 +2247,34 @@ impl UiApp {
                 }
                 if let (Some(f), Some(ac)) = (params.factor, p.takeoff.ac.as_mut()) {
                     ac.threshold = f.clamp(crate::autocount::FLOOR, 1.0);
+                }
+            }
+            "takeoff.countall" => {
+                // Count everything on the open sheet: "tool" switches the legend-box tool; name = "x0,y0,x1,y1" (the
+                // legend's box, PDF user space) reads it; "start" counts on every open sheet (inline), "accept" adds
+                // the finds in one undo step, "discard" closes; a number (or factor) sets the match level
+                let spec = params.name.clone().ok_or("takeoff.countall: name = x0,y0,x1,y1 | tool | start | accept | discard")?;
+                let p = self.pdf.as_mut().ok_or("takeoff.countall: open a PDF first")?;
+                match spec.as_str() {
+                    // a bare number is the match level (the review's slider)
+                    _ if spec.parse::<f64>().is_ok() => {}
+                    "tool" => p.takeoff.ca_tool = !p.takeoff.ca_tool,
+                    "start" => {
+                        p.start_countall(false);
+                    }
+                    "accept" => {
+                        p.takeoff.accept_countall();
+                    }
+                    "discard" => p.takeoff.ca_stop(),
+                    _ => {
+                        let v: Vec<f64> = spec.split(',').filter_map(|x| x.trim().parse().ok()).filter(|x: &f64| x.is_finite()).collect();
+                        let [x0, y0, x1, y1] = v[..] else { return Err("takeoff.countall: the box is x0,y0,x1,y1".into()) };
+                        let key = p.takeoff.sheet(p.page);
+                        let _ = p.countall_read_box(&key, [x0, y0], [x1, y1]);
+                    }
+                }
+                if let (Some(f), Some(ca)) = (params.factor, p.takeoff.ca.as_mut()) {
+                    ca.set_level(f);
                 }
             }
             "takeoff.export" => {

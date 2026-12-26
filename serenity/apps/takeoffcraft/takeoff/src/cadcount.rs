@@ -1004,7 +1004,11 @@ fn rect_of(e: &Value, m: &M6) -> Option<(f64, f64, f64, f64)> {
     if ty != "LWPOLYLINE" && ty != "POLYLINE_2D" {
         return None;
     }
-    let closed = if ty == "LWPOLYLINE" { truthy(get(Some(e), "closed")) } else { js_flag(get(Some(e), "flags"), 1) || truthy(get(Some(e), "closed")) };
+    let closed = if ty == "LWPOLYLINE" {
+        truthy(get(Some(e), "closed"))
+    } else {
+        js_flag(get(Some(e), "flags"), 1) || truthy(get(Some(e), "closed"))
+    };
     let vs: Vec<(f64, f64)> = arr(Some(e), "vertices").iter().filter_map(|v| is_pt(Some(v))).collect();
     if !closed || !(4..=5).contains(&vs.len()) {
         return None;

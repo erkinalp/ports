@@ -21,6 +21,7 @@
 
 pub mod bidsheets;
 pub mod cadpdf;
+pub mod countall_page;
 pub mod embed;
 pub mod export;
 pub mod glb;

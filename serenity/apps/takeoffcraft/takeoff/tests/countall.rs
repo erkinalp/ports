@@ -235,3 +235,52 @@ fn run_count_all_driver() {
     assert_eq!(im.data[1], 0.0);
     assert_eq!(im.data[2], 0.0);
 }
+
+#[test]
+fn add_counted_many_is_one_undo_step() {
+    use cc_takeoff::model::Takeoff;
+    let mut tk = Takeoff::default();
+    let door = tk.add_item(&serde_json::from_value(want(r#"{"name":"Door","type":"count"}"#)).unwrap()).unwrap().unwrap();
+    let wall = tk.add_item(&serde_json::from_value(want(r#"{"name":"Wall","type":"linear"}"#)).unwrap()).unwrap().unwrap();
+    let area = tk.add_area(Some(&want(r#""A1""#))).expect("area").unwrap_or_default();
+    let groups = vec![
+        want(&format!(r#"{{"item":"i1","list":[{{"sheet":"h:0","pts":[{{"x":1,"y":2}}],"area":"{area}"}}]}}"#)),
+        want(r##"{"create":{"name":"Window"},"list":[{"sheet":"h:0","pts":[{"x":3,"y":4}]},{"sheet":"h:1","pts":[{"x":5,"y":6}]}]}"##),
+    ];
+    let out = tk.add_counted_many(&groups, "Count everything: 3 marks on 2 items").expect("counted many");
+    assert_eq!(out.len(), 2);
+    // the existing count item keeps its id; the new one gets the next item id; the marks come in group order
+    assert_eq!(out[0].get("item").and_then(Value::as_str), Some(door.as_str()));
+    assert_eq!(out[0].get("ids").and_then(Value::as_array).map(Vec::len), Some(1));
+    let win_id = out[1].get("item").and_then(Value::as_str).unwrap_or("").to_string();
+    assert_ne!(win_id, door);
+    assert_ne!(win_id, wall);
+    assert_eq!(out[1].get("ids").and_then(Value::as_array).map(Vec::len), Some(2));
+    assert_eq!(tk.items().len(), 3);
+    let window = tk.items().iter().find(|i| i.get("id").and_then(Value::as_str) == Some(win_id.as_str())).cloned().unwrap_or(Value::Null);
+    assert_eq!((window.get("name").and_then(Value::as_str), window.get("type").and_then(Value::as_str)), (Some("Window"), Some("count")));
+    assert!(window.get("color").is_some(), "a new count item gets the palette colour");
+    assert_eq!(tk.marks().len(), 3);
+    assert_eq!(tk.marks()[0].get("area").and_then(Value::as_str), Some(area.as_str()), "the bid area rides on the mark");
+    assert_eq!(tk.undo().as_deref(), Some("Count everything: 3 marks on 2 items"));
+    assert!(tk.marks().is_empty(), "one undo takes the whole count back");
+    assert_eq!(tk.items().len(), 2);
+    // a group naming an item that is not a count item is refused before anything changes
+    let before = stringify(&tk.state);
+    let bad = tk.add_counted_many(&[want(&format!(r#"{{"item":"{wall}","list":[{{"sheet":"h:0","pts":[{{"x":1,"y":2}}]}}]}}"#))], "x");
+    assert_eq!(bad.err().unwrap_or_default(), cc_takeoff::i18n::t("err.mark.kind"));
+    assert_eq!(stringify(&tk.state), before, "a refused count leaves the takeoff alone");
+    // an empty list still makes the item the person asked for (model.js addCountedMany)
+    let out = tk.add_counted_many(&[want(r#"{"create":{"name":"Empty"},"list":[]}"#)], "asked").expect("empty create");
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].get("ids").and_then(Value::as_array).map(Vec::len), Some(0));
+    let empty_id = out[0].get("item").and_then(Value::as_str).unwrap_or("").to_string();
+    assert!(
+        tk.items()
+            .iter()
+            .any(|i| i.get("id").and_then(Value::as_str) == Some(empty_id.as_str())
+                && i.get("name").and_then(Value::as_str) == Some("Empty"))
+    );
+    assert_eq!(tk.items().len(), 3);
+    let _ = (door, wall);
+}

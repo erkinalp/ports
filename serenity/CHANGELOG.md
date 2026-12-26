@@ -4,6 +4,30 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — TakeoffCraft Count everything panel (TAK-005)
+
+- `TAK-005`: **Count everything (0.8 EG.67, `countall-ui.js`)** is in the window. The page side is
+  `cc_io_takeoff::countall_page`: `text_pieces` (the page's positioned text from `cc-io-markup`'s pdf.js-shaped
+  `text_content`, placed in the viewport at a working scale), `read_box` (box in PDF user space → rendered ink,
+  words grouped (`legend::group_labels`), symbols read (`legend::read_legend`), re-read at `run_scale`'s 18 px scale
+  when far from it) and `run_job` (`countall::run_count_all` over the open sheets with `pdfread::render_ink` and
+  `legend::search_sheet`'s worker defaults, the legend box blanked on its sheet). `cc_ui_egui::countall_ui` is the
+  page's session: review → run → results, the match level, a click on a find turning it off, look-alikes, sheet
+  links, the plan and Add. The TakeoffCraft panel gains the "Count everything" tool: drag the legend box on a sheet,
+  the symbols listed with thumbnails and editable names, any-angle, Start with a progress bar / Cancel; then the
+  summary, the level slider, the counts per symbol linking to their sheets, Add / Discard; the finds draw on the
+  sheet (filled in the matching item's colour, dashed grey when turned off) and a click toggles them. The search runs
+  on one background thread on the desktop; a script command `takeoff.countall` drives the same session. The
+  assistant's five tools (`legend_open`, `legend_count_start`, `legend_count_status`, `legend_count_result`,
+  `legend_count_add`) are wired in the window (`control.rs` `legend_run`) with agents.js's answers and refusals;
+  `legend_count_add` is one undo step through the new `Takeoff::add_counted_many` (model.js `addCountedMany`, several
+  count items and their marks in one undo step, the bid area on each mark). Tests: `io-takeoff/tests/countall_page.rs`
+  on a generated two-page PDF, `takeoff/tests/countall.rs` (`add_counted_many`), `ui-egui/src/countall_ui.rs` (the
+  session), `control.rs` (`count_everything_tools_read_the_legend_and_add_one_undo_step`). Also fixed a literal tab in
+  a char constant in `control.rs`'s TAK-004 test. Open: the Auto count memory call after Add and the saved condition
+  sets (`learn*.js`) are not ported; the panel has no egui widget test or screenshot; the JS worker pool becomes one
+  thread; `legend_count_add` preview is still not in the dispatcher (see `docs/gaps.md` "Against 0.16.0").
+
 ## 2026-12-24 — TakeoffCraft review follow-up (TAK-004)
 
 - `TAK-004`: the review's fixes on the TakeoffCraft 0.16 slices. **Sheet names**: the window's sheet list is

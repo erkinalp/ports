@@ -92,9 +92,13 @@ Sheets are named as pdfset.js `sheetTitle` names them (a PDF page's own number, 
 "<file>, page N"), so a drawing's sheet resolves by name; `cad_count`/`cad_count_add` skip blocks drawn in a
 drawing's legend box (FX.1124) and report `legendSkipped`. `takeoff_export` accepts `sheets` (tab-separated text),
 `marks_select` selects the marks behind an estimate line, and opening a DWG / DXF applies the drawing's own scales
-(`cc_takeoff::cad_ui::drawing_scales`; a refusal is shown in the takeoff's message). Open: the Count everything tools
-(`legend_open`, `legend_count_start/status/result/add`: the legend panel's sheet search is not ported), `usd_export`
-(`usd-takeoffcraft.js` and the 3D view's USD export are not ported), the price memory has no saved-jobs writer in the
-window yet (the tools work over the in-window store, which starts empty), and the dispatcher does not yet act on the
-carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content note, no preview dry-run or `preview`
-argument; see `docs/gaps.md` TAK-004).
+(`cc_takeoff::cad_ui::drawing_scales`; a refusal is shown in the takeoff's message). **Count everything** (TAK-005,
+0.8 EG.67 `countall-ui.js`) is wired: the panel in the TakeoffCraft pane (`cc_ui_egui::countall_ui`, drag a legend box,
+review the symbols, run, level, click finds off, Add in one undo step through `Takeoff::add_counted_many`), the page
+side in `cc_io_takeoff::countall_page` (positioned text from `cc-io-markup`, `read_box`, `run_job` over the open
+sheets), and the five tools (`legend_open`, `legend_count_start/status/result/add`) in the window's `control.rs` with
+agents.js's answers. Open: `usd_export` (`usd-takeoffcraft.js` and the 3D view's USD export are not ported), the price
+memory has no saved-jobs writer in the window yet (the tools work over the in-window store, which starts empty), the
+Auto count memory call after Count everything's Add and the saved condition sets (`learn*.js`) are not ported, and the
+dispatcher does not yet act on the carried `untrusted`/`rollbackPreview`/`preview` flags (no untrusted-content note,
+no preview dry-run or `preview` argument; see `docs/gaps.md` TAK-004).
