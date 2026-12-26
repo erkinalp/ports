@@ -1,6 +1,11 @@
-//! foundation.js — design checks for footings (0.8 round 2, EG.5). This first slice ports the rigid-rectangle pressure
-//! plane (`fcOf`, `toFootingAxes`, `pressureField`) and bar development helpers; the full checkFooting checks,
-//! pile groups, retaining walls and settlement follow.
+//! foundation.js — design checks for footings, combined footings and mats, and calculators for pile groups and
+//! cantilever retaining walls (0.8 round 2, EG.5; 0.16.0 adds wall footings and the flexible mat on springs). No DOM.
+//! Millimeters, kN and kN·m, kPa and MPa. The rigid-rectangle pressure plane (`fcOf`, `toFootingAxes`, `pressureField`),
+//! bar development, `checkFooting` (bearing, sliding, overturning, settlement, shear, punching, flexure, development,
+//! depth), the strip footing under one wall load (`checkWallFooting`, with `checkFooting` handing a single wall load to
+//! it), the flexible mat on elastic springs (`flexibleMat`: the frame library's MITC4 plate mesh, Winkler node springs,
+//! service and strength sets, flexure/hogging/shear/punching), pile groups, retaining walls and the file's cleaned loads
+//! (including wall loads).
 
 #![allow(
     clippy::needless_range_loop,
@@ -11,8 +16,9 @@
     clippy::cast_possible_wrap
 )]
 
-use crate::js::{max, num as jsnum, truthy};
+use crate::js::{hypot_n, max, num as jsnum, to_fixed, truthy};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 pub fn soil_defaults() -> Value {
     json!({ "qa": 0, "mu": 0, "fill": 0, "gammaSoil": 18, "gammaConc": 24, "fsSlide": 1.5, "fsOt": 1.5, "fy": 420, "lambda": 1, "Es": 0, "nu": 0.3, "slim": 25, "ks": 0 })
@@ -457,6 +463,25 @@ pub fn clean_load(l: &Value) -> Option<Value> {
     if !l.is_object() {
         return None;
     }
+    if let Some(wall) = l.get("wall").and_then(Value::as_str)
+        && (wall == "concrete" || wall == "masonry")
+    {
+        // a wall: per meter, along the whole footing; no x, cx, cy, Vx or My
+        let mut out = json!({
+            "y": fin_v(l.get("y"), -1e5, 1e5, 0.0), "wall": wall, "t": fin_v(l.get("t"), 50.0, 2000.0, 200.0)
+        });
+        let wset = |q: Option<&Value>| -> Option<Value> {
+            let z = clean_set(q)?;
+            Some(json!({ "P": z["P"], "Vy": z["Vy"], "Mx": z["Mx"] }))
+        };
+        if let Some(sv) = wset(l.get("service")) {
+            out["service"] = sv;
+        }
+        if let Some(st) = wset(l.get("strength")) {
+            out["strength"] = st;
+        }
+        return Some(out);
+    }
     let mut out = json!({
         "x": fin_v(l.get("x"), -1e5, 1e5, 0.0), "y": fin_v(l.get("y"), -1e5, 1e5, 0.0),
         "cx": fin_v(l.get("cx"), 50.0, 5000.0, 300.0), "cy": fin_v(l.get("cy"), 50.0, 5000.0, 300.0)
@@ -645,7 +670,7 @@ fn contact_share(field: &Value) -> f64 {
     }
     k as f64 / (n * n) as f64
 }
-fn punching(k: &Value, n: usize, fu: &Value, l: f64, b: f64, d_avg: f64, fcr: f64, lam: f64) -> Vec<Value> {
+fn punching(k: &Value, n: usize, pq: &dyn Fn(f64, f64) -> f64, l: f64, b: f64, d_avg: f64, fcr: f64, lam: f64) -> Vec<Value> {
     let g = |key: &str| jsnum(k.get(key));
     let (kx, ky, cx, cy, p, mx, my) = (g("x"), g("y"), g("cx"), g("cy"), g("P"), g("Mx"), g("My"));
     let d = d_avg / 1000.0;
@@ -674,7 +699,7 @@ fn punching(k: &Value, n: usize, fu: &Value, l: f64, b: f64, d_avg: f64, fcr: f6
         for q in 0..m {
             let x = xa + (a as f64 + 0.5) * dx;
             let y = ya + (q as f64 + 0.5) * dy;
-            inside += pressure_at(fu, x, y) * dx * dy;
+            inside += pq(x, y) * dx * dy;
         }
     }
     let vu_k = (p - inside).max(0.0);
@@ -791,6 +816,12 @@ pub fn check_footing(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&
     let mut checks: Vec<Value> = Vec::new();
     if loads.is_empty() {
         return json!({ "checks": [note("loads", "fnd", json!({}))], "pressure": null, "soil": so });
+    }
+    if loads.iter().any(|l| truthy(l.get("wall"))) {
+        if loads.len() == 1 {
+            return check_wall_footing(f, &loads[0], soil_in);
+        }
+        return json!({ "checks": [note("wall-mixed", "fnd", json!({}))], "pressure": null, "soil": merged_soil(soil_in) });
     }
     let lget = |l: &Value, group: &str, key: &str| l.get(group).and_then(|g| g.get(key)).and_then(Value::as_f64).unwrap_or(0.0);
     let sum_p: f64 = loads.iter().map(|l| lget(l, "service", "P")).sum();
@@ -1039,9 +1070,748 @@ pub fn check_footing(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&
     checks.push(mk("depth", "ACI 318-19 13.3.1.2", 150.0, above, "mm", json!({ "above": above.round() }), json!({})));
     for (i, k) in cols.iter().enumerate() {
         let kv = json!({ "x": k.0, "y": k.1, "cx": k.2, "cy": k.3, "P": k.4, "Mx": k.5, "My": k.6 });
-        checks.extend(punching(&kv, i + 1, &fu, l, b, d_avg, fcr, lam));
+        checks.extend(punching(&kv, i + 1, &|x, y| pressure_at(&fu, x, y), l, b, d_avg, fcr, lam));
     }
     json!({ "checks": checks, "pressure": field, "strength": fu, "info": info, "soil": so })
+}
+
+/// The soil with `SOIL_DEFAULTS` filled in (`{ ...SOIL_DEFAULTS, ...soilIn }`).
+fn merged_soil(soil_in: Option<&Value>) -> Value {
+    let mut soil = soil_defaults();
+    if let Some(o) = soil_in.and_then(Value::as_object)
+        && let Some(dst) = soil.as_object_mut()
+    {
+        for (k, v) in o {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
+    soil
+}
+fn soil_num(soil: &Value, key: &str) -> f64 {
+    soil.get(key).and_then(Value::as_f64).unwrap_or_else(|| soil_defaults().get(key).and_then(Value::as_f64).unwrap_or(0.0))
+}
+/// `v || d` for a load field.
+fn or_num(v: Option<&Value>, d: f64) -> f64 {
+    if truthy(v) { jsnum(v) } else { d }
+}
+
+/// `checkWallFooting(f, load, soil)`: a strip footing under one wall load, per meter of wall. The load's service and
+/// strength sets are kN/m and kN·m/m; `y` is where the wall's middle stands across B. The moment section is the face
+/// of a concrete wall and halfway between the wall's middle and face for masonry (ACI 318-19 Table 13.2.7.1); the
+/// shear section is d beyond it (13.2.7.2).
+pub fn check_wall_footing(f: &crate::rebar::Footing, load: &Value, soil_in: Option<&Value>) -> Value {
+    let soil = merged_soil(soil_in);
+    let sg = |k: &str| soil_num(&soil, k);
+    let (l, b, hh) = (f.l, f.b, f.h);
+    let c = f.mat.cover;
+    let fc = fc_of(&f.concrete);
+    let fy = sg("fy");
+    let lam = sg("lambda");
+    let bx = crate::rebar::bar(&f.mat.bar_x).cloned();
+    let by = crate::rebar::bar(&f.mat.bar_y).cloned();
+    let (Some(bx), Some(by)) = (bx, by) else {
+        return json!({ "checks": [], "pressure": null, "soil": soil });
+    };
+    let d_y = hh - c - bx.db - by.db / 2.0;
+    let h = hh / 1000.0;
+    let bm = b / 1000.0;
+    let yw = or_num(load.get("y"), 0.0);
+    let t = or_num(load.get("t"), 200.0);
+    let sv = load.get("service").unwrap_or(&Value::Null);
+    let w = sg("gammaConc") * bm * h + sg("gammaSoil") * bm * sg("fill") / 1000.0;
+    let sp = or_num(sv.get("P"), 0.0);
+    let svy = or_num(sv.get("Vy"), 0.0);
+    let n = sp + w;
+    let ey = if n > 0.0 { (sp * yw / 1000.0 - or_num(sv.get("Mx"), 0.0) + h * svy) / n * 1000.0 } else { 0.0 };
+    let field = pressure_field(n, 0.0, ey, 1000.0, b);
+    let field_ok = field.get("ok").and_then(Value::as_bool) == Some(true);
+    let partial = field.get("partial").and_then(Value::as_bool) == Some(true);
+    let qa = sg("qa");
+    let wall_word = load.get("wall").cloned().unwrap_or(Value::Null);
+    let info = json!({
+        "N": r1f(n), "W": r1f(w), "ex": 0.0, "ey": r1f(ey),
+        "qmax": if field_ok { json!(r1f(field.get("qmax").and_then(Value::as_f64).unwrap_or(0.0))) } else { Value::Null },
+        "partial": partial, "wall": wall_word
+    });
+    let mut checks: Vec<Value> = Vec::new();
+    if !field_ok {
+        checks.push(json!({
+            "id": "bearing", "clause": "ACI 318-19 13.2.6.1", "status": "fail", "unit": "kPa", "demand": f64::INFINITY,
+            "capacity": qa, "ratio": f64::INFINITY,
+            "vars": { "reason": field.get("reason").cloned().unwrap_or(json!("outside")), "N": r1f(n), "ex": 0.0, "ey": r1f(ey) }
+        }));
+    } else if qa > 0.0 {
+        let qmax = field.get("qmax").and_then(Value::as_f64).unwrap_or(0.0);
+        checks.push(mk(
+            "bearing",
+            "ACI 318-19 13.2.6.1",
+            qmax,
+            qa,
+            "kPa",
+            json!({ "q": r1f(qmax), "qa": qa, "partial": if partial { 1 } else { 0 }, "ex": 0.0, "ey": r1f(ey) }),
+            json!({}),
+        ));
+    } else {
+        checks.push(note(
+            "bearing",
+            "ACI 318-19 13.2.6.1",
+            json!({ "q": r1f(field.get("qmax").and_then(Value::as_f64).unwrap_or(0.0)), "partial": if partial { 1 } else { 0 }, "ex": 0.0, "ey": r1f(ey) }),
+        ));
+    }
+    if partial {
+        checks.push(note("liftoff", "ACI 318-19 13.2.6.1", json!({ "pct": (100.0 * (1.0 - contact_share(&field))).round() })));
+    }
+    if field_ok && n > 0.0 {
+        if sg("Es") > 0.0 {
+            let q = n / bm;
+            let wv = settlement(l, b, q, sg("Es"), sg("nu"));
+            let centre = wv.get("centre").and_then(Value::as_f64).unwrap_or(0.0);
+            let corner = wv.get("corner").and_then(Value::as_f64).unwrap_or(0.0);
+            checks.push(mk(
+                "settlement",
+                "elastic half-space, Boussinesq",
+                centre,
+                sg("slim"),
+                "mm",
+                json!({ "q": r1f(q), "centre": r1f(centre), "corner": r1f(corner), "diff": r1f(centre - corner), "lim": sg("slim") }),
+                json!({}),
+            ));
+        } else {
+            checks.push(note("settlement", "elastic half-space, Boussinesq", json!({ "q": r1f(n / bm) })));
+        }
+    }
+    let h0 = svy.abs();
+    if h0 > 1e-9 {
+        if sg("mu") > 0.0 && n > 0.0 {
+            checks.push(mk(
+                "sliding",
+                "ACI 318-19 13.2.6.1",
+                sg("fsSlide") * h0,
+                sg("mu") * n,
+                "kN/m",
+                json!({ "fs": r2f(sg("mu") * n / h0), "need": sg("fsSlide"), "H": r1f(h0), "N": r1f(n) }),
+                json!({}),
+            ));
+        } else {
+            checks.push(note("sliding", "ACI 318-19 13.2.6.1", json!({ "H": r1f(h0) })));
+        }
+    }
+    if n > 0.0 {
+        let e_max = ey.abs() / (b / 2.0);
+        let fs_ot = if e_max > 0.0 { 1.0 / e_max } else { f64::INFINITY };
+        if e_max > 1e-6 {
+            checks.push(mk(
+                "overturning",
+                "ACI 318-19 13.2.6.1",
+                sg("fsOt"),
+                fs_ot,
+                "",
+                json!({ "fs": r2f(fs_ot), "need": sg("fsOt") }),
+                json!({}),
+            ));
+        }
+    }
+    // strength: net pressure from the factored wall load alone
+    let su = load.get("strength").unwrap_or(&Value::Null);
+    let nu = or_num(su.get("P"), 0.0);
+    if !truthy(load.get("strength")) || !(nu > 0.0) {
+        checks.push(note("strength-loads", "ACI 318-19 13.2.6.1", json!({})));
+        return json!({
+            "checks": checks, "pressure": if field_ok { field } else { Value::Null }, "info": info, "soil": soil
+        });
+    }
+    let eyu = (nu * yw / 1000.0 - or_num(su.get("Mx"), 0.0) + h * or_num(su.get("Vy"), 0.0)) / nu * 1000.0;
+    let fu = pressure_field(nu, 0.0, eyu, 1000.0, b);
+    if fu.get("ok").and_then(Value::as_bool) != Some(true) {
+        checks.push(json!({
+            "id": "strength-pressure", "clause": "ACI 318-19 13.2.6.1", "status": "fail", "unit": "", "demand": f64::INFINITY,
+            "capacity": 0.0, "ratio": f64::INFINITY, "vars": { "reason": fu.get("reason").cloned().unwrap_or(json!("outside")) }
+        }));
+        return json!({
+            "checks": checks, "pressure": if field_ok { field } else { Value::Null }, "info": info, "soil": soil
+        });
+    }
+    let s = if load.get("wall").and_then(Value::as_str) == Some("masonry") { t / 4.0 } else { t / 2.0 };
+    let n_steps = 400usize;
+    let beyond = |cut: f64, side: f64| -> (f64, f64) {
+        let e = side * b / 2.0;
+        let len = (e - cut) * side;
+        if len <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let ds = len / n_steps as f64;
+        let (mut v, mut m) = (0.0, 0.0);
+        for i in 0..n_steps {
+            let u = (i as f64 + 0.5) * ds;
+            let q = pressure_at(&fu, 0.0, (cut + side * u) / 1000.0);
+            v += q * ds / 1000.0;
+            m += q * (u / 1000.0) * ds / 1000.0;
+        }
+        (v, m)
+    };
+    let mut sides: Vec<(f64, f64, f64, f64, f64)> = Vec::new();
+    for side in [1.0f64, -1.0f64] {
+        let (v, m) = beyond(yw + side * s, side);
+        let (v2, _) = beyond(yw + side * (s + d_y), side);
+        let over = b / 2.0 - side * yw - s;
+        sides.push((side, v, m, v2, over));
+    }
+    let gov = sides.iter().copied().reduce(|a, bb| if bb.2 > a.2 { bb } else { a }).unwrap_or((1.0, 0.0, 0.0, 0.0, 0.0));
+    let mu = gov.2;
+    let mu_per_m = mu * 1e6;
+    let as_prov = by.area * 1000.0 / f.mat.s_y;
+    let as_req = if mu_per_m > 0.0 {
+        crate::rc::aci318::required_as(&json!({ "b": 1000.0, "d": d_y, "fc": fc, "fy": fy, "Mu": mu_per_m, "phi": 0.9 }))
+    } else {
+        json!(0.0)
+    };
+    let rho_min = if fy < 420.0 { 0.0020 } else { 0.0014f64.max(0.0018 * 420.0 / fy) };
+    let as_min = rho_min * 1000.0 * hh;
+    let fx = "ACI 318-19 13.3.3, 22.3, Table 13.2.7.1";
+    if as_req.is_null() {
+        checks.push(json!({
+            "id": "flexure-y", "clause": fx, "status": "fail", "unit": "mm²/m", "demand": f64::INFINITY,
+            "capacity": as_prov, "ratio": f64::INFINITY,
+            "vars": { "dir": "y", "Mu": to_fixed(r1f(mu), 1), "d": d_y.round(), "reason": "depth", "wall": wall_word }
+        }));
+    } else {
+        let req = as_req.as_f64().unwrap_or(0.0);
+        checks.push(mk(
+            "flexure-y",
+            fx,
+            req.max(as_min),
+            as_prov,
+            "mm²/m",
+            json!({
+                "dir": "y", "bar": f.mat.bar_y.as_str(), "s": f.mat.s_y, "req": req.round(), "min": as_min.round(),
+                "prov": as_prov.round(), "Mu": to_fixed(r1f(mu), 1), "at": r2f(gov.0 * s / 1000.0 + yw / 1000.0), "wall": wall_word
+            }),
+            json!({}),
+        ));
+    }
+    // one-way shear at d beyond the moment section
+    let vu = sides.iter().map(|x| x.3).fold(0.0f64, f64::max).max(0.0);
+    let bs = crate::rc::aci318::beam_shear(&json!({
+        "bw": 1000.0, "d": d_y, "h": hh, "fc": fc, "fyt": 420.0, "Av": 0.0, "s": 0.0,
+        "Vu": vu * 1000.0, "As": as_prov, "lambda": lam
+    }));
+    let vc = bs.get("Vc").and_then(Value::as_f64).unwrap_or(0.0);
+    checks.push(mk(
+        "shear-y",
+        "ACI 318-19 13.2.6.2, 13.2.7.2, 22.5.5.1",
+        vu,
+        0.75 * vc / 1000.0,
+        "kN/m",
+        json!({ "dir": "y", "Vu": r1f(vu), "phiVc": r1f(0.75 * vc / 1000.0), "d": d_y.round(), "wall": wall_word }),
+        json!({}),
+    ));
+    // the bars along the wall: least shrinkage and temperature steel
+    let as_along = bx.area * 1000.0 / f.mat.s_x;
+    checks.push(mk(
+        "steel-along",
+        "ACI 318-19 24.4.3, 7.6.1",
+        as_min,
+        as_along,
+        "mm²/m",
+        json!({ "bar": f.mat.bar_x.as_str(), "s": f.mat.s_x, "min": as_min.round(), "prov": as_along.round() }),
+        json!({}),
+    ));
+    // development of the cross bars past the moment section, on the shorter overhang
+    let avail = sides.iter().map(|x| x.4).fold(f64::INFINITY, f64::min) - c;
+    let easy = f.mat.s_y - by.db >= by.db && c >= by.db;
+    let ld = development_length(&by, fy, fc, lam, easy);
+    let ldh = if f.mat.hooks { hook_development(&by, fy, fc, lam) } else { f64::INFINITY };
+    let as_ratio = if as_req.as_f64().unwrap_or(0.0) > 0.0 && as_prov > 0.0 {
+        1.0f64.min(as_req.as_f64().unwrap_or(0.0).max(as_min) / as_prov)
+    } else {
+        1.0
+    };
+    if avail >= ld {
+        checks.push(mk(
+            "development-y",
+            "ACI 318-19 25.4.2.3",
+            ld,
+            avail,
+            "mm",
+            json!({ "dir": "y", "ld": ld.round(), "avail": avail.round(), "by": "straight" }),
+            json!({}),
+        ));
+    } else if f.mat.hooks && avail >= ldh {
+        checks.push(mk(
+            "development-y",
+            "ACI 318-19 25.4.3.1",
+            ldh,
+            avail,
+            "mm",
+            json!({ "dir": "y", "ld": ldh.round(), "avail": avail.round(), "by": "hook" }),
+            json!({}),
+        ));
+    } else {
+        checks.push(mk(
+            "development-y",
+            "ACI 318-19 25.4.2.3",
+            ld,
+            avail,
+            "mm",
+            json!({
+                "dir": "y", "ld": ld.round(), "avail": avail.round(), "by": if f.mat.hooks { "hook-too" } else { "straight" },
+                "asRatio": r2f(as_ratio)
+            }),
+            json!({}),
+        ));
+    }
+    let above = hh - c - bx.db - by.db;
+    checks.push(mk("depth", "ACI 318-19 13.3.1.2", 150.0, above, "mm", json!({ "above": above.round() }), json!({})));
+    checks.push(note("punching", "ACI 318-19 22.6", json!({ "n": 1, "why": "wall" })));
+    json!({ "checks": checks, "pressure": if field_ok { field } else { Value::Null }, "strength": fu, "info": info, "soil": soil })
+}
+
+// ---- a flexible mat on springs ----
+
+/// `lam0(soil)`: the lightweight concrete factor (the plain-concrete hogging and one-way shear checks use it).
+fn lam0(soil: &Value) -> f64 {
+    soil.get("lambda").and_then(Value::as_f64).unwrap_or(1.0)
+}
+
+/// The raw mat mesh's nodes and plates, prepared for `interp`.
+struct SpringMesh {
+    plates: Vec<SpringPlate>,
+}
+struct SpringPlate {
+    nodes: Vec<(String, f64, f64)>,
+    x0: f64,
+    x1: f64,
+    y0: f64,
+    y1: f64,
+}
+impl SpringMesh {
+    fn new(nodes: &[Value], plates: &[Value]) -> Self {
+        let mut by_id: HashMap<String, (f64, f64)> = HashMap::new();
+        for n in nodes {
+            let id = n.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            let x = n.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+            let y = n.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+            by_id.insert(id, (x, y));
+        }
+        let mut ps: Vec<SpringPlate> = Vec::new();
+        for p in plates {
+            let ids: Vec<String> =
+                p.get("nodes").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+            let mut q: Vec<(String, f64, f64)> = Vec::new();
+            for id in ids {
+                if let Some((x, y)) = by_id.get(&id) {
+                    q.push((id, *x, *y));
+                }
+            }
+            if q.len() < 4 {
+                continue;
+            }
+            let x0 = q.iter().map(|v| v.1).fold(f64::INFINITY, f64::min);
+            let x1 = q.iter().map(|v| v.1).fold(f64::NEG_INFINITY, f64::max);
+            let y0 = q.iter().map(|v| v.2).fold(f64::INFINITY, f64::min);
+            let y1 = q.iter().map(|v| v.2).fold(f64::NEG_INFINITY, f64::max);
+            ps.push(SpringPlate { nodes: q, x0, x1, y0, y1 });
+        }
+        SpringMesh { plates: ps }
+    }
+}
+
+/// The springs' pressure (kPa) at a point (mm): the bilinear field of the node settlements times ks.
+fn interp(rs: &Value, idx: &HashMap<String, usize>, mesh: &SpringMesh, x: f64, y: f64, ks: f64) -> f64 {
+    let Some(e) = mesh.plates.iter().find(|h| x >= h.x0 - 1e-6 && x <= h.x1 + 1e-6 && y >= h.y0 - 1e-6 && y <= h.y1 + 1e-6) else {
+        return 0.0;
+    };
+    let u = |id: &str| -> f64 {
+        match idx.get(id) {
+            Some(k) => -rs.get("u").and_then(Value::as_array).and_then(|a| a.get(6 * k + 2)).and_then(Value::as_f64).unwrap_or(0.0),
+            None => f64::NAN,
+        }
+    };
+    let tx = if e.x1 > e.x0 { (x - e.x0) / (e.x1 - e.x0) } else { 0.0 };
+    let ty = if e.y1 > e.y0 { (y - e.y0) / (e.y1 - e.y0) } else { 0.0 };
+    let g = |cx: f64, cy: f64| -> f64 {
+        match e.nodes.iter().find(|(_, nx, ny)| (nx - cx).abs() < 1e-6 && (ny - cy).abs() < 1e-6) {
+            Some((id, _, _)) => u(id),
+            None => 0.0,
+        }
+    };
+    ks / 1000.0
+        * ((1.0 - tx) * (1.0 - ty) * g(e.x0, e.y0)
+            + tx * (1.0 - ty) * g(e.x1, e.y0)
+            + tx * ty * g(e.x1, e.y1)
+            + (1.0 - tx) * ty * g(e.x0, e.y1))
+}
+
+/// `flexibleMat(f, loads, soil, { size })`: a footing taken as a plate on elastic springs instead of a rigid body (a
+/// mat under many columns). The footing's L × B × H is meshed by the frame library's MITC4 plates (`slab_plates`),
+/// the soil is a Winkler bed of subgrade modulus `soil.ks` lumped on the nodes by tributary area, and every column
+/// load is spread over the nodes of its own footprint. Two sets run: service (settlement, contact pressure) and
+/// strength (bending moment and shear per metre, hogging, then the same punching as `check_footing`).
+pub fn flexible_mat(f: &crate::rebar::Footing, loads: &Value, soil_in: Option<&Value>, opts: Option<&Value>) -> Value {
+    let soil = merged_soil(soil_in);
+    let sg = |k: &str| soil_num(&soil, k);
+    if !(sg("ks") > 0.0) {
+        return json!({ "ok": false, "reason": "ks", "checks": [note("mat-ks", "plate on springs", json!({}))] });
+    }
+    let (l, b, hh) = (f.l, f.b, f.h);
+    let fc = fc_of(&f.concrete);
+    let all_loads = loads.as_array().cloned().unwrap_or_default();
+    let with_loads: Vec<&Value> = all_loads.iter().filter(|l| truthy(l.get("service")) || truthy(l.get("strength"))).collect();
+    if with_loads.is_empty() {
+        return json!({ "ok": false, "reason": "loads", "checks": [note("loads", "fnd", json!({}))] });
+    }
+    // the mesh must resolve the column footprints, within ~8000 nodes
+    let smallest = with_loads.iter().map(|l| or_num(l.get("cx"), 300.0).min(or_num(l.get("cy"), 300.0))).fold(f64::INFINITY, f64::min);
+    let opt_size = opts.and_then(|o| o.get("size")).filter(|v| truthy(Some(*v))).map(|v| jsnum(Some(v)));
+    let mut size = opt_size.unwrap_or_else(|| (600.0f64).min((150.0f64).max(l.min(b) / 14.0)).min((100.0f64).max(smallest / 3.0)));
+    size = size.max((l * b / 8000.0).sqrt());
+    let ec = 4700.0 * fc.sqrt();
+    let nu = 0.2;
+    let mut frame = json!({
+        "format": crate::frame_model::FORMAT, "version": crate::frame_model::VERSION, "name": "mat",
+        "nodes": [], "materials": [{ "id": "c", "name": "C", "E": ec, "G": ec / (2.0 * (1.0 + nu)), "rho": 2400 }],
+        "sections": [], "members": [], "supports": [], "cases": [], "combos": []
+    });
+    let mut pts: Vec<Value> = Vec::new();
+    for lv in &with_loads {
+        let lx = jsnum(lv.get("x"));
+        let ly = jsnum(lv.get("y"));
+        let cx = or_num(lv.get("cx"), 300.0);
+        let cy = or_num(lv.get("cy"), 300.0);
+        for sx in [-1.0f64, 1.0] {
+            for sy in [-1.0f64, 1.0] {
+                let x = lx + sx * cx / 2.0;
+                let y = ly + sy * cy / 2.0;
+                if x.abs() <= l / 2.0 && y.abs() <= b / 2.0 {
+                    pts.push(json!([x, y]));
+                }
+            }
+        }
+    }
+    let mesh_opts = json!({
+        "id": "m", "outline": [[-l / 2.0, -b / 2.0], [l / 2.0, -b / 2.0], [l / 2.0, b / 2.0], [-l / 2.0, b / 2.0]],
+        "z": 0.0, "t": hh, "material": "c", "size": size, "points": pts
+    });
+    if crate::plate_mesh::slab_plates(&mut frame, &mesh_opts).is_err()
+        || !frame.get("plates").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+    {
+        return json!({ "ok": false, "reason": "mesh", "checks": [note("mat-mesh", "plate on springs", json!({}))] });
+    }
+    let nodes = frame.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let plates = frame.get("plates").and_then(Value::as_array).cloned().unwrap_or_default();
+    let by_id: HashMap<String, (f64, f64)> = nodes
+        .iter()
+        .map(|n| {
+            (
+                n.get("id").and_then(Value::as_str).unwrap_or("").to_string(),
+                (n.get("x").and_then(Value::as_f64).unwrap_or(0.0), n.get("y").and_then(Value::as_f64).unwrap_or(0.0)),
+            )
+        })
+        .collect();
+    let mut trib: HashMap<String, f64> = HashMap::new();
+    for p in &plates {
+        let ids: Vec<&str> = p.get("nodes").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+        if ids.len() < 4 {
+            continue;
+        }
+        let q: Vec<(f64, f64)> = ids.iter().map(|id| by_id.get(*id).copied().unwrap_or((0.0, 0.0))).collect();
+        let area = ((q[2].0 - q[0].0) * (q[3].1 - q[1].1) - (q[3].0 - q[1].0) * (q[2].1 - q[0].1)).abs() / 2.0;
+        for id in ids {
+            *trib.entry(id.to_string()).or_insert(0.0) += area / 4.0;
+        }
+    }
+    let ks = sg("ks") * 1e-6; // kN/m³ → N/mm³
+    let supports: Vec<Value> = nodes
+        .iter()
+        .map(|n| {
+            let id = n.get("id").and_then(Value::as_str).unwrap_or("");
+            json!({
+                "node": id, "fix": [true, true, false, false, false, true],
+                "k": [0.0, 0.0, ks * trib.get(id).copied().unwrap_or(0.0), 0.0, 0.0, 0.0]
+            })
+        })
+        .collect();
+    frame["supports"] = json!(supports);
+    // a column's load on the nodes inside its footprint: P/n plus the moment shares, as a pile group would take them
+    let spread = |lv: &Value, set: &Value| -> Vec<Value> {
+        let lx = jsnum(lv.get("x"));
+        let ly = jsnum(lv.get("y"));
+        let hw = or_num(lv.get("cx"), 300.0) / 2.0 + 1.0;
+        let hh2 = or_num(lv.get("cy"), 300.0) / 2.0 + 1.0;
+        let mut at: Vec<Value> = nodes
+            .iter()
+            .filter(|n| {
+                (n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx).abs() <= hw
+                    && (n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly).abs() <= hh2
+            })
+            .cloned()
+            .collect();
+        if at.is_empty() {
+            let mut best: Option<(Value, f64)> = None;
+            for n in &nodes {
+                let dx = n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx;
+                let dy = n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly;
+                let d = hypot_n(&[dx, dy]);
+                if best.as_ref().is_none_or(|(_, bd)| d < *bd) {
+                    best = Some((n.clone(), d));
+                }
+            }
+            if let Some((n, _)) = best {
+                at = vec![n];
+            }
+        }
+        let sx2: f64 = at.iter().map(|n| ((n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx) / 1000.0).powi(2)).sum();
+        let sy2: f64 = at.iter().map(|n| ((n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly) / 1000.0).powi(2)).sum();
+        let sp = or_num(set.get("P"), 0.0);
+        let smy = or_num(set.get("My"), 0.0);
+        let smx = or_num(set.get("Mx"), 0.0);
+        at.iter()
+            .map(|n| {
+                let dx = (n.get("x").and_then(Value::as_f64).unwrap_or(0.0) - lx) / 1000.0;
+                let dy = (n.get("y").and_then(Value::as_f64).unwrap_or(0.0) - ly) / 1000.0;
+                let r = sp / at.len() as f64 + (if sx2 > 1e-12 { smy * dx / sx2 } else { 0.0 })
+                    - (if sy2 > 1e-12 { smx * dy / sy2 } else { 0.0 });
+                json!({ "type": "node", "node": n.get("id").cloned().unwrap_or(Value::Null), "F": [0.0, 0.0, -r * 1000.0, 0.0, 0.0, 0.0] })
+            })
+            .collect()
+    };
+    let mut cases: Vec<Value> = Vec::new();
+    for kind in ["service", "strength"] {
+        let list: Vec<&Value> = with_loads.iter().copied().filter(|lv| truthy(lv.get(kind))).collect();
+        if !list.is_empty() {
+            let mut ls: Vec<Value> = Vec::new();
+            for lv in &list {
+                ls.extend(spread(lv, lv.get(kind).unwrap_or(&Value::Null)));
+            }
+            cases.push(json!({ "id": kind, "name": kind, "kind": "other", "selfWeight": 0, "loads": ls }));
+        }
+    }
+    frame["cases"] = json!(cases);
+    let cf = match crate::frame_model::clean_frame(&frame) {
+        Ok(v) => v,
+        Err(e) => return json!({ "ok": false, "reason": "solve", "error": e, "checks": [] }),
+    };
+    let model = cf.get("model").cloned().unwrap_or(Value::Null);
+    let warnings = cf.get("warnings").cloned().unwrap_or_else(|| json!([]));
+    let sol = crate::frame_solve::solve_frame(&model, None, None);
+    if sol.get("ok").and_then(Value::as_bool) != Some(true) {
+        let err = sol.get("error").cloned().unwrap_or(Value::Null);
+        let reason = match &err {
+            Value::Object(o) => match o.get("code") {
+                Some(c) if truthy(Some(c)) => crate::js::string_of(Some(c)),
+                _ => {
+                    if truthy(Some(&err)) {
+                        crate::js::string_of(Some(&err))
+                    } else {
+                        String::new()
+                    }
+                }
+            },
+            Value::Null => String::new(),
+            v => {
+                if truthy(Some(v)) {
+                    crate::js::string_of(Some(v))
+                } else {
+                    String::new()
+                }
+            }
+        };
+        return json!({
+            "ok": false, "reason": "solve", "error": err,
+            "checks": [{
+                "id": "mat-solve", "clause": "plate on springs", "status": "fail", "unit": "", "demand": f64::INFINITY,
+                "capacity": 0.0, "ratio": f64::INFINITY, "vars": { "reason": reason }
+            }]
+        });
+    }
+    let idx: HashMap<String, usize> = model
+        .get("nodes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(k, n)| (n.get("id").and_then(Value::as_str).unwrap_or("").to_string(), k))
+        .collect();
+    let results = sol.get("results").cloned().unwrap_or(Value::Null);
+    let r_service = results.get("case:service").filter(|v| truthy(Some(v))).cloned();
+    let r_strength = results.get("case:strength").filter(|v| truthy(Some(v))).cloned();
+    let mut checks: Vec<Value> = Vec::new();
+    let mut out = json!({
+        "ok": true, "checks": [], "size": size, "nodes": nodes.len(), "plates": plates.len(), "warnings": warnings
+    });
+    if let Some(rs) = &r_service {
+        let uarr = rs.get("u").and_then(Value::as_array).cloned().unwrap_or_default();
+        let uf = |k: usize| -> f64 { uarr.get(6 * k + 2).and_then(Value::as_f64).unwrap_or(0.0) };
+        let (mut w, mut q, mut w_min) = (0.0f64, 0.0f64, f64::INFINITY);
+        let mut a: HashMap<String, f64> = HashMap::new();
+        for n in &nodes {
+            let id = n.get("id").and_then(Value::as_str).unwrap_or("");
+            let Some(k) = idx.get(id) else { continue };
+            let uz = -uf(*k);
+            w = w.max(uz);
+            w_min = w_min.min(uz);
+            q = q.max(sg("ks") * uz / 1000.0);
+            a.insert(id.to_string(), uz);
+        }
+        out["settleMax"] = json!(w);
+        out["settleMin"] = json!(w_min);
+        out["qMax"] = json!(q);
+        let reaction: f64 = nodes
+            .iter()
+            .map(|n| {
+                let id = n.get("id").and_then(Value::as_str).unwrap_or("");
+                ks * trib.get(id).copied().unwrap_or(0.0) * a.get(id).copied().unwrap_or(0.0)
+            })
+            .sum::<f64>()
+            / 1000.0;
+        out["reaction"] = json!(reaction);
+        if sg("qa") > 0.0 {
+            checks.push(mk(
+                "mat-bearing",
+                "plate on springs; ACI 318-19 13.2.6.1",
+                q,
+                sg("qa"),
+                "kPa",
+                json!({ "q": r1f(q), "qa": sg("qa"), "w": r2f(w), "diff": r2f(w - w_min) }),
+                json!({}),
+            ));
+        } else {
+            checks.push(note(
+                "mat-bearing",
+                "plate on springs; ACI 318-19 13.2.6.1",
+                json!({ "q": r1f(q), "w": r2f(w), "diff": r2f(w - w_min) }),
+            ));
+        }
+        checks.push(note("mat-settlement", "plate on springs", json!({ "max": r2f(w), "min": r2f(w_min), "diff": r2f(w - w_min) })));
+    }
+    if let Some(rs) = &r_strength {
+        let prep = sol.get("prep").cloned().unwrap_or(Value::Null);
+        let nr = crate::plate_solve::plate_node_results(&prep, rs);
+        let (mut mx_p, mut mx_n, mut my_p, mut my_n, mut qv) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let bx = crate::rebar::bar(&f.mat.bar_x).cloned();
+        let by = crate::rebar::bar(&f.mat.bar_y).cloned();
+        let (Some(bx), Some(by)) = (bx, by) else {
+            out["checks"] = json!(checks);
+            return out;
+        };
+        let dd = hh - f.mat.cover - bx.db;
+        let near_column = |n: &Value| -> bool {
+            let nx = n.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+            let ny = n.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+            with_loads.iter().any(|lv| {
+                let lx = jsnum(lv.get("x"));
+                let ly = jsnum(lv.get("y"));
+                (nx - lx).abs() < or_num(lv.get("cx"), 300.0) / 2.0 + dd && (ny - ly).abs() < or_num(lv.get("cy"), 300.0) / 2.0 + dd
+            })
+        };
+        for n in &nodes {
+            let id = n.get("id").and_then(Value::as_str).unwrap_or("");
+            let Some(k) = idx.get(id) else { continue };
+            let Some(v) = nr.get(k.to_string()).and_then(Value::as_array).and_then(|a| a.first()).and_then(|e| e.get("values")) else {
+                continue;
+            };
+            let g = |i: usize| v.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+            mx_p = mx_p.max(g(3));
+            mx_n = mx_n.min(g(3));
+            my_p = my_p.max(g(4));
+            my_n = my_n.min(g(4));
+            if !near_column(n) {
+                qv = qv.max(hypot_n(&[g(6), g(7)]));
+            }
+        }
+        // N·mm/mm → kN·m/m; N/mm → kN/m
+        let (mxp, mxn, myp, myn) = (mx_p / 1000.0, mx_n / 1000.0, my_p / 1000.0, my_n / 1000.0);
+        out["MxPos"] = json!(mxp);
+        out["MxNeg"] = json!(mxn);
+        out["MyPos"] = json!(myp);
+        out["MyNeg"] = json!(myn);
+        out["Vmax"] = json!(qv);
+        let c = f.mat.cover;
+        let fy = sg("fy");
+        let rho_min = if fy < 420.0 { 0.0020 } else { 0.0014f64.max(0.0018 * 420.0 / fy) };
+        let as_min = rho_min * 1000.0 * hh;
+        let d_x = hh - c - bx.db / 2.0;
+        let d_y = hh - c - bx.db - by.db / 2.0;
+        let lam = lam0(&soil);
+        for axis in ["x", "y"] {
+            let (bar, s_bar, d, pos, neg, name) = if axis == "x" {
+                (&bx, f.mat.s_x, d_x, mxp, mxn, f.mat.bar_x.as_str())
+            } else {
+                (&by, f.mat.s_y, d_y, myp, myn, f.mat.bar_y.as_str())
+            };
+            let as_prov = bar.area * 1000.0 / s_bar;
+            let mu = pos * 1e6; // N·mm per metre
+            let req_v = if mu > 0.0 {
+                crate::rc::aci318::required_as(&json!({ "b": 1000.0, "d": d, "fc": fc, "fy": fy, "Mu": mu, "phi": 0.9 }))
+            } else {
+                json!(0.0)
+            };
+            if req_v.is_null() {
+                checks.push(json!({
+                    "id": format!("mat-flexure-{axis}"), "clause": "ACI 318-19 13.3.3, 22.3", "status": "fail",
+                    "unit": "mm²/m", "demand": f64::INFINITY, "capacity": as_prov, "ratio": f64::INFINITY,
+                    "vars": { "dir": axis, "Mu": r1f(pos) }
+                }));
+            } else {
+                let req = req_v.as_f64().unwrap_or(0.0);
+                checks.push(mk(
+                    &format!("mat-flexure-{axis}"),
+                    "ACI 318-19 13.3.3, 22.3",
+                    req.max(as_min),
+                    as_prov,
+                    "mm²/m",
+                    json!({
+                        "dir": axis, "bar": name, "s": s_bar, "req": req.round(), "min": as_min.round(),
+                        "prov": as_prov.round(), "Mu": r1f(pos)
+                    }),
+                    json!({}),
+                ));
+            }
+            // hogging (tension on the top face): plain concrete's flexural strength (ACI 318-19 14.5.2, Sm = h²/6)
+            let hog = -neg;
+            if hog > 0.02 * pos.max(1.0) {
+                let cap = 0.60 * 0.42 * lam * fc.sqrt() * (hh * hh / 6.0) * 1000.0 / 1e6; // kN·m/m
+                checks.push(mk(
+                    &format!("mat-hogging-{axis}"),
+                    "ACI 318-19 14.5.2.1",
+                    hog,
+                    cap,
+                    "kN·m/m",
+                    json!({ "dir": axis, "Mu": r1f(hog), "cap": r1f(cap) }),
+                    json!({}),
+                ));
+            }
+        }
+        // one-way shear at the plate's largest transverse force against the concrete's strength at d
+        let d_avg = (d_x + d_y) / 2.0;
+        let vcap = 0.75 * 0.17 * lam * fc.sqrt() * d_avg; // N/mm
+        checks.push(mk(
+            "mat-shear",
+            "ACI 318-19 22.5.5.1",
+            qv,
+            vcap,
+            "kN/m",
+            json!({ "Vu": r1f(qv), "phiVc": r1f(vcap), "d": d_avg.round() }),
+            json!({}),
+        ));
+        // punching: the strength pressure is the springs' own
+        let mesh = SpringMesh::new(&nodes, &plates);
+        let qfun = |x: f64, y: f64| interp(rs, &idx, &mesh, x * 1000.0, y * 1000.0, sg("ks"));
+        let fcr = fc.sqrt();
+        let mut pi = 0usize;
+        for lv in with_loads.iter().filter(|lv| truthy(lv.get("strength"))) {
+            pi += 1;
+            let set = lv.get("strength").unwrap_or(&Value::Null);
+            let k = json!({
+                "x": jsnum(lv.get("x")) / 1000.0, "y": jsnum(lv.get("y")) / 1000.0,
+                "cx": or_num(lv.get("cx"), 300.0) / 1000.0, "cy": or_num(lv.get("cy"), 300.0) / 1000.0,
+                "P": or_num(set.get("P"), 0.0), "Mx": or_num(set.get("Mx"), 0.0), "My": or_num(set.get("My"), 0.0)
+            });
+            checks.extend(punching(&k, pi, &qfun, l, b, d_avg, fcr, lam));
+        }
+    }
+    out["checks"] = json!(checks);
+    out
 }
 
 #[cfg(test)]
@@ -1258,5 +2028,73 @@ mod tests {
         assert!((l["Vy"].as_f64().unwrap_or(0.0) - 4.0).abs() < 1e-9);
         assert!((l["Mx"].as_f64().unwrap_or(0.0) + 2.0).abs() < 1e-9);
         assert!((l["My"].as_f64().unwrap_or(0.0) - 3.0).abs() < 1e-9);
+    }
+
+    fn close(a: &Value, b: &Value, rel: f64, abs: f64, path: &str) {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => {
+                let (x, y) = (x.as_f64().unwrap_or(0.0), y.as_f64().unwrap_or(0.0));
+                let d = (x - y).abs();
+                assert!(d <= abs + rel * x.abs().max(y.abs()), "{path}: {x} vs {y}");
+            }
+            (Value::Array(x), Value::Array(y)) => {
+                assert_eq!(x.len(), y.len(), "{path}: length {} vs {}", x.len(), y.len());
+                for (i, (u, v)) in x.iter().zip(y).enumerate() {
+                    close(u, v, rel, abs, &format!("{path}[{i}]"));
+                }
+            }
+            (Value::Object(x), Value::Object(y)) => {
+                assert_eq!(
+                    x.keys().collect::<Vec<_>>(),
+                    y.keys().collect::<Vec<_>>(),
+                    "{path}: keys {:?} vs {:?}",
+                    x.keys().collect::<Vec<_>>(),
+                    y.keys().collect::<Vec<_>>()
+                );
+                for (k, u) in x {
+                    close(u, &y[k], rel, abs, &format!("{path}.{k}"));
+                }
+            }
+            _ => assert_eq!(a, b, "{path}"),
+        }
+    }
+
+    /// Expected values are a Node run of the reference (`tests/data/foundation_oracle.json`; foundation.js + rebar.js +
+    /// frame/* at detailcraft-v0.16.0): checkWallFooting, checkFooting's wall dispatch, cleanLoad/cleanFoundation's
+    /// wall loads and flexibleMat.
+    #[test]
+    fn foundation_016_oracle() {
+        let o: Value = serde_json::from_str(include_str!("../tests/data/foundation_oracle.json")).unwrap_or(Value::Null);
+        // checkWallFooting: bearing, settlement, sliding, overturning, flexure (wall/masonry face), shear, steel
+        // along the wall, development and punching note
+        for c in o["wall_cases"].as_array().into_iter().flatten() {
+            let f = crate::rebar::clean_footing(&c["in"]["f"]).expect("footing");
+            let got = check_wall_footing(&f, &c["in"]["load"], Some(&c["in"]["soil"]));
+            close(&got, &c["out"], 1e-7, 1e-4, &format!("wall/{}", c["name"]));
+        }
+        // checkFooting hands a single wall load to checkWallFooting, notes a mixed load, and leaves columns alone
+        for c in o["check_footing_cases"].as_array().into_iter().flatten() {
+            let f = crate::rebar::clean_footing(&c["in"]["f"]).expect("footing");
+            let got = check_footing(&f, &c["in"]["loads"], Some(&c["in"]["soil"]));
+            if c["name"] == "wall_mixed" {
+                close(&got, &c["out"], 1e-7, 1e-4, "check_footing/wall_mixed");
+            } else {
+                let pick = json!({ "checks": got["checks"], "pressure": got["pressure"], "info": got["info"] });
+                close(&pick, &c["out"], 1e-7, 1e-4, &format!("check_footing/{}", c["name"]));
+            }
+        }
+        // cleanLoad keeps a wall, its thickness and per-meter loads only; a bad wall word is a column
+        for c in o["clean_load_cases"].as_array().into_iter().flatten() {
+            let got = clean_load(&c["in"]).unwrap_or(Value::Null);
+            close(&got, &c["out"], 1e-9, 1e-9, "clean_load");
+        }
+        let cf = clean_foundation(&o["clean_foundation"]["in"]);
+        close(&cf.unwrap_or(Value::Null), &o["clean_foundation"]["out"], 1e-9, 1e-9, "clean_foundation");
+        // flexibleMat: the mesh, springs, service/strength sets, flexure/hogging/shear/punching and the refusals
+        for c in o["flexible_mat_cases"].as_array().into_iter().flatten() {
+            let f = crate::rebar::clean_footing(&c["f"]).expect("footing");
+            let got = flexible_mat(&f, &c["loads"], Some(&c["soil"]), Some(&c["opts"]));
+            close(&got, &c["out"], 1e-6, 1e-4, &format!("flexible_mat/{}", c["name"]));
+        }
     }
 }

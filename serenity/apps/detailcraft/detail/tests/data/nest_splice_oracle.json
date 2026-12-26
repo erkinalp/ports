@@ -1,0 +1,2719 @@
+{
+ "zones": [
+  {
+   "name": "plain member",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     0,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "hole in the middle",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       4000,
+       22
+      ]
+     ],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     0,
+     3839
+    ],
+    [
+     4161,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "cope at start and end",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [
+      [
+       "start",
+       300
+      ],
+      [
+       "end",
+       500
+      ]
+     ],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     450,
+     11350
+    ]
+   ]
+  },
+  {
+   "name": "two marks, the shortest bounds the zones",
+   "clear": 150,
+   "ids": [
+    "m1",
+    "m2"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      10000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 10000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "m2",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      8000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 8000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     0,
+     8000
+    ]
+   ]
+  },
+  {
+   "name": "holes across marks",
+   "clear": 150,
+   "ids": [
+    "m1",
+    "m2"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      10000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 10000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       2000,
+       200
+      ]
+     ],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "m2",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       7000,
+       100
+      ]
+     ],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     0,
+     1750
+    ],
+    [
+     2250,
+     6800
+    ],
+    [
+     7200,
+     10000
+    ]
+   ]
+  },
+  {
+   "name": "welded plate attached along the member",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "p1",
+     "start": [
+      3000,
+      0,
+      0
+     ],
+     "end": [
+      3400,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 400,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 20
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m1"
+    }
+   ],
+   "expect": [
+    [
+     0,
+     2850
+    ],
+    [
+     3550,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "welded part across a column with voff",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      0,
+      0,
+      4000
+     ],
+     "rotation": 0,
+     "length": 4000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "p1",
+     "start": [
+      0,
+      100,
+      1000
+     ],
+     "end": [
+      500,
+      100,
+      1000
+     ],
+     "rotation": 0,
+     "length": 500,
+     "voff": 20,
+     "profile": {
+      "width": 200,
+      "depth": 20
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m1"
+    }
+   ],
+   "expect": [
+    [
+     0,
+     860
+    ],
+    [
+     1180,
+     4000
+    ]
+   ]
+  },
+  {
+   "name": "attached to another mark is ignored",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "m2",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      6000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 6000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "p1",
+     "start": [
+      3000,
+      0,
+      0
+     ],
+     "end": [
+      3400,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 400,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 20
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m2"
+    }
+   ],
+   "expect": [
+    [
+     0,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "overlapping holes and cope merged, clear 150",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       1000,
+       600
+      ],
+      [
+       1500,
+       400
+      ]
+     ],
+     "cuts": [
+      [
+       "start",
+       500
+      ]
+     ],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     1850,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "everything shut gives no zone",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      1000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 1000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       500,
+       3000
+      ]
+     ],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "clear zero",
+   "clear": 0,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       4000,
+       100
+      ]
+     ],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     0,
+     3950
+    ],
+    [
+     4050,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "hole at the start clamps",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [
+      [
+       50,
+       200
+      ]
+     ],
+     "cuts": [],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     300,
+     12000
+    ]
+   ]
+  },
+  {
+   "name": "attached part perpendicular to the member",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      10000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 10000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "p1",
+     "start": [
+      5000,
+      0,
+      0
+     ],
+     "end": [
+      5000,
+      0,
+      1000
+     ],
+     "rotation": 0,
+     "length": 1000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 20
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m1"
+    }
+   ],
+   "expect": [
+    [
+     0,
+     4840
+    ],
+    [
+     5160,
+     10000
+    ]
+   ]
+  },
+  {
+   "name": "rotated member and rotated attached part",
+   "clear": 100,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      8000,
+      0,
+      0
+     ],
+     "rotation": 30,
+     "length": 8000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "p1",
+     "start": [
+      2000,
+      0,
+      0
+     ],
+     "end": [
+      2600,
+      0,
+      0
+     ],
+     "rotation": 15,
+     "length": 600,
+     "voff": -12,
+     "profile": {
+      "width": 150,
+      "depth": 25
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m1"
+    }
+   ],
+   "expect": [
+    [
+     0,
+     1900
+    ],
+    [
+     2700,
+     8000
+    ]
+   ]
+  },
+  {
+   "name": "several attached parts on two marks",
+   "clear": 150,
+   "ids": [
+    "m1",
+    "m2"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      12000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 12000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "m2",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      10000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 10000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": null
+    },
+    {
+     "id": "p1",
+     "start": [
+      2000,
+      0,
+      0
+     ],
+     "end": [
+      2500,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 500,
+     "voff": 0,
+     "profile": {
+      "width": 120,
+      "depth": 16
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m1"
+    },
+    {
+     "id": "p2",
+     "start": [
+      4000,
+      0,
+      0
+     ],
+     "end": [
+      4400,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 400,
+     "voff": 0,
+     "profile": {
+      "width": 120,
+      "depth": 16
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m2"
+    },
+    {
+     "id": "p3",
+     "start": [
+      9000,
+      0,
+      0
+     ],
+     "end": [
+      9300,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 300,
+     "voff": 0,
+     "profile": {
+      "width": 120,
+      "depth": 16
+     },
+     "holes": [],
+     "cuts": [],
+     "attachTo": "m1"
+    }
+   ],
+   "expect": [
+    [
+     0,
+     1850
+    ],
+    [
+     2650,
+     3850
+    ],
+    [
+     4550,
+     8850
+    ],
+    [
+     9450,
+     10000
+    ]
+   ]
+  },
+  {
+   "name": "zero-length cuts are ignored",
+   "clear": 150,
+   "ids": [
+    "m1"
+   ],
+   "parts": [
+    {
+     "id": "m1",
+     "start": [
+      0,
+      0,
+      0
+     ],
+     "end": [
+      5000,
+      0,
+      0
+     ],
+     "rotation": 0,
+     "length": 5000,
+     "voff": 0,
+     "profile": {
+      "width": 200,
+      "depth": 400
+     },
+     "holes": [],
+     "cuts": [
+      [
+       "start",
+       0
+      ],
+      [
+       "end",
+       0
+      ]
+     ],
+     "attachTo": null
+    }
+   ],
+   "expect": [
+    [
+     0,
+     5000
+    ]
+   ]
+  }
+ ],
+ "bars": [
+  {
+   "name": "whole pieces only",
+   "opts": {
+    "max": 12000,
+    "kerf": 3,
+    "trim": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 5000
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 3000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "a",
+        "length": 5000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 3000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "splice in two saves a bar",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "min": 1000,
+    "per": 2,
+    "long": 6000
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8400
+       },
+       {
+        "mark": "d",
+        "length": 3600,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 1200
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       },
+       {
+        "mark": "d",
+        "length": 1200,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "splice from the far end (flip)",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800,
+     "zones": [
+      [
+       3600,
+       4800
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8400
+       },
+       {
+        "mark": "d",
+        "length": 3600,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       },
+       {
+        "mark": "d",
+        "length": 1200,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 3600
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "splice from the far end with a near zone too",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800,
+     "zones": [
+      [
+       0,
+       1000
+      ],
+      [
+       3600,
+       4800
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8400
+       },
+       {
+        "mark": "d",
+        "length": 3600,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       },
+       {
+        "mark": "d",
+        "length": 1200,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 3600
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "whole piece stays whole while another splices",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800,
+     "whole": true
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       },
+       {
+        "mark": "a",
+        "length": 1200,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 4800,
+        "whole": true
+       },
+       {
+        "mark": "a",
+        "length": 7200,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 1200
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "empty zones item stays whole while another splices",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800,
+     "zones": []
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       },
+       {
+        "mark": "a",
+        "length": 1200,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 4800,
+        "zones": []
+       },
+       {
+        "mark": "a",
+        "length": 7200,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 1200
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "whole pieces are never spliced",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000,
+     "whole": true
+    },
+    {
+     "mark": "b",
+     "length": 9000,
+     "whole": true
+    },
+    {
+     "mark": "c",
+     "length": 9000,
+     "whole": true
+    },
+    {
+     "mark": "d",
+     "length": 8000,
+     "whole": true
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 9000,
+        "whole": true
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000,
+        "whole": true
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000,
+        "whole": true
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 8000,
+        "whole": true
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "empty zones are nowhere",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000,
+     "zones": []
+    },
+    {
+     "mark": "b",
+     "length": 9000,
+     "zones": []
+    },
+    {
+     "mark": "c",
+     "length": 9000,
+     "zones": []
+    },
+    {
+     "mark": "d",
+     "length": 8000,
+     "zones": []
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 9000,
+        "zones": []
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000,
+        "zones": []
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000,
+        "zones": []
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 8000,
+        "zones": []
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "per zero blocks the splice",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "per": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8400
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 4800
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "per one allows one splice in two",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "per": 1
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8400
+       },
+       {
+        "mark": "d",
+        "length": 3600,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 1200
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       },
+       {
+        "mark": "d",
+        "length": 1200,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "min filters the leftovers",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "min": 2000
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8400
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8400
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 4800
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "three splices save a bar",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "min": 1000,
+    "per": 2,
+    "long": 6000
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000
+    },
+    {
+     "mark": "b",
+     "length": 9000
+    },
+    {
+     "mark": "c",
+     "length": 9000
+    },
+    {
+     "mark": "d",
+     "length": 8000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 9000
+       },
+       {
+        "mark": "d",
+        "length": 3000,
+        "of": 1,
+        "seg": 1,
+        "segs": 3,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000
+       },
+       {
+        "mark": "d",
+        "length": 3000,
+        "of": 1,
+        "seg": 2,
+        "segs": 3,
+        "at": 3000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000
+       },
+       {
+        "mark": "d",
+        "length": 2000,
+        "of": 1,
+        "seg": 3,
+        "segs": 3,
+        "at": 6000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "three blocked by long",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "long": 9000
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000
+    },
+    {
+     "mark": "b",
+     "length": 9000
+    },
+    {
+     "mark": "c",
+     "length": 9000
+    },
+    {
+     "mark": "d",
+     "length": 8000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 9000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 8000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "three blocked by per",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "per": 1
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000
+    },
+    {
+     "mark": "b",
+     "length": 9000
+    },
+    {
+     "mark": "c",
+     "length": 9000
+    },
+    {
+     "mark": "d",
+     "length": 8000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 9000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 8000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "three blocked by 3*min",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "min": 3000
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000,
+     "whole": true
+    },
+    {
+     "mark": "b",
+     "length": 9000,
+     "whole": true
+    },
+    {
+     "mark": "c",
+     "length": 9000,
+     "whole": true
+    },
+    {
+     "mark": "d",
+     "length": 8000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 9000,
+        "whole": true
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000,
+        "whole": true
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000,
+        "whole": true
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 8000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "three at exactly 3*min",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "min": 3000
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 9000
+    },
+    {
+     "mark": "b",
+     "length": 9000
+    },
+    {
+     "mark": "c",
+     "length": 9000
+    },
+    {
+     "mark": "d",
+     "length": 8000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 9000
+       },
+       {
+        "mark": "a",
+        "length": 3000,
+        "of": 1,
+        "seg": 1,
+        "segs": 3,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 9000
+       },
+       {
+        "mark": "a",
+        "length": 3000,
+        "of": 1,
+        "seg": 2,
+        "segs": 3,
+        "at": 3000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "d",
+        "length": 8000
+       },
+       {
+        "mark": "a",
+        "length": 3000,
+        "of": 1,
+        "seg": 3,
+        "segs": 3,
+        "at": 6000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "a piece longer than a bar cut in two",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000
+    },
+    {
+     "mark": "b",
+     "length": 5000
+    },
+    {
+     "mark": "c",
+     "length": 3000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 12000,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 5000
+       },
+       {
+        "mark": "c",
+        "length": 3000
+       },
+       {
+        "mark": "a",
+        "length": 2000,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 12000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "a piece longer than a bar cut in three",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 26000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 12000,
+        "of": 1,
+        "seg": 1,
+        "segs": 3,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 12000,
+        "of": 1,
+        "seg": 2,
+        "segs": 3,
+        "at": 12000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 2000,
+        "of": 1,
+        "seg": 3,
+        "segs": 3,
+        "at": 24000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "zones constrain the long cut",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 26000,
+     "zones": [
+      [
+       0,
+       8000
+      ],
+      [
+       18000,
+       26000
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 12000,
+        "of": 1,
+        "seg": 2,
+        "segs": 3,
+        "at": 8000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8000,
+        "of": 1,
+        "seg": 1,
+        "segs": 3,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 6000,
+        "of": 1,
+        "seg": 3,
+        "segs": 3,
+        "at": 20000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "whole long piece is too long",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000,
+     "whole": true
+    },
+    {
+     "mark": "b",
+     "length": 5000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 5000
+       }
+      ]
+     }
+    ],
+    "tooLong": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "empty zones long piece is too long",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000,
+     "zones": []
+    }
+   ],
+   "expect": {
+    "bars": [],
+    "tooLong": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "narrow zones long piece is too long",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000,
+     "zones": [
+      [
+       0,
+       1500
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "bars": [],
+    "tooLong": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "zones only at the far end do not cut long (no flip)",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000,
+     "zones": [
+      [
+       13000,
+       14000
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "bars": [],
+    "tooLong": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "too long does not take a bar",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000,
+     "whole": true
+    },
+    {
+     "mark": "b",
+     "length": 5000
+    },
+    {
+     "mark": "c",
+     "length": 3000
+    },
+    {
+     "mark": "d",
+     "length": 4000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 5000
+       },
+       {
+        "mark": "d",
+        "length": 4000
+       },
+       {
+        "mark": "c",
+        "length": 3000
+       }
+      ]
+     }
+    ],
+    "tooLong": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "long cut and splice together",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 14000
+    },
+    {
+     "mark": "b",
+     "length": 8400
+    },
+    {
+     "mark": "c",
+     "length": 6000
+    },
+    {
+     "mark": "d",
+     "length": 4800
+    },
+    {
+     "mark": "e",
+     "length": 4800
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 12000,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 8400
+       },
+       {
+        "mark": "a",
+        "length": 2000,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 12000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "c",
+        "length": 6000
+       },
+       {
+        "mark": "d",
+        "length": 4800
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "e",
+        "length": 4800
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "exactly max is whole",
+   "opts": {
+    "max": 12000,
+    "kerf": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 12000
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 12000
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4000
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "trim and kerf reduce the room",
+   "opts": {
+    "max": 12000,
+    "kerf": 3,
+    "trim": 100
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 7000
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4800
+    },
+    {
+     "mark": "d",
+     "length": 4800
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 7000
+       },
+       {
+        "mark": "c",
+        "length": 4800
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "d",
+        "length": 4800
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "kerf accounted, splice in two saves a bar",
+   "opts": {
+    "max": 12000,
+    "kerf": 3,
+    "trim": 0
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8000
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4000
+    },
+    {
+     "mark": "d",
+     "length": 4000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8000
+       },
+       {
+        "mark": "d",
+        "length": 2006,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 1994
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4000
+       },
+       {
+        "mark": "d",
+        "length": 1994,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  },
+  {
+   "name": "trim accounted, splice in two saves a bar",
+   "opts": {
+    "max": 12000,
+    "kerf": 0,
+    "trim": 100
+   },
+   "items": [
+    {
+     "mark": "a",
+     "length": 8000
+    },
+    {
+     "mark": "b",
+     "length": 6000
+    },
+    {
+     "mark": "c",
+     "length": 4000
+    },
+    {
+     "mark": "d",
+     "length": 4000
+    }
+   ],
+   "expect": {
+    "bars": [
+     {
+      "cuts": [
+       {
+        "mark": "a",
+        "length": 8000
+       },
+       {
+        "mark": "d",
+        "length": 2100,
+        "of": 1,
+        "seg": 2,
+        "segs": 2,
+        "at": 1900
+       }
+      ]
+     },
+     {
+      "cuts": [
+       {
+        "mark": "b",
+        "length": 6000
+       },
+       {
+        "mark": "c",
+        "length": 4000
+       },
+       {
+        "mark": "d",
+        "length": 1900,
+        "of": 1,
+        "seg": 1,
+        "segs": 2,
+        "at": 0
+       }
+      ]
+     }
+    ],
+    "tooLong": []
+   }
+  }
+ ]
+}

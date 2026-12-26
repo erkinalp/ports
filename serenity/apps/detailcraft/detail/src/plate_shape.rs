@@ -191,6 +191,11 @@ pub fn tessellate(pts: &[Pt], max_deg: f64) -> Vec<V2> {
     });
     out
 }
+/// `tessellate(loop, maxDeg)` of one outline loop as stored in a part's `outline` (`plate.js`; `weld-list.js`
+/// `plateShape`).
+pub fn tessellate_loop(loop_v: &Value, max_deg: f64) -> Vec<[f64; 2]> {
+    tessellate(&loop_pts(loop_v), max_deg)
+}
 /// `reverseLoop(loop)`.
 pub fn reverse_loop(pts: &[Pt]) -> Vec<Pt> {
     let n = pts.len();

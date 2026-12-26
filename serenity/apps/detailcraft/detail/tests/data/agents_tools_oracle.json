@@ -1,0 +1,4271 @@
+{
+ "state": {
+  "format": "detailcraft",
+  "version": 2,
+  "name": "Agent test",
+  "grids": {
+   "x": [
+    {
+     "label": "1",
+     "at": 0
+    },
+    {
+     "label": "2",
+     "at": 6000
+    },
+    {
+     "label": "3",
+     "at": 12000
+    }
+   ],
+   "y": [
+    {
+     "label": "A",
+     "at": 0
+    },
+    {
+     "label": "B",
+     "at": 7000
+    }
+   ]
+  },
+  "levels": [
+   {
+    "name": "Level 1",
+    "z": 0
+   },
+   {
+    "name": "Level 2",
+    "z": 4000
+   }
+  ],
+  "members": [
+   {
+    "id": "m1",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     0,
+     0,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m2",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     6000,
+     0,
+     0
+    ],
+    "end": [
+     6000,
+     0,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m3",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     12000,
+     0,
+     0
+    ],
+    "end": [
+     12000,
+     0,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m4",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     0,
+     7000,
+     0
+    ],
+    "end": [
+     0,
+     7000,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m5",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     6000,
+     7000,
+     0
+    ],
+    "end": [
+     6000,
+     7000,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m6",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     12000,
+     7000,
+     0
+    ],
+    "end": [
+     12000,
+     7000,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m7",
+    "type": "beam",
+    "profile": "W16x26",
+    "material": "A992",
+    "start": [
+     0,
+     0,
+     4000
+    ],
+    "end": [
+     6000,
+     0,
+     4000
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m8",
+    "type": "beam",
+    "profile": "W16x26",
+    "material": "A992",
+    "start": [
+     6000,
+     0,
+     4000
+    ],
+    "end": [
+     12000,
+     0,
+     4000
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m9",
+    "type": "beam",
+    "profile": "W16x26",
+    "material": "A992",
+    "start": [
+     0,
+     7000,
+     4000
+    ],
+    "end": [
+     6000,
+     7000,
+     4000
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m10",
+    "type": "beam",
+    "profile": "W16x26",
+    "material": "A992",
+    "start": [
+     6000,
+     7000,
+     4000
+    ],
+    "end": [
+     12000,
+     7000,
+     4000
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "m11",
+    "type": "brace",
+    "profile": "HSS4x4x1/4",
+    "material": "A500 Gr C",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     6000,
+     0,
+     4000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   }
+  ],
+  "connections": [
+   {
+    "id": "j12",
+    "type": "endplate",
+    "beam": "m7",
+    "end": "start",
+    "column": "m1",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j13",
+    "type": "endplate",
+    "beam": "m7",
+    "end": "end",
+    "column": "m2",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j14",
+    "type": "endplate",
+    "beam": "m8",
+    "end": "start",
+    "column": "m2",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j15",
+    "type": "endplate",
+    "beam": "m8",
+    "end": "end",
+    "column": "m3",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j16",
+    "type": "endplate",
+    "beam": "m9",
+    "end": "start",
+    "column": "m4",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j17",
+    "type": "endplate",
+    "beam": "m9",
+    "end": "end",
+    "column": "m5",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j18",
+    "type": "endplate",
+    "beam": "m10",
+    "end": "start",
+    "column": "m5",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j19",
+    "type": "endplate",
+    "beam": "m10",
+    "end": "end",
+    "column": "m6",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "j20",
+    "type": "baseplate",
+    "column": "m1",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "j21",
+    "type": "baseplate",
+    "column": "m2",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "j22",
+    "type": "baseplate",
+    "column": "m3",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "j23",
+    "type": "baseplate",
+    "column": "m4",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "j24",
+    "type": "baseplate",
+    "column": "m5",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "j25",
+    "type": "baseplate",
+    "column": "m6",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   }
+  ],
+  "footings": [
+   {
+    "id": "f26",
+    "x": 0,
+    "y": 0,
+    "top": 0,
+    "L": 2000,
+    "B": 2000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": false,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    },
+    "phase": 1
+   },
+   {
+    "id": "f27",
+    "x": 6000,
+    "y": 0,
+    "top": 0,
+    "L": 2000,
+    "B": 2000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": false,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    },
+    "phase": 1
+   },
+   {
+    "id": "f28",
+    "x": 12000,
+    "y": 0,
+    "top": 0,
+    "L": 2000,
+    "B": 2000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": false,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    },
+    "phase": 1
+   },
+   {
+    "id": "f29",
+    "x": 0,
+    "y": 7000,
+    "top": 0,
+    "L": 2000,
+    "B": 2000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": false,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    },
+    "phase": 1
+   },
+   {
+    "id": "f30",
+    "x": 6000,
+    "y": 7000,
+    "top": 0,
+    "L": 2000,
+    "B": 2000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": false,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    },
+    "phase": 1
+   },
+   {
+    "id": "f31",
+    "x": 12000,
+    "y": 7000,
+    "top": 0,
+    "L": 2000,
+    "B": 2000,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": false,
+     "bar": "#6",
+     "nx": 2,
+     "ny": 2,
+     "sx": 250,
+     "sy": 250,
+     "projection": 600,
+     "hook": true
+    },
+    "phase": 1
+   },
+   {
+    "id": "f32",
+    "x": 16000,
+    "y": 3500,
+    "top": 0,
+    "L": 2400,
+    "B": 1800,
+    "H": 600,
+    "rotation": 0,
+    "concrete": "4000 psi",
+    "mat": {
+     "barX": "#5",
+     "sX": 250,
+     "barY": "#5",
+     "sY": 250,
+     "cover": 75,
+     "hooks": true
+    },
+    "starters": {
+     "on": true,
+     "bar": "#6",
+     "nx": 3,
+     "ny": 2,
+     "sx": 200,
+     "sy": 250,
+     "projection": 750,
+     "hook": true
+    },
+    "phase": 1
+   }
+  ],
+  "stairs": [],
+  "bolts": [],
+  "profiles": [],
+  "seq": 33,
+  "phases": [
+   {
+    "n": 1,
+    "name": ""
+   }
+  ],
+  "numbering": {
+   "perPhase": true
+  },
+  "issues": [],
+  "foundation": {
+   "soil": {
+    "qa": 200,
+    "mu": 0.4,
+    "fill": 300,
+    "gammaSoil": 19,
+    "gammaConc": 24,
+    "fsSlide": 1.5,
+    "fsOt": 1.5,
+    "fy": 420,
+    "lambda": 1,
+    "Es": 0,
+    "nu": 0.3,
+    "slim": 25,
+    "ks": 0
+   },
+   "loads": {
+    "f26": [
+     {
+      "x": 0,
+      "y": 0,
+      "cx": 300,
+      "cy": 300,
+      "service": {
+       "P": 400,
+       "Vx": 20,
+       "Vy": 10,
+       "Mx": 30,
+       "My": 20
+      },
+      "strength": {
+       "P": 600,
+       "Vx": 30,
+       "Vy": 15,
+       "Mx": 40,
+       "My": 25
+      }
+     }
+    ]
+   }
+  },
+  "erection": {
+   "cranes": [
+    {
+     "id": "c1",
+     "name": "Crane 1",
+     "at": [
+      3000,
+      -6000
+     ],
+     "chart": [
+      {
+       "radius": 10,
+       "kg": 5000
+      },
+      {
+       "radius": 20,
+       "kg": 3000
+      },
+      {
+       "radius": 30,
+       "kg": 1200
+      }
+     ],
+     "hookHeight": 12000,
+     "deductKg": 0,
+     "speed": 20,
+     "hookMin": 4,
+     "setMin": 8,
+     "releaseMin": 2
+    }
+   ],
+   "laydown": null,
+   "laydownGap": 6000,
+   "riggingPct": 5,
+   "headroom": 1500,
+   "limit": 0.85,
+   "clearance": 500
+  },
+  "framing": {
+   "panels": [
+    {
+     "id": "p1w",
+     "name": "Wall 1",
+     "kind": "wall",
+     "material": "timber",
+     "size": "2x4",
+     "length": 3600,
+     "height": 2400,
+     "spacing": 400,
+     "topPlates": 2,
+     "headerSize": "2x10",
+     "headerPlies": 2,
+     "openings": [
+      {
+       "x": 900,
+       "width": 900,
+       "height": 2100,
+       "sill": 0
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "reads": {
+  "app_info": {
+   "app": "detailcraft",
+   "title": "DetailCraft",
+   "busy": null,
+   "name": "Agent test",
+   "unsaved": false,
+   "members": 11,
+   "connections": 14,
+   "footings": 7,
+   "stairs": 0,
+   "looseBolts": 0,
+   "parts": 25,
+   "partMarks": 6,
+   "assemblies": 4,
+   "bolts": 88,
+   "steelKg": 3082.2,
+   "problems": 0
+  },
+  "model_describe": {
+   "name": "Agent test",
+   "units": "mm",
+   "grids": {
+    "numbered": [
+     {
+      "label": "1",
+      "x": 0
+     },
+     {
+      "label": "2",
+      "x": 6000
+     },
+     {
+      "label": "3",
+      "x": 12000
+     }
+    ],
+    "lettered": [
+     {
+      "label": "A",
+      "y": 0
+     },
+     {
+      "label": "B",
+      "y": 7000
+     }
+    ]
+   },
+   "levels": [
+    {
+     "name": "Level 1",
+     "z": 0
+    },
+    {
+     "name": "Level 2",
+     "z": 4000
+    }
+   ],
+   "phases": [
+    {
+     "n": 1,
+     "name": ""
+    }
+   ],
+   "members": [
+    {
+     "type": "column",
+     "count": 6,
+     "profiles": [
+      {
+       "name": "W12x50",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "type": "beam",
+     "count": 4,
+     "profiles": [
+      {
+       "name": "W16x26",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "type": "brace",
+     "count": 1,
+     "profiles": [
+      {
+       "name": "HSS4x4x1/4",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "type": "endplate",
+     "count": 8
+    },
+    {
+     "type": "baseplate",
+     "count": 6
+    }
+   ],
+   "footings": 7,
+   "stairs": []
+  },
+  "parts_list:{\"limit\":5}": {
+   "total": 6,
+   "offset": 0,
+   "parts": [
+    {
+     "mark": "c1",
+     "type": "column",
+     "profile": "W12x50",
+     "material": "A992",
+     "length": 3975,
+     "count": 2,
+     "weightEachKg": 295.8,
+     "weightKg": 591.5,
+     "phase": 1,
+     "assemblies": [
+      "C1"
+     ],
+     "ids": [
+      "m2",
+      "m5"
+     ]
+    },
+    {
+     "mark": "c2",
+     "type": "column",
+     "profile": "W12x50",
+     "material": "A992",
+     "length": 3975,
+     "count": 4,
+     "weightEachKg": 295.8,
+     "weightKg": 1183.1,
+     "phase": 1,
+     "assemblies": [
+      "C2"
+     ],
+     "ids": [
+      "m1",
+      "m3",
+      "m4",
+      "m6"
+     ]
+    },
+    {
+     "mark": "b1",
+     "type": "beam",
+     "profile": "W16x26",
+     "material": "A992",
+     "length": 5650.1,
+     "count": 4,
+     "weightEachKg": 218.6,
+     "weightKg": 874.5,
+     "phase": 1,
+     "assemblies": [
+      "B1"
+     ],
+     "ids": [
+      "m7",
+      "m8",
+      "m9",
+      "m10"
+     ]
+    },
+    {
+     "mark": "br1",
+     "type": "brace",
+     "profile": "HSS4x4x1/4",
+     "material": "A500 Gr C",
+     "length": 7211.1,
+     "count": 1,
+     "weightEachKg": 131,
+     "weightKg": 131,
+     "phase": 1,
+     "assemblies": [
+      "BR1"
+     ],
+     "ids": [
+      "m11"
+     ]
+    },
+    {
+     "mark": "p1",
+     "type": "plate",
+     "profile": "PL20x180",
+     "material": "A36",
+     "length": 398.8,
+     "count": 8,
+     "weightEachKg": 11.3,
+     "weightKg": 90.2,
+     "phase": 1,
+     "assemblies": [
+      "B1"
+     ],
+     "ids": [
+      "j12.plate",
+      "j13.plate",
+      "j14.plate",
+      "j15.plate",
+      "j16.plate",
+      "j17.plate",
+      "j18.plate",
+      "j19.plate"
+     ]
+    }
+   ]
+  },
+  "problems_list": {
+   "problems": []
+  },
+  "clash_check": {
+   "checked": 32,
+   "clashes": [
+    {
+     "a": {
+      "kind": "member",
+      "id": "m11",
+      "part": "br1"
+     },
+     "b": {
+      "kind": "footing",
+      "id": "f26",
+      "part": "footing:f26"
+     },
+     "depth": 42.3,
+     "at": [
+      28.2,
+      39,
+      -42.3
+     ],
+     "kind": "concrete"
+    },
+    {
+     "a": {
+      "kind": "member",
+      "id": "m11",
+      "part": "br1"
+     },
+     "b": {
+      "kind": "conn",
+      "id": "j20",
+      "part": "p2"
+     },
+     "depth": 12.5,
+     "at": [
+      97.1,
+      49.8,
+      12.5
+     ],
+     "kind": "steel"
+    },
+    {
+     "a": {
+      "kind": "member",
+      "id": "m11",
+      "part": "br1"
+     },
+     "b": {
+      "kind": "conn",
+      "id": "j13",
+      "part": "p1"
+     },
+     "depth": 10,
+     "at": [
+      5835,
+      42,
+      3950.6
+     ],
+     "kind": "steel"
+    },
+    {
+     "a": {
+      "kind": "member",
+      "id": "m1",
+      "part": "c2"
+     },
+     "b": {
+      "kind": "member",
+      "id": "m11",
+      "part": "br1"
+     },
+     "depth": 8,
+     "at": [
+      147,
+      -50.8,
+      106.7
+     ],
+     "kind": "steel"
+    },
+    {
+     "a": {
+      "kind": "member",
+      "id": "m2",
+      "part": "c1"
+     },
+     "b": {
+      "kind": "member",
+      "id": "m11",
+      "part": "br1"
+     },
+     "depth": 7.4,
+     "at": [
+      5853.9,
+      -50.8,
+      3893.9
+     ],
+     "kind": "steel"
+    },
+    {
+     "a": {
+      "kind": "member",
+      "id": "m7",
+      "part": "b1"
+     },
+     "b": {
+      "kind": "member",
+      "id": "m11",
+      "part": "br1"
+     },
+     "depth": 3.2,
+     "at": [
+      5383.6,
+      0,
+      3650.1
+     ],
+     "kind": "steel"
+    }
+   ],
+   "total": 6
+  },
+  "footing_congestion": {
+   "footings": [
+    {
+     "id": "f26",
+     "mark": "F1",
+     "needMm": 25.4,
+     "tightestMm": 213.4,
+     "ratio": 0.12,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f27",
+     "mark": "F1",
+     "needMm": 25.4,
+     "tightestMm": 213.4,
+     "ratio": 0.12,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f28",
+     "mark": "F1",
+     "needMm": 25.4,
+     "tightestMm": 213.4,
+     "ratio": 0.12,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f29",
+     "mark": "F1",
+     "needMm": 25.4,
+     "tightestMm": 213.4,
+     "ratio": 0.12,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f30",
+     "mark": "F1",
+     "needMm": 25.4,
+     "tightestMm": 213.4,
+     "ratio": 0.12,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f31",
+     "mark": "F1",
+     "needMm": 25.4,
+     "tightestMm": 213.4,
+     "ratio": 0.12,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f32",
+     "mark": "F2",
+     "needMm": 25.4,
+     "tightestMm": 58.4,
+     "ratio": 0.43,
+     "atMm": [
+      143,
+      -127
+     ],
+     "tightShare": 0
+    }
+   ]
+  },
+  "footing_congestion:{\"aggregate\":20,\"vibrator\":40}": {
+   "footings": [
+    {
+     "id": "f26",
+     "mark": "F1",
+     "needMm": 40,
+     "tightestMm": 213.4,
+     "ratio": 0.19,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f27",
+     "mark": "F1",
+     "needMm": 40,
+     "tightestMm": 213.4,
+     "ratio": 0.19,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f28",
+     "mark": "F1",
+     "needMm": 40,
+     "tightestMm": 213.4,
+     "ratio": 0.19,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f29",
+     "mark": "F1",
+     "needMm": 40,
+     "tightestMm": 213.4,
+     "ratio": 0.19,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f30",
+     "mark": "F1",
+     "needMm": 40,
+     "tightestMm": 213.4,
+     "ratio": 0.19,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f31",
+     "mark": "F1",
+     "needMm": 40,
+     "tightestMm": 213.4,
+     "ratio": 0.19,
+     "atMm": [
+      -902,
+      -902
+     ],
+     "tightShare": 0
+    },
+    {
+     "id": "f32",
+     "mark": "F2",
+     "needMm": 40,
+     "tightestMm": 58.4,
+     "ratio": 0.68,
+     "atMm": [
+      143,
+      -127
+     ],
+     "tightShare": 0
+    }
+   ]
+  },
+  "footing_check": {
+   "footings": [
+    {
+     "id": "f26",
+     "mark": "F1",
+     "checks": [
+      {
+       "id": "bearing",
+       "clause": "ACI 318-19 13.2.6.1",
+       "status": "ok",
+       "demand": 162.1,
+       "capacity": 200,
+       "unit": "kPa",
+       "ratio": 0.811,
+       "vars": {
+        "q": 162.1,
+        "qa": 200,
+        "partial": 0,
+        "ex": 66.6,
+        "ey": -50
+       }
+      },
+      {
+       "id": "settlement",
+       "clause": "elastic half-space, Boussinesq",
+       "status": "note",
+       "demand": 0,
+       "capacity": 0,
+       "unit": "",
+       "ratio": 0,
+       "vars": {
+        "q": 120.1
+       }
+      },
+      {
+       "id": "sliding",
+       "clause": "ACI 318-19 13.2.6.1",
+       "status": "ok",
+       "demand": 33.54,
+       "capacity": 192.16,
+       "unit": "kN",
+       "ratio": 0.175,
+       "vars": {
+        "fs": 8.59,
+        "need": 1.5,
+        "H": 22.4,
+        "N": 480.4
+       }
+      },
+      {
+       "id": "overturning",
+       "clause": "ACI 318-19 13.2.6.1",
+       "status": "ok",
+       "demand": 1.5,
+       "capacity": 15.01,
+       "unit": "",
+       "ratio": 0.1,
+       "vars": {
+        "fs": 15.01,
+        "need": 1.5
+       }
+      },
+      {
+       "id": "flexure-x",
+       "clause": "ACI 318-19 13.3.3, 22.3",
+       "status": "fail",
+       "demand": 1080,
+       "capacity": 800,
+       "unit": "mm²/m",
+       "ratio": 1.35,
+       "vars": {
+        "dir": "x",
+        "bar": "#5",
+        "s": 250,
+        "req": 322,
+        "min": 1080,
+        "prov": 800,
+        "Mu": 62.5,
+        "at": 0.15
+       }
+      },
+      {
+       "id": "shear-x",
+       "clause": "ACI 318-19 13.2.6.2, 22.5.5.1",
+       "status": "ok",
+       "demand": 117.78,
+       "capacity": 251.03,
+       "unit": "kN",
+       "ratio": 0.469,
+       "vars": {
+        "dir": "x",
+        "Vu": 117.8,
+        "phiVc": 251,
+        "d": 517
+       }
+      },
+      {
+       "id": "development-x",
+       "clause": "ACI 318-19 25.4.2.3",
+       "status": "ok",
+       "demand": 604.58,
+       "capacity": 775,
+       "unit": "mm",
+       "ratio": 0.78,
+       "vars": {
+        "dir": "x",
+        "ld": 605,
+        "avail": 775,
+        "by": "straight"
+       }
+      },
+      {
+       "id": "flexure-y",
+       "clause": "ACI 318-19 13.3.3, 22.3",
+       "status": "fail",
+       "demand": 1080,
+       "capacity": 800,
+       "unit": "mm²/m",
+       "ratio": 1.35,
+       "vars": {
+        "dir": "y",
+        "bar": "#5",
+        "s": 250,
+        "req": 320,
+        "min": 1080,
+        "prov": 800,
+        "Mu": 60.2,
+        "at": -0.15
+       }
+      },
+      {
+       "id": "shear-y",
+       "clause": "ACI 318-19 13.2.6.2, 22.5.5.1",
+       "status": "ok",
+       "demand": 118.03,
+       "capacity": 248.45,
+       "unit": "kN",
+       "ratio": 0.475,
+       "vars": {
+        "dir": "y",
+        "Vu": 118,
+        "phiVc": 248.4,
+        "d": 501
+       }
+      },
+      {
+       "id": "development-y",
+       "clause": "ACI 318-19 25.4.2.3",
+       "status": "ok",
+       "demand": 604.58,
+       "capacity": 775,
+       "unit": "mm",
+       "ratio": 0.78,
+       "vars": {
+        "dir": "y",
+        "ld": 605,
+        "avail": 775,
+        "by": "straight"
+       }
+      },
+      {
+       "id": "depth",
+       "clause": "ACI 318-19 13.3.1.2",
+       "status": "ok",
+       "demand": 150,
+       "capacity": 493.25,
+       "unit": "mm",
+       "ratio": 0.304,
+       "vars": {
+        "above": 493
+       }
+      },
+      {
+       "id": "punching",
+       "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+       "status": "ok",
+       "demand": 0.36,
+       "capacity": 1.05,
+       "unit": "MPa",
+       "ratio": 0.339,
+       "vars": {
+        "n": 1,
+        "where": "interior",
+        "Vu": 501.8,
+        "vu": 0.36,
+        "phivc": 1.05,
+        "bo": 3237,
+        "d": 509
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "footing_check:{\"footing\":\"f26\"}": {
+   "footings": [
+    {
+     "id": "f26",
+     "mark": "F1",
+     "checks": [
+      {
+       "id": "bearing",
+       "clause": "ACI 318-19 13.2.6.1",
+       "status": "ok",
+       "demand": 162.1,
+       "capacity": 200,
+       "unit": "kPa",
+       "ratio": 0.811,
+       "vars": {
+        "q": 162.1,
+        "qa": 200,
+        "partial": 0,
+        "ex": 66.6,
+        "ey": -50
+       }
+      },
+      {
+       "id": "settlement",
+       "clause": "elastic half-space, Boussinesq",
+       "status": "note",
+       "demand": 0,
+       "capacity": 0,
+       "unit": "",
+       "ratio": 0,
+       "vars": {
+        "q": 120.1
+       }
+      },
+      {
+       "id": "sliding",
+       "clause": "ACI 318-19 13.2.6.1",
+       "status": "ok",
+       "demand": 33.54,
+       "capacity": 192.16,
+       "unit": "kN",
+       "ratio": 0.175,
+       "vars": {
+        "fs": 8.59,
+        "need": 1.5,
+        "H": 22.4,
+        "N": 480.4
+       }
+      },
+      {
+       "id": "overturning",
+       "clause": "ACI 318-19 13.2.6.1",
+       "status": "ok",
+       "demand": 1.5,
+       "capacity": 15.01,
+       "unit": "",
+       "ratio": 0.1,
+       "vars": {
+        "fs": 15.01,
+        "need": 1.5
+       }
+      },
+      {
+       "id": "flexure-x",
+       "clause": "ACI 318-19 13.3.3, 22.3",
+       "status": "fail",
+       "demand": 1080,
+       "capacity": 800,
+       "unit": "mm²/m",
+       "ratio": 1.35,
+       "vars": {
+        "dir": "x",
+        "bar": "#5",
+        "s": 250,
+        "req": 322,
+        "min": 1080,
+        "prov": 800,
+        "Mu": 62.5,
+        "at": 0.15
+       }
+      },
+      {
+       "id": "shear-x",
+       "clause": "ACI 318-19 13.2.6.2, 22.5.5.1",
+       "status": "ok",
+       "demand": 117.78,
+       "capacity": 251.03,
+       "unit": "kN",
+       "ratio": 0.469,
+       "vars": {
+        "dir": "x",
+        "Vu": 117.8,
+        "phiVc": 251,
+        "d": 517
+       }
+      },
+      {
+       "id": "development-x",
+       "clause": "ACI 318-19 25.4.2.3",
+       "status": "ok",
+       "demand": 604.58,
+       "capacity": 775,
+       "unit": "mm",
+       "ratio": 0.78,
+       "vars": {
+        "dir": "x",
+        "ld": 605,
+        "avail": 775,
+        "by": "straight"
+       }
+      },
+      {
+       "id": "flexure-y",
+       "clause": "ACI 318-19 13.3.3, 22.3",
+       "status": "fail",
+       "demand": 1080,
+       "capacity": 800,
+       "unit": "mm²/m",
+       "ratio": 1.35,
+       "vars": {
+        "dir": "y",
+        "bar": "#5",
+        "s": 250,
+        "req": 320,
+        "min": 1080,
+        "prov": 800,
+        "Mu": 60.2,
+        "at": -0.15
+       }
+      },
+      {
+       "id": "shear-y",
+       "clause": "ACI 318-19 13.2.6.2, 22.5.5.1",
+       "status": "ok",
+       "demand": 118.03,
+       "capacity": 248.45,
+       "unit": "kN",
+       "ratio": 0.475,
+       "vars": {
+        "dir": "y",
+        "Vu": 118,
+        "phiVc": 248.4,
+        "d": 501
+       }
+      },
+      {
+       "id": "development-y",
+       "clause": "ACI 318-19 25.4.2.3",
+       "status": "ok",
+       "demand": 604.58,
+       "capacity": 775,
+       "unit": "mm",
+       "ratio": 0.78,
+       "vars": {
+        "dir": "y",
+        "ld": 605,
+        "avail": 775,
+        "by": "straight"
+       }
+      },
+      {
+       "id": "depth",
+       "clause": "ACI 318-19 13.3.1.2",
+       "status": "ok",
+       "demand": 150,
+       "capacity": 493.25,
+       "unit": "mm",
+       "ratio": 0.304,
+       "vars": {
+        "above": 493
+       }
+      },
+      {
+       "id": "punching",
+       "clause": "ACI 318-19 13.2.6.3, 22.6.5.2",
+       "status": "ok",
+       "demand": 0.36,
+       "capacity": 1.05,
+       "unit": "MPa",
+       "ratio": 0.339,
+       "vars": {
+        "n": 1,
+        "where": "interior",
+        "Vu": 501.8,
+        "vu": 0.36,
+        "phivc": 1.05,
+        "bo": 3237,
+        "d": 509
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "pile_group_check:{\"piles\":[{\"x\":-500,\"y\":-500},{\"x\":500,\"y\":-500},{\"x\":-500,\"y\":500},{\"x\":500,\"y\":500}],\"P\":1000,\"Mx\":100,\"My\":50,\"compression\":400,\"tension\":50}": {
+   "reactionsKN": [
+    175,
+    225,
+    275,
+    325
+   ],
+   "checks": [
+    {
+     "id": "pile-compression",
+     "clause": "pile group, elastic method",
+     "demand": 325,
+     "capacity": 400,
+     "unit": "kN",
+     "ratio": 0.8125,
+     "status": "ok",
+     "vars": {
+      "n": 4,
+      "R": 325,
+      "cap": 400,
+      "pile": 4
+     }
+    }
+   ],
+   "equilibrium": true
+  },
+  "retaining_wall_check:{\"H\":3000,\"baseThickness\":400,\"stem\":300,\"toe\":600,\"heel\":1800,\"gamma\":18,\"phi\":30,\"surcharge\":10,\"qa\":150,\"mu\":0.5}": {
+   "Ka": 0.3333,
+   "PaKNperM": 34.68,
+   "weightKNperM": 162.72,
+   "eccentricityM": 0.121,
+   "baseQmaxKPa": 76.5,
+   "checks": [
+    {
+     "id": "wall-overturning",
+     "clause": "Rankine; overturning about the toe",
+     "demand": 87.856,
+     "capacity": 258.55199999999996,
+     "unit": "kN·m/m",
+     "ratio": 0.33980011757789536,
+     "status": "ok",
+     "vars": {
+      "fs": 4.41,
+      "need": 1.5,
+      "Mo": 58.6,
+      "Mr": 258.6
+     }
+    },
+    {
+     "id": "wall-sliding",
+     "clause": "Rankine; sliding on the base",
+     "demand": 69.02000000000001,
+     "capacity": 81.36,
+     "unit": "kN/m",
+     "ratio": 0.8483284169124878,
+     "status": "ok",
+     "vars": {
+      "fs": 1.77,
+      "need": 1.5,
+      "H": 46,
+      "W": 162.7
+     }
+    },
+    {
+     "id": "wall-bearing",
+     "clause": "base pressure",
+     "demand": 76.47297668038411,
+     "capacity": 150,
+     "unit": "kPa",
+     "ratio": 0.509819844535894,
+     "status": "ok",
+     "vars": {
+      "q": 76.5,
+      "qa": 150,
+      "e": 0.12,
+      "kern": 0.45
+     }
+    }
+   ]
+  },
+  "framing_panels": {
+   "panels": [
+    {
+     "id": "p1w",
+     "name": "Wall 1",
+     "kind": "wall",
+     "material": "timber",
+     "spec": {
+      "id": "p1w",
+      "name": "Wall 1",
+      "kind": "wall",
+      "material": "timber",
+      "size": "2x4",
+      "length": 3600,
+      "height": 2400,
+      "spacing": 400,
+      "topPlates": 2,
+      "headerSize": "2x10",
+      "headerPlies": 2,
+      "openings": [
+       {
+        "x": 900,
+        "width": 900,
+        "height": 2100,
+        "sill": 0
+       }
+      ]
+     },
+     "summary": {
+      "pieces": 17,
+      "metres": 39.74
+     },
+     "cutList": [
+      {
+       "mark": "H1",
+       "piece": "header",
+       "size": "2x10",
+       "lengthMm": 976,
+       "count": 2
+      },
+      {
+       "mark": "P1",
+       "piece": "plate",
+       "size": "2x4",
+       "lengthMm": 3600,
+       "count": 3
+      },
+      {
+       "mark": "S1",
+       "piece": "stud",
+       "size": "2x4",
+       "lengthMm": 2286,
+       "count": 8
+      },
+      {
+       "mark": "K1",
+       "piece": "king",
+       "size": "2x4",
+       "lengthMm": 2286,
+       "count": 2
+      },
+      {
+       "mark": "J1",
+       "piece": "jack",
+       "size": "2x4",
+       "lengthMm": 2062,
+       "count": 2
+      }
+     ],
+     "issues": [
+      "tall"
+     ]
+    }
+   ]
+  },
+  "constructability_check": {
+   "problems": [
+    {
+     "code": "cons.access",
+     "severity": "warning",
+     "about": [
+      {
+       "kind": "conn",
+       "id": "j13"
+      }
+     ],
+     "conn": "j13",
+     "n": 6,
+     "side": "head",
+     "part": "m11",
+     "free": 0,
+     "need": 60
+    },
+    {
+     "code": "cons.access",
+     "severity": "warning",
+     "about": [
+      {
+       "kind": "conn",
+       "id": "j13"
+      }
+     ],
+     "conn": "j13",
+     "n": 2,
+     "side": "nut",
+     "part": "m11",
+     "free": 0,
+     "need": 60
+    },
+    {
+     "code": "cons.weld",
+     "severity": "warning",
+     "about": [
+      {
+       "kind": "conn",
+       "id": "j12"
+      },
+      {
+       "kind": "conn",
+       "id": "j13"
+      },
+      {
+       "kind": "conn",
+       "id": "j14"
+      },
+      {
+       "kind": "conn",
+       "id": "j15"
+      },
+      {
+       "kind": "conn",
+       "id": "j16"
+      },
+      {
+       "kind": "conn",
+       "id": "j17"
+      },
+      {
+       "kind": "conn",
+       "id": "j18"
+      },
+      {
+       "kind": "conn",
+       "id": "j19"
+      }
+     ],
+     "n": 8,
+     "conns": "j12, j13, j14, j15, j16, j17",
+     "size": 8,
+     "limit": 4.8,
+     "t": 6.4,
+     "which": "max"
+    },
+    {
+     "code": "cons.weld",
+     "severity": "warning",
+     "about": [
+      {
+       "kind": "conn",
+       "id": "j20"
+      },
+      {
+       "kind": "conn",
+       "id": "j21"
+      },
+      {
+       "kind": "conn",
+       "id": "j22"
+      },
+      {
+       "kind": "conn",
+       "id": "j23"
+      },
+      {
+       "kind": "conn",
+       "id": "j24"
+      },
+      {
+       "kind": "conn",
+       "id": "j25"
+      }
+     ],
+     "n": 6,
+     "conns": "j20, j21, j22, j23, j24, j25",
+     "size": 8,
+     "limit": 7.8,
+     "t": 9.4,
+     "which": "max"
+    },
+    {
+     "code": "cons.weldaccess",
+     "severity": "warning",
+     "about": [
+      {
+       "kind": "conn",
+       "id": "j13"
+      }
+     ],
+     "conn": "j13",
+     "part": "m11",
+     "pct": 9,
+     "free": 15.1,
+     "need": 30,
+     "size": 8,
+     "where": "All around the beam end"
+    },
+    {
+     "code": "cons.weldaccess",
+     "severity": "warning",
+     "about": [
+      {
+       "kind": "conn",
+       "id": "j20"
+      }
+     ],
+     "conn": "j20",
+     "part": "m11",
+     "pct": 18,
+     "free": 15.1,
+     "need": 30,
+     "size": 8,
+     "where": "All around the column base"
+    },
+    {
+     "code": "cons.water",
+     "severity": "note",
+     "about": [
+      {
+       "kind": "member",
+       "id": "m11"
+      }
+     ],
+     "member": "m11",
+     "kind": "open"
+    }
+   ]
+  },
+  "erection_describe": {
+   "cranes": [
+    {
+     "id": "c1",
+     "name": "Crane 1",
+     "at": [
+      3000,
+      -6000
+     ],
+     "chartRows": 3
+    }
+   ],
+   "summary": {
+    "picks": 11,
+    "cranes": 1,
+    "minutes": 162.05080809661195,
+    "totalKg": 3082.2345912717947,
+    "heaviest": {
+     "id": "m1",
+     "mark": "C2",
+     "kg": 331.09758307500005
+    },
+    "tightest": {
+     "id": "m4",
+     "mark": "C2",
+     "util": 0.11588415407625001
+    },
+    "over": 0,
+    "high": 0
+   },
+   "notALiftPlan": true,
+   "lifts": [
+    {
+     "n": 1,
+     "mark": "C2",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 6.7,
+     "chartKg": 5000,
+     "share": 0.07,
+     "status": "ok",
+     "startMin": 0
+    },
+    {
+     "n": 2,
+     "mark": "C2",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 13.3,
+     "chartKg": 3000,
+     "share": 0.12,
+     "status": "ok",
+     "startMin": 14.7
+    },
+    {
+     "n": 3,
+     "mark": "C1",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 6.7,
+     "chartKg": 5000,
+     "share": 0.07,
+     "status": "ok",
+     "startMin": 29.7
+    },
+    {
+     "n": 4,
+     "mark": "C1",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 13.3,
+     "chartKg": 3000,
+     "share": 0.12,
+     "status": "ok",
+     "startMin": 44.3
+    },
+    {
+     "n": 5,
+     "mark": "C2",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 10.8,
+     "chartKg": 3000,
+     "share": 0.12,
+     "status": "ok",
+     "startMin": 59.1
+    },
+    {
+     "n": 6,
+     "mark": "C2",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 15.8,
+     "chartKg": 3000,
+     "share": 0.12,
+     "status": "ok",
+     "startMin": 73.7
+    },
+    {
+     "n": 7,
+     "mark": "B1",
+     "type": "beam",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 241,
+     "radiusM": 6,
+     "chartKg": 5000,
+     "share": 0.05,
+     "status": "ok",
+     "startMin": 88.5
+    },
+    {
+     "n": 8,
+     "mark": "B1",
+     "type": "beam",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 241,
+     "radiusM": 13,
+     "chartKg": 3000,
+     "share": 0.08,
+     "status": "ok",
+     "startMin": 103.2
+    },
+    {
+     "n": 9,
+     "mark": "B1",
+     "type": "beam",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 241,
+     "radiusM": 8.5,
+     "chartKg": 5000,
+     "share": 0.05,
+     "status": "ok",
+     "startMin": 118.1
+    },
+    {
+     "n": 10,
+     "mark": "B1",
+     "type": "beam",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 241,
+     "radiusM": 14.3,
+     "chartKg": 3000,
+     "share": 0.08,
+     "status": "ok",
+     "startMin": 132.6
+    },
+    {
+     "n": 11,
+     "mark": "BR1",
+     "type": "brace",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 131,
+     "radiusM": 6,
+     "chartKg": 5000,
+     "share": 0.03,
+     "status": "ok",
+     "startMin": 147.4
+    }
+   ]
+  },
+  "erection_describe:{\"limit\":2}": {
+   "cranes": [
+    {
+     "id": "c1",
+     "name": "Crane 1",
+     "at": [
+      3000,
+      -6000
+     ],
+     "chartRows": 3
+    }
+   ],
+   "summary": {
+    "picks": 11,
+    "cranes": 1,
+    "minutes": 162.05080809661195,
+    "totalKg": 3082.2345912717947,
+    "heaviest": {
+     "id": "m1",
+     "mark": "C2",
+     "kg": 331.09758307500005
+    },
+    "tightest": {
+     "id": "m4",
+     "mark": "C2",
+     "util": 0.11588415407625001
+    },
+    "over": 0,
+    "high": 0
+   },
+   "notALiftPlan": true,
+   "lifts": [
+    {
+     "n": 1,
+     "mark": "C2",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 6.7,
+     "chartKg": 5000,
+     "share": 0.07,
+     "status": "ok",
+     "startMin": 0
+    },
+    {
+     "n": 2,
+     "mark": "C2",
+     "type": "column",
+     "phase": 1,
+     "crane": "c1",
+     "kg": 331,
+     "radiusM": 13.3,
+     "chartKg": 3000,
+     "share": 0.12,
+     "status": "ok",
+     "startMin": 14.7
+    }
+   ]
+  },
+  "selection_get": {
+   "selected": []
+  },
+  "selection_set:{\"refs\":[{\"kind\":\"member\",\"id\":\"m7\"}]}": {
+   "selected": 1
+  },
+  "connection_get:{\"id\":\"j12\"}": {
+   "kind": "conn",
+   "id": "j12",
+   "type": "endplate",
+   "members": [
+    "m7",
+    "m1"
+   ],
+   "params": {
+    "tp": 20,
+    "width": 180,
+    "extTop": 0,
+    "extBottom": 0,
+    "boltD": 20,
+    "hole": 22,
+    "grade": "A325",
+    "rows": 4,
+    "pitch": 75,
+    "gauge": 100,
+    "allowance": 30,
+    "weld": 8,
+    "plateGrade": "A36",
+    "cstSides": 0,
+    "cstT": 12,
+    "cstWidth": 0,
+    "cstClip": 20,
+    "cstWeld": 6
+   }
+  }
+ },
+ "edits": {
+  "member_set": {
+   "kind": "member",
+   "id": "m7",
+   "type": "beam",
+   "profile": "W16x26",
+   "mark": "b1",
+   "start": [
+    0,
+    0,
+    4000
+   ],
+   "end": [
+    6000,
+    0,
+    4000
+   ]
+  },
+  "framing_panel_add": {
+   "r": {
+    "panel": {
+     "id": "p2w",
+     "name": "W2",
+     "kind": "wall",
+     "material": "lgs",
+     "size": "C92-1.2",
+     "length": 4000,
+     "height": 2700,
+     "spacing": 400,
+     "topPlates": 2,
+     "headerSize": "C200-1.5",
+     "headerPlies": 2,
+     "openings": [
+      {
+       "x": 900,
+       "width": 900,
+       "height": 2100,
+       "sill": 0
+      }
+     ]
+    },
+    "summary": {
+     "pieces": 18,
+     "metres": 41.94
+    },
+    "issues": []
+   },
+   "panels": {
+    "panels": [
+     {
+      "id": "p1w",
+      "name": "Wall 1",
+      "kind": "wall",
+      "material": "timber",
+      "spec": {
+       "id": "p1w",
+       "name": "Wall 1",
+       "kind": "wall",
+       "material": "timber",
+       "size": "2x4",
+       "length": 3600,
+       "height": 2400,
+       "spacing": 400,
+       "topPlates": 2,
+       "headerSize": "2x10",
+       "headerPlies": 2,
+       "openings": [
+        {
+         "x": 900,
+         "width": 900,
+         "height": 2100,
+         "sill": 0
+        }
+       ]
+      },
+      "summary": {
+       "pieces": 17,
+       "metres": 39.74
+      },
+      "cutList": [
+       {
+        "mark": "H1",
+        "piece": "header",
+        "size": "2x10",
+        "lengthMm": 976,
+        "count": 2
+       },
+       {
+        "mark": "P1",
+        "piece": "plate",
+        "size": "2x4",
+        "lengthMm": 3600,
+        "count": 3
+       },
+       {
+        "mark": "S1",
+        "piece": "stud",
+        "size": "2x4",
+        "lengthMm": 2286,
+        "count": 8
+       },
+       {
+        "mark": "K1",
+        "piece": "king",
+        "size": "2x4",
+        "lengthMm": 2286,
+        "count": 2
+       },
+       {
+        "mark": "J1",
+        "piece": "jack",
+        "size": "2x4",
+        "lengthMm": 2062,
+        "count": 2
+       }
+      ],
+      "issues": [
+       "tall"
+      ]
+     },
+     {
+      "id": "p2w",
+      "name": "W2",
+      "kind": "wall",
+      "material": "lgs",
+      "spec": {
+       "id": "p2w",
+       "name": "W2",
+       "kind": "wall",
+       "material": "lgs",
+       "size": "C92-1.2",
+       "length": 4000,
+       "height": 2700,
+       "spacing": 400,
+       "topPlates": 2,
+       "headerSize": "C200-1.5",
+       "headerPlies": 2,
+       "openings": [
+        {
+         "x": 900,
+         "width": 900,
+         "height": 2100,
+         "sill": 0
+        }
+       ]
+      },
+      "summary": {
+       "pieces": 18,
+       "metres": 41.94
+      },
+      "cutList": [
+       {
+        "mark": "H1",
+        "piece": "header",
+        "size": "C200-1.5",
+        "lengthMm": 982,
+        "count": 2
+       },
+       {
+        "mark": "P1",
+        "piece": "plate",
+        "size": "C92-1.2",
+        "lengthMm": 4000,
+        "count": 2
+       },
+       {
+        "mark": "S1",
+        "piece": "stud",
+        "size": "C92-1.2",
+        "lengthMm": 2697.6,
+        "count": 8
+       },
+       {
+        "mark": "K1",
+        "piece": "king",
+        "size": "C92-1.2",
+        "lengthMm": 2697.6,
+        "count": 2
+       },
+       {
+        "mark": "J1",
+        "piece": "jack",
+        "size": "C92-1.2",
+        "lengthMm": 2098.8,
+        "count": 2
+       },
+       {
+        "mark": "C1",
+        "piece": "cripple",
+        "size": "C92-1.2",
+        "lengthMm": 398.8,
+        "count": 2
+       }
+      ],
+      "issues": []
+     }
+    ]
+   }
+  },
+  "erection_crane_set": {
+   "r": {
+    "crane": {
+     "id": "c2",
+     "name": "Crane 2",
+     "at": [
+      6000,
+      0
+     ],
+     "chart": [
+      {
+       "radius": 8,
+       "kg": 3000
+      },
+      {
+       "radius": 16,
+       "kg": 1000
+      }
+     ],
+     "hookHeight": 8000,
+     "deductKg": 0,
+     "speed": 20,
+     "hookMin": 4,
+     "setMin": 8,
+     "releaseMin": 2
+    }
+   },
+   "described": {
+    "cranes": [
+     {
+      "id": "c1",
+      "name": "Crane 1",
+      "at": [
+       3000,
+       -6000
+      ],
+      "chartRows": 3
+     },
+     {
+      "id": "c2",
+      "name": "Crane 2",
+      "at": [
+       6000,
+       0
+      ],
+      "chartRows": 2
+     }
+    ],
+    "summary": {
+     "picks": 11,
+     "cranes": 2,
+     "minutes": 162.05080809661195,
+     "totalKg": 3082.2345912717947,
+     "heaviest": {
+      "id": "m1",
+      "mark": "C2",
+      "kg": 331.09758307500005
+     },
+     "tightest": {
+      "id": "m4",
+      "mark": "C2",
+      "util": 0.11588415407625001
+     },
+     "over": 0,
+     "high": 0
+    },
+    "notALiftPlan": true,
+    "lifts": [
+     {
+      "n": 1,
+      "mark": "C2",
+      "type": "column",
+      "phase": 1,
+      "crane": "c1",
+      "kg": 331,
+      "radiusM": 6.7,
+      "chartKg": 5000,
+      "share": 0.07,
+      "status": "ok",
+      "startMin": 0
+     },
+     {
+      "n": 2,
+      "mark": "C2",
+      "type": "column",
+      "phase": 1,
+      "crane": "c1",
+      "kg": 331,
+      "radiusM": 13.3,
+      "chartKg": 3000,
+      "share": 0.12,
+      "status": "ok",
+      "startMin": 14.7
+     },
+     {
+      "n": 3,
+      "mark": "C1",
+      "type": "column",
+      "phase": 1,
+      "crane": "c1",
+      "kg": 331,
+      "radiusM": 6.7,
+      "chartKg": 5000,
+      "share": 0.07,
+      "status": "ok",
+      "startMin": 29.7
+     }
+    ]
+   }
+  },
+  "erection_crane_update": {
+   "r": {
+    "crane": {
+     "id": "c1",
+     "name": "Crane renamed",
+     "at": [
+      3000,
+      -6000
+     ],
+     "chart": [
+      {
+       "radius": 12,
+       "kg": 4000
+      }
+     ],
+     "hookHeight": 12000,
+     "deductKg": 0,
+     "speed": 20,
+     "hookMin": 4,
+     "setMin": 8,
+     "releaseMin": 2
+    }
+   }
+  },
+  "connection_set": {
+   "changed": [
+    "j12"
+   ],
+   "ignored": [
+    "bogus"
+   ],
+   "params": {
+    "j12": {
+     "tp": 12,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 2,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   "problems": []
+  },
+  "connection_delete": {
+   "deleted": [
+    "j12",
+    "j20"
+   ]
+  },
+  "member_delete": {
+   "deleted": [
+    "m7"
+   ]
+  },
+  "footing_add": {
+   "kind": "footing",
+   "id": "f33",
+   "mark": "F3",
+   "center": [
+    10000,
+    7000,
+    0
+   ],
+   "size": [
+    2000,
+    2000,
+    500
+   ]
+  },
+  "footing_set": {
+   "kind": "footing",
+   "id": "f26",
+   "mark": "F1",
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2000,
+    2000,
+    650
+   ]
+  },
+  "bolt_add": {
+   "added": [
+    "k33"
+   ]
+  },
+  "model_save": {
+   "saved": "Agent test",
+   "unsaved": false
+  },
+  "model_export": {
+   "exported": "bom",
+   "downloaded": true
+  }
+ },
+ "names": [
+  "app_info",
+  "model_describe",
+  "parts_list",
+  "problems_list",
+  "clash_check",
+  "footing_congestion",
+  "footing_check",
+  "pile_group_check",
+  "retaining_wall_check",
+  "framing_panels",
+  "framing_panel_add",
+  "constructability_check",
+  "frame_break",
+  "selection_get",
+  "selection_set",
+  "member_add",
+  "connection_add",
+  "erection_describe",
+  "erection_crane_set",
+  "connection_autopilot",
+  "undo",
+  "model_save",
+  "model_export",
+  "usd_export",
+  "connection_get",
+  "connection_set",
+  "connection_delete",
+  "member_set",
+  "member_delete",
+  "footing_add",
+  "footing_set",
+  "bolt_add"
+ ],
+ "defs": [
+  {
+   "name": "app_info",
+   "group": "read",
+   "title": "About this window",
+   "description": "DetailCraft's window: the model open (name, unsaved changes), how many members, connections, footings, stairs, parts, marks and bolts it has, its steel weight, how many problems, and what the person is in the middle of."
+  },
+  {
+   "name": "model_describe",
+   "group": "read",
+   "untrusted": true,
+   "title": "Describe the model",
+   "description": "The open DetailCraft model in millimetres: grids (numbered lines at x, lettered at y), levels (z), phases, members by type and profile, connections by type, footings and stairs."
+  },
+  {
+   "name": "parts_list",
+   "group": "read",
+   "untrusted": true,
+   "title": "List part marks",
+   "description": "The bill of materials by part mark: type, profile, material, cut length (mm), count, weight each and in all (kg, gross), phase, assembly marks and the part ids. Filters: type, profile, mark, phase.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "description": "Only parts of this type.",
+      "type": "string",
+      "enum": [
+       "beam",
+       "column",
+       "brace",
+       "plate",
+       "stringer"
+      ]
+     },
+     "profile": {
+      "description": "Only parts with this profile.",
+      "type": "string",
+      "maxLength": 255
+     },
+     "mark": {
+      "description": "Only the part with this mark.",
+      "type": "string",
+      "maxLength": 255
+     },
+     "phase": {
+      "description": "Only parts of this phase number.",
+      "type": "integer",
+      "minimum": 1
+     },
+     "offset": {
+      "description": "How many results to skip, for paging (default 0).",
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "description": "Most results to return in one call (use offset for the next page).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "problems_list",
+   "group": "read",
+   "untrusted": true,
+   "title": "List problems",
+   "description": "What the Problems tab lists: connections that cannot be built or need a look, holes off their parts, footings without room for their bars, stair checks. Each with the member, connection, footing or stair it is about."
+  },
+  {
+   "name": "clash_check",
+   "group": "read",
+   "title": "Check clashes",
+   "description": "The clash check: steel parts and footings that reach into each other by more than the tolerance (mm), leaving out what a connection means to meet. Optionally only some phases.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "tolerance": {
+      "description": "Overlap smaller than this (millimeters) is not a clash.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+     },
+     "phases": {
+      "description": "Only check parts of these phase numbers.",
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxItems": 999
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "footing_congestion",
+   "group": "read",
+   "title": "Rebar congestion",
+   "description": "How tight the rebar leaves each footing: the narrowest opening for concrete to get down through the mat and the starters, against the clear spacing the bars ask for (ACI 318-19 25.2.1). Optionally with the largest aggregate and the vibrator head. Returns one row per footing; a ratio over 1 is tighter than asked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "aggregate": {
+      "description": "Largest aggregate in millimetres (0 = not known).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "vibrator": {
+      "description": "Vibrator head diameter in millimetres (0 = not known).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "footing_check",
+   "group": "read",
+   "title": "Check a footing",
+   "description": "Foundation checks for the footings that have column loads (typed or taken from the Analysis tab): bearing, sliding and overturning from service loads; flexure, one-way shear, punching, development and minimum steel from factored loads (ACI 318-19). Returns each check with its clause, demand, capacity and status. A check for an engineer to review, not a sign-off.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "footing": {
+      "description": "Only this footing id (from model_describe).",
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "pile_group_check",
+   "group": "read",
+   "title": "Check a pile group",
+   "description": "Pile reactions of a rigid cap by the elastic method, R = P/n plus the moment shares, for piles at the given points (mm), and whether the biggest compression and any tension stay within the capacities you give. Returns each pile's reaction in kN (positive is compression).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "piles": {
+      "description": "Pile positions in the cap's plan, millimetres.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "description": "x in millimetres.",
+         "type": "number",
+         "minimum": -1000000,
+         "maximum": 1000000
+        },
+        "y": {
+         "description": "y in millimetres.",
+         "type": "number",
+         "minimum": -1000000,
+         "maximum": 1000000
+        }
+       },
+       "required": [
+        "x",
+        "y"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "P": {
+      "description": "Vertical load on the cap in kN, down.",
+      "type": "number",
+      "minimum": -10000000,
+      "maximum": 10000000
+     },
+     "Mx": {
+      "description": "Moment about x in kN·m.",
+      "type": "number",
+      "minimum": -100000000,
+      "maximum": 100000000
+     },
+     "My": {
+      "description": "Moment about y in kN·m.",
+      "type": "number",
+      "minimum": -100000000,
+      "maximum": 100000000
+     },
+     "compression": {
+      "description": "What one pile may carry in compression, kN (the pile design's, not this tool's).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000000
+     },
+     "tension": {
+      "description": "What one pile may carry in tension, kN (0 = none).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000000
+     }
+    },
+    "required": [
+     "piles",
+     "P"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "retaining_wall_check",
+   "group": "read",
+   "title": "Check a retaining wall",
+   "description": "Overturning, sliding and base pressure of a cantilever retaining wall on level backfill with Rankine active pressure, per meter of wall. Passive pressure in front is left out. Returns the factors of safety and the base pressure; the soil values are yours.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "H": {
+      "description": "Retained height of soil above the base, millimeters.",
+      "type": "number",
+      "minimum": 500,
+      "maximum": 20000
+     },
+     "baseThickness": {
+      "description": "Base slab thickness, millimetres.",
+      "type": "number",
+      "minimum": 150,
+      "maximum": 3000
+     },
+     "stem": {
+      "description": "Stem thickness, millimetres.",
+      "type": "number",
+      "minimum": 150,
+      "maximum": 3000
+     },
+     "toe": {
+      "description": "Toe length in front of the stem, millimetres.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "heel": {
+      "description": "Heel length behind the stem, millimeters.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 20000
+     },
+     "gamma": {
+      "description": "Soil unit weight, kN per cubic meter.",
+      "type": "number",
+      "minimum": 5,
+      "maximum": 30
+     },
+     "phi": {
+      "description": "Soil friction angle, degrees.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+     },
+     "surcharge": {
+      "description": "Surcharge on the backfill, kPa.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500
+     },
+     "qa": {
+      "description": "Allowable bearing pressure, kPa (0 = not entered).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+     },
+     "mu": {
+      "description": "Base friction coefficient (0 = not entered).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+     }
+    },
+    "required": [
+     "H",
+     "baseThickness",
+     "stem",
+     "toe",
+     "heel"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "framing_panels",
+   "group": "read",
+   "untrusted": true,
+   "title": "List framing panels",
+   "description": "The timber and light-gauge steel framing panels in the model (Framing tab): each panel's spec, its piece count and its cut list by mark (size, length in millimeters, count), and the issues that stop it being framed. Returns none until panels are added with framing_panel_add."
+  },
+  {
+   "name": "framing_panel_add",
+   "group": "edit",
+   "title": "Add a framing panel",
+   "description": "Adds a wall, floor or roof framing panel in timber or light-gauge steel (millimeters) with the Framing tab's defaults for what you leave out. Walls take openings (x from the left, width, rough-opening top and bottom measured from the subfloor). Returns the panel as kept, its piece count and any issue. The sizes are yours: nothing here checks them against a code.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "description": "wall, floor or roof.",
+      "type": "string",
+      "enum": [
+       "wall",
+       "floor",
+       "roof"
+      ]
+     },
+     "name": {
+      "description": "A name for the panel.",
+      "type": "string",
+      "maxLength": 60
+     },
+     "material": {
+      "description": "timber or lgs (light-gauge steel).",
+      "type": "string",
+      "enum": [
+       "timber",
+       "lgs"
+      ]
+     },
+     "size": {
+      "description": "Member size such as 2x4 or C92-1.2.",
+      "type": "string",
+      "maxLength": 20
+     },
+     "length": {
+      "description": "Wall or roof length in millimetres.",
+      "type": "number",
+      "minimum": 300,
+      "maximum": 30000
+     },
+     "height": {
+      "description": "Wall height in millimetres.",
+      "type": "number",
+      "minimum": 600,
+      "maximum": 8000
+     },
+     "width": {
+      "description": "Floor width in millimetres.",
+      "type": "number",
+      "minimum": 300,
+      "maximum": 30000
+     },
+     "span": {
+      "description": "Floor span in millimetres.",
+      "type": "number",
+      "minimum": 600,
+      "maximum": 12000
+     },
+     "run": {
+      "description": "Roof run (half the span) in millimetres.",
+      "type": "number",
+      "minimum": 600,
+      "maximum": 12000
+     },
+     "rise": {
+      "description": "Roof rise in millimetres.",
+      "type": "number",
+      "minimum": 100,
+      "maximum": 12000
+     },
+     "spacing": {
+      "description": "Stud, joist or rafter spacing in millimetres.",
+      "type": "number",
+      "minimum": 200,
+      "maximum": 1200
+     },
+     "openings": {
+      "description": "Wall openings.",
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "description": "Left edge from the wall's left end, millimeters.",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 30000
+        },
+        "width": {
+         "description": "Opening width in millimetres.",
+         "type": "number",
+         "minimum": 200,
+         "maximum": 10000
+        },
+        "height": {
+         "description": "Rough-opening top from the subfloor, millimeters.",
+         "type": "number",
+         "minimum": 200,
+         "maximum": 6000
+        },
+        "sill": {
+         "description": "Rough-opening bottom from the subfloor, millimeters (0 for a door).",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 6000
+        }
+       },
+       "required": [
+        "x",
+        "width",
+        "height"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "constructability_check",
+   "group": "read",
+   "title": "Check constructability",
+   "description": "The constructability rules of the Problems panel: bolts a socket wrench cannot reach, bolts too close for the socket, fillet welds outside the AISC 360-16 size limits, all-round fillet welds a torch cannot reach, and hollow sections that collect water or need a vent. Returns each problem with the connection or member it is about. The socket size is a typical impact socket and can be changed.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "socketLength": {
+      "description": "Room a socket and wrench need along the bolt, millimeters (default 60).",
+      "type": "number",
+      "minimum": 10,
+      "maximum": 500
+     },
+     "socketWall": {
+      "description": "Socket wall around the nut's corners, millimeters (default 4).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 20
+     },
+     "rules": {
+      "description": "Only these rules: access, bolts, weld, weldaccess, water.",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+       "description": "A rule name.",
+       "type": "string",
+       "enum": [
+        "access",
+        "bolts",
+        "weld",
+        "weldaccess",
+        "water"
+       ]
+      }
+     },
+     "torchRadius": {
+      "description": "Radius of the welding torch's nozzle path for the weld access rule, millimeters (default 10).",
+      "type": "number",
+      "minimum": 2,
+      "maximum": 50
+     },
+     "torchReach": {
+      "description": "How far past the nozzle's start the path runs, millimeters (default 30).",
+      "type": "number",
+      "minimum": 2,
+      "maximum": 200
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "frame_break",
+   "group": "read",
+   "title": "What breaks first",
+   "description": "Finds what gives way first in the analyzed frame: the strength combination that governs, the weakest member, how far the loads can grow before the first member reaches its limit, and the weakest end plate or shear tab where its bolts' shear strength is known (AISC 360-16 J3.6). Needs a design code and strength combinations in the Analysis tab; runs the analysis if needed. Findings come worst first. Changes nothing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "selection_get",
+   "group": "read",
+   "title": "What is selected",
+   "description": "What the person has selected in DetailCraft, each described (member: type, profile, mark, ends; connection: type and members; footing; stair)."
+  },
+  {
+   "name": "selection_set",
+   "group": "edit",
+   "dryRun": true,
+   "title": "Select",
+   "description": "Select members, connections, footings or stairs to show them to the person: by refs ({kind, id}) or by part marks (every member with that mark). Changes nothing in the model.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "refs": {
+      "description": "Things to select as {kind, id} (member, conn, footing, stair).",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "member",
+          "conn",
+          "footing",
+          "stair"
+         ]
+        },
+        "id": {
+         "type": "string",
+         "maxLength": 255
+        }
+       },
+       "required": [
+        "kind",
+        "id"
+       ],
+       "additionalProperties": false
+      },
+      "maxItems": 100000
+     },
+     "marks": {
+      "description": "Part marks: every member with that mark is selected.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 255
+      },
+      "maxItems": 1000
+     },
+     "mode": {
+      "description": "replace (default) selects only these; add keeps the current selection too; remove deselects these.",
+      "type": "string",
+      "enum": [
+       "replace",
+       "add",
+       "remove"
+      ]
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "member_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Add a member",
+   "description": "Add a beam, column, brace or plate between two points (mm). Profile by name (catalog, e.g. W16x26, IPE300, HSS4x4x1/4, or PL20x200 for a plate); position top|middle|bottom puts the reference line on the top of steel, the middle or the bottom; rotation in degrees about its axis. One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "description": "beam, column, brace or plate.",
+      "type": "string",
+      "enum": [
+       "beam",
+       "column",
+       "brace",
+       "plate"
+      ]
+     },
+     "start": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "Start point [x, y, z] in millimetres."
+     },
+     "end": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "End point [x, y, z] in millimetres."
+     },
+     "profile": {
+      "description": "Profile by name from the catalog (W16x26, IPE300, HSS4x4x1/4, PL20x200 for a plate).",
+      "type": "string",
+      "maxLength": 255
+     },
+     "material": {
+      "description": "Material name (default: the model's).",
+      "type": "string",
+      "maxLength": 255
+     },
+     "position": {
+      "description": "Where the line sits on the profile: top, middle or bottom.",
+      "type": "string",
+      "enum": [
+       "top",
+       "middle",
+       "bottom"
+      ]
+     },
+     "rotation": {
+      "description": "Rotation about its own axis in degrees.",
+      "type": "number"
+     },
+     "name": {
+      "description": "Name for the member.",
+      "type": "string",
+      "maxLength": 40
+     },
+     "phase": {
+      "description": "Phase number for erection (from 1).",
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "required": [
+     "type",
+     "start",
+     "end"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "connection_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Add connections",
+   "description": "Connect where the given members meet, as the Connect buttons do: endplate or sheartab (at every free end of the beams that meets a column), baseplate (under each column), splice (where the pieces meet another of their profile end to end), gusset (at every brace end on a column or beam), miter (where two of the I-shaped members meet end to end at an angle). Default parameters; one undo step. Returns the new connection ids and any problems they report.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "description": "endplate, sheartab, baseplate, splice, gusset or mitre.",
+      "type": "string",
+      "enum": [
+       "endplate",
+       "sheartab",
+       "baseplate",
+       "splice",
+       "gusset",
+       "mitre"
+      ]
+     },
+     "members": {
+      "description": "Member ids (or marks) to connect where they meet.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 255
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     }
+    },
+    "required": [
+     "type",
+     "members"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "erection_describe",
+   "group": "read",
+   "untrusted": true,
+   "title": "Describe the erection plan",
+   "description": "The erection plan for the cranes the person entered (Erection tab): each lift in order with part mark, weight (kg, gross), radius (m), share of the crane chart, status and minute, and the total time. Returns no lifts until a crane with a load chart is entered; erection_crane_set adds one.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Most lifts to return in one call.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "cranes": {
+      "type": "array"
+     },
+     "summary": {
+      "type": "object"
+     },
+     "notALiftPlan": {
+      "type": "boolean"
+     },
+     "lifts": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "erection_crane_set",
+   "group": "edit",
+   "title": "Set a crane and its chart",
+   "description": "Adds a crane, or changes the one with the same id: where it stands (millimeters), its highest hook and its load chart as rows of radius (meters) and capacity (kg). Returns the crane as kept. Use erection_describe afterwards to see every lift against the chart.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "description": "The crane's id, such as c1; a new id adds a crane.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+     },
+     "name": {
+      "description": "A name for the crane.",
+      "type": "string",
+      "maxLength": 80
+     },
+     "x": {
+      "description": "Slew centre X in millimetres.",
+      "type": "number",
+      "minimum": -10000000,
+      "maximum": 10000000
+     },
+     "y": {
+      "description": "Slew centre Y in millimetres.",
+      "type": "number",
+      "minimum": -10000000,
+      "maximum": 10000000
+     },
+     "hookHeight": {
+      "description": "The highest the hook goes, millimeters (0 = no limit).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500000
+     },
+     "chart": {
+      "description": "The load chart: capacity in kg that holds out to each radius in meters.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "description": "Radius in metres.",
+         "type": "number",
+         "minimum": 0.1,
+         "maximum": 500
+        },
+        "kg": {
+         "description": "Capacity in kilograms at that radius.",
+         "type": "number",
+         "minimum": 0,
+         "maximum": 5000000
+        }
+       },
+       "required": [
+        "radius",
+        "kg"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "id",
+     "chart"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "connection_autopilot",
+   "group": "edit",
+   "title": "Connect every open joint",
+   "description": "Adds a connection at every joint that has none: base plates under columns, shear tabs (or end plates for the moment beams you list) at beam ends on columns, splices and gussets. Sizes come from the shapes and, if given, the end shear; they are starting values, not a connection design. Returns what was added and the joints left for the person.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "moment": {
+      "description": "Ids of beams whose ends are moment connections (end plates).",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "maxItems": 500
+     },
+     "uniformKNm": {
+      "description": "A uniform load on every beam in kilonewtons per metre: end shear = w times length over two.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+     },
+     "reactionKN": {
+      "description": "One end shear for every beam in kilonewtons.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000
+     },
+     "grade": {
+      "description": "Bolt grade.",
+      "type": "string",
+      "enum": [
+       "A325",
+       "A490"
+      ]
+     },
+     "mitres": {
+      "description": "true also adds miters where members meet end to end at an angle (default false).",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "undo",
+   "group": "edit",
+   "title": "Undo",
+   "description": "Undo the assistant's last steps (labeled \"Assistant: …\"); steps the person made are only undone with any: true.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "steps": {
+      "description": "How many steps to undo (default 1).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "any": {
+      "description": "true also undoes steps the person made, not only the assistant's (default false).",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "model_save",
+   "group": "save",
+   "title": "Save the model",
+   "description": "DetailCraft's own Save: the model as .detailcraft (desktop: in place; browser: downloaded). With a path (Studio) it is Save as: written there, and later saves go there too. In Studio a model with no file yet needs a path.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Studio: a .detailcraft file inside the folders the person allowed (Settings › Assistants › Folders)."
+     },
+     "overwrite": {
+      "description": "true replaces an existing file at the path (default false: an existing file is never overwritten).",
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "model_export",
+   "group": "export",
+   "title": "Export",
+   "description": "One of DetailCraft's own exports: ifc (IFC4, a .ifc file), nc (DSTV NC files, a .zip), bom (CSV), bending (bending schedule CSV), kiss (KISS file), cutlist (cut list CSV). With a path (Studio) the file is written there with no window, inside the folders the person allowed (Settings › Assistants › Folders). WITHOUT a path it downloads the way the Output buttons do, and in Studio that opens a Save As window and waits for a person: give a path in Studio.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "description": "ifc, nc, bom, bending, kiss or cutlist.",
+      "type": "string",
+      "enum": [
+       "ifc",
+       "nc",
+       "bom",
+       "bending",
+       "kiss",
+       "cutlist"
+      ]
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Studio: the file to write (.ifc for ifc, .zip for nc, .csv for bom, bending and cutlist) inside the folders the person allowed; without it the export downloads (a Save As window in Studio)."
+     },
+     "overwrite": {
+      "description": "true replaces an existing file at the path (default false: an existing file is never overwritten).",
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "format"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "usd_export",
+   "group": "export",
+   "title": "Export USD",
+   "description": "The steel model as OpenUSD (parts and assemblies as prims, with marks, profiles and weights), .usda (default), .usdc or .usdz, as Output › USD writes it. With a path (Studio) it is written there, else it downloads.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "description": "usda (text, default), usdc (binary) or usdz (packed with its textures).",
+      "type": "string",
+      "enum": [
+       "usda",
+       "usdc",
+       "usdz"
+      ]
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Studio: a file inside the folders the person allowed (Settings › Assistants › Folders); without it the file downloads."
+     },
+     "overwrite": {
+      "description": "true replaces an existing file at the path (default false: an existing file is never overwritten).",
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "connection_get",
+   "group": "read",
+   "untrusted": true,
+   "title": "Read a connection",
+   "description": "One connection by id: its type, the members it joins and every parameter (millimeters, grades) as the Details panel shows them. Use these parameter names with connection_set.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "description": "Connection id (j…).",
+      "type": "string",
+      "maxLength": 80
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "connection_set",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Change connection parameters",
+   "description": "Changes parameters of one or more connections, as the Details panel does. params uses the names from connection_get; for a baseplate: tp, length (along the column depth), width, rodD, hole, grade, sx (rod spacing along the depth), sy (across), projection, embed, weld, plateGrade, grout, stiffeners (0, 2 or 4), stiffT, stiffH, lugD, lugT, lugW, washers (0/1), washerSize, washerT. Numbers are millimeters (0 to 10000). Names the connection does not have are reported and ignored. One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ids": {
+      "description": "Connection ids.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "minItems": 1,
+      "maxItems": 500
+     },
+     "params": {
+      "description": "Parameter names and their new values.",
+      "type": "object"
+     }
+    },
+    "required": [
+     "ids",
+     "params"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "connection_delete",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Delete connections",
+   "description": "Deletes connections by id (the members stay). One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ids": {
+      "description": "Connection ids.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "member_set",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Change a member",
+   "description": "Changes one member: start and end points [x, y, z] (mm), profile (catalog name), material, rotation (degrees about its axis), position (top, middle, bottom), name or phase. Fields left out are kept. One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "description": "Member id (m…).",
+      "type": "string",
+      "maxLength": 80
+     },
+     "start": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "end": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "profile": {
+      "type": "string",
+      "maxLength": 255
+     },
+     "material": {
+      "type": "string",
+      "maxLength": 255
+     },
+     "rotation": {
+      "type": "number"
+     },
+     "position": {
+      "type": "string",
+      "enum": [
+       "top",
+       "middle",
+       "bottom"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "phase": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "member_delete",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Delete members",
+   "description": "Deletes members by id; their connections go with them. One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ids": {
+      "description": "Member ids.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "footing_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Add a footing",
+   "description": "Adds a reinforced-concrete pad footing, as the Place footing command does: x, y of its middle and top (z of its top face) in mm, L (along x), B, H, rotation (degrees), concrete (text), mat { barX, sX, barY, sY, cover, hooks } and starters { on, bar, nx, ny, sx, sy, projection, hook }. Bars are ASTM A615 names (#3 … #11). The app refuses a footing its bars cannot fit. One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     },
+     "top": {
+      "type": "number"
+     },
+     "L": {
+      "type": "number",
+      "minimum": 300,
+      "maximum": 50000
+     },
+     "B": {
+      "type": "number",
+      "minimum": 300,
+      "maximum": 50000
+     },
+     "H": {
+      "type": "number",
+      "minimum": 150,
+      "maximum": 10000
+     },
+     "rotation": {
+      "type": "number"
+     },
+     "concrete": {
+      "type": "string",
+      "maxLength": 30
+     },
+     "mat": {
+      "type": "object"
+     },
+     "starters": {
+      "type": "object"
+     },
+     "phase": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "top",
+     "L",
+     "B",
+     "H"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "footing_set",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Change a footing",
+   "description": "Changes one footing (fields as footing_add; mat and starters are merged). One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     },
+     "top": {
+      "type": "number"
+     },
+     "L": {
+      "type": "number"
+     },
+     "B": {
+      "type": "number"
+     },
+     "H": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number"
+     },
+     "concrete": {
+      "type": "string",
+      "maxLength": 30
+     },
+     "mat": {
+      "type": "object"
+     },
+     "starters": {
+      "type": "object"
+     },
+     "phase": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "bolt_add",
+   "group": "edit",
+   "rollbackPreview": true,
+   "title": "Add loose bolts",
+   "description": "Adds loose bolts or anchor rods: each with d (mm), length (mm), grade, kind (BOLT or ANCHORBOLT), head [x, y, z] (mm) and axis [x, y, z] (the direction from the head to the tip). One undo step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "bolts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+       "type": "object",
+       "properties": {
+        "d": {
+         "type": "number"
+        },
+        "length": {
+         "type": "number"
+        },
+        "grade": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "BOLT",
+          "ANCHORBOLT"
+         ]
+        },
+        "head": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "axis": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "phase": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "d",
+        "length",
+        "head",
+        "axis"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "bolts"
+    ],
+    "additionalProperties": false
+   }
+  }
+ ],
+ "errors": {
+  "connection_get": "No connection \"j999\".",
+  "footing_check_noloads": {
+   "error": "No footing has column loads yet: type them in the Foundation tab or take them from the Analysis."
+  },
+  "member_set": "No member \"m999\".",
+  "connection_set_bad": "\"tp\" must be a number of millimeters.",
+  "connection_delete_bad": "Unknown connections: j999.",
+  "member_delete_bad": "Unknown members: m999.",
+  "footing_set_bad": "No footing \"f999\".",
+  "selection_set_unknown": "Unknown: member m999. Nothing selected."
+ }
+}

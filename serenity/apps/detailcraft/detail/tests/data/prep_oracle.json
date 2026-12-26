@@ -1,0 +1,7157 @@
+{
+ "source": "node v26.15.1 on app/prep.js + plate.js + csv.js + profiles.js at detailcraft-v0.16.0, en catalog 0.16.0",
+ "constants": {
+  "prep_types": [
+   "v",
+   "double-v",
+   "bevel",
+   "double-bevel"
+  ],
+  "sides": [
+   "near",
+   "far"
+  ],
+  "max_preps": 400,
+  "angle_range": [
+   5,
+   75
+  ],
+  "cone_range": [
+   10,
+   170
+  ],
+  "gap_max": 40,
+  "cone_d_max": 500,
+  "prep_default": {
+   "type": "v",
+   "angle": 30,
+   "land": 2,
+   "gap": 2,
+   "side": "near"
+  },
+  "cone_default": {
+   "angle": 90,
+   "side": "near"
+  },
+  "columns": [
+   "mark",
+   "assembly",
+   "item",
+   "number",
+   "type",
+   "angle",
+   "land",
+   "gap",
+   "depth",
+   "side",
+   "length",
+   "hole",
+   "cone",
+   "x",
+   "y"
+  ]
+ },
+ "is_double": {
+  "v": false,
+  "double-v": true,
+  "bevel": false,
+  "double-bevel": true,
+  "cone": false,
+  "x": false
+ },
+ "clean_prep": [
+  {
+   "name": "valid_v",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "valid_double_v_far",
+   "input": {
+    "edge": 3,
+    "type": "double-v",
+    "angle": 45,
+    "land": 0,
+    "gap": 0,
+    "side": "far"
+   },
+   "out": {
+    "edge": 3,
+    "type": "double-v",
+    "angle": 45,
+    "land": 0,
+    "gap": 0,
+    "side": "far"
+   }
+  },
+  {
+   "name": "valid_bevel_defaults",
+   "input": {
+    "edge": 1999,
+    "type": "bevel",
+    "angle": 5
+   },
+   "out": {
+    "edge": 1999,
+    "type": "bevel",
+    "angle": 5,
+    "land": 0,
+    "gap": 0,
+    "side": "near"
+   }
+  },
+  {
+   "name": "valid_double_bevel_max",
+   "input": {
+    "edge": 1999,
+    "type": "double-bevel",
+    "angle": 75,
+    "land": 1000,
+    "gap": 40,
+    "side": "x"
+   },
+   "out": {
+    "edge": 1999,
+    "type": "double-bevel",
+    "angle": 75,
+    "land": 1000,
+    "gap": 40,
+    "side": "near"
+   }
+  },
+  {
+   "name": "valid_numeric_strings",
+   "input": {
+    "edge": "2",
+    "type": "v",
+    "angle": "30.12345",
+    "land": "2.5",
+    "gap": "1",
+    "side": "far"
+   },
+   "out": {
+    "edge": 2,
+    "type": "v",
+    "angle": 30.123,
+    "land": 2.5,
+    "gap": 1,
+    "side": "far"
+   }
+  },
+  {
+   "name": "edge_2000",
+   "input": {
+    "edge": 2000,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "edge_neg",
+   "input": {
+    "edge": -1,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "edge_frac",
+   "input": {
+    "edge": 1.5,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "edge_null",
+   "input": {
+    "edge": null,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "edge_missing",
+   "input": {
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "type_upper",
+   "input": {
+    "edge": 0,
+    "type": "V",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "type_missing",
+   "input": {
+    "edge": 0,
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "type_num",
+   "input": {
+    "edge": 0,
+    "type": 5,
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "angle_low",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 4.999,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "angle_high",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 75.0001,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "angle_null",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": null,
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "angle_str",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": "30",
+    "land": 2,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "angle_bad_str",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": "x",
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "angle_missing",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "land": 2,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "angle_round_down",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 5.0004,
+    "land": 2,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 5,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "angle_round_up",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30.0005,
+    "land": 2,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30.001,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "land_neg",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": -0.1,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "land_max",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 1000,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 1000,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "land_over",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 1000.5,
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "land_null",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": null,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 0,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "land_bad_str",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": "x",
+    "gap": 2
+   },
+   "out": null
+  },
+  {
+   "name": "land_round",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2.34567,
+    "gap": 2
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2.346,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "gap_neg",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": -1
+   },
+   "out": null
+  },
+  {
+   "name": "gap_max",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 40
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 40,
+    "side": "near"
+   }
+  },
+  {
+   "name": "gap_over",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 40.1
+   },
+   "out": null
+  },
+  {
+   "name": "gap_null",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": null
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 0,
+    "side": "near"
+   }
+  },
+  {
+   "name": "side_far",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "far"
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "far"
+   }
+  },
+  {
+   "name": "side_FAR",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "FAR"
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "side_bool",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": true
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "extra_props",
+   "input": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near",
+    "id": "g7",
+    "junk": [
+     1
+    ]
+   },
+   "out": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   }
+  },
+  {
+   "name": "null",
+   "input": null,
+   "out": null
+  },
+  {
+   "name": "number",
+   "input": 5,
+   "out": null
+  },
+  {
+   "name": "string",
+   "input": "x",
+   "out": null
+  },
+  {
+   "name": "bool",
+   "input": true,
+   "out": null
+  },
+  {
+   "name": "array",
+   "input": [],
+   "out": null
+  },
+  {
+   "name": "array_one",
+   "input": [
+    0
+   ],
+   "out": null
+  }
+ ],
+ "clean_prep_undefined": null,
+ "clean_cone": [
+  {
+   "name": "valid",
+   "input": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   }
+  },
+  {
+   "name": "small",
+   "input": {
+    "D": 0.5,
+    "angle": 10,
+    "side": "far"
+   },
+   "out": {
+    "D": 0.5,
+    "angle": 10,
+    "side": "far"
+   }
+  },
+  {
+   "name": "max",
+   "input": {
+    "D": 500,
+    "angle": 170
+   },
+   "out": {
+    "D": 500,
+    "angle": 170,
+    "side": "near"
+   }
+  },
+  {
+   "name": "D_over",
+   "input": {
+    "D": 500.0001,
+    "angle": 90
+   },
+   "out": null
+  },
+  {
+   "name": "D_zero",
+   "input": {
+    "D": 0,
+    "angle": 90
+   },
+   "out": null
+  },
+  {
+   "name": "D_neg",
+   "input": {
+    "D": -5,
+    "angle": 90
+   },
+   "out": null
+  },
+  {
+   "name": "numeric_strings",
+   "input": {
+    "D": "20",
+    "angle": "90",
+    "side": "far"
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "far"
+   }
+  },
+  {
+   "name": "angle_default",
+   "input": {
+    "D": 20
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   }
+  },
+  {
+   "name": "angle_low",
+   "input": {
+    "D": 20,
+    "angle": 9.999
+   },
+   "out": null
+  },
+  {
+   "name": "angle_high",
+   "input": {
+    "D": 20,
+    "angle": 170.0001
+   },
+   "out": null
+  },
+  {
+   "name": "angle_null",
+   "input": {
+    "D": 20,
+    "angle": null
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   }
+  },
+  {
+   "name": "D_null",
+   "input": {
+    "D": null,
+    "angle": 90
+   },
+   "out": null
+  },
+  {
+   "name": "D_missing",
+   "input": {
+    "angle": 90
+   },
+   "out": null
+  },
+  {
+   "name": "D_bad_str",
+   "input": {
+    "D": "x",
+    "angle": 90
+   },
+   "out": null
+  },
+  {
+   "name": "side_FAR",
+   "input": {
+    "D": 20,
+    "angle": 90,
+    "side": "FAR"
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   }
+  },
+  {
+   "name": "side_bool",
+   "input": {
+    "D": 20,
+    "angle": 90,
+    "side": true
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   }
+  },
+  {
+   "name": "side_far",
+   "input": {
+    "D": 20,
+    "angle": 90,
+    "side": "far"
+   },
+   "out": {
+    "D": 20,
+    "angle": 90,
+    "side": "far"
+   }
+  },
+  {
+   "name": "D_round",
+   "input": {
+    "D": 20.12345,
+    "angle": 90.0004
+   },
+   "out": {
+    "D": 20.123,
+    "angle": 90,
+    "side": "near"
+   }
+  },
+  {
+   "name": "angle_round_up",
+   "input": {
+    "D": 20,
+    "angle": 90.0005
+   },
+   "out": {
+    "D": 20,
+    "angle": 90.001,
+    "side": "near"
+   }
+  },
+  {
+   "name": "angle_round_max",
+   "input": {
+    "D": 20,
+    "angle": 169.9996
+   },
+   "out": {
+    "D": 20,
+    "angle": 170,
+    "side": "near"
+   }
+  },
+  {
+   "name": "null",
+   "input": null,
+   "out": null
+  },
+  {
+   "name": "number",
+   "input": 5,
+   "out": null
+  },
+  {
+   "name": "string",
+   "input": "x",
+   "out": null
+  },
+  {
+   "name": "bool",
+   "input": true,
+   "out": null
+  },
+  {
+   "name": "array",
+   "input": [],
+   "out": null
+  }
+ ],
+ "clean_cone_undefined": null,
+ "cone_depth": [
+  {
+   "name": "basic",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "out": 5
+  },
+  {
+   "name": "equal",
+   "d": 10,
+   "cone": {
+    "D": 10,
+    "angle": 90
+   },
+   "out": 0
+  },
+  {
+   "name": "smaller",
+   "d": 10,
+   "cone": {
+    "D": 8,
+    "angle": 90
+   },
+   "out": 0
+  },
+  {
+   "name": "r3_a",
+   "d": 12,
+   "cone": {
+    "D": 19,
+    "angle": 80
+   },
+   "out": 4.171
+  },
+  {
+   "name": "r3_b",
+   "d": 8,
+   "cone": {
+    "D": 16,
+    "angle": 120
+   },
+   "out": 2.309
+  },
+  {
+   "name": "narrow",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 30
+   },
+   "out": 18.66
+  },
+  {
+   "name": "wide",
+   "d": 10,
+   "cone": {
+    "D": 30,
+    "angle": 170
+   },
+   "out": 0.875
+  },
+  {
+   "name": "zero_d",
+   "d": 0,
+   "cone": {
+    "D": 10,
+    "angle": 90
+   },
+   "out": 5
+  },
+  {
+   "name": "no_D",
+   "d": 10,
+   "cone": {
+    "angle": 90
+   },
+   "out": 0
+  },
+  {
+   "name": "no_angle",
+   "d": 10,
+   "cone": {
+    "D": 20
+   },
+   "out": null
+  },
+  {
+   "name": "D_string",
+   "d": 10,
+   "cone": {
+    "D": "20",
+    "angle": "90"
+   },
+   "out": 5
+  },
+  {
+   "name": "far_side",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90,
+    "side": "far"
+   },
+   "out": 5
+  }
+ ],
+ "cone_wall": [
+  {
+   "name": "pl_plate",
+   "profile": {
+    "kind": "PL",
+    "t": 10,
+    "b": 200
+   },
+   "face": "plate",
+   "out": 10
+  },
+  {
+   "name": "pl_web",
+   "profile": {
+    "kind": "PL",
+    "t": 10,
+    "b": 200
+   },
+   "face": "web",
+   "out": 10
+  },
+  {
+   "name": "l_web",
+   "profile": {
+    "kind": "L",
+    "t": 8,
+    "b": 75,
+    "h": 75
+   },
+   "face": "web",
+   "out": 8
+  },
+  {
+   "name": "l_top",
+   "profile": {
+    "kind": "L",
+    "t": 8,
+    "b": 75,
+    "h": 75
+   },
+   "face": "top",
+   "out": 8
+  },
+  {
+   "name": "i_web",
+   "profile": {
+    "kind": "I",
+    "t": 10,
+    "d": 300,
+    "bf": 150,
+    "tw": 7,
+    "tf": 11,
+    "r": 10
+   },
+   "face": "web",
+   "out": 7
+  },
+  {
+   "name": "i_top",
+   "profile": {
+    "kind": "I",
+    "t": 10,
+    "d": 300,
+    "bf": 150,
+    "tw": 7,
+    "tf": 11,
+    "r": 10
+   },
+   "face": "top",
+   "out": 11
+  },
+  {
+   "name": "i_bottom",
+   "profile": {
+    "kind": "I",
+    "t": 10,
+    "d": 300,
+    "bf": 150,
+    "tw": 7,
+    "tf": 11,
+    "r": 10
+   },
+   "face": "bottom",
+   "out": 11
+  },
+  {
+   "name": "i_plate",
+   "profile": {
+    "kind": "I",
+    "t": 10,
+    "d": 300,
+    "bf": 150,
+    "tw": 7,
+    "tf": 11,
+    "r": 10
+   },
+   "face": "plate",
+   "out": 11
+  },
+  {
+   "name": "rhs_web",
+   "profile": {
+    "kind": "RHS",
+    "t": 6,
+    "b": 100,
+    "h": 200
+   },
+   "face": "web",
+   "out": 6
+  },
+  {
+   "name": "rhs_top",
+   "profile": {
+    "kind": "RHS",
+    "t": 6,
+    "b": 100,
+    "h": 200
+   },
+   "face": "top",
+   "out": 6
+  },
+  {
+   "name": "c_web",
+   "profile": {
+    "kind": "C",
+    "t": 9,
+    "d": 200,
+    "bf": 75,
+    "tw": 6,
+    "tf": 10
+   },
+   "face": "web",
+   "out": 6
+  },
+  {
+   "name": "c_top",
+   "profile": {
+    "kind": "C",
+    "t": 9,
+    "d": 200,
+    "bf": 75,
+    "tw": 6,
+    "tf": 10
+   },
+   "face": "top",
+   "out": 10
+  },
+  {
+   "name": "rhs_no_t",
+   "profile": {
+    "kind": "RHS",
+    "b": 80
+   },
+   "face": "web",
+   "out": null
+  },
+  {
+   "name": "i_no_dims",
+   "profile": {
+    "kind": "I"
+   },
+   "face": "web",
+   "out": null
+  },
+  {
+   "name": "pl_no_t",
+   "profile": {
+    "kind": "PL"
+   },
+   "face": "plate",
+   "out": null
+  },
+  {
+   "name": "empty",
+   "profile": {},
+   "face": "web",
+   "out": null
+  },
+  {
+   "name": "other",
+   "profile": {
+    "kind": "XX",
+    "t": 4,
+    "tw": 3,
+    "tf": 2
+   },
+   "face": "web",
+   "out": 3
+  },
+  {
+   "name": "other_top",
+   "profile": {
+    "kind": "XX",
+    "t": 4,
+    "tw": 3,
+    "tf": 2
+   },
+   "face": "top",
+   "out": 2
+  }
+ ],
+ "cone_problem": [
+  {
+   "name": "wide_eq",
+   "d": 10,
+   "cone": {
+    "D": 10,
+    "angle": 90
+   },
+   "wall": 10,
+   "out": "prep.err.cone-wide"
+  },
+  {
+   "name": "wide_less",
+   "d": 10,
+   "cone": {
+    "D": 5,
+    "angle": 90
+   },
+   "wall": 10,
+   "out": "prep.err.cone-wide"
+  },
+  {
+   "name": "ok",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "wall": 10,
+   "out": null
+  },
+  {
+   "name": "deep_narrow",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 10
+   },
+   "wall": 10,
+   "out": "prep.err.cone-deep"
+  },
+  {
+   "name": "wall_tight",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "wall": 5.01,
+   "out": "prep.err.cone-deep"
+  },
+  {
+   "name": "wall_ok",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "wall": 5.02,
+   "out": null
+  },
+  {
+   "name": "wall_deep",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "wall": 5.0001,
+   "out": "prep.err.cone-deep"
+  },
+  {
+   "name": "wall_big",
+   "d": 10,
+   "cone": {
+    "D": 30,
+    "angle": 170
+   },
+   "wall": 1000,
+   "out": null
+  },
+  {
+   "name": "no_D",
+   "d": 10,
+   "cone": {},
+   "wall": 10,
+   "out": "prep.err.cone-wide"
+  },
+  {
+   "name": "far",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90,
+    "side": "far"
+   },
+   "wall": 10,
+   "out": null
+  },
+  {
+   "name": "wall_boundary",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "wall": 5.0101,
+   "out": null
+  },
+  {
+   "name": "D_str",
+   "d": 10,
+   "cone": {
+    "D": "20",
+    "angle": "90"
+   },
+   "wall": 10,
+   "out": null
+  }
+ ],
+ "prep_problem": [
+  {
+   "name": "edge_gone",
+   "g": {
+    "edge": 4,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": "prep.err.edge-gone"
+  },
+  {
+   "name": "ok",
+   "g": {
+    "edge": 3,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": null
+  },
+  {
+   "name": "land_equal",
+   "g": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 10,
+    "gap": 2
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": "prep.err.land"
+  },
+  {
+   "name": "land_just_under",
+   "g": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 9.989,
+    "gap": 2
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": null
+  },
+  {
+   "name": "land_099",
+   "g": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 9.99,
+    "gap": 2
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": "prep.err.land"
+  },
+  {
+   "name": "thin_ok",
+   "g": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 0,
+    "gap": 2
+   },
+   "tk": 0.02,
+   "edges": 4,
+   "out": null
+  },
+  {
+   "name": "thin_land",
+   "g": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30,
+    "land": 0,
+    "gap": 2
+   },
+   "tk": 0.01,
+   "edges": 4,
+   "out": "prep.err.land"
+  },
+  {
+   "name": "no_land",
+   "g": {
+    "edge": 0,
+    "type": "v",
+    "angle": 30
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": "prep.err.land"
+  },
+  {
+   "name": "no_edge",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 1
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": null
+  },
+  {
+   "name": "edge_str_ok",
+   "g": {
+    "edge": "2",
+    "type": "v",
+    "angle": 30,
+    "land": 1
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": null
+  },
+  {
+   "name": "edge_str_gone",
+   "g": {
+    "edge": "4",
+    "type": "v",
+    "angle": 30,
+    "land": 1
+   },
+   "tk": 10,
+   "edges": 4,
+   "out": "prep.err.edge-gone"
+  },
+  {
+   "name": "outline5",
+   "g": {
+    "edge": 4,
+    "type": "v",
+    "angle": 30,
+    "land": 1
+   },
+   "tk": 10,
+   "edges": 5,
+   "out": null
+  },
+  {
+   "name": "outline101",
+   "g": {
+    "edge": 100,
+    "type": "v",
+    "angle": 30,
+    "land": 1
+   },
+   "tk": 10,
+   "edges": 101,
+   "out": null
+  }
+ ],
+ "prep_geo": [
+  {
+   "name": "v",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 2,
+    "depth": 8,
+    "run": 4.619,
+    "y": 2
+   }
+  },
+  {
+   "name": "bevel",
+   "g": {
+    "type": "bevel",
+    "angle": 45,
+    "land": 0,
+    "gap": 2
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 0,
+    "depth": 10,
+    "run": 10,
+    "y": 0
+   }
+  },
+  {
+   "name": "double_v",
+   "g": {
+    "type": "double-v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "tk": 10,
+   "out": {
+    "two": true,
+    "land": 2,
+    "depth": 4,
+    "run": 2.309,
+    "y": 6
+   }
+  },
+  {
+   "name": "double_bevel",
+   "g": {
+    "type": "double-bevel",
+    "angle": 45,
+    "land": 0,
+    "gap": 2
+   },
+   "tk": 10,
+   "out": {
+    "two": true,
+    "land": 0,
+    "depth": 5,
+    "run": 5,
+    "y": 5
+   }
+  },
+  {
+   "name": "land_neg",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": -1,
+    "gap": 0
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 0,
+    "depth": 10,
+    "run": 5.774,
+    "y": 0
+   }
+  },
+  {
+   "name": "land_over",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 15,
+    "gap": 0
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 10,
+    "depth": 0,
+    "run": 0,
+    "y": 10
+   }
+  },
+  {
+   "name": "land_eq_tk",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 10,
+    "gap": 0
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 10,
+    "depth": 0,
+    "run": 0,
+    "y": 10
+   }
+  },
+  {
+   "name": "tk_zero",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 0,
+    "gap": 0
+   },
+   "tk": 0,
+   "out": {
+    "two": false,
+    "land": 0,
+    "depth": 0,
+    "run": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "strings",
+   "g": {
+    "type": "double-v",
+    "angle": "30",
+    "land": "2",
+    "gap": "2"
+   },
+   "tk": 10,
+   "out": {
+    "two": true,
+    "land": 2,
+    "depth": 4,
+    "run": 2.309,
+    "y": 6
+   }
+  },
+  {
+   "name": "no_type",
+   "g": {
+    "angle": 30,
+    "land": 2,
+    "gap": 2
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 2,
+    "depth": 8,
+    "run": 4.619,
+    "y": 2
+   }
+  },
+  {
+   "name": "bad_fields",
+   "g": {
+    "type": "v",
+    "angle": "x",
+    "land": "y",
+    "gap": 0
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": null,
+    "depth": null,
+    "run": null,
+    "y": null
+   }
+  },
+  {
+   "name": "land_null",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": null,
+    "gap": 0
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": 0,
+    "depth": 10,
+    "run": 5.774,
+    "y": 0
+   }
+  },
+  {
+   "name": "land_missing",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "gap": 0
+   },
+   "tk": 10,
+   "out": {
+    "two": false,
+    "land": null,
+    "depth": null,
+    "run": null,
+    "y": null
+   }
+  },
+  {
+   "name": "angle_60_5",
+   "g": {
+    "type": "v",
+    "angle": 60.5,
+    "land": 2.3456,
+    "gap": 0
+   },
+   "tk": 12.5,
+   "out": {
+    "two": false,
+    "land": 2.346,
+    "depth": 10.154,
+    "run": 17.948,
+    "y": 2.346
+   }
+  },
+  {
+   "name": "double_angle_50",
+   "g": {
+    "type": "double-bevel",
+    "angle": 50,
+    "land": 1.23456,
+    "gap": 0
+   },
+   "tk": 8.7654,
+   "out": {
+    "two": true,
+    "land": 1.235,
+    "depth": 3.765,
+    "run": 4.487,
+    "y": 5
+   }
+  },
+  {
+   "name": "far",
+   "g": {
+    "type": "v",
+    "angle": 20,
+    "land": 1,
+    "gap": 3,
+    "side": "far"
+   },
+   "tk": 7,
+   "out": {
+    "two": false,
+    "land": 1,
+    "depth": 6,
+    "run": 2.184,
+    "y": 1
+   }
+  }
+ ],
+ "edges_of": [
+  {
+   "name": "rect",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "length": 300
+   },
+   "out": [
+    {
+     "i": 0,
+     "a": [
+      0,
+      -100
+     ],
+     "b": [
+      300,
+      -100
+     ],
+     "len": 300
+    },
+    {
+     "i": 1,
+     "a": [
+      300,
+      -100
+     ],
+     "b": [
+      300,
+      100
+     ],
+     "len": 200
+    },
+    {
+     "i": 2,
+     "a": [
+      300,
+      100
+     ],
+     "b": [
+      0,
+      100
+     ],
+     "len": 300
+    },
+    {
+     "i": 3,
+     "a": [
+      0,
+      100
+     ],
+     "b": [
+      0,
+      -100
+     ],
+     "len": 200
+    }
+   ]
+  },
+  {
+   "name": "rect_odd",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 120.5
+    },
+    "length": 250.25
+   },
+   "out": [
+    {
+     "i": 0,
+     "a": [
+      0,
+      -60.25
+     ],
+     "b": [
+      250.25,
+      -60.25
+     ],
+     "len": 250.25
+    },
+    {
+     "i": 1,
+     "a": [
+      250.25,
+      -60.25
+     ],
+     "b": [
+      250.25,
+      60.25
+     ],
+     "len": 120.5
+    },
+    {
+     "i": 2,
+     "a": [
+      250.25,
+      60.25
+     ],
+     "b": [
+      0,
+      60.25
+     ],
+     "len": 250.25
+    },
+    {
+     "i": 3,
+     "a": [
+      0,
+      60.25
+     ],
+     "b": [
+      0,
+      -60.25
+     ],
+     "len": 120.5
+    }
+   ]
+  },
+  {
+   "name": "outline_rect",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       100,
+       0
+      ],
+      [
+       100,
+       50
+      ],
+      [
+       0,
+       50
+      ]
+     ]
+    }
+   },
+   "out": [
+    {
+     "i": 0,
+     "a": [
+      0,
+      0
+     ],
+     "b": [
+      100,
+      0
+     ],
+     "len": 100
+    },
+    {
+     "i": 1,
+     "a": [
+      100,
+      0
+     ],
+     "b": [
+      100,
+      50
+     ],
+     "len": 50
+    },
+    {
+     "i": 2,
+     "a": [
+      100,
+      50
+     ],
+     "b": [
+      0,
+      50
+     ],
+     "len": 100
+    },
+    {
+     "i": 3,
+     "a": [
+      0,
+      50
+     ],
+     "b": [
+      0,
+      0
+     ],
+     "len": 50
+    }
+   ]
+  },
+  {
+   "name": "outline_bulge",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -100
+      ],
+      [
+       300,
+       -100,
+       0
+      ],
+      [
+       300,
+       100,
+       0
+      ],
+      [
+       150,
+       100,
+       25
+      ],
+      [
+       0,
+       100,
+       0
+      ]
+     ]
+    }
+   },
+   "out": [
+    {
+     "i": 0,
+     "a": [
+      0,
+      -100
+     ],
+     "b": [
+      300,
+      -100,
+      0
+     ],
+     "len": 300
+    },
+    {
+     "i": 1,
+     "a": [
+      300,
+      -100,
+      0
+     ],
+     "b": [
+      300,
+      100,
+      0
+     ],
+     "len": 200
+    },
+    {
+     "i": 2,
+     "a": [
+      300,
+      100,
+      0
+     ],
+     "b": [
+      150,
+      100,
+      25
+     ],
+     "len": 150
+    },
+    {
+     "i": 3,
+     "a": [
+      150,
+      100,
+      25
+     ],
+     "b": [
+      0,
+      100,
+      0
+     ],
+     "len": 150
+    },
+    {
+     "i": 4,
+     "a": [
+      0,
+      100,
+      0
+     ],
+     "b": [
+      0,
+      -100
+     ],
+     "len": 200
+    }
+   ]
+  },
+  {
+   "name": "triangle",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       0,
+       5
+      ]
+     ]
+    }
+   },
+   "out": [
+    {
+     "i": 0,
+     "a": [
+      0,
+      0
+     ],
+     "b": [
+      3,
+      4
+     ],
+     "len": 5
+    },
+    {
+     "i": 1,
+     "a": [
+      3,
+      4
+     ],
+     "b": [
+      0,
+      5
+     ],
+     "len": 3.162
+    },
+    {
+     "i": 2,
+     "a": [
+      0,
+      5
+     ],
+     "b": [
+      0,
+      0
+     ],
+     "len": 5
+    }
+   ]
+  },
+  {
+   "name": "duplicate",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    }
+   },
+   "out": [
+    {
+     "i": 0,
+     "a": [
+      0,
+      0
+     ],
+     "b": [
+      3,
+      4
+     ],
+     "len": 5
+    },
+    {
+     "i": 1,
+     "a": [
+      3,
+      4
+     ],
+     "b": [
+      3,
+      4
+     ],
+     "len": 0
+    },
+    {
+     "i": 2,
+     "a": [
+      3,
+      4
+     ],
+     "b": [
+      0,
+      0
+     ],
+     "len": 5
+    },
+    {
+     "i": 3,
+     "a": [
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0
+     ],
+     "len": 0
+    }
+   ]
+  }
+ ],
+ "part_preps": [
+  {
+   "name": "m1",
+   "part": {
+    "id": "m1",
+    "type": "plate",
+    "material": "S355",
+    "length": 300,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 2,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "id": "g2",
+      "edge": 0,
+      "type": "double-v",
+      "angle": 45,
+      "land": 3,
+      "gap": 1,
+      "side": "far"
+     },
+     {
+      "id": "g9",
+      "edge": 9,
+      "type": "bevel",
+      "angle": 20,
+      "land": 1,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 50,
+      "y": 10,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     },
+     {
+      "id": "h2",
+      "face": "plate",
+      "x": 100,
+      "y": 20,
+      "d": 12
+     },
+     {
+      "id": "h3",
+      "face": "plate",
+      "x": -30,
+      "y": 40,
+      "d": 8,
+      "cone": {
+       "D": 16,
+       "angle": 120,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "g2",
+     "edge": 0,
+     "type": "double-v",
+     "angle": 45,
+     "land": 3,
+     "gap": 1,
+     "side": "far",
+     "n": 1,
+     "a": [
+      0,
+      -100
+     ],
+     "b": [
+      300,
+      -100
+     ],
+     "len": 300,
+     "tk": 10,
+     "geo": {
+      "two": true,
+      "land": 3,
+      "depth": 3.5,
+      "run": 3.5,
+      "y": 6.5
+     }
+    },
+    {
+     "id": "g1",
+     "edge": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near",
+     "n": 2,
+     "a": [
+      300,
+      100
+     ],
+     "b": [
+      0,
+      100
+     ],
+     "len": 300,
+     "tk": 10,
+     "geo": {
+      "two": false,
+      "land": 2,
+      "depth": 8,
+      "run": 4.619,
+      "y": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "m2_non_plate",
+   "part": {
+    "id": "m2",
+    "type": "beam",
+    "material": "S355",
+    "length": 1000,
+    "profile": {
+     "kind": "I",
+     "t": 10,
+     "bf": 150,
+     "tw": 7,
+     "tf": 11,
+     "d": 300
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "web",
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "out": []
+  },
+  {
+   "name": "m3_outline",
+   "part": {
+    "id": "m3",
+    "type": "plate",
+    "material": "S275",
+    "length": 250,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 120
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -60
+      ],
+      [
+       250,
+       -60
+      ],
+      [
+       250,
+       60
+      ],
+      [
+       0,
+       60
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g3",
+      "edge": 3,
+      "type": "bevel",
+      "angle": 22.5,
+      "land": 1.5,
+      "gap": 3,
+      "side": "far"
+     },
+     {
+      "id": "g4",
+      "edge": 1,
+      "type": "double-bevel",
+      "angle": 35,
+      "land": 2,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": []
+   },
+   "out": [
+    {
+     "id": "g4",
+     "edge": 1,
+     "type": "double-bevel",
+     "angle": 35,
+     "land": 2,
+     "gap": 0,
+     "side": "near",
+     "n": 1,
+     "a": [
+      250,
+      -60
+     ],
+     "b": [
+      250,
+      60
+     ],
+     "len": 120,
+     "tk": 8,
+     "geo": {
+      "two": true,
+      "land": 2,
+      "depth": 3,
+      "run": 2.101,
+      "y": 5
+     }
+    },
+    {
+     "id": "g3",
+     "edge": 3,
+     "type": "bevel",
+     "angle": 22.5,
+     "land": 1.5,
+     "gap": 3,
+     "side": "far",
+     "n": 2,
+     "a": [
+      0,
+      60
+     ],
+     "b": [
+      0,
+      -60
+     ],
+     "len": 120,
+     "tk": 8,
+     "geo": {
+      "two": false,
+      "land": 1.5,
+      "depth": 6.5,
+      "run": 2.692,
+      "y": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "m4",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "g1",
+     "edge": 0,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near",
+     "n": 1,
+     "a": [
+      0,
+      -50
+     ],
+     "b": [
+      200,
+      -50
+     ],
+     "len": 200,
+     "tk": 8,
+     "geo": {
+      "two": false,
+      "land": 2,
+      "depth": 6,
+      "run": 3.464,
+      "y": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "m5_outline5",
+   "part": {
+    "id": "m5",
+    "type": "plate",
+    "material": "S355",
+    "length": 400,
+    "profile": {
+     "kind": "PL",
+     "t": 12,
+     "b": 160
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -80
+      ],
+      [
+       400,
+       -80,
+       0
+      ],
+      [
+       400,
+       80,
+       0
+      ],
+      [
+       200,
+       80,
+       25
+      ],
+      [
+       0,
+       80,
+       0
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g5",
+      "edge": 4,
+      "type": "double-v",
+      "angle": 37.5,
+      "land": 2.5,
+      "gap": 4,
+      "side": "far"
+     }
+    ],
+    "holes": []
+   },
+   "out": [
+    {
+     "id": "g5",
+     "edge": 4,
+     "type": "double-v",
+     "angle": 37.5,
+     "land": 2.5,
+     "gap": 4,
+     "side": "far",
+     "n": 1,
+     "a": [
+      0,
+      80,
+      0
+     ],
+     "b": [
+      0,
+      -80
+     ],
+     "len": 160,
+     "tk": 12,
+     "geo": {
+      "two": true,
+      "land": 2.5,
+      "depth": 4.75,
+      "run": 3.645,
+      "y": 7.25
+     }
+    }
+   ]
+  },
+  {
+   "name": "m6_duplicate_edges",
+   "part": {
+    "id": "m6",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "ga",
+      "edge": 1,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "id": "gb",
+      "edge": 1,
+      "type": "double-v",
+      "angle": 40,
+      "land": 2,
+      "gap": 1,
+      "side": "far"
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "ga",
+     "edge": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near",
+     "n": 1,
+     "a": [
+      200,
+      -50
+     ],
+     "b": [
+      200,
+      50
+     ],
+     "len": 100,
+     "tk": 10,
+     "geo": {
+      "two": false,
+      "land": 2,
+      "depth": 8,
+      "run": 4.619,
+      "y": 2
+     }
+    },
+    {
+     "id": "gb",
+     "edge": 1,
+     "type": "double-v",
+     "angle": 40,
+     "land": 2,
+     "gap": 1,
+     "side": "far",
+     "n": 2,
+     "a": [
+      200,
+      -50
+     ],
+     "b": [
+      200,
+      50
+     ],
+     "len": 100,
+     "tk": 10,
+     "geo": {
+      "two": true,
+      "land": 2,
+      "depth": 4,
+      "run": 3.356,
+      "y": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "m7_string_edge",
+   "part": {
+    "id": "m7",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "gs",
+      "edge": "1",
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "gs",
+     "edge": "1",
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near",
+     "n": 1,
+     "a": [
+      200,
+      -50
+     ],
+     "b": [
+      200,
+      50
+     ],
+     "len": 100,
+     "tk": 10,
+     "geo": {
+      "two": false,
+      "land": 2,
+      "depth": 8,
+      "run": 4.619,
+      "y": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_preps",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200
+   },
+   "out": []
+  },
+  {
+   "name": "empty_preps",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": []
+   },
+   "out": []
+  },
+  {
+   "name": "no_profile",
+   "part": {
+    "length": 200,
+    "preps": []
+   },
+   "out": []
+  }
+ ],
+ "part_cones": [
+  {
+   "name": "m1",
+   "part": {
+    "id": "m1",
+    "type": "plate",
+    "material": "S355",
+    "length": 300,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 2,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "id": "g2",
+      "edge": 0,
+      "type": "double-v",
+      "angle": 45,
+      "land": 3,
+      "gap": 1,
+      "side": "far"
+     },
+     {
+      "id": "g9",
+      "edge": 9,
+      "type": "bevel",
+      "angle": 20,
+      "land": 1,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 50,
+      "y": 10,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     },
+     {
+      "id": "h2",
+      "face": "plate",
+      "x": 100,
+      "y": 20,
+      "d": 12
+     },
+     {
+      "id": "h3",
+      "face": "plate",
+      "x": -30,
+      "y": 40,
+      "d": 8,
+      "cone": {
+       "D": 16,
+       "angle": 120,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "h1",
+     "face": "plate",
+     "x": 50,
+     "y": 10,
+     "d": 10,
+     "cone": {
+      "D": 20,
+      "angle": 90,
+      "side": "near"
+     },
+     "n": 1,
+     "depth": 5
+    },
+    {
+     "id": "h3",
+     "face": "plate",
+     "x": -30,
+     "y": 40,
+     "d": 8,
+     "cone": {
+      "D": 16,
+      "angle": 120,
+      "side": "far"
+     },
+     "n": 2,
+     "depth": 2.309
+    }
+   ]
+  },
+  {
+   "name": "m2",
+   "part": {
+    "id": "m2",
+    "type": "beam",
+    "material": "S355",
+    "length": 1000,
+    "profile": {
+     "kind": "I",
+     "t": 10,
+     "bf": 150,
+     "tw": 7,
+     "tf": 11,
+     "d": 300
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "web",
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "h1",
+     "face": "web",
+     "x": 0,
+     "y": 0,
+     "d": 10,
+     "cone": {
+      "D": 20,
+      "angle": 90,
+      "side": "near"
+     },
+     "n": 1,
+     "depth": 5
+    }
+   ]
+  },
+  {
+   "name": "m4",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "out": [
+    {
+     "id": "h1",
+     "face": "plate",
+     "x": 10,
+     "y": -20,
+     "d": 6,
+     "cone": {
+      "D": 12,
+      "angle": 90,
+      "side": "far"
+     },
+     "n": 1,
+     "depth": 3
+    }
+   ]
+  },
+  {
+   "name": "no_holes",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200
+   },
+   "out": []
+  },
+  {
+   "name": "holes_null",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "holes": null
+   },
+   "out": []
+  },
+  {
+   "name": "holes_empty",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "holes": []
+   },
+   "out": []
+  },
+  {
+   "name": "cone_falsy",
+   "part": {
+    "holes": [
+     {
+      "x": 0,
+      "y": 0,
+      "d": 10
+     },
+     {
+      "x": 1,
+      "y": 1,
+      "d": 10,
+      "cone": null
+     },
+     {
+      "x": 2,
+      "y": 2,
+      "d": 10,
+      "cone": false
+     },
+     {
+      "x": 3,
+      "y": 3,
+      "d": 10,
+      "cone": ""
+     }
+    ]
+   },
+   "out": []
+  },
+  {
+   "name": "cone_empty_obj",
+   "part": {
+    "holes": [
+     {
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {}
+     }
+    ]
+   },
+   "out": [
+    {
+     "x": 0,
+     "y": 0,
+     "d": 10,
+     "cone": {},
+     "n": 1,
+     "depth": 0
+    }
+   ]
+  },
+  {
+   "name": "cone_true",
+   "part": {
+    "holes": [
+     {
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": true
+     }
+    ]
+   },
+   "out": [
+    {
+     "x": 0,
+     "y": 0,
+     "d": 10,
+     "cone": true,
+     "n": 1,
+     "depth": 0
+    }
+   ]
+  },
+  {
+   "name": "existing_n",
+   "part": {
+    "holes": [
+     {
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "n": 9,
+      "depth": 99,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "out": [
+    {
+     "x": 0,
+     "y": 0,
+     "d": 10,
+     "n": 1,
+     "depth": 5,
+     "cone": {
+      "D": 20,
+      "angle": 90,
+      "side": "near"
+     }
+    }
+   ]
+  }
+ ],
+ "prep_mark": [
+  {
+   "mark": "",
+   "n": 1,
+   "out": "-G1"
+  },
+  {
+   "mark": "B1",
+   "n": 1,
+   "out": "B1-G1"
+  },
+  {
+   "mark": "B1",
+   "n": 12,
+   "out": "B1-G12"
+  },
+  {
+   "mark": null,
+   "n": 3,
+   "out": "-G3"
+  },
+  {
+   "mark": 0,
+   "n": 3,
+   "out": "-G3"
+  },
+  {
+   "mark": 5,
+   "n": 1,
+   "out": "5-G1"
+  },
+  {
+   "mark": "A B",
+   "n": 2,
+   "out": "A B-G2"
+  },
+  {
+   "mark": "B1",
+   "n": 0,
+   "out": "B1-G0"
+  }
+ ],
+ "prep_mark_undefined": "-G4",
+ "cone_mark": [
+  {
+   "mark": "",
+   "n": 1,
+   "out": "-C1"
+  },
+  {
+   "mark": "B1",
+   "n": 1,
+   "out": "B1-C1"
+  },
+  {
+   "mark": "B1",
+   "n": 12,
+   "out": "B1-C12"
+  },
+  {
+   "mark": null,
+   "n": 3,
+   "out": "-C3"
+  },
+  {
+   "mark": 0,
+   "n": 3,
+   "out": "-C3"
+  },
+  {
+   "mark": 5,
+   "n": 1,
+   "out": "5-C1"
+  },
+  {
+   "mark": "A B",
+   "n": 2,
+   "out": "A B-C2"
+  },
+  {
+   "mark": "B1",
+   "n": 0,
+   "out": "B1-C0"
+  }
+ ],
+ "cone_mark_undefined": "-C4",
+ "side_text": [
+  {
+   "s": "near",
+   "out": "near face"
+  },
+  {
+   "s": "far",
+   "out": "far face"
+  },
+  {
+   "s": "x",
+   "out": "near face"
+  },
+  {
+   "s": "",
+   "out": "near face"
+  }
+ ],
+ "type_text": [
+  {
+   "t": "v",
+   "out": "Single V"
+  },
+  {
+   "t": "double-v",
+   "out": "Double V"
+  },
+  {
+   "t": "bevel",
+   "out": "Single bevel"
+  },
+  {
+   "t": "double-bevel",
+   "out": "Double bevel"
+  },
+  {
+   "t": "cone",
+   "out": "Countersunk hole"
+  },
+  {
+   "t": "x",
+   "out": "prep.type.x"
+  }
+ ],
+ "prep_text": [
+  {
+   "name": "v_near",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   },
+   "out": "Single V 30°, root face 2 mm, root gap 2 mm, near face"
+  },
+  {
+   "name": "v_far",
+   "g": {
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "far"
+   },
+   "out": "Single V 30°, root face 2 mm, root gap 2 mm, far face"
+  },
+  {
+   "name": "bevel",
+   "g": {
+    "type": "bevel",
+    "angle": 22.5,
+    "land": 1.5,
+    "gap": 3,
+    "side": "near"
+   },
+   "out": "Single bevel 22.5°, root face 1.5 mm, root gap 3 mm, near face"
+  },
+  {
+   "name": "double_v",
+   "g": {
+    "type": "double-v",
+    "angle": 45,
+    "land": 3,
+    "gap": 1,
+    "side": "far"
+   },
+   "out": "Double V 45° each side, root face 3 mm, root gap 1 mm"
+  },
+  {
+   "name": "double_bevel",
+   "g": {
+    "type": "double-bevel",
+    "angle": 35,
+    "land": 2,
+    "gap": 0,
+    "side": "near"
+   },
+   "out": "Double bevel 35° each side, root face 2 mm, root gap 0 mm"
+  },
+  {
+   "name": "strings",
+   "g": {
+    "type": "v",
+    "angle": "30.12345",
+    "land": "2.3456",
+    "gap": "1.2345",
+    "side": "far"
+   },
+   "out": "Single V 30.123°, root face 2.346 mm, root gap 1.235 mm, far face"
+  },
+  {
+   "name": "missing_fields",
+   "g": {
+    "type": "v"
+   },
+   "out": "Single V NaN°, root face NaN mm, root gap NaN mm, near face"
+  },
+  {
+   "name": "no_type",
+   "g": {
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   },
+   "out": "prep.type.undefined 30°, root face 2 mm, root gap 2 mm, near face"
+  },
+  {
+   "name": "angle_r3",
+   "g": {
+    "type": "bevel",
+    "angle": 30.0005,
+    "land": 2.0004,
+    "gap": 1.9996,
+    "side": "x"
+   },
+   "out": "Single bevel 30.001°, root face 2 mm, root gap 2 mm, near face"
+  },
+  {
+   "name": "bad_angle",
+   "g": {
+    "type": "v",
+    "angle": "x",
+    "land": 2,
+    "gap": 2,
+    "side": "near"
+   },
+   "out": "Single V NaN°, root face 2 mm, root gap 2 mm, near face"
+  }
+ ],
+ "cone_text": [
+  {
+   "name": "basic",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90,
+    "side": "near"
+   },
+   "out": "Ø10 hole, countersink Ø20 x 90°, 5 mm deep, near face"
+  },
+  {
+   "name": "far",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90,
+    "side": "far"
+   },
+   "out": "Ø10 hole, countersink Ø20 x 90°, 5 mm deep, far face"
+  },
+  {
+   "name": "side_x",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90,
+    "side": "x"
+   },
+   "out": "Ø10 hole, countersink Ø20 x 90°, 5 mm deep, near face"
+  },
+  {
+   "name": "strings",
+   "d": "12.3456",
+   "cone": {
+    "D": "19.8765",
+    "angle": "80.1234",
+    "side": "near"
+   },
+   "out": "Ø12.346 hole, countersink Ø19.877 x 80.123°, 4.478 mm deep, near face"
+  },
+  {
+   "name": "depth_r3",
+   "d": 8,
+   "cone": {
+    "D": 16,
+    "angle": 120,
+    "side": "far"
+   },
+   "out": "Ø8 hole, countersink Ø16 x 120°, 2.309 mm deep, far face"
+  },
+  {
+   "name": "no_side",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "angle": 90
+   },
+   "out": "Ø10 hole, countersink Ø20 x 90°, 5 mm deep, near face"
+  },
+  {
+   "name": "no_angle",
+   "d": 10,
+   "cone": {
+    "D": 20,
+    "side": "near"
+   },
+   "out": "Ø10 hole, countersink Ø20 x NaN°, NaN mm deep, near face"
+  }
+ ],
+ "mirror_preps": [
+  {
+   "name": "rect4",
+   "list": [
+    {
+     "id": "g0",
+     "edge": 0,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g1",
+     "edge": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g2",
+     "edge": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g3",
+     "edge": 3,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    }
+   ],
+   "n": 4,
+   "hasOutline": false,
+   "out": [
+    {
+     "id": "g0",
+     "edge": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g1",
+     "edge": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g2",
+     "edge": 0,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g3",
+     "edge": 3,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    }
+   ]
+  },
+  {
+   "name": "outline4",
+   "list": [
+    {
+     "id": "g0",
+     "edge": 0,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g1",
+     "edge": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g2",
+     "edge": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g3",
+     "edge": 3,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    }
+   ],
+   "n": 4,
+   "hasOutline": true,
+   "out": [
+    {
+     "id": "g0",
+     "edge": 3,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g1",
+     "edge": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g2",
+     "edge": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    },
+    {
+     "id": "g3",
+     "edge": 0,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "side": "near"
+    }
+   ]
+  },
+  {
+   "name": "outline5",
+   "list": [
+    {
+     "edge": 0
+    },
+    {
+     "edge": 1
+    },
+    {
+     "edge": 2
+    },
+    {
+     "edge": 3
+    },
+    {
+     "edge": 4
+    }
+   ],
+   "n": 5,
+   "hasOutline": true,
+   "out": [
+    {
+     "edge": 4
+    },
+    {
+     "edge": 3
+    },
+    {
+     "edge": 2
+    },
+    {
+     "edge": 1
+    },
+    {
+     "edge": 0
+    }
+   ]
+  },
+  {
+   "name": "outline3",
+   "list": [
+    {
+     "edge": 0
+    },
+    {
+     "edge": 2
+    }
+   ],
+   "n": 3,
+   "hasOutline": true,
+   "out": [
+    {
+     "edge": 2
+    },
+    {
+     "edge": 0
+    }
+   ]
+  },
+  {
+   "name": "null_list",
+   "list": null,
+   "n": 4,
+   "hasOutline": false,
+   "out": []
+  },
+  {
+   "name": "empty_list",
+   "list": [],
+   "n": 4,
+   "hasOutline": true,
+   "out": []
+  },
+  {
+   "name": "edge_high",
+   "list": [
+    {
+     "edge": 7,
+     "x": 1
+    },
+    {
+     "edge": -1,
+     "x": 2
+    }
+   ],
+   "n": 4,
+   "hasOutline": false,
+   "out": [
+    {
+     "edge": 3,
+     "x": 1
+    },
+    {
+     "edge": 3,
+     "x": 2
+    }
+   ]
+  },
+  {
+   "name": "edge_high_outline",
+   "list": [
+    {
+     "edge": 7
+    },
+    {
+     "edge": -1
+    }
+   ],
+   "n": 5,
+   "hasOutline": true,
+   "out": [
+    {
+     "edge": 2
+    },
+    {
+     "edge": 0
+    }
+   ]
+  },
+  {
+   "name": "extra_fields",
+   "list": [
+    {
+     "id": "a",
+     "edge": 2,
+     "type": "bevel",
+     "angle": 20,
+     "land": 1,
+     "gap": 0,
+     "side": "far"
+    }
+   ],
+   "n": 4,
+   "hasOutline": false,
+   "out": [
+    {
+     "id": "a",
+     "edge": 0,
+     "type": "bevel",
+     "angle": 20,
+     "land": 1,
+     "gap": 0,
+     "side": "far"
+    }
+   ]
+  }
+ ],
+ "mirror_preps_undefined": [],
+ "prep_rows": {
+  "built": {
+   "byId": {
+    "m1": {
+     "id": "m1",
+     "type": "plate",
+     "material": "S355",
+     "length": 300,
+     "profile": {
+      "kind": "PL",
+      "t": 10,
+      "b": 200
+     },
+     "preps": [
+      {
+       "id": "g1",
+       "edge": 2,
+       "type": "v",
+       "angle": 30,
+       "land": 2,
+       "gap": 2,
+       "side": "near"
+      },
+      {
+       "id": "g2",
+       "edge": 0,
+       "type": "double-v",
+       "angle": 45,
+       "land": 3,
+       "gap": 1,
+       "side": "far"
+      },
+      {
+       "id": "g9",
+       "edge": 9,
+       "type": "bevel",
+       "angle": 20,
+       "land": 1,
+       "gap": 0,
+       "side": "near"
+      }
+     ],
+     "holes": [
+      {
+       "id": "h1",
+       "face": "plate",
+       "x": 50,
+       "y": 10,
+       "d": 10,
+       "cone": {
+        "D": 20,
+        "angle": 90,
+        "side": "near"
+       }
+      },
+      {
+       "id": "h2",
+       "face": "plate",
+       "x": 100,
+       "y": 20,
+       "d": 12
+      },
+      {
+       "id": "h3",
+       "face": "plate",
+       "x": -30,
+       "y": 40,
+       "d": 8,
+       "cone": {
+        "D": 16,
+        "angle": 120,
+        "side": "far"
+       }
+      }
+     ]
+    },
+    "m2": {
+     "id": "m2",
+     "type": "beam",
+     "material": "S355",
+     "length": 1000,
+     "profile": {
+      "kind": "I",
+      "t": 10,
+      "bf": 150,
+      "tw": 7,
+      "tf": 11,
+      "d": 300
+     },
+     "preps": [
+      {
+       "id": "g1",
+       "edge": 0,
+       "type": "v",
+       "angle": 30,
+       "land": 2,
+       "gap": 2,
+       "side": "near"
+      }
+     ],
+     "holes": [
+      {
+       "id": "h1",
+       "face": "web",
+       "x": 0,
+       "y": 0,
+       "d": 10,
+       "cone": {
+        "D": 20,
+        "angle": 90,
+        "side": "near"
+       }
+      }
+     ]
+    },
+    "m3": {
+     "id": "m3",
+     "type": "plate",
+     "material": "S275",
+     "length": 250,
+     "profile": {
+      "kind": "PL",
+      "t": 8,
+      "b": 120
+     },
+     "outline": {
+      "pts": [
+       [
+        0,
+        -60
+       ],
+       [
+        250,
+        -60
+       ],
+       [
+        250,
+        60
+       ],
+       [
+        0,
+        60
+       ]
+      ]
+     },
+     "preps": [
+      {
+       "id": "g3",
+       "edge": 3,
+       "type": "bevel",
+       "angle": 22.5,
+       "land": 1.5,
+       "gap": 3,
+       "side": "far"
+      },
+      {
+       "id": "g4",
+       "edge": 1,
+       "type": "double-bevel",
+       "angle": 35,
+       "land": 2,
+       "gap": 0,
+       "side": "near"
+      }
+     ],
+     "holes": []
+    },
+    "m4": {
+     "id": "m4",
+     "type": "plate",
+     "material": "S355",
+     "length": 200,
+     "profile": {
+      "kind": "PL",
+      "t": 8,
+      "b": 100
+     },
+     "preps": [
+      {
+       "id": "g1",
+       "edge": 0,
+       "type": "v",
+       "angle": 30,
+       "land": 2,
+       "gap": 2,
+       "side": "near"
+      }
+     ],
+     "holes": [
+      {
+       "id": "h1",
+       "face": "plate",
+       "x": 10,
+       "y": -20,
+       "d": 6,
+       "cone": {
+        "D": 12,
+        "angle": 90,
+        "side": "far"
+       }
+      }
+     ]
+    },
+    "m5": {
+     "id": "m5",
+     "type": "plate",
+     "material": "S355",
+     "length": 400,
+     "profile": {
+      "kind": "PL",
+      "t": 12,
+      "b": 160
+     },
+     "outline": {
+      "pts": [
+       [
+        0,
+        -80
+       ],
+       [
+        400,
+        -80,
+        0
+       ],
+       [
+        400,
+        80,
+        0
+       ],
+       [
+        200,
+        80,
+        25
+       ],
+       [
+        0,
+        80,
+        0
+       ]
+      ]
+     },
+     "preps": [
+      {
+       "id": "g5",
+       "edge": 4,
+       "type": "double-v",
+       "angle": 37.5,
+       "land": 2.5,
+       "gap": 4,
+       "side": "far"
+      }
+     ],
+     "holes": []
+    },
+    "m6": {
+     "id": "m6",
+     "type": "plate",
+     "material": "S355",
+     "length": 200,
+     "profile": {
+      "kind": "PL",
+      "t": 10,
+      "b": 100
+     },
+     "preps": [
+      {
+       "id": "ga",
+       "edge": 1,
+       "type": "v",
+       "angle": 30,
+       "land": 2,
+       "gap": 2,
+       "side": "near"
+      },
+      {
+       "id": "gb",
+       "edge": 1,
+       "type": "double-v",
+       "angle": 40,
+       "land": 2,
+       "gap": 1,
+       "side": "far"
+      }
+     ]
+    },
+    "m7": {
+     "id": "m7",
+     "type": "plate",
+     "material": "S355",
+     "length": 200,
+     "profile": {
+      "kind": "PL",
+      "t": 10,
+      "b": 100
+     },
+     "preps": [
+      {
+       "id": "gs",
+       "edge": "1",
+       "type": "v",
+       "angle": 30,
+       "land": 2,
+       "gap": 2,
+       "side": "near"
+      }
+     ]
+    }
+   }
+  },
+  "marks": {
+   "parts": [
+    {
+     "mark": "B1",
+     "ids": [
+      "m1"
+     ],
+     "count": 2
+    },
+    {
+     "mark": "W1",
+     "ids": [
+      "m2"
+     ],
+     "count": 1
+    },
+    {
+     "mark": "P3",
+     "ids": [
+      "m3"
+     ],
+     "count": 1
+    },
+    {
+     "mark": "",
+     "ids": [
+      "m4"
+     ],
+     "count": 1
+    },
+    {
+     "mark": "MISS",
+     "ids": [
+      "nope"
+     ],
+     "count": 1
+    },
+    {
+     "mark": "P5",
+     "ids": [
+      "m5"
+     ],
+     "count": 1
+    },
+    {
+     "mark": "D1",
+     "ids": [
+      "m6"
+     ],
+     "count": 1
+    },
+    {
+     "mark": "D2",
+     "ids": [
+      "m7"
+     ],
+     "count": 1
+    }
+   ],
+   "asmMark": {
+    "A1": "A-1",
+    "A2": "",
+    "A5": "ASM 5",
+    "A6": "A-6"
+   },
+   "asmOf": {
+    "m1": "A1",
+    "m2": "A2",
+    "m3": "A3",
+    "m5": "A5",
+    "m6": "A6",
+    "m7": "A7"
+   }
+  },
+  "out": [
+   {
+    "mark": "B1-G1",
+    "assembly": "A-1",
+    "item": "edge",
+    "number": 1,
+    "type": "double-v",
+    "angle": 45,
+    "land": 3,
+    "gap": 1,
+    "depth": 3.5,
+    "side": "both",
+    "length": 300,
+    "hole": "",
+    "cone": "",
+    "x": 150,
+    "y": 0
+   },
+   {
+    "mark": "B1-G2",
+    "assembly": "A-1",
+    "item": "edge",
+    "number": 3,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 8,
+    "side": "near",
+    "length": 300,
+    "hole": "",
+    "cone": "",
+    "x": 150,
+    "y": 200
+   },
+   {
+    "mark": "B1",
+    "assembly": "A-1",
+    "item": "hole",
+    "number": 1,
+    "type": "cone",
+    "angle": 90,
+    "land": "",
+    "gap": "",
+    "depth": 5,
+    "side": "near",
+    "length": "",
+    "hole": 10,
+    "cone": 20,
+    "x": 50,
+    "y": 110
+   },
+   {
+    "mark": "B1",
+    "assembly": "A-1",
+    "item": "hole",
+    "number": 2,
+    "type": "cone",
+    "angle": 120,
+    "land": "",
+    "gap": "",
+    "depth": 2.309,
+    "side": "far",
+    "length": "",
+    "hole": 8,
+    "cone": 16,
+    "x": -30,
+    "y": 140
+   },
+   {
+    "mark": "W1",
+    "assembly": "",
+    "item": "hole",
+    "number": 1,
+    "type": "cone",
+    "angle": 90,
+    "land": "",
+    "gap": "",
+    "depth": 5,
+    "side": "near",
+    "length": "",
+    "hole": 10,
+    "cone": 20,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "mark": "P3-G1",
+    "assembly": "",
+    "item": "edge",
+    "number": 2,
+    "type": "double-bevel",
+    "angle": 35,
+    "land": 2,
+    "gap": 0,
+    "depth": 3,
+    "side": "both",
+    "length": 120,
+    "hole": "",
+    "cone": "",
+    "x": 250,
+    "y": 60
+   },
+   {
+    "mark": "P3-G2",
+    "assembly": "",
+    "item": "edge",
+    "number": 4,
+    "type": "bevel",
+    "angle": 22.5,
+    "land": 1.5,
+    "gap": 3,
+    "depth": 6.5,
+    "side": "far",
+    "length": 120,
+    "hole": "",
+    "cone": "",
+    "x": 0,
+    "y": 60
+   },
+   {
+    "mark": "-G1",
+    "assembly": "",
+    "item": "edge",
+    "number": 1,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 6,
+    "side": "near",
+    "length": 200,
+    "hole": "",
+    "cone": "",
+    "x": 100,
+    "y": 0
+   },
+   {
+    "mark": "",
+    "assembly": "",
+    "item": "hole",
+    "number": 1,
+    "type": "cone",
+    "angle": 90,
+    "land": "",
+    "gap": "",
+    "depth": 3,
+    "side": "far",
+    "length": "",
+    "hole": 6,
+    "cone": 12,
+    "x": 10,
+    "y": 30
+   },
+   {
+    "mark": "P5-G1",
+    "assembly": "ASM 5",
+    "item": "edge",
+    "number": 5,
+    "type": "double-v",
+    "angle": 37.5,
+    "land": 2.5,
+    "gap": 4,
+    "depth": 4.75,
+    "side": "both",
+    "length": 160,
+    "hole": "",
+    "cone": "",
+    "x": 0,
+    "y": 80
+   },
+   {
+    "mark": "D1-G1",
+    "assembly": "A-6",
+    "item": "edge",
+    "number": 2,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 8,
+    "side": "near",
+    "length": 100,
+    "hole": "",
+    "cone": "",
+    "x": 200,
+    "y": 50
+   },
+   {
+    "mark": "D1-G2",
+    "assembly": "A-6",
+    "item": "edge",
+    "number": 2,
+    "type": "double-v",
+    "angle": 40,
+    "land": 2,
+    "gap": 1,
+    "depth": 4,
+    "side": "both",
+    "length": 100,
+    "hole": "",
+    "cone": "",
+    "x": 200,
+    "y": 50
+   },
+   {
+    "mark": "D2-G1",
+    "assembly": "",
+    "item": "edge",
+    "number": "11",
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 8,
+    "side": "near",
+    "length": 100,
+    "hole": "",
+    "cone": "",
+    "x": 200,
+    "y": 50
+   }
+  ]
+ },
+ "cell_grid": {
+  "cols": [
+   "mark",
+   "assembly",
+   "item",
+   "number",
+   "type",
+   "angle",
+   "land",
+   "gap",
+   "depth",
+   "side",
+   "length",
+   "hole",
+   "cone",
+   "x",
+   "y"
+  ],
+  "rows": [
+   {
+    "mark": "B1-G1",
+    "assembly": "A-1",
+    "item": "edge",
+    "number": 1,
+    "type": "double-v",
+    "angle": 45,
+    "land": 3,
+    "gap": 1,
+    "depth": 3.5,
+    "side": "both",
+    "length": 300,
+    "hole": "",
+    "cone": "",
+    "x": 150,
+    "y": 0
+   },
+   {
+    "mark": "B1-G2",
+    "assembly": "A-1",
+    "item": "edge",
+    "number": 3,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 8,
+    "side": "near",
+    "length": 300,
+    "hole": "",
+    "cone": "",
+    "x": 150,
+    "y": 200
+   },
+   {
+    "mark": "B1",
+    "assembly": "A-1",
+    "item": "hole",
+    "number": 1,
+    "type": "cone",
+    "angle": 90,
+    "land": "",
+    "gap": "",
+    "depth": 5,
+    "side": "near",
+    "length": "",
+    "hole": 10,
+    "cone": 20,
+    "x": 50,
+    "y": 110
+   },
+   {
+    "mark": "B1",
+    "assembly": "A-1",
+    "item": "hole",
+    "number": 2,
+    "type": "cone",
+    "angle": 120,
+    "land": "",
+    "gap": "",
+    "depth": 2.309,
+    "side": "far",
+    "length": "",
+    "hole": 8,
+    "cone": 16,
+    "x": -30,
+    "y": 140
+   },
+   {
+    "mark": "W1",
+    "assembly": "",
+    "item": "hole",
+    "number": 1,
+    "type": "cone",
+    "angle": 90,
+    "land": "",
+    "gap": "",
+    "depth": 5,
+    "side": "near",
+    "length": "",
+    "hole": 10,
+    "cone": 20,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "mark": "P3-G1",
+    "assembly": "",
+    "item": "edge",
+    "number": 2,
+    "type": "double-bevel",
+    "angle": 35,
+    "land": 2,
+    "gap": 0,
+    "depth": 3,
+    "side": "both",
+    "length": 120,
+    "hole": "",
+    "cone": "",
+    "x": 250,
+    "y": 60
+   },
+   {
+    "mark": "P3-G2",
+    "assembly": "",
+    "item": "edge",
+    "number": 4,
+    "type": "bevel",
+    "angle": 22.5,
+    "land": 1.5,
+    "gap": 3,
+    "depth": 6.5,
+    "side": "far",
+    "length": 120,
+    "hole": "",
+    "cone": "",
+    "x": 0,
+    "y": 60
+   },
+   {
+    "mark": "-G1",
+    "assembly": "",
+    "item": "edge",
+    "number": 1,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 6,
+    "side": "near",
+    "length": 200,
+    "hole": "",
+    "cone": "",
+    "x": 100,
+    "y": 0
+   },
+   {
+    "mark": "",
+    "assembly": "",
+    "item": "hole",
+    "number": 1,
+    "type": "cone",
+    "angle": 90,
+    "land": "",
+    "gap": "",
+    "depth": 3,
+    "side": "far",
+    "length": "",
+    "hole": 6,
+    "cone": 12,
+    "x": 10,
+    "y": 30
+   },
+   {
+    "mark": "P5-G1",
+    "assembly": "ASM 5",
+    "item": "edge",
+    "number": 5,
+    "type": "double-v",
+    "angle": 37.5,
+    "land": 2.5,
+    "gap": 4,
+    "depth": 4.75,
+    "side": "both",
+    "length": 160,
+    "hole": "",
+    "cone": "",
+    "x": 0,
+    "y": 80
+   },
+   {
+    "mark": "D1-G1",
+    "assembly": "A-6",
+    "item": "edge",
+    "number": 2,
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 8,
+    "side": "near",
+    "length": 100,
+    "hole": "",
+    "cone": "",
+    "x": 200,
+    "y": 50
+   },
+   {
+    "mark": "D1-G2",
+    "assembly": "A-6",
+    "item": "edge",
+    "number": 2,
+    "type": "double-v",
+    "angle": 40,
+    "land": 2,
+    "gap": 1,
+    "depth": 4,
+    "side": "both",
+    "length": 100,
+    "hole": "",
+    "cone": "",
+    "x": 200,
+    "y": 50
+   },
+   {
+    "mark": "D2-G1",
+    "assembly": "",
+    "item": "edge",
+    "number": "11",
+    "type": "v",
+    "angle": 30,
+    "land": 2,
+    "gap": 2,
+    "depth": 8,
+    "side": "near",
+    "length": 100,
+    "hole": "",
+    "cone": "",
+    "x": 200,
+    "y": 50
+   },
+   {},
+   {
+    "item": "edge",
+    "type": "v",
+    "side": "far",
+    "mark": "M",
+    "angle": 30.12345,
+    "land": 2,
+    "gap": 2,
+    "depth": 8.1234,
+    "length": 300,
+    "hole": "",
+    "cone": "",
+    "x": 150.0005,
+    "y": 0,
+    "number": 2,
+    "assembly": "A"
+   },
+   {
+    "item": null,
+    "type": null,
+    "side": "both",
+    "angle": null,
+    "land": null,
+    "gap": null,
+    "depth": null,
+    "length": null,
+    "hole": null,
+    "cone": null,
+    "x": null,
+    "y": null,
+    "number": null,
+    "mark": null,
+    "assembly": null
+   },
+   {
+    "item": "hole",
+    "type": "cone",
+    "side": "x",
+    "mark": 42,
+    "angle": 30,
+    "land": "",
+    "gap": "",
+    "depth": 5,
+    "length": "",
+    "hole": 10,
+    "cone": 20,
+    "x": 5,
+    "y": 6,
+    "number": 1,
+    "assembly": "A"
+   },
+   {
+    "item": "edge",
+    "type": "cone",
+    "side": "both",
+    "mark": "A,B",
+    "angle": 0,
+    "land": 0,
+    "gap": 0,
+    "depth": 0,
+    "length": 0,
+    "hole": 0,
+    "cone": 0,
+    "x": 0,
+    "y": 0,
+    "number": 0,
+    "assembly": "=x"
+   },
+   {
+    "item": "x",
+    "type": "double-bevel",
+    "side": "far",
+    "mark": "M\"1",
+    "angle": 5,
+    "land": 1,
+    "gap": 1,
+    "depth": 1,
+    "length": 1,
+    "hole": 1,
+    "cone": 1,
+    "x": -0.0004,
+    "y": 1.2345,
+    "number": 4,
+    "assembly": "A"
+   }
+  ],
+  "out": [
+   [
+    "B1-G1",
+    "A-1",
+    "Edge",
+    "1",
+    "Double V",
+    "45",
+    "3",
+    "1",
+    "3.5",
+    "both faces",
+    "300",
+    "",
+    "",
+    "150",
+    "0"
+   ],
+   [
+    "B1-G2",
+    "A-1",
+    "Edge",
+    "3",
+    "Single V",
+    "30",
+    "2",
+    "2",
+    "8",
+    "near face",
+    "300",
+    "",
+    "",
+    "150",
+    "200"
+   ],
+   [
+    "B1",
+    "A-1",
+    "Hole",
+    "1",
+    "Countersunk hole",
+    "90",
+    "",
+    "",
+    "5",
+    "near face",
+    "",
+    "10",
+    "20",
+    "50",
+    "110"
+   ],
+   [
+    "B1",
+    "A-1",
+    "Hole",
+    "2",
+    "Countersunk hole",
+    "120",
+    "",
+    "",
+    "2.309",
+    "far face",
+    "",
+    "8",
+    "16",
+    "-30",
+    "140"
+   ],
+   [
+    "W1",
+    "",
+    "Hole",
+    "1",
+    "Countersunk hole",
+    "90",
+    "",
+    "",
+    "5",
+    "near face",
+    "",
+    "10",
+    "20",
+    "0",
+    "0"
+   ],
+   [
+    "P3-G1",
+    "",
+    "Edge",
+    "2",
+    "Double bevel",
+    "35",
+    "2",
+    "0",
+    "3",
+    "both faces",
+    "120",
+    "",
+    "",
+    "250",
+    "60"
+   ],
+   [
+    "P3-G2",
+    "",
+    "Edge",
+    "4",
+    "Single bevel",
+    "22.5",
+    "1.5",
+    "3",
+    "6.5",
+    "far face",
+    "120",
+    "",
+    "",
+    "0",
+    "60"
+   ],
+   [
+    "-G1",
+    "",
+    "Edge",
+    "1",
+    "Single V",
+    "30",
+    "2",
+    "2",
+    "6",
+    "near face",
+    "200",
+    "",
+    "",
+    "100",
+    "0"
+   ],
+   [
+    "",
+    "",
+    "Hole",
+    "1",
+    "Countersunk hole",
+    "90",
+    "",
+    "",
+    "3",
+    "far face",
+    "",
+    "6",
+    "12",
+    "10",
+    "30"
+   ],
+   [
+    "P5-G1",
+    "ASM 5",
+    "Edge",
+    "5",
+    "Double V",
+    "37.5",
+    "2.5",
+    "4",
+    "4.75",
+    "both faces",
+    "160",
+    "",
+    "",
+    "0",
+    "80"
+   ],
+   [
+    "D1-G1",
+    "A-6",
+    "Edge",
+    "2",
+    "Single V",
+    "30",
+    "2",
+    "2",
+    "8",
+    "near face",
+    "100",
+    "",
+    "",
+    "200",
+    "50"
+   ],
+   [
+    "D1-G2",
+    "A-6",
+    "Edge",
+    "2",
+    "Double V",
+    "40",
+    "2",
+    "1",
+    "4",
+    "both faces",
+    "100",
+    "",
+    "",
+    "200",
+    "50"
+   ],
+   [
+    "D2-G1",
+    "",
+    "Edge",
+    "11",
+    "Single V",
+    "30",
+    "2",
+    "2",
+    "8",
+    "near face",
+    "100",
+    "",
+    "",
+    "200",
+    "50"
+   ],
+   [
+    "",
+    "",
+    "prep.item.undefined",
+    "",
+    "prep.type.undefined",
+    "",
+    "",
+    "",
+    "",
+    "near face",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "M",
+    "A",
+    "Edge",
+    "2",
+    "Single V",
+    "30.123",
+    "2",
+    "2",
+    "8.123",
+    "far face",
+    "300",
+    "",
+    "",
+    "150.001",
+    "0"
+   ],
+   [
+    "",
+    "",
+    "prep.item.null",
+    "",
+    "prep.type.null",
+    "",
+    "",
+    "",
+    "",
+    "both faces",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "42",
+    "A",
+    "Hole",
+    "1",
+    "Countersunk hole",
+    "30",
+    "",
+    "",
+    "5",
+    "near face",
+    "",
+    "10",
+    "20",
+    "5",
+    "6"
+   ],
+   [
+    "A,B",
+    "=x",
+    "Edge",
+    "0",
+    "Countersunk hole",
+    "0",
+    "0",
+    "0",
+    "0",
+    "both faces",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "M\"1",
+    "A",
+    "prep.item.x",
+    "4",
+    "Double bevel",
+    "5",
+    "1",
+    "1",
+    "1",
+    "far face",
+    "1",
+    "1",
+    "1",
+    "0",
+    "1.235"
+   ]
+  ]
+ },
+ "prep_csv": [
+  {
+   "name": "rows",
+   "rows": [
+    {
+     "mark": "B1-G1",
+     "assembly": "A-1",
+     "item": "edge",
+     "number": 1,
+     "type": "double-v",
+     "angle": 45,
+     "land": 3,
+     "gap": 1,
+     "depth": 3.5,
+     "side": "both",
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150,
+     "y": 0
+    },
+    {
+     "mark": "B1-G2",
+     "assembly": "A-1",
+     "item": "edge",
+     "number": 3,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 8,
+     "side": "near",
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150,
+     "y": 200
+    },
+    {
+     "mark": "B1",
+     "assembly": "A-1",
+     "item": "hole",
+     "number": 1,
+     "type": "cone",
+     "angle": 90,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "side": "near",
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 50,
+     "y": 110
+    },
+    {
+     "mark": "B1",
+     "assembly": "A-1",
+     "item": "hole",
+     "number": 2,
+     "type": "cone",
+     "angle": 120,
+     "land": "",
+     "gap": "",
+     "depth": 2.309,
+     "side": "far",
+     "length": "",
+     "hole": 8,
+     "cone": 16,
+     "x": -30,
+     "y": 140
+    },
+    {
+     "mark": "W1",
+     "assembly": "",
+     "item": "hole",
+     "number": 1,
+     "type": "cone",
+     "angle": 90,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "side": "near",
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 0,
+     "y": 0
+    },
+    {
+     "mark": "P3-G1",
+     "assembly": "",
+     "item": "edge",
+     "number": 2,
+     "type": "double-bevel",
+     "angle": 35,
+     "land": 2,
+     "gap": 0,
+     "depth": 3,
+     "side": "both",
+     "length": 120,
+     "hole": "",
+     "cone": "",
+     "x": 250,
+     "y": 60
+    },
+    {
+     "mark": "P3-G2",
+     "assembly": "",
+     "item": "edge",
+     "number": 4,
+     "type": "bevel",
+     "angle": 22.5,
+     "land": 1.5,
+     "gap": 3,
+     "depth": 6.5,
+     "side": "far",
+     "length": 120,
+     "hole": "",
+     "cone": "",
+     "x": 0,
+     "y": 60
+    },
+    {
+     "mark": "-G1",
+     "assembly": "",
+     "item": "edge",
+     "number": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 6,
+     "side": "near",
+     "length": 200,
+     "hole": "",
+     "cone": "",
+     "x": 100,
+     "y": 0
+    },
+    {
+     "mark": "",
+     "assembly": "",
+     "item": "hole",
+     "number": 1,
+     "type": "cone",
+     "angle": 90,
+     "land": "",
+     "gap": "",
+     "depth": 3,
+     "side": "far",
+     "length": "",
+     "hole": 6,
+     "cone": 12,
+     "x": 10,
+     "y": 30
+    },
+    {
+     "mark": "P5-G1",
+     "assembly": "ASM 5",
+     "item": "edge",
+     "number": 5,
+     "type": "double-v",
+     "angle": 37.5,
+     "land": 2.5,
+     "gap": 4,
+     "depth": 4.75,
+     "side": "both",
+     "length": 160,
+     "hole": "",
+     "cone": "",
+     "x": 0,
+     "y": 80
+    },
+    {
+     "mark": "D1-G1",
+     "assembly": "A-6",
+     "item": "edge",
+     "number": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 8,
+     "side": "near",
+     "length": 100,
+     "hole": "",
+     "cone": "",
+     "x": 200,
+     "y": 50
+    },
+    {
+     "mark": "D1-G2",
+     "assembly": "A-6",
+     "item": "edge",
+     "number": 2,
+     "type": "double-v",
+     "angle": 40,
+     "land": 2,
+     "gap": 1,
+     "depth": 4,
+     "side": "both",
+     "length": 100,
+     "hole": "",
+     "cone": "",
+     "x": 200,
+     "y": 50
+    },
+    {
+     "mark": "D2-G1",
+     "assembly": "",
+     "item": "edge",
+     "number": "11",
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 8,
+     "side": "near",
+     "length": 100,
+     "hole": "",
+     "cone": "",
+     "x": 200,
+     "y": 50
+    }
+   ],
+   "out": "Mark,Assembly,Item,No.,Type,Angle (deg),Root face (mm),Root gap (mm),Depth (mm),Side,Edge length (mm),Hole diameter (mm),Countersink diameter (mm),X (mm),Y (mm)\r\nB1-G1,A-1,Edge,1,Double V,45,3,1,3.5,both faces,300,,,150,0\r\nB1-G2,A-1,Edge,3,Single V,30,2,2,8,near face,300,,,150,200\r\nB1,A-1,Hole,1,Countersunk hole,90,,,5,near face,,10,20,50,110\r\nB1,A-1,Hole,2,Countersunk hole,120,,,2.309,far face,,8,16,-30,140\r\nW1,,Hole,1,Countersunk hole,90,,,5,near face,,10,20,0,0\r\nP3-G1,,Edge,2,Double bevel,35,2,0,3,both faces,120,,,250,60\r\nP3-G2,,Edge,4,Single bevel,22.5,1.5,3,6.5,far face,120,,,0,60\r\n'-G1,,Edge,1,Single V,30,2,2,6,near face,200,,,100,0\r\n,,Hole,1,Countersunk hole,90,,,3,far face,,6,12,10,30\r\nP5-G1,ASM 5,Edge,5,Double V,37.5,2.5,4,4.75,both faces,160,,,0,80\r\nD1-G1,A-6,Edge,2,Single V,30,2,2,8,near face,100,,,200,50\r\nD1-G2,A-6,Edge,2,Double V,40,2,1,4,both faces,100,,,200,50\r\nD2-G1,,Edge,11,Single V,30,2,2,8,near face,100,,,200,50\r\n"
+  },
+  {
+   "name": "extra",
+   "rows": [
+    {},
+    {
+     "item": "edge",
+     "type": "v",
+     "side": "far",
+     "mark": "M",
+     "angle": 30.12345,
+     "land": 2,
+     "gap": 2,
+     "depth": 8.1234,
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150.0005,
+     "y": 0,
+     "number": 2,
+     "assembly": "A"
+    },
+    {
+     "item": null,
+     "type": null,
+     "side": "both",
+     "angle": null,
+     "land": null,
+     "gap": null,
+     "depth": null,
+     "length": null,
+     "hole": null,
+     "cone": null,
+     "x": null,
+     "y": null,
+     "number": null,
+     "mark": null,
+     "assembly": null
+    },
+    {
+     "item": "hole",
+     "type": "cone",
+     "side": "x",
+     "mark": 42,
+     "angle": 30,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 5,
+     "y": 6,
+     "number": 1,
+     "assembly": "A"
+    },
+    {
+     "item": "edge",
+     "type": "cone",
+     "side": "both",
+     "mark": "A,B",
+     "angle": 0,
+     "land": 0,
+     "gap": 0,
+     "depth": 0,
+     "length": 0,
+     "hole": 0,
+     "cone": 0,
+     "x": 0,
+     "y": 0,
+     "number": 0,
+     "assembly": "=x"
+    },
+    {
+     "item": "x",
+     "type": "double-bevel",
+     "side": "far",
+     "mark": "M\"1",
+     "angle": 5,
+     "land": 1,
+     "gap": 1,
+     "depth": 1,
+     "length": 1,
+     "hole": 1,
+     "cone": 1,
+     "x": -0.0004,
+     "y": 1.2345,
+     "number": 4,
+     "assembly": "A"
+    }
+   ],
+   "out": "Mark,Assembly,Item,No.,Type,Angle (deg),Root face (mm),Root gap (mm),Depth (mm),Side,Edge length (mm),Hole diameter (mm),Countersink diameter (mm),X (mm),Y (mm)\r\n,,prep.item.undefined,,prep.type.undefined,,,,,near face,,,,,\r\nM,A,Edge,2,Single V,30.123,2,2,8.123,far face,300,,,150.001,0\r\n,,prep.item.null,,prep.type.null,,,,,both faces,,,,,\r\n42,A,Hole,1,Countersunk hole,30,,,5,near face,,10,20,5,6\r\n\"A,B\",'=x,Edge,0,Countersunk hole,0,0,0,0,both faces,0,0,0,0,0\r\n\"M\"\"1\",A,prep.item.x,4,Double bevel,5,1,1,1,far face,1,1,1,0,1.235\r\n"
+  }
+ ],
+ "prep_json": [
+  {
+   "name": "rows",
+   "rows": [
+    {
+     "mark": "B1-G1",
+     "assembly": "A-1",
+     "item": "edge",
+     "number": 1,
+     "type": "double-v",
+     "angle": 45,
+     "land": 3,
+     "gap": 1,
+     "depth": 3.5,
+     "side": "both",
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150,
+     "y": 0
+    },
+    {
+     "mark": "B1-G2",
+     "assembly": "A-1",
+     "item": "edge",
+     "number": 3,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 8,
+     "side": "near",
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150,
+     "y": 200
+    },
+    {
+     "mark": "B1",
+     "assembly": "A-1",
+     "item": "hole",
+     "number": 1,
+     "type": "cone",
+     "angle": 90,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "side": "near",
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 50,
+     "y": 110
+    },
+    {
+     "mark": "B1",
+     "assembly": "A-1",
+     "item": "hole",
+     "number": 2,
+     "type": "cone",
+     "angle": 120,
+     "land": "",
+     "gap": "",
+     "depth": 2.309,
+     "side": "far",
+     "length": "",
+     "hole": 8,
+     "cone": 16,
+     "x": -30,
+     "y": 140
+    },
+    {
+     "mark": "W1",
+     "assembly": "",
+     "item": "hole",
+     "number": 1,
+     "type": "cone",
+     "angle": 90,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "side": "near",
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 0,
+     "y": 0
+    },
+    {
+     "mark": "P3-G1",
+     "assembly": "",
+     "item": "edge",
+     "number": 2,
+     "type": "double-bevel",
+     "angle": 35,
+     "land": 2,
+     "gap": 0,
+     "depth": 3,
+     "side": "both",
+     "length": 120,
+     "hole": "",
+     "cone": "",
+     "x": 250,
+     "y": 60
+    },
+    {
+     "mark": "P3-G2",
+     "assembly": "",
+     "item": "edge",
+     "number": 4,
+     "type": "bevel",
+     "angle": 22.5,
+     "land": 1.5,
+     "gap": 3,
+     "depth": 6.5,
+     "side": "far",
+     "length": 120,
+     "hole": "",
+     "cone": "",
+     "x": 0,
+     "y": 60
+    },
+    {
+     "mark": "-G1",
+     "assembly": "",
+     "item": "edge",
+     "number": 1,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 6,
+     "side": "near",
+     "length": 200,
+     "hole": "",
+     "cone": "",
+     "x": 100,
+     "y": 0
+    },
+    {
+     "mark": "",
+     "assembly": "",
+     "item": "hole",
+     "number": 1,
+     "type": "cone",
+     "angle": 90,
+     "land": "",
+     "gap": "",
+     "depth": 3,
+     "side": "far",
+     "length": "",
+     "hole": 6,
+     "cone": 12,
+     "x": 10,
+     "y": 30
+    },
+    {
+     "mark": "P5-G1",
+     "assembly": "ASM 5",
+     "item": "edge",
+     "number": 5,
+     "type": "double-v",
+     "angle": 37.5,
+     "land": 2.5,
+     "gap": 4,
+     "depth": 4.75,
+     "side": "both",
+     "length": 160,
+     "hole": "",
+     "cone": "",
+     "x": 0,
+     "y": 80
+    },
+    {
+     "mark": "D1-G1",
+     "assembly": "A-6",
+     "item": "edge",
+     "number": 2,
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 8,
+     "side": "near",
+     "length": 100,
+     "hole": "",
+     "cone": "",
+     "x": 200,
+     "y": 50
+    },
+    {
+     "mark": "D1-G2",
+     "assembly": "A-6",
+     "item": "edge",
+     "number": 2,
+     "type": "double-v",
+     "angle": 40,
+     "land": 2,
+     "gap": 1,
+     "depth": 4,
+     "side": "both",
+     "length": 100,
+     "hole": "",
+     "cone": "",
+     "x": 200,
+     "y": 50
+    },
+    {
+     "mark": "D2-G1",
+     "assembly": "",
+     "item": "edge",
+     "number": "11",
+     "type": "v",
+     "angle": 30,
+     "land": 2,
+     "gap": 2,
+     "depth": 8,
+     "side": "near",
+     "length": 100,
+     "hole": "",
+     "cone": "",
+     "x": 200,
+     "y": 50
+    }
+   ],
+   "model": "Frame A",
+   "out": "{\n \"format\": \"detailcraft-preparation-list\",\n \"model\": \"Frame A\",\n \"units\": \"mm\",\n \"degrees\": \"angles\",\n \"items\": [\n  {\n   \"mark\": \"B1-G1\",\n   \"assembly\": \"A-1\",\n   \"item\": \"edge\",\n   \"number\": 1,\n   \"type\": \"double-v\",\n   \"angle\": 45,\n   \"land\": 3,\n   \"gap\": 1,\n   \"depth\": 3.5,\n   \"side\": \"both\",\n   \"length\": 300,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 150,\n   \"y\": 0\n  },\n  {\n   \"mark\": \"B1-G2\",\n   \"assembly\": \"A-1\",\n   \"item\": \"edge\",\n   \"number\": 3,\n   \"type\": \"v\",\n   \"angle\": 30,\n   \"land\": 2,\n   \"gap\": 2,\n   \"depth\": 8,\n   \"side\": \"near\",\n   \"length\": 300,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 150,\n   \"y\": 200\n  },\n  {\n   \"mark\": \"B1\",\n   \"assembly\": \"A-1\",\n   \"item\": \"hole\",\n   \"number\": 1,\n   \"type\": \"cone\",\n   \"angle\": 90,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": 5,\n   \"side\": \"near\",\n   \"length\": null,\n   \"hole\": 10,\n   \"cone\": 20,\n   \"x\": 50,\n   \"y\": 110\n  },\n  {\n   \"mark\": \"B1\",\n   \"assembly\": \"A-1\",\n   \"item\": \"hole\",\n   \"number\": 2,\n   \"type\": \"cone\",\n   \"angle\": 120,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": 2.309,\n   \"side\": \"far\",\n   \"length\": null,\n   \"hole\": 8,\n   \"cone\": 16,\n   \"x\": -30,\n   \"y\": 140\n  },\n  {\n   \"mark\": \"W1\",\n   \"assembly\": \"\",\n   \"item\": \"hole\",\n   \"number\": 1,\n   \"type\": \"cone\",\n   \"angle\": 90,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": 5,\n   \"side\": \"near\",\n   \"length\": null,\n   \"hole\": 10,\n   \"cone\": 20,\n   \"x\": 0,\n   \"y\": 0\n  },\n  {\n   \"mark\": \"P3-G1\",\n   \"assembly\": \"\",\n   \"item\": \"edge\",\n   \"number\": 2,\n   \"type\": \"double-bevel\",\n   \"angle\": 35,\n   \"land\": 2,\n   \"gap\": 0,\n   \"depth\": 3,\n   \"side\": \"both\",\n   \"length\": 120,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 250,\n   \"y\": 60\n  },\n  {\n   \"mark\": \"P3-G2\",\n   \"assembly\": \"\",\n   \"item\": \"edge\",\n   \"number\": 4,\n   \"type\": \"bevel\",\n   \"angle\": 22.5,\n   \"land\": 1.5,\n   \"gap\": 3,\n   \"depth\": 6.5,\n   \"side\": \"far\",\n   \"length\": 120,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 0,\n   \"y\": 60\n  },\n  {\n   \"mark\": \"-G1\",\n   \"assembly\": \"\",\n   \"item\": \"edge\",\n   \"number\": 1,\n   \"type\": \"v\",\n   \"angle\": 30,\n   \"land\": 2,\n   \"gap\": 2,\n   \"depth\": 6,\n   \"side\": \"near\",\n   \"length\": 200,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 100,\n   \"y\": 0\n  },\n  {\n   \"mark\": \"\",\n   \"assembly\": \"\",\n   \"item\": \"hole\",\n   \"number\": 1,\n   \"type\": \"cone\",\n   \"angle\": 90,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": 3,\n   \"side\": \"far\",\n   \"length\": null,\n   \"hole\": 6,\n   \"cone\": 12,\n   \"x\": 10,\n   \"y\": 30\n  },\n  {\n   \"mark\": \"P5-G1\",\n   \"assembly\": \"ASM 5\",\n   \"item\": \"edge\",\n   \"number\": 5,\n   \"type\": \"double-v\",\n   \"angle\": 37.5,\n   \"land\": 2.5,\n   \"gap\": 4,\n   \"depth\": 4.75,\n   \"side\": \"both\",\n   \"length\": 160,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 0,\n   \"y\": 80\n  },\n  {\n   \"mark\": \"D1-G1\",\n   \"assembly\": \"A-6\",\n   \"item\": \"edge\",\n   \"number\": 2,\n   \"type\": \"v\",\n   \"angle\": 30,\n   \"land\": 2,\n   \"gap\": 2,\n   \"depth\": 8,\n   \"side\": \"near\",\n   \"length\": 100,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 200,\n   \"y\": 50\n  },\n  {\n   \"mark\": \"D1-G2\",\n   \"assembly\": \"A-6\",\n   \"item\": \"edge\",\n   \"number\": 2,\n   \"type\": \"double-v\",\n   \"angle\": 40,\n   \"land\": 2,\n   \"gap\": 1,\n   \"depth\": 4,\n   \"side\": \"both\",\n   \"length\": 100,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 200,\n   \"y\": 50\n  },\n  {\n   \"mark\": \"D2-G1\",\n   \"assembly\": \"\",\n   \"item\": \"edge\",\n   \"number\": \"11\",\n   \"type\": \"v\",\n   \"angle\": 30,\n   \"land\": 2,\n   \"gap\": 2,\n   \"depth\": 8,\n   \"side\": \"near\",\n   \"length\": 100,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 200,\n   \"y\": 50\n  }\n ]\n}\n"
+  },
+  {
+   "name": "extra_null_model",
+   "rows": [
+    {},
+    {
+     "item": "edge",
+     "type": "v",
+     "side": "far",
+     "mark": "M",
+     "angle": 30.12345,
+     "land": 2,
+     "gap": 2,
+     "depth": 8.1234,
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150.0005,
+     "y": 0,
+     "number": 2,
+     "assembly": "A"
+    },
+    {
+     "item": null,
+     "type": null,
+     "side": "both",
+     "angle": null,
+     "land": null,
+     "gap": null,
+     "depth": null,
+     "length": null,
+     "hole": null,
+     "cone": null,
+     "x": null,
+     "y": null,
+     "number": null,
+     "mark": null,
+     "assembly": null
+    },
+    {
+     "item": "hole",
+     "type": "cone",
+     "side": "x",
+     "mark": 42,
+     "angle": 30,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 5,
+     "y": 6,
+     "number": 1,
+     "assembly": "A"
+    },
+    {
+     "item": "edge",
+     "type": "cone",
+     "side": "both",
+     "mark": "A,B",
+     "angle": 0,
+     "land": 0,
+     "gap": 0,
+     "depth": 0,
+     "length": 0,
+     "hole": 0,
+     "cone": 0,
+     "x": 0,
+     "y": 0,
+     "number": 0,
+     "assembly": "=x"
+    },
+    {
+     "item": "x",
+     "type": "double-bevel",
+     "side": "far",
+     "mark": "M\"1",
+     "angle": 5,
+     "land": 1,
+     "gap": 1,
+     "depth": 1,
+     "length": 1,
+     "hole": 1,
+     "cone": 1,
+     "x": -0.0004,
+     "y": 1.2345,
+     "number": 4,
+     "assembly": "A"
+    }
+   ],
+   "model": null,
+   "out": "{\n \"format\": \"detailcraft-preparation-list\",\n \"model\": null,\n \"units\": \"mm\",\n \"degrees\": \"angles\",\n \"items\": [\n  {},\n  {\n   \"mark\": \"M\",\n   \"assembly\": \"A\",\n   \"item\": \"edge\",\n   \"number\": 2,\n   \"type\": \"v\",\n   \"angle\": 30.12345,\n   \"land\": 2,\n   \"gap\": 2,\n   \"depth\": 8.1234,\n   \"side\": \"far\",\n   \"length\": 300,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 150.0005,\n   \"y\": 0\n  },\n  {\n   \"mark\": null,\n   \"assembly\": null,\n   \"item\": null,\n   \"number\": null,\n   \"type\": null,\n   \"angle\": null,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": null,\n   \"side\": \"both\",\n   \"length\": null,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": null,\n   \"y\": null\n  },\n  {\n   \"mark\": 42,\n   \"assembly\": \"A\",\n   \"item\": \"hole\",\n   \"number\": 1,\n   \"type\": \"cone\",\n   \"angle\": 30,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": 5,\n   \"side\": \"x\",\n   \"length\": null,\n   \"hole\": 10,\n   \"cone\": 20,\n   \"x\": 5,\n   \"y\": 6\n  },\n  {\n   \"mark\": \"A,B\",\n   \"assembly\": \"=x\",\n   \"item\": \"edge\",\n   \"number\": 0,\n   \"type\": \"cone\",\n   \"angle\": 0,\n   \"land\": 0,\n   \"gap\": 0,\n   \"depth\": 0,\n   \"side\": \"both\",\n   \"length\": 0,\n   \"hole\": 0,\n   \"cone\": 0,\n   \"x\": 0,\n   \"y\": 0\n  },\n  {\n   \"mark\": \"M\\\"1\",\n   \"assembly\": \"A\",\n   \"item\": \"x\",\n   \"number\": 4,\n   \"type\": \"double-bevel\",\n   \"angle\": 5,\n   \"land\": 1,\n   \"gap\": 1,\n   \"depth\": 1,\n   \"side\": \"far\",\n   \"length\": 1,\n   \"hole\": 1,\n   \"cone\": 1,\n   \"x\": -0.0004,\n   \"y\": 1.2345\n  }\n ]\n}\n"
+  },
+  {
+   "name": "extra_undefined_model",
+   "hasModel": false,
+   "rows": [
+    {},
+    {
+     "item": "edge",
+     "type": "v",
+     "side": "far",
+     "mark": "M",
+     "angle": 30.12345,
+     "land": 2,
+     "gap": 2,
+     "depth": 8.1234,
+     "length": 300,
+     "hole": "",
+     "cone": "",
+     "x": 150.0005,
+     "y": 0,
+     "number": 2,
+     "assembly": "A"
+    },
+    {
+     "item": null,
+     "type": null,
+     "side": "both",
+     "angle": null,
+     "land": null,
+     "gap": null,
+     "depth": null,
+     "length": null,
+     "hole": null,
+     "cone": null,
+     "x": null,
+     "y": null,
+     "number": null,
+     "mark": null,
+     "assembly": null
+    },
+    {
+     "item": "hole",
+     "type": "cone",
+     "side": "x",
+     "mark": 42,
+     "angle": 30,
+     "land": "",
+     "gap": "",
+     "depth": 5,
+     "length": "",
+     "hole": 10,
+     "cone": 20,
+     "x": 5,
+     "y": 6,
+     "number": 1,
+     "assembly": "A"
+    },
+    {
+     "item": "edge",
+     "type": "cone",
+     "side": "both",
+     "mark": "A,B",
+     "angle": 0,
+     "land": 0,
+     "gap": 0,
+     "depth": 0,
+     "length": 0,
+     "hole": 0,
+     "cone": 0,
+     "x": 0,
+     "y": 0,
+     "number": 0,
+     "assembly": "=x"
+    },
+    {
+     "item": "x",
+     "type": "double-bevel",
+     "side": "far",
+     "mark": "M\"1",
+     "angle": 5,
+     "land": 1,
+     "gap": 1,
+     "depth": 1,
+     "length": 1,
+     "hole": 1,
+     "cone": 1,
+     "x": -0.0004,
+     "y": 1.2345,
+     "number": 4,
+     "assembly": "A"
+    }
+   ],
+   "out": "{\n \"format\": \"detailcraft-preparation-list\",\n \"units\": \"mm\",\n \"degrees\": \"angles\",\n \"items\": [\n  {},\n  {\n   \"mark\": \"M\",\n   \"assembly\": \"A\",\n   \"item\": \"edge\",\n   \"number\": 2,\n   \"type\": \"v\",\n   \"angle\": 30.12345,\n   \"land\": 2,\n   \"gap\": 2,\n   \"depth\": 8.1234,\n   \"side\": \"far\",\n   \"length\": 300,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": 150.0005,\n   \"y\": 0\n  },\n  {\n   \"mark\": null,\n   \"assembly\": null,\n   \"item\": null,\n   \"number\": null,\n   \"type\": null,\n   \"angle\": null,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": null,\n   \"side\": \"both\",\n   \"length\": null,\n   \"hole\": null,\n   \"cone\": null,\n   \"x\": null,\n   \"y\": null\n  },\n  {\n   \"mark\": 42,\n   \"assembly\": \"A\",\n   \"item\": \"hole\",\n   \"number\": 1,\n   \"type\": \"cone\",\n   \"angle\": 30,\n   \"land\": null,\n   \"gap\": null,\n   \"depth\": 5,\n   \"side\": \"x\",\n   \"length\": null,\n   \"hole\": 10,\n   \"cone\": 20,\n   \"x\": 5,\n   \"y\": 6\n  },\n  {\n   \"mark\": \"A,B\",\n   \"assembly\": \"=x\",\n   \"item\": \"edge\",\n   \"number\": 0,\n   \"type\": \"cone\",\n   \"angle\": 0,\n   \"land\": 0,\n   \"gap\": 0,\n   \"depth\": 0,\n   \"side\": \"both\",\n   \"length\": 0,\n   \"hole\": 0,\n   \"cone\": 0,\n   \"x\": 0,\n   \"y\": 0\n  },\n  {\n   \"mark\": \"M\\\"1\",\n   \"assembly\": \"A\",\n   \"item\": \"x\",\n   \"number\": 4,\n   \"type\": \"double-bevel\",\n   \"angle\": 5,\n   \"land\": 1,\n   \"gap\": 1,\n   \"depth\": 1,\n   \"side\": \"far\",\n   \"length\": 1,\n   \"hole\": 1,\n   \"cone\": 1,\n   \"x\": -0.0004,\n   \"y\": 1.2345\n  }\n ]\n}\n"
+  }
+ ],
+ "nc_prep_values": [
+  {
+   "name": "m1",
+   "part": {
+    "id": "m1",
+    "type": "plate",
+    "material": "S355",
+    "length": 300,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 2,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "id": "g2",
+      "edge": 0,
+      "type": "double-v",
+      "angle": 45,
+      "land": 3,
+      "gap": 1,
+      "side": "far"
+     },
+     {
+      "id": "g9",
+      "edge": 9,
+      "type": "bevel",
+      "angle": 20,
+      "land": 1,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 50,
+      "y": 10,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     },
+     {
+      "id": "h2",
+      "face": "plate",
+      "x": 100,
+      "y": 20,
+      "d": 12
+     },
+     {
+      "id": "h3",
+      "face": "plate",
+      "x": -30,
+      "y": 40,
+      "d": 8,
+      "cone": {
+       "D": 16,
+       "angle": 120,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "out": [
+    [
+     0,
+     [
+      45,
+      6.5,
+      -45,
+      6.5
+     ]
+    ],
+    [
+     2,
+     [
+      30,
+      2
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "m3",
+   "part": {
+    "id": "m3",
+    "type": "plate",
+    "material": "S275",
+    "length": 250,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 120
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -60
+      ],
+      [
+       250,
+       -60
+      ],
+      [
+       250,
+       60
+      ],
+      [
+       0,
+       60
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g3",
+      "edge": 3,
+      "type": "bevel",
+      "angle": 22.5,
+      "land": 1.5,
+      "gap": 3,
+      "side": "far"
+     },
+     {
+      "id": "g4",
+      "edge": 1,
+      "type": "double-bevel",
+      "angle": 35,
+      "land": 2,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": []
+   },
+   "out": [
+    [
+     1,
+     [
+      35,
+      5,
+      -35,
+      5
+     ]
+    ],
+    [
+     3,
+     [
+      -22.5,
+      1.5
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "m5",
+   "part": {
+    "id": "m5",
+    "type": "plate",
+    "material": "S355",
+    "length": 400,
+    "profile": {
+     "kind": "PL",
+     "t": 12,
+     "b": 160
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -80
+      ],
+      [
+       400,
+       -80,
+       0
+      ],
+      [
+       400,
+       80,
+       0
+      ],
+      [
+       200,
+       80,
+       25
+      ],
+      [
+       0,
+       80,
+       0
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g5",
+      "edge": 4,
+      "type": "double-v",
+      "angle": 37.5,
+      "land": 2.5,
+      "gap": 4,
+      "side": "far"
+     }
+    ],
+    "holes": []
+   },
+   "out": [
+    [
+     4,
+     [
+      37.5,
+      7.25,
+      -37.5,
+      7.25
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "far_bevel",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [
+     {
+      "edge": 1,
+      "type": "bevel",
+      "angle": 20,
+      "land": 2,
+      "gap": 0,
+      "side": "far"
+     }
+    ]
+   },
+   "out": [
+    [
+     1,
+     [
+      -20,
+      2
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "double_bevel",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [
+     {
+      "edge": 2,
+      "type": "double-bevel",
+      "angle": 33,
+      "land": 4,
+      "gap": 2,
+      "side": "near"
+     }
+    ]
+   },
+   "out": [
+    [
+     2,
+     [
+      33,
+      7,
+      -33,
+      7
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "no_preps",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200
+   },
+   "out": []
+  },
+  {
+   "name": "edge_gone",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [
+     {
+      "edge": 8,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ]
+   },
+   "out": []
+  },
+  {
+   "name": "non_plate",
+   "part": {
+    "id": "m2",
+    "type": "beam",
+    "material": "S355",
+    "length": 1000,
+    "profile": {
+     "kind": "I",
+     "t": 10,
+     "bf": 150,
+     "tw": 7,
+     "tf": 11,
+     "d": 300
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "web",
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "out": []
+  }
+ ],
+ "nc_note_lines": [
+  {
+   "name": "m1",
+   "part": {
+    "id": "m1",
+    "type": "plate",
+    "material": "S355",
+    "length": 300,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 2,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "id": "g2",
+      "edge": 0,
+      "type": "double-v",
+      "angle": 45,
+      "land": 3,
+      "gap": 1,
+      "side": "far"
+     },
+     {
+      "id": "g9",
+      "edge": 9,
+      "type": "bevel",
+      "angle": 20,
+      "land": 1,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 50,
+      "y": 10,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     },
+     {
+      "id": "h2",
+      "face": "plate",
+      "x": 100,
+      "y": 20,
+      "d": 12
+     },
+     {
+      "id": "h3",
+      "face": "plate",
+      "x": -30,
+      "y": 40,
+      "d": 8,
+      "cone": {
+       "D": 16,
+       "angle": 120,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "B1",
+   "out": [
+    "PREP B1-G1 E1 double-v 45deg RF3 GAP1 BOTH",
+    "PREP B1-G2 E3 v 30deg RF2 GAP2 NEAR",
+    "CSK (BO plain): D10/20x90N @50,10; D8/16x120F @-30"
+   ]
+  },
+  {
+   "name": "m3",
+   "part": {
+    "id": "m3",
+    "type": "plate",
+    "material": "S275",
+    "length": 250,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 120
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -60
+      ],
+      [
+       250,
+       -60
+      ],
+      [
+       250,
+       60
+      ],
+      [
+       0,
+       60
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g3",
+      "edge": 3,
+      "type": "bevel",
+      "angle": 22.5,
+      "land": 1.5,
+      "gap": 3,
+      "side": "far"
+     },
+     {
+      "id": "g4",
+      "edge": 1,
+      "type": "double-bevel",
+      "angle": 35,
+      "land": 2,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": []
+   },
+   "mark": "P3",
+   "out": [
+    "PREP P3-G1 E2 double-bevel 35deg RF2 GAP0 BOTH",
+    "PREP P3-G2 E4 bevel 22.5deg RF1.5 GAP3 FAR"
+   ]
+  },
+  {
+   "name": "m5",
+   "part": {
+    "id": "m5",
+    "type": "plate",
+    "material": "S355",
+    "length": 400,
+    "profile": {
+     "kind": "PL",
+     "t": 12,
+     "b": 160
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -80
+      ],
+      [
+       400,
+       -80,
+       0
+      ],
+      [
+       400,
+       80,
+       0
+      ],
+      [
+       200,
+       80,
+       25
+      ],
+      [
+       0,
+       80,
+       0
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g5",
+      "edge": 4,
+      "type": "double-v",
+      "angle": 37.5,
+      "land": 2.5,
+      "gap": 4,
+      "side": "far"
+     }
+    ],
+    "holes": []
+   },
+   "mark": "P5",
+   "out": [
+    "PREP P5-G1 E5 double-v 37.5deg RF2.5 GAP4 BOTH"
+   ]
+  },
+  {
+   "name": "empty_mark",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "",
+   "out": [
+    "PREP -G1 E1 v 30deg RF2 GAP2 NEAR",
+    "CSK (BO plain): D6/12x90F @10,-20"
+   ]
+  },
+  {
+   "name": "null_mark",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": null,
+   "out": [
+    "PREP -G1 E1 v 30deg RF2 GAP2 NEAR",
+    "CSK (BO plain): D6/12x90F @10,-20"
+   ]
+  },
+  {
+   "name": "mark_degree",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "B°1",
+   "out": [
+    "PREP Bdeg1-G1 E1 v 30deg RF2 GAP2 NEAR",
+    "CSK (BO plain): D6/12x90F @10,-20"
+   ]
+  },
+  {
+   "name": "no_preps",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200
+   },
+   "mark": "B1",
+   "out": []
+  },
+  {
+   "name": "non_plate",
+   "part": {
+    "id": "m2",
+    "type": "beam",
+    "material": "S355",
+    "length": 1000,
+    "profile": {
+     "kind": "I",
+     "t": 10,
+     "bf": 150,
+     "tw": 7,
+     "tf": 11,
+     "d": 300
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "web",
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "mark": "W1",
+   "out": [
+    "CSK (BO plain): D10/20x90N @0,0"
+   ]
+  },
+  {
+   "name": "many_preps",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [
+     {
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "edge": 1,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "edge": 2,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "edge": 3,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "edge": 4,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": []
+   },
+   "mark": "M",
+   "out": [
+    "PREP M-G1 E1 v 30deg RF2 GAP2 NEAR",
+    "PREP M-G2 E2 v 30deg RF2 GAP2 NEAR",
+    "PREP M-G3 E3 v 30deg RF2 GAP2 NEAR",
+    "PREP M-G4 E4 v 30deg RF2 GAP2 NEAR"
+   ]
+  },
+  {
+   "name": "many_cones",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [
+     {
+      "edge": 4,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     },
+     {
+      "x": 10,
+      "y": 1,
+      "d": 11,
+      "cone": {
+       "D": 21,
+       "angle": 91,
+       "side": "far"
+      }
+     },
+     {
+      "x": 20,
+      "y": 2,
+      "d": 12,
+      "cone": {
+       "D": 22,
+       "angle": 92,
+       "side": "near"
+      }
+     },
+     {
+      "x": 30,
+      "y": 3,
+      "d": 13,
+      "cone": {
+       "D": 23,
+       "angle": 93,
+       "side": "far"
+      }
+     },
+     {
+      "x": 40,
+      "y": 4,
+      "d": 14,
+      "cone": {
+       "D": 24,
+       "angle": 94,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "mark": "M",
+   "out": [
+    "CSK (BO plain): D10/20x90N @0,0; D11/21x91F @10,1;"
+   ]
+  },
+  {
+   "name": "decimal_cone",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [],
+    "holes": [
+     {
+      "x": 1.2345,
+      "y": -2.3456,
+      "d": 10.12345,
+      "cone": {
+       "D": 20.56789,
+       "angle": 90.1234,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "C",
+   "out": [
+    "CSK (BO plain): D10.123/20.568x90.123F @1.235,-2.3"
+   ]
+  }
+ ],
+ "nc_note_lines_undefined_mark": [
+  "PREP -G1 E1 v 30deg RF2 GAP2 NEAR",
+  "CSK (BO plain): D6/12x90F @10,-20"
+ ],
+ "dxf_notes": [
+  {
+   "name": "m1",
+   "part": {
+    "id": "m1",
+    "type": "plate",
+    "material": "S355",
+    "length": 300,
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 200
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 2,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     },
+     {
+      "id": "g2",
+      "edge": 0,
+      "type": "double-v",
+      "angle": 45,
+      "land": 3,
+      "gap": 1,
+      "side": "far"
+     },
+     {
+      "id": "g9",
+      "edge": 9,
+      "type": "bevel",
+      "angle": 20,
+      "land": 1,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 50,
+      "y": 10,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     },
+     {
+      "id": "h2",
+      "face": "plate",
+      "x": 100,
+      "y": 20,
+      "d": 12
+     },
+     {
+      "id": "h3",
+      "face": "plate",
+      "x": -30,
+      "y": 40,
+      "d": 8,
+      "cone": {
+       "D": 16,
+       "angle": 120,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "B1",
+   "out": [
+    {
+     "x": 150,
+     "y": 0,
+     "text": "B1-G1 Double V 45 deg each side, root face 3 mm, root gap 1 mm"
+    },
+    {
+     "x": 150,
+     "y": 200,
+     "text": "B1-G2 Single V 30 deg, root face 2 mm, root gap 2 mm, near face"
+    },
+    {
+     "x": 50,
+     "y": 110,
+     "text": "CSK D10 hole, countersink D20 x 90 deg, 5 mm deep, near face"
+    },
+    {
+     "x": -30,
+     "y": 140,
+     "text": "CSK D8 hole, countersink D16 x 120 deg, 2.309 mm deep, far face"
+    }
+   ]
+  },
+  {
+   "name": "m3",
+   "part": {
+    "id": "m3",
+    "type": "plate",
+    "material": "S275",
+    "length": 250,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 120
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -60
+      ],
+      [
+       250,
+       -60
+      ],
+      [
+       250,
+       60
+      ],
+      [
+       0,
+       60
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g3",
+      "edge": 3,
+      "type": "bevel",
+      "angle": 22.5,
+      "land": 1.5,
+      "gap": 3,
+      "side": "far"
+     },
+     {
+      "id": "g4",
+      "edge": 1,
+      "type": "double-bevel",
+      "angle": 35,
+      "land": 2,
+      "gap": 0,
+      "side": "near"
+     }
+    ],
+    "holes": []
+   },
+   "mark": "P3",
+   "out": [
+    {
+     "x": 250,
+     "y": 60,
+     "text": "P3-G1 Double bevel 35 deg each side, root face 2 mm, root gap 0 mm"
+    },
+    {
+     "x": 0,
+     "y": 60,
+     "text": "P3-G2 Single bevel 22.5 deg, root face 1.5 mm, root gap 3 mm, far face"
+    }
+   ]
+  },
+  {
+   "name": "m5",
+   "part": {
+    "id": "m5",
+    "type": "plate",
+    "material": "S355",
+    "length": 400,
+    "profile": {
+     "kind": "PL",
+     "t": 12,
+     "b": 160
+    },
+    "outline": {
+     "pts": [
+      [
+       0,
+       -80
+      ],
+      [
+       400,
+       -80,
+       0
+      ],
+      [
+       400,
+       80,
+       0
+      ],
+      [
+       200,
+       80,
+       25
+      ],
+      [
+       0,
+       80,
+       0
+      ]
+     ]
+    },
+    "preps": [
+     {
+      "id": "g5",
+      "edge": 4,
+      "type": "double-v",
+      "angle": 37.5,
+      "land": 2.5,
+      "gap": 4,
+      "side": "far"
+     }
+    ],
+    "holes": []
+   },
+   "mark": "P5",
+   "out": [
+    {
+     "x": 0,
+     "y": 80,
+     "text": "P5-G1 Double V 37.5 deg each side, root face 2.5 mm, root gap 4 mm"
+    }
+   ]
+  },
+  {
+   "name": "m2_non_plate",
+   "part": {
+    "id": "m2",
+    "type": "beam",
+    "material": "S355",
+    "length": 1000,
+    "profile": {
+     "kind": "I",
+     "t": 10,
+     "bf": 150,
+     "tw": 7,
+     "tf": 11,
+     "d": 300
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "web",
+      "x": 0,
+      "y": 0,
+      "d": 10,
+      "cone": {
+       "D": 20,
+       "angle": 90,
+       "side": "near"
+      }
+     }
+    ]
+   },
+   "mark": "W1",
+   "out": [
+    {
+     "x": 0,
+     "y": null,
+     "text": "CSK D10 hole, countersink D20 x 90 deg, 5 mm deep, near face"
+    }
+   ]
+  },
+  {
+   "name": "empty_mark",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "",
+   "out": [
+    {
+     "x": 100,
+     "y": 0,
+     "text": "-G1 Single V 30 deg, root face 2 mm, root gap 2 mm, near face"
+    },
+    {
+     "x": 10,
+     "y": 30,
+     "text": "CSK D6 hole, countersink D12 x 90 deg, 3 mm deep, far face"
+    }
+   ]
+  },
+  {
+   "name": "null_mark",
+   "part": {
+    "id": "m4",
+    "type": "plate",
+    "material": "S355",
+    "length": 200,
+    "profile": {
+     "kind": "PL",
+     "t": 8,
+     "b": 100
+    },
+    "preps": [
+     {
+      "id": "g1",
+      "edge": 0,
+      "type": "v",
+      "angle": 30,
+      "land": 2,
+      "gap": 2,
+      "side": "near"
+     }
+    ],
+    "holes": [
+     {
+      "id": "h1",
+      "face": "plate",
+      "x": 10,
+      "y": -20,
+      "d": 6,
+      "cone": {
+       "D": 12,
+       "angle": 90,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": null,
+   "out": [
+    {
+     "x": 100,
+     "y": 0,
+     "text": "-G1 Single V 30 deg, root face 2 mm, root gap 2 mm, near face"
+    },
+    {
+     "x": 10,
+     "y": 30,
+     "text": "CSK D6 hole, countersink D12 x 90 deg, 3 mm deep, far face"
+    }
+   ]
+  },
+  {
+   "name": "no_preps",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200
+   },
+   "mark": "B1",
+   "out": []
+  },
+  {
+   "name": "decimal_cone",
+   "part": {
+    "profile": {
+     "kind": "PL",
+     "t": 10,
+     "b": 100
+    },
+    "length": 200,
+    "preps": [],
+    "holes": [
+     {
+      "x": 1.2345,
+      "y": -2.3456,
+      "d": 10.12345,
+      "cone": {
+       "D": 20.56789,
+       "angle": 90.1234,
+       "side": "far"
+      }
+     }
+    ]
+   },
+   "mark": "C",
+   "out": [
+    {
+     "x": 1.2345,
+     "y": 47.6544,
+     "text": "CSK D10.123 hole, countersink D20.568 x 90.123 deg, 5.211 mm deep, far face"
+    }
+   ]
+  }
+ ],
+ "dxf_notes_undefined_mark": [
+  {
+   "x": 100,
+   "y": 0,
+   "text": "-G1 Single V 30 deg, root face 2 mm, root gap 2 mm, near face"
+  },
+  {
+   "x": 10,
+   "y": 30,
+   "text": "CSK D6 hole, countersink D12 x 90 deg, 3 mm deep, far face"
+  }
+ ]
+}

@@ -1,0 +1,5523 @@
+{
+ "constants": {
+  "classes": [
+   "EXC1",
+   "EXC2",
+   "EXC3",
+   "EXC4"
+  ],
+  "max_spots": 20000,
+  "max_treatments": 40,
+  "spot_tol": 5,
+  "columns": [
+   "mark",
+   "parts",
+   "kind",
+   "size",
+   "length",
+   "class",
+   "treatment",
+   "x",
+   "y",
+   "z",
+   "name"
+  ]
+ },
+ "default_treatments": [
+  "As welded",
+  "Ground flush",
+  "Toe dressed",
+  "Peened"
+ ],
+ "treatments_of": {
+  "default": [
+   "As welded",
+   "Ground flush",
+   "Toe dressed",
+   "Peened"
+  ],
+  "custom": [
+   "A",
+   "B"
+  ],
+  "empty": []
+ },
+ "clean_treatments_cases": [
+  {
+   "in": null,
+   "out": []
+  },
+  {
+   "in": [],
+   "out": []
+  },
+  {
+   "in": [
+    "A",
+    "B",
+    "A",
+    " C ",
+    "",
+    null,
+    5,
+    true,
+    {
+     "a": 1
+    },
+    [
+     "x",
+     "y"
+    ],
+    "x\u0001y",
+    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+   ],
+   "out": [
+    "A",
+    "B",
+    "C",
+    "5",
+    "true",
+    "[object Object]",
+    "x,y",
+    "xy",
+    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+   ]
+  },
+  {
+   "in": "not array",
+   "out": []
+  },
+  {
+   "in": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "T27",
+    "T28",
+    "T29",
+    "T30",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T35",
+    "T36",
+    "T37",
+    "T38",
+    "T39",
+    "T40",
+    "T41",
+    "T42",
+    "T43",
+    "T44"
+   ],
+   "out": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "T27",
+    "T28",
+    "T29",
+    "T30",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T35",
+    "T36",
+    "T37",
+    "T38",
+    "T39"
+   ]
+  }
+ ],
+ "clean_weld_qc_cases": [
+  {
+   "in": null,
+   "out": null
+  },
+  {
+   "in": 5,
+   "out": null
+  },
+  {
+   "in": "x",
+   "out": null
+  },
+  {
+   "in": [],
+   "out": null
+  },
+  {
+   "in": [
+    1,
+    2
+   ],
+   "out": null
+  },
+  {
+   "in": {},
+   "out": null
+  },
+  {
+   "in": {
+    "cls": "EXC9"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "cls": "EXC2"
+   },
+   "out": {
+    "cls": "EXC2"
+   }
+  },
+  {
+   "in": {
+    "treatments": []
+   },
+   "out": {
+    "treatments": []
+   }
+  },
+  {
+   "in": {
+    "treatments": [
+     "a",
+     "a",
+     "",
+     7
+    ]
+   },
+   "out": {
+    "treatments": [
+     "a",
+     "7"
+    ]
+   }
+  },
+  {
+   "in": {
+    "treatments": "x"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "cls": "EXC1",
+    "conn": {
+     "ep1": {
+      "cls": "EXC3",
+      "treatment": " Peened "
+     },
+     "bad": {
+      "cls": "EXC2"
+     },
+     "a12.b-c_d": {
+      "treatment": "x\u0000y"
+     },
+     "A1": {
+      "treatment": "x"
+     },
+     "p1.": {
+      "treatment": "x"
+     },
+     "p1.x.": {
+      "cls": "EXC4"
+     },
+     "p.1": {
+      "cls": "EXC4"
+     },
+     "p1": {
+      "cls": "EXC4"
+     }
+    }
+   },
+   "out": {
+    "cls": "EXC1",
+    "conn": {
+     "a12.b-c_d": {
+      "treatment": "xy"
+     },
+     "p1": {
+      "cls": "EXC4"
+     }
+    }
+   }
+  },
+  {
+   "in": {
+    "conn": {
+     "ep1": {
+      "cls": "nope",
+      "treatment": ""
+     },
+     "ep2": {
+      "cls": "EXC4",
+      "treatment": null
+     },
+     "ep3": {
+      "treatment": 5
+     },
+     "ep4": {
+      "treatment": "x",
+      "extra": 1
+     },
+     "ep5": [],
+     "ep6": "str"
+    }
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "asm": {
+     "c1": {
+      "cls": "EXC2",
+      "treatment": "Toe dressed"
+     },
+     "p1.x": {
+      "cls": "EXC1"
+     }
+    },
+    "treatments": [
+     "T1",
+     "T1"
+    ]
+   },
+   "out": {
+    "asm": {
+     "c1": {
+      "cls": "EXC2",
+      "treatment": "Toe dressed"
+     },
+     "p1.x": {
+      "cls": "EXC1"
+     }
+    },
+    "treatments": [
+     "T1"
+    ]
+   }
+  },
+  {
+   "in": {
+    "conn": {
+     "ep1": {
+      "treatment": "tttttttttttttttttttttttttttttttttttttttttttttttttt"
+     }
+    }
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "cls": "EXC4",
+    "conn": {
+     "ep1": {
+      "cls": "EXC3"
+     }
+    },
+    "asm": {
+     "c1": {
+      "treatment": "Peened"
+     }
+    },
+    "treatments": [
+     "A"
+    ],
+    "other": 1,
+    "spot": []
+   },
+   "out": {
+    "cls": "EXC4",
+    "asm": {
+     "c1": {
+      "treatment": "Peened"
+     }
+    },
+    "treatments": [
+     "A"
+    ]
+   }
+  }
+ ],
+ "clean_spot_cases": [
+  {
+   "in": null,
+   "out": null
+  },
+  {
+   "in": 5,
+   "out": null
+  },
+  {
+   "in": "x",
+   "out": null
+  },
+  {
+   "in": [],
+   "out": null
+  },
+  {
+   "in": {},
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ]
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": "abc"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     "abc"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     100000000
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     -100000000
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     10000000
+    ]
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     10000000
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     "1.5",
+     "2.5",
+     "-3"
+    ],
+    "on": "p1",
+    "d": "6.5",
+    "name": " A "
+   },
+   "out": {
+    "p": [
+     1.5,
+     2.5,
+     -3
+    ],
+    "on": "p1",
+    "d": 6.5,
+    "name": "A"
+   }
+  },
+  {
+   "in": {
+    "p": [
+     null,
+     true,
+     ""
+    ]
+   },
+   "out": {
+    "p": [
+     0,
+     1,
+     0
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     [],
+     [
+      5
+     ],
+     {}
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "P1"
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "p1.x-y_2"
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "p1.x-y_2"
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": 5
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "d": 0
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "d": -1
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "d": 100
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "",
+    "d": 100
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "d": 100.1
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "d": "abc"
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "d": true
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "",
+    "d": 1
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "name": "\u0007 A\t B "
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "",
+    "name": "A B"
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "name": 0
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "",
+    "name": "0"
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "name": null
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": ""
+   }
+  },
+  {
+   "in": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "name": [
+     "a",
+     "b"
+    ]
+   },
+   "out": {
+    "p": [
+     1,
+     2,
+     3
+    ],
+    "on": "",
+    "name": "a,b"
+   }
+  },
+  {
+   "in": [
+    1,
+    2,
+    3
+   ],
+   "out": null
+  },
+  {
+   "in": [
+    1,
+    2,
+    3
+   ],
+   "out": null
+  }
+ ],
+ "effective": {
+  "state": {
+   "weldQc": {
+    "cls": "EXC2",
+    "conn": {
+     "ep1": {
+      "cls": "EXC3",
+      "treatment": "Peened"
+     },
+     "ep2": {
+      "treatment": "Flush"
+     }
+    },
+    "asm": {
+     "c1": {
+      "cls": "EXC4",
+      "treatment": "Dressed"
+     },
+     "b1": {
+      "treatment": "As"
+     }
+    }
+   }
+  },
+  "cases": [
+   {
+    "conn": "ep1",
+    "asm": "c1",
+    "out": {
+     "cls": "EXC3",
+     "treatment": "Peened"
+    }
+   },
+   {
+    "conn": "ep2",
+    "asm": "c1",
+    "out": {
+     "cls": "EXC4",
+     "treatment": "Flush"
+    }
+   },
+   {
+    "conn": "ep3",
+    "asm": "c1",
+    "out": {
+     "cls": "EXC4",
+     "treatment": "Dressed"
+    }
+   },
+   {
+    "conn": "ep1",
+    "asm": "b1",
+    "out": {
+     "cls": "EXC3",
+     "treatment": "Peened"
+    }
+   },
+   {
+    "conn": null,
+    "asm": "c1",
+    "out": {
+     "cls": "EXC4",
+     "treatment": "Dressed"
+    }
+   },
+   {
+    "conn": null,
+    "asm": "c2",
+    "out": {
+     "cls": "EXC2",
+     "treatment": ""
+    }
+   },
+   {
+    "conn": "",
+    "asm": "",
+    "out": {
+     "cls": "EXC2",
+     "treatment": ""
+    }
+   },
+   {
+    "conn": null,
+    "asm": null,
+    "out": {
+     "cls": "EXC2",
+     "treatment": ""
+    }
+   },
+   {
+    "conn": "x",
+    "asm": "y",
+    "out": {
+     "cls": "EXC2",
+     "treatment": ""
+    }
+   },
+   {
+    "conn": "ep2",
+    "asm": null,
+    "out": {
+     "cls": "EXC2",
+     "treatment": "Flush"
+    }
+   },
+   {
+    "conn": null,
+    "asm": "b1",
+    "out": {
+     "cls": "EXC2",
+     "treatment": "As"
+    }
+   }
+  ],
+  "alt": [
+   {
+    "state": {},
+    "conn": "ep1",
+    "asm": "c1",
+    "out": {
+     "cls": "",
+     "treatment": ""
+    }
+   },
+   {
+    "state": {
+     "weldQc": {}
+    },
+    "conn": "ep1",
+    "asm": "c1",
+    "out": {
+     "cls": "",
+     "treatment": ""
+    }
+   },
+   {
+    "state": {
+     "weldQc": {
+      "cls": "EXC1"
+     }
+    },
+    "conn": "ep1",
+    "asm": "c1",
+    "out": {
+     "cls": "EXC1",
+     "treatment": ""
+    }
+   },
+   {
+    "state": {
+     "weldQc": {
+      "cls": "EXC1",
+      "conn": {
+       "ep1": {
+        "cls": "",
+        "treatment": ""
+       }
+      },
+      "asm": {
+       "c1": {
+        "cls": "",
+        "treatment": ""
+       }
+      }
+     }
+    },
+    "conn": "ep1",
+    "asm": "c1",
+    "out": {
+     "cls": "EXC1",
+     "treatment": ""
+    }
+   },
+   {
+    "state": {
+     "weldQc": {
+      "conn": "ep1",
+      "asm": "c1"
+     }
+    },
+    "conn": "ep1",
+    "asm": "c1",
+    "out": {
+     "cls": "",
+     "treatment": ""
+    }
+   }
+  ]
+ },
+ "state": {
+  "profiles": [],
+  "levels": [
+   {
+    "name": "L1",
+    "z": 0
+   },
+   {
+    "name": "L2",
+    "z": 3000
+   }
+  ],
+  "members": [
+   {
+    "id": "c1",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     0,
+     0,
+     3000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "C1",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "c2",
+    "type": "column",
+    "profile": "W12x50",
+    "material": "A992",
+    "start": [
+     6000,
+     0,
+     0
+    ],
+    "end": [
+     6000,
+     0,
+     3000
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "C2",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "b1",
+    "type": "beam",
+    "profile": "W16x26",
+    "material": "A992",
+    "start": [
+     0,
+     0,
+     3000
+    ],
+    "end": [
+     6000,
+     0,
+     3000
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "B1",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "b2",
+    "type": "beam",
+    "profile": "W16x26",
+    "material": "A992",
+    "start": [
+     6000,
+     0,
+     3000
+    ],
+    "end": [
+     6000,
+     3000,
+     3000
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "B2",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl1",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     2000,
+     0
+    ],
+    "end": [
+     1000,
+     2000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P1",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl2",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     4000,
+     0
+    ],
+    "end": [
+     1500,
+     4000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P2",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl3",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     6000,
+     0
+    ],
+    "end": [
+     2000,
+     6000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P3",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl4",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     8000,
+     0
+    ],
+    "end": [
+     2500,
+     8000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P4",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl5",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     10000,
+     0
+    ],
+    "end": [
+     3000,
+     10000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P5",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl6",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     12000,
+     0
+    ],
+    "end": [
+     3500,
+     12000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P6",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl7",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     14000,
+     0
+    ],
+    "end": [
+     4000,
+     14000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P7",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl8",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     16000,
+     0
+    ],
+    "end": [
+     4500,
+     16000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P8",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl9",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     18000,
+     0
+    ],
+    "end": [
+     5000,
+     18000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P9",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "pl10",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     20000,
+     0
+    ],
+    "end": [
+     5500,
+     20000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "P10",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "r1",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     -2000,
+     0
+    ],
+    "end": [
+     1000,
+     -2000,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "R1",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "r2",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     0,
+     -4000,
+     2000
+    ],
+    "end": [
+     1000,
+     -4000,
+     2000
+    ],
+    "rotation": 30,
+    "position": "top",
+    "name": "R2",
+    "cuts": [],
+    "holes": [],
+    "phase": 1
+   },
+   {
+    "id": "shape",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     2000,
+     0,
+     0
+    ],
+    "end": [
+     3000,
+     0,
+     0
+    ],
+    "rotation": 0,
+    "position": "middle",
+    "name": "SH",
+    "cuts": [],
+    "holes": [],
+    "phase": 1,
+    "outline": {
+     "pts": [
+      [
+       0,
+       -200
+      ],
+      [
+       1000,
+       -200
+      ],
+      [
+       1000,
+       0,
+       0.2
+      ],
+      [
+       600,
+       0
+      ],
+      [
+       600,
+       200
+      ],
+      [
+       0,
+       200
+      ]
+     ],
+     "inner": [
+      [
+       [
+        100,
+        -100
+       ],
+       [
+        200,
+        -100
+       ],
+       [
+        200,
+        100
+       ],
+       [
+        100,
+        100
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "id": "shapeTop",
+    "type": "plate",
+    "profile": "PL12x200",
+    "material": "A992",
+    "start": [
+     2000,
+     -3000,
+     500
+    ],
+    "end": [
+     3000,
+     -3000,
+     500
+    ],
+    "rotation": 0,
+    "position": "top",
+    "name": "SHT",
+    "cuts": [],
+    "holes": [],
+    "phase": 1,
+    "outline": {
+     "pts": [
+      [
+       0,
+       -200
+      ],
+      [
+       1000,
+       -200
+      ],
+      [
+       1000,
+       0,
+       0.2
+      ],
+      [
+       600,
+       0
+      ],
+      [
+       600,
+       200
+      ],
+      [
+       0,
+       200
+      ]
+     ],
+     "inner": [
+      [
+       [
+        100,
+        -100
+       ],
+       [
+        200,
+        -100
+       ],
+       [
+        200,
+        100
+       ],
+       [
+        100,
+        100
+       ]
+      ]
+     ]
+    }
+   }
+  ],
+  "connections": [
+   {
+    "id": "bp1",
+    "type": "baseplate",
+    "column": "c1",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "bp2",
+    "type": "baseplate",
+    "column": "c2",
+    "params": {
+     "tp": 25,
+     "length": 450,
+     "width": 400,
+     "rodD": 20,
+     "hole": 33,
+     "grade": "F1554 Gr 36",
+     "sx": 350,
+     "sy": 300,
+     "projection": 100,
+     "embed": 450,
+     "weld": 8,
+     "plateGrade": "A36",
+     "grout": 0,
+     "stiffeners": 0,
+     "stiffT": 12,
+     "stiffH": 150,
+     "lugD": 0,
+     "lugT": 25,
+     "lugW": 150,
+     "washers": 0,
+     "washerSize": 0,
+     "washerT": 0
+    }
+   },
+   {
+    "id": "ep1",
+    "type": "endplate",
+    "column": "c1",
+    "beam": "b1",
+    "end": "start",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   },
+   {
+    "id": "ep2",
+    "type": "endplate",
+    "column": "c2",
+    "beam": "b2",
+    "end": "start",
+    "params": {
+     "tp": 20,
+     "width": 180,
+     "extTop": 0,
+     "extBottom": 0,
+     "boltD": 20,
+     "hole": 22,
+     "grade": "A325",
+     "rows": 4,
+     "pitch": 75,
+     "gauge": 100,
+     "allowance": 30,
+     "weld": 8,
+     "plateGrade": "A36",
+     "cstSides": 0,
+     "cstT": 12,
+     "cstWidth": 0,
+     "cstClip": 20,
+     "cstWeld": 6
+    }
+   }
+  ],
+  "footings": [],
+  "stairs": [
+   {
+    "id": "s1",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "dir": 0,
+    "rise": 3000,
+    "going": 280,
+    "width": 1000,
+    "maxRiser": 178,
+    "stringer": "C10x15.3",
+    "tread": {
+     "t": 6,
+     "nosing": 25
+    },
+    "material": "A36",
+    "phase": 1
+   }
+  ],
+  "bolts": []
+ },
+ "weld_qc": {
+  "cls": "EXC3",
+  "conn": {
+   "ep1": {
+    "cls": "EXC4",
+    "treatment": "Toe dressed"
+   }
+  },
+  "asm": {
+   "c1": {
+    "treatment": "Ground flush"
+   }
+  },
+  "treatments": [
+   "As welded",
+   "Ground flush",
+   "Peened"
+  ]
+ },
+ "spot_welds": [
+  {
+   "id": "q1",
+   "p": [
+    500,
+    2000,
+    0
+   ],
+   "on": "pl1",
+   "d": 6,
+   "name": "ten"
+  },
+  {
+   "id": "q2",
+   "p": [
+    2749.9999999999995,
+    20000,
+    0
+   ],
+   "on": "pl10",
+   "name": "one"
+  },
+  {
+   "id": "q3",
+   "p": [
+    123.45,
+    678.9,
+    5.5
+   ],
+   "on": "gone",
+   "d": 5,
+   "name": "lost"
+  },
+  {
+   "id": "q4",
+   "p": [
+    2500,
+    18000,
+    0
+   ],
+   "on": "pl9",
+   "d": 8
+  }
+ ],
+ "part_middle": [
+  {
+   "id": "c1",
+   "out": [
+    0,
+    0,
+    1512.5
+   ]
+  },
+  {
+   "id": "b1",
+   "out": [
+    3087.4700000000003,
+    0,
+    2800.61
+   ]
+  },
+  {
+   "id": "pl1",
+   "out": [
+    500,
+    2000,
+    0
+   ]
+  },
+  {
+   "id": "r1",
+   "out": [
+    500,
+    -2000,
+    0
+   ]
+  },
+  {
+   "id": "r2",
+   "out": [
+    500,
+    -3997,
+    1994.8038475772933
+   ]
+  },
+  {
+   "id": "shape",
+   "out": [
+    2455.650210796721,
+    -25.192092867634674,
+    0
+   ]
+  },
+  {
+   "id": "shapeTop",
+   "out": [
+    2455.650210796721,
+    -3025.1920928676345,
+    494
+   ]
+  },
+  {
+   "id": "bp1.plate",
+   "out": [
+    0,
+    0,
+    12.5
+   ]
+  },
+  {
+   "id": "s1.stringerL",
+   "out": [
+    2244.413722955188,
+    533.02,
+    1499.9999999999998
+   ]
+  }
+ ],
+ "many_targets_cases": [
+  {
+   "refs": [
+    {
+     "kind": "conn",
+     "id": "ep1"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "conn",
+      "id": "ep1",
+      "own": {
+       "cls": "EXC4",
+       "treatment": "Toe dressed"
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": []
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "conn",
+     "id": "bp1"
+    },
+    {
+     "kind": "conn",
+     "id": "ep2"
+    },
+    {
+     "kind": "conn",
+     "id": "none"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "conn",
+      "id": "bp1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": "Ground flush"
+      }
+     },
+     {
+      "scope": "conn",
+      "id": "ep2",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": [
+     {
+      "kind": "conn",
+      "id": "none"
+     }
+    ]
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "member",
+     "id": "b1"
+    },
+    {
+     "kind": "member",
+     "id": "c1"
+    },
+    {
+     "kind": "member",
+     "id": "b2"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "asm",
+      "id": "b1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "asm",
+      "id": "c1",
+      "own": {
+       "cls": "",
+       "treatment": "Ground flush"
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "asm",
+      "id": "b2",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": []
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "member",
+     "id": "pl1"
+    },
+    {
+     "kind": "member",
+     "id": "nope"
+    }
+   ],
+   "out": {
+    "targets": [],
+    "skipped": [
+     {
+      "kind": "member",
+      "id": "pl1"
+     },
+     {
+      "kind": "member",
+      "id": "nope"
+     }
+    ]
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "stair",
+     "id": "s1"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "asm",
+      "id": "s1.stringerL",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": []
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "stair",
+     "id": "none"
+    }
+   ],
+   "out": {
+    "targets": [],
+    "skipped": [
+     {
+      "kind": "stair",
+      "id": "none"
+     }
+    ]
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "conn",
+     "id": "ep1"
+    },
+    {
+     "kind": "conn",
+     "id": "ep1"
+    },
+    {
+     "kind": "member",
+     "id": "b1"
+    },
+    {
+     "kind": "member",
+     "id": "c1"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "conn",
+      "id": "ep1",
+      "own": {
+       "cls": "EXC4",
+       "treatment": "Toe dressed"
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "asm",
+      "id": "b1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "asm",
+      "id": "c1",
+      "own": {
+       "cls": "",
+       "treatment": "Ground flush"
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": []
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "footing",
+     "id": "f1"
+    },
+    {
+     "kind": "other",
+     "id": "x"
+    }
+   ],
+   "out": {
+    "targets": [],
+    "skipped": [
+     {
+      "kind": "footing",
+      "id": "f1"
+     },
+     {
+      "kind": "other",
+      "id": "x"
+     }
+    ]
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "member",
+     "id": "c1"
+    },
+    {
+     "kind": "conn",
+     "id": "bp1"
+    },
+    {
+     "kind": "member",
+     "id": "c1"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "asm",
+      "id": "c1",
+      "own": {
+       "cls": "",
+       "treatment": "Ground flush"
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "conn",
+      "id": "bp1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "EXC3",
+       "treatment": "Ground flush"
+      }
+     }
+    ],
+    "skipped": []
+   }
+  }
+ ],
+ "many_targets_plain": [
+  {
+   "refs": [
+    {
+     "kind": "conn",
+     "id": "ep1"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "conn",
+      "id": "ep1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": []
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "conn",
+     "id": "bp1"
+    },
+    {
+     "kind": "conn",
+     "id": "ep2"
+    },
+    {
+     "kind": "conn",
+     "id": "none"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "conn",
+      "id": "bp1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "conn",
+      "id": "ep2",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": [
+     {
+      "kind": "conn",
+      "id": "none"
+     }
+    ]
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "member",
+     "id": "b1"
+    },
+    {
+     "kind": "member",
+     "id": "c1"
+    },
+    {
+     "kind": "member",
+     "id": "b2"
+    }
+   ],
+   "out": {
+    "targets": [
+     {
+      "scope": "asm",
+      "id": "b1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "asm",
+      "id": "c1",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "",
+       "treatment": ""
+      }
+     },
+     {
+      "scope": "asm",
+      "id": "b2",
+      "own": {
+       "cls": "",
+       "treatment": ""
+      },
+      "above": {
+       "cls": "",
+       "treatment": ""
+      }
+     }
+    ],
+    "skipped": []
+   }
+  },
+  {
+   "refs": [
+    {
+     "kind": "member",
+     "id": "pl1"
+    },
+    {
+     "kind": "member",
+     "id": "nope"
+    }
+   ],
+   "out": {
+    "targets": [],
+    "skipped": [
+     {
+      "kind": "member",
+      "id": "pl1"
+     },
+     {
+      "kind": "member",
+      "id": "nope"
+     }
+    ]
+   }
+  }
+ ],
+ "weld_rows": [
+  {
+   "mark": "B1",
+   "parts": "b1 + p13",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1325.9468884889836,
+   "class": "EXC4",
+   "treatment": "Toe dressed",
+   "x": 164.93999999999997,
+   "y": 0,
+   "z": 2800.61,
+   "name": ""
+  },
+  {
+   "mark": "B2",
+   "parts": "b2 + p13",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1325.9468884889836,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 6000,
+   "y": 14.699,
+   "z": 2800.61,
+   "name": ""
+  },
+  {
+   "mark": "C1",
+   "parts": "c1 + p14",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1399.8607667773438,
+   "class": "EXC3",
+   "treatment": "Ground flush",
+   "x": 0,
+   "y": 0,
+   "z": 12.5,
+   "name": ""
+  },
+  {
+   "mark": "C2",
+   "parts": "c2 + p14",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1399.8607667773438,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 6000,
+   "y": 0,
+   "z": 12.5,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 127.5,
+   "y": 0,
+   "z": 173.47058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 127.5,
+   "y": 0,
+   "z": 173.47058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 407.5,
+   "y": 0,
+   "z": 349.94117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 407.5,
+   "y": 0,
+   "z": 349.94117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 687.5,
+   "y": 0,
+   "z": 526.4117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 687.5,
+   "y": 0,
+   "z": 526.4117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 967.5,
+   "y": 0,
+   "z": 702.8823529411765,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 967.5,
+   "y": 0,
+   "z": 702.8823529411765,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 1247.5,
+   "y": 0,
+   "z": 879.3529411764706,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 1247.5,
+   "y": 0,
+   "z": 879.3529411764706,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 1527.5,
+   "y": 0,
+   "z": 1055.8235294117646,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 1527.5,
+   "y": 0,
+   "z": 1055.8235294117646,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 1807.5,
+   "y": 0,
+   "z": 1232.2941176470588,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 1807.5,
+   "y": 0,
+   "z": 1232.2941176470588,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2087.5,
+   "y": 0,
+   "z": 1408.764705882353,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2087.5,
+   "y": 0,
+   "z": 1408.764705882353,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2367.5,
+   "y": 0,
+   "z": 1585.235294117647,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2367.5,
+   "y": 0,
+   "z": 1585.235294117647,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2647.5,
+   "y": 0,
+   "z": 1761.7058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2647.5,
+   "y": 0,
+   "z": 1761.7058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2927.5,
+   "y": 0,
+   "z": 1938.1764705882354,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2927.5,
+   "y": 0,
+   "z": 1938.1764705882354,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 3207.5,
+   "y": 0,
+   "z": 2114.6470588235293,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 3207.5,
+   "y": 0,
+   "z": 2114.6470588235293,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 3487.5,
+   "y": 0,
+   "z": 2291.1176470588234,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 3487.5,
+   "y": 0,
+   "z": 2291.1176470588234,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 3767.5,
+   "y": 0,
+   "z": 2467.5882352941176,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 3767.5,
+   "y": 0,
+   "z": 2467.5882352941176,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 4047.5,
+   "y": 0,
+   "z": 2644.0588235294117,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 4047.5,
+   "y": 0,
+   "z": 2644.0588235294117,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 4327.5,
+   "y": 0,
+   "z": 2820.529411764706,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "EXC3",
+   "treatment": "",
+   "x": 4327.5,
+   "y": 0,
+   "z": 2820.529411764706,
+   "name": ""
+  },
+  {
+   "mark": "",
+   "parts": "",
+   "kind": "spot",
+   "size": 5,
+   "length": "",
+   "class": "EXC3",
+   "treatment": "",
+   "x": 123.45,
+   "y": 678.9,
+   "z": 5.5,
+   "name": "lost"
+  },
+  {
+   "mark": "P1",
+   "parts": "p2",
+   "kind": "spot",
+   "size": "",
+   "length": "",
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2749.9999999999995,
+   "y": 20000,
+   "z": 0,
+   "name": "one"
+  },
+  {
+   "mark": "P2",
+   "parts": "p3",
+   "kind": "spot",
+   "size": 8,
+   "length": "",
+   "class": "EXC3",
+   "treatment": "",
+   "x": 2500,
+   "y": 18000,
+   "z": 0,
+   "name": ""
+  },
+  {
+   "mark": "P10",
+   "parts": "p11",
+   "kind": "spot",
+   "size": 6,
+   "length": "",
+   "class": "EXC3",
+   "treatment": "",
+   "x": 500,
+   "y": 2000,
+   "z": 0,
+   "name": "ten"
+  }
+ ],
+ "weld_rows_plain": [
+  {
+   "mark": "B1",
+   "parts": "b1 + p13",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1325.9468884889836,
+   "class": "",
+   "treatment": "",
+   "x": 164.93999999999997,
+   "y": 0,
+   "z": 2800.61,
+   "name": ""
+  },
+  {
+   "mark": "B2",
+   "parts": "b2 + p13",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1325.9468884889836,
+   "class": "",
+   "treatment": "",
+   "x": 6000,
+   "y": 14.699,
+   "z": 2800.61,
+   "name": ""
+  },
+  {
+   "mark": "C1",
+   "parts": "c1 + p14",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1399.8607667773438,
+   "class": "",
+   "treatment": "",
+   "x": 0,
+   "y": 0,
+   "z": 12.5,
+   "name": ""
+  },
+  {
+   "mark": "C2",
+   "parts": "c2 + p14",
+   "kind": "fillet",
+   "size": 8,
+   "length": 1399.8607667773438,
+   "class": "",
+   "treatment": "",
+   "x": 6000,
+   "y": 0,
+   "z": 12.5,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 127.5,
+   "y": 0,
+   "z": 173.47058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 127.5,
+   "y": 0,
+   "z": 173.47058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 407.5,
+   "y": 0,
+   "z": 349.94117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 407.5,
+   "y": 0,
+   "z": 349.94117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 687.5,
+   "y": 0,
+   "z": 526.4117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 687.5,
+   "y": 0,
+   "z": 526.4117647058823,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 967.5,
+   "y": 0,
+   "z": 702.8823529411765,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 967.5,
+   "y": 0,
+   "z": 702.8823529411765,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 1247.5,
+   "y": 0,
+   "z": 879.3529411764706,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 1247.5,
+   "y": 0,
+   "z": 879.3529411764706,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 1527.5,
+   "y": 0,
+   "z": 1055.8235294117646,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 1527.5,
+   "y": 0,
+   "z": 1055.8235294117646,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 1807.5,
+   "y": 0,
+   "z": 1232.2941176470588,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 1807.5,
+   "y": 0,
+   "z": 1232.2941176470588,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2087.5,
+   "y": 0,
+   "z": 1408.764705882353,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2087.5,
+   "y": 0,
+   "z": 1408.764705882353,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2367.5,
+   "y": 0,
+   "z": 1585.235294117647,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2367.5,
+   "y": 0,
+   "z": 1585.235294117647,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2647.5,
+   "y": 0,
+   "z": 1761.7058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2647.5,
+   "y": 0,
+   "z": 1761.7058823529412,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2927.5,
+   "y": 0,
+   "z": 1938.1764705882354,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 2927.5,
+   "y": 0,
+   "z": 1938.1764705882354,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 3207.5,
+   "y": 0,
+   "z": 2114.6470588235293,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 3207.5,
+   "y": 0,
+   "z": 2114.6470588235293,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 3487.5,
+   "y": 0,
+   "z": 2291.1176470588234,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 3487.5,
+   "y": 0,
+   "z": 2291.1176470588234,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 3767.5,
+   "y": 0,
+   "z": 2467.5882352941176,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 3767.5,
+   "y": 0,
+   "z": 2467.5882352941176,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 4047.5,
+   "y": 0,
+   "z": 2644.0588235294117,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 4047.5,
+   "y": 0,
+   "z": 2644.0588235294117,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 4327.5,
+   "y": 0,
+   "z": 2820.529411764706,
+   "name": ""
+  },
+  {
+   "mark": "ST1",
+   "parts": "st1 + p1",
+   "kind": "fillet",
+   "size": 6,
+   "length": 610,
+   "class": "",
+   "treatment": "",
+   "x": 4327.5,
+   "y": 0,
+   "z": 2820.529411764706,
+   "name": ""
+  }
+ ],
+ "weld_csv": "Mark,Parts,Kind,Size (mm),Length (mm),Class,Treatment,x,y,z,Name\r\nB1,b1 + p13,Fillet,8,1325.947,EXC4,Toe dressed,164.94,0,2800.61,\r\nB2,b2 + p13,Fillet,8,1325.947,EXC3,,6000,14.699,2800.61,\r\nC1,c1 + p14,Fillet,8,1399.861,EXC3,Ground flush,0,0,12.5,\r\nC2,c2 + p14,Fillet,8,1399.861,EXC3,,6000,0,12.5,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,127.5,0,173.471,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,127.5,0,173.471,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,407.5,0,349.941,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,407.5,0,349.941,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,687.5,0,526.412,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,687.5,0,526.412,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,967.5,0,702.882,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,967.5,0,702.882,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,1247.5,0,879.353,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,1247.5,0,879.353,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,1527.5,0,1055.824,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,1527.5,0,1055.824,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,1807.5,0,1232.294,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,1807.5,0,1232.294,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2087.5,0,1408.765,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2087.5,0,1408.765,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2367.5,0,1585.235,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2367.5,0,1585.235,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2647.5,0,1761.706,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2647.5,0,1761.706,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2927.5,0,1938.176,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,2927.5,0,1938.176,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,3207.5,0,2114.647,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,3207.5,0,2114.647,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,3487.5,0,2291.118,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,3487.5,0,2291.118,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,3767.5,0,2467.588,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,3767.5,0,2467.588,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,4047.5,0,2644.059,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,4047.5,0,2644.059,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,4327.5,0,2820.529,\r\nST1,st1 + p1,Fillet,6,610,EXC3,,4327.5,0,2820.529,\r\n,,Spot,5,,EXC3,,123.45,678.9,5.5,lost\r\nP1,p2,Spot,,,EXC3,,2750,20000,0,one\r\nP2,p3,Spot,8,,EXC3,,2500,18000,0,\r\nP10,p11,Spot,6,,EXC3,,500,2000,0,ten\r\n",
+ "weld_json": "{\n \"format\": \"detailcraft-weld-list\",\n \"model\": \"Model A\",\n \"units\": \"mm\",\n \"welds\": [\n  {\n   \"mark\": \"B1\",\n   \"parts\": \"b1 + p13\",\n   \"kind\": \"fillet\",\n   \"size\": 8,\n   \"length\": 1325.947,\n   \"class\": \"EXC4\",\n   \"treatment\": \"Toe dressed\",\n   \"x\": 164.94,\n   \"y\": 0,\n   \"z\": 2800.61,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"B2\",\n   \"parts\": \"b2 + p13\",\n   \"kind\": \"fillet\",\n   \"size\": 8,\n   \"length\": 1325.947,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 6000,\n   \"y\": 14.699,\n   \"z\": 2800.61,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"C1\",\n   \"parts\": \"c1 + p14\",\n   \"kind\": \"fillet\",\n   \"size\": 8,\n   \"length\": 1399.861,\n   \"class\": \"EXC3\",\n   \"treatment\": \"Ground flush\",\n   \"x\": 0,\n   \"y\": 0,\n   \"z\": 12.5,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"C2\",\n   \"parts\": \"c2 + p14\",\n   \"kind\": \"fillet\",\n   \"size\": 8,\n   \"length\": 1399.861,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 6000,\n   \"y\": 0,\n   \"z\": 12.5,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 127.5,\n   \"y\": 0,\n   \"z\": 173.471,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 127.5,\n   \"y\": 0,\n   \"z\": 173.471,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 407.5,\n   \"y\": 0,\n   \"z\": 349.941,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 407.5,\n   \"y\": 0,\n   \"z\": 349.941,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 687.5,\n   \"y\": 0,\n   \"z\": 526.412,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 687.5,\n   \"y\": 0,\n   \"z\": 526.412,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 967.5,\n   \"y\": 0,\n   \"z\": 702.882,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 967.5,\n   \"y\": 0,\n   \"z\": 702.882,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 1247.5,\n   \"y\": 0,\n   \"z\": 879.353,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 1247.5,\n   \"y\": 0,\n   \"z\": 879.353,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 1527.5,\n   \"y\": 0,\n   \"z\": 1055.824,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 1527.5,\n   \"y\": 0,\n   \"z\": 1055.824,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 1807.5,\n   \"y\": 0,\n   \"z\": 1232.294,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 1807.5,\n   \"y\": 0,\n   \"z\": 1232.294,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2087.5,\n   \"y\": 0,\n   \"z\": 1408.765,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2087.5,\n   \"y\": 0,\n   \"z\": 1408.765,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2367.5,\n   \"y\": 0,\n   \"z\": 1585.235,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2367.5,\n   \"y\": 0,\n   \"z\": 1585.235,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2647.5,\n   \"y\": 0,\n   \"z\": 1761.706,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2647.5,\n   \"y\": 0,\n   \"z\": 1761.706,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2927.5,\n   \"y\": 0,\n   \"z\": 1938.176,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2927.5,\n   \"y\": 0,\n   \"z\": 1938.176,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 3207.5,\n   \"y\": 0,\n   \"z\": 2114.647,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 3207.5,\n   \"y\": 0,\n   \"z\": 2114.647,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 3487.5,\n   \"y\": 0,\n   \"z\": 2291.118,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 3487.5,\n   \"y\": 0,\n   \"z\": 2291.118,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 3767.5,\n   \"y\": 0,\n   \"z\": 2467.588,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 3767.5,\n   \"y\": 0,\n   \"z\": 2467.588,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 4047.5,\n   \"y\": 0,\n   \"z\": 2644.059,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 4047.5,\n   \"y\": 0,\n   \"z\": 2644.059,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 4327.5,\n   \"y\": 0,\n   \"z\": 2820.529,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"ST1\",\n   \"parts\": \"st1 + p1\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 610,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 4327.5,\n   \"y\": 0,\n   \"z\": 2820.529,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"\",\n   \"parts\": \"\",\n   \"kind\": \"spot\",\n   \"size\": 5,\n   \"length\": null,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 123.45,\n   \"y\": 678.9,\n   \"z\": 5.5,\n   \"name\": \"lost\"\n  },\n  {\n   \"mark\": \"P1\",\n   \"parts\": \"p2\",\n   \"kind\": \"spot\",\n   \"size\": null,\n   \"length\": null,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2750,\n   \"y\": 20000,\n   \"z\": 0,\n   \"name\": \"one\"\n  },\n  {\n   \"mark\": \"P2\",\n   \"parts\": \"p3\",\n   \"kind\": \"spot\",\n   \"size\": 8,\n   \"length\": null,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 2500,\n   \"y\": 18000,\n   \"z\": 0,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"P10\",\n   \"parts\": \"p11\",\n   \"kind\": \"spot\",\n   \"size\": 6,\n   \"length\": null,\n   \"class\": \"EXC3\",\n   \"treatment\": \"\",\n   \"x\": 500,\n   \"y\": 2000,\n   \"z\": 0,\n   \"name\": \"ten\"\n  }\n ]\n}\n",
+ "extra_rows": [
+  {
+   "mark": "B1",
+   "parts": "W16x26 + PL12",
+   "kind": "fillet",
+   "size": 6,
+   "length": 123.4567,
+   "class": "EXC2",
+   "treatment": "Peened",
+   "x": 1.2345,
+   "y": -0.0004,
+   "z": 1000,
+   "name": ""
+  },
+  {
+   "mark": "=SUM(1)",
+   "parts": "a\"b,c",
+   "kind": "spot",
+   "size": "",
+   "length": "",
+   "class": "",
+   "treatment": "",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "name": "n,1"
+  },
+  {
+   "mark": "P10",
+   "parts": "PL12",
+   "kind": "cjp",
+   "size": 10,
+   "length": 50.5,
+   "class": "EXC4",
+   "treatment": "Toe dressed",
+   "x": 1000000,
+   "y": 2.5,
+   "z": -3.75,
+   "name": "lead\nline"
+  },
+  {
+   "mark": "P2",
+   "parts": "PL12",
+   "kind": "spot",
+   "size": 5,
+   "length": 12,
+   "class": "EXC1",
+   "treatment": "x",
+   "x": 0,
+   "y": 0.30000000000000004,
+   "z": 1.005,
+   "name": "@x"
+  }
+ ],
+ "weld_csv_extra": "Mark,Parts,Kind,Size (mm),Length (mm),Class,Treatment,x,y,z,Name\r\nB1,W16x26 + PL12,Fillet,6,123.457,EXC2,Peened,1.234,0,1000,\r\n'=SUM(1),\"a\"\"b,c\",Spot,,,,,0,0,0,\"n,1\"\r\nP10,PL12,cjp,10,50.5,EXC4,Toe dressed,1000000,2.5,-3.75,\"lead\nline\"\r\nP2,PL12,Spot,5,12,EXC1,x,0,0.3,1.005,'@x\r\n",
+ "weld_json_extra": "{\n \"format\": \"detailcraft-weld-list\",\n \"model\": \"M\",\n \"units\": \"mm\",\n \"welds\": [\n  {\n   \"mark\": \"B1\",\n   \"parts\": \"W16x26 + PL12\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 123.457,\n   \"class\": \"EXC2\",\n   \"treatment\": \"Peened\",\n   \"x\": 1.234,\n   \"y\": 0,\n   \"z\": 1000,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"=SUM(1)\",\n   \"parts\": \"a\\\"b,c\",\n   \"kind\": \"spot\",\n   \"size\": null,\n   \"length\": null,\n   \"class\": \"\",\n   \"treatment\": \"\",\n   \"x\": 0,\n   \"y\": 0,\n   \"z\": 0,\n   \"name\": \"n,1\"\n  },\n  {\n   \"mark\": \"P10\",\n   \"parts\": \"PL12\",\n   \"kind\": \"cjp\",\n   \"size\": 10,\n   \"length\": 50.5,\n   \"class\": \"EXC4\",\n   \"treatment\": \"Toe dressed\",\n   \"x\": 1000000,\n   \"y\": 2.5,\n   \"z\": -3.75,\n   \"name\": \"lead\\nline\"\n  },\n  {\n   \"mark\": \"P2\",\n   \"parts\": \"PL12\",\n   \"kind\": \"spot\",\n   \"size\": 5,\n   \"length\": 12,\n   \"class\": \"EXC1\",\n   \"treatment\": \"x\",\n   \"x\": 0,\n   \"y\": 0.3,\n   \"z\": 1.005,\n   \"name\": \"@x\"\n  }\n ]\n}\n",
+ "weld_json_extra_nomodel": "{\n \"format\": \"detailcraft-weld-list\",\n \"units\": \"mm\",\n \"welds\": [\n  {\n   \"mark\": \"B1\",\n   \"parts\": \"W16x26 + PL12\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 123.457,\n   \"class\": \"EXC2\",\n   \"treatment\": \"Peened\",\n   \"x\": 1.234,\n   \"y\": 0,\n   \"z\": 1000,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"=SUM(1)\",\n   \"parts\": \"a\\\"b,c\",\n   \"kind\": \"spot\",\n   \"size\": null,\n   \"length\": null,\n   \"class\": \"\",\n   \"treatment\": \"\",\n   \"x\": 0,\n   \"y\": 0,\n   \"z\": 0,\n   \"name\": \"n,1\"\n  },\n  {\n   \"mark\": \"P10\",\n   \"parts\": \"PL12\",\n   \"kind\": \"cjp\",\n   \"size\": 10,\n   \"length\": 50.5,\n   \"class\": \"EXC4\",\n   \"treatment\": \"Toe dressed\",\n   \"x\": 1000000,\n   \"y\": 2.5,\n   \"z\": -3.75,\n   \"name\": \"lead\\nline\"\n  },\n  {\n   \"mark\": \"P2\",\n   \"parts\": \"PL12\",\n   \"kind\": \"spot\",\n   \"size\": 5,\n   \"length\": 12,\n   \"class\": \"EXC1\",\n   \"treatment\": \"x\",\n   \"x\": 0,\n   \"y\": 0.3,\n   \"z\": 1.005,\n   \"name\": \"@x\"\n  }\n ]\n}\n",
+ "weld_json_extra_nullmodel": "{\n \"format\": \"detailcraft-weld-list\",\n \"model\": null,\n \"units\": \"mm\",\n \"welds\": [\n  {\n   \"mark\": \"B1\",\n   \"parts\": \"W16x26 + PL12\",\n   \"kind\": \"fillet\",\n   \"size\": 6,\n   \"length\": 123.457,\n   \"class\": \"EXC2\",\n   \"treatment\": \"Peened\",\n   \"x\": 1.234,\n   \"y\": 0,\n   \"z\": 1000,\n   \"name\": \"\"\n  },\n  {\n   \"mark\": \"=SUM(1)\",\n   \"parts\": \"a\\\"b,c\",\n   \"kind\": \"spot\",\n   \"size\": null,\n   \"length\": null,\n   \"class\": \"\",\n   \"treatment\": \"\",\n   \"x\": 0,\n   \"y\": 0,\n   \"z\": 0,\n   \"name\": \"n,1\"\n  },\n  {\n   \"mark\": \"P10\",\n   \"parts\": \"PL12\",\n   \"kind\": \"cjp\",\n   \"size\": 10,\n   \"length\": 50.5,\n   \"class\": \"EXC4\",\n   \"treatment\": \"Toe dressed\",\n   \"x\": 1000000,\n   \"y\": 2.5,\n   \"z\": -3.75,\n   \"name\": \"lead\\nline\"\n  },\n  {\n   \"mark\": \"P2\",\n   \"parts\": \"PL12\",\n   \"kind\": \"spot\",\n   \"size\": 5,\n   \"length\": 12,\n   \"class\": \"EXC1\",\n   \"treatment\": \"x\",\n   \"x\": 0,\n   \"y\": 0.3,\n   \"z\": 1.005,\n   \"name\": \"@x\"\n  }\n ]\n}\n",
+ "fmt_cases": [
+  {
+   "in": 0,
+   "out": "0"
+  },
+  {
+   "in": 0,
+   "out": "0"
+  },
+  {
+   "in": 1,
+   "out": "1"
+  },
+  {
+   "in": 1.5,
+   "out": "1.5"
+  },
+  {
+   "in": 1.2345,
+   "out": "1.234"
+  },
+  {
+   "in": 1.2344,
+   "out": "1.234"
+  },
+  {
+   "in": 1.2355,
+   "out": "1.236"
+  },
+  {
+   "in": -1.2345,
+   "out": "-1.234"
+  },
+  {
+   "in": 1000000,
+   "out": "1000000"
+  },
+  {
+   "in": 0.0001,
+   "out": "0"
+  },
+  {
+   "in": 1234567.891,
+   "out": "1234567.891"
+  },
+  {
+   "in": 0.30000000000000004,
+   "out": "0.3"
+  },
+  {
+   "in": 1e+21,
+   "out": "1e+21"
+  },
+  {
+   "in": "abc",
+   "out": "abc"
+  },
+  {
+   "in": "",
+   "out": ""
+  },
+  {
+   "in": null,
+   "out": ""
+  }
+ ],
+ "fmt_special": {
+  "nan": "NaN",
+  "inf": "Infinity",
+  "neginf": "-Infinity"
+ },
+ "kind_text_cases": [
+  {
+   "in": "spot",
+   "out": "Spot"
+  },
+  {
+   "in": "fillet",
+   "out": "Fillet"
+  },
+  {
+   "in": "cjp",
+   "out": "cjp"
+  },
+  {
+   "in": "other",
+   "out": "other"
+  },
+  {
+   "in": "",
+   "out": ""
+  }
+ ],
+ "parse_spot_max": {
+  "summary": {
+   "points": 20000,
+   "refused": [
+    {
+     "line": 20001,
+     "text": "20000,0,0",
+     "why": "max"
+    }
+   ],
+   "first": {
+    "line": 1,
+    "p": [
+     0,
+     0,
+     0
+    ]
+   },
+   "last": {
+    "line": 20000,
+    "p": [
+     19999,
+     0,
+     0
+    ]
+   }
+  }
+ },
+ "plate_shapes": [
+  {
+   "id": "pl1",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -100,
+    100
+   ],
+   "mid": [
+    500,
+    2000,
+    0
+   ],
+   "r": 509.9372510417336
+  },
+  {
+   "id": "pl2",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    1500,
+    -100,
+    100
+   ],
+   "mid": [
+    750,
+    4000,
+    0
+   ],
+   "r": 756.661086616723
+  },
+  {
+   "id": "pl3",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    2000,
+    -100,
+    100
+   ],
+   "mid": [
+    1000,
+    6000,
+    0
+   ],
+   "r": 1005.0054726219155
+  },
+  {
+   "id": "pl4",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    2500,
+    -100,
+    100
+   ],
+   "mid": [
+    1250,
+    8000,
+    0
+   ],
+   "r": 1254.0079744563031
+  },
+  {
+   "id": "pl5",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    3000,
+    -100,
+    100
+   ],
+   "mid": [
+    1500,
+    10000,
+    0
+   ],
+   "r": 1503.3416112115037
+  },
+  {
+   "id": "pl6",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    3500,
+    -100,
+    100
+   ],
+   "mid": [
+    1750,
+    12000,
+    0
+   ],
+   "r": 1752.8650832280275
+  },
+  {
+   "id": "pl7",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    4000,
+    -100,
+    100
+   ],
+   "mid": [
+    2000,
+    14000,
+    0
+   ],
+   "r": 2002.5074282009543
+  },
+  {
+   "id": "pl8",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    4500,
+    -100,
+    100
+   ],
+   "mid": [
+    2250,
+    16000,
+    0
+   ],
+   "r": 2252.2291180073134
+  },
+  {
+   "id": "pl9",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    5000,
+    -100,
+    100
+   ],
+   "mid": [
+    2500,
+    18000,
+    0
+   ],
+   "r": 2502.0063948759203
+  },
+  {
+   "id": "pl10",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    5500,
+    -100,
+    100
+   ],
+   "mid": [
+    2749.9999999999995,
+    20000,
+    0
+   ],
+   "r": 2751.824122286888
+  },
+  {
+   "id": "r1",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -100,
+    100
+   ],
+   "mid": [
+    500,
+    -2000,
+    0
+   ],
+   "r": 509.9372510417336
+  },
+  {
+   "id": "r2",
+   "th": 12,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -100,
+    100
+   ],
+   "mid": [
+    500,
+    -3997,
+    1994.8038475772933
+   ],
+   "r": 509.9372510417336
+  },
+  {
+   "id": "shape",
+   "th": 12,
+   "polys": [
+    [
+     [
+      0,
+      -200
+     ],
+     [
+      1000,
+      -200
+     ],
+     [
+      1000,
+      0
+     ],
+     [
+      983.4071574414983,
+      6.581765584397374
+     ],
+     [
+      966.5981860556954,
+      12.59013835332911
+     ],
+     [
+      949.5928937024611,
+      18.018037980276574
+     ],
+     [
+      932.4113195882557,
+      22.85906817407283
+     ],
+     [
+      915.0737106517279,
+      27.107524216356296
+     ],
+     [
+      897.6004977045208,
+      30.758399684067683
+     ],
+     [
+      880.0122713553988,
+      33.80739234906889
+     ],
+     [
+      862.3297577460684,
+      36.25090924793187
+     ],
+     [
+      844.5737941272861,
+      38.086070915922505
+     ],
+     [
+      826.7653043040334,
+      39.310714780190665
+     ],
+     [
+      808.9252739786964,
+      39.923397708167386
+     ],
+     [
+      791.0747260213035,
+      39.923397708167386
+     ],
+     [
+      773.2346956959664,
+      39.310714780190665
+     ],
+     [
+      755.4262058727137,
+      38.086070915922505
+     ],
+     [
+      737.6702422539314,
+      36.25090924793187
+     ],
+     [
+      719.9877286446011,
+      33.80739234906889
+     ],
+     [
+      702.399502295479,
+      30.758399684067683
+     ],
+     [
+      684.926289348272,
+      27.107524216356296
+     ],
+     [
+      667.5886804117442,
+      22.859068174072775
+     ],
+     [
+      650.4071062975388,
+      18.018037980276517
+     ],
+     [
+      633.4018139443045,
+      12.590138353329053
+     ],
+     [
+      616.5928425585016,
+      6.581765584397317
+     ],
+     [
+      600,
+      0
+     ],
+     [
+      600,
+      200
+     ],
+     [
+      0,
+      200
+     ]
+    ],
+    [
+     [
+      100,
+      -100
+     ],
+     [
+      200,
+      -100
+     ],
+     [
+      200,
+      100
+     ],
+     [
+      100,
+      100
+     ]
+    ]
+   ],
+   "box": [
+    0,
+    1000,
+    -200,
+    200
+   ],
+   "mid": [
+    2500,
+    0,
+    0
+   ],
+   "r": 538.5499048370541
+  },
+  {
+   "id": "shapeTop",
+   "th": 12,
+   "polys": [
+    [
+     [
+      0,
+      -200
+     ],
+     [
+      1000,
+      -200
+     ],
+     [
+      1000,
+      0
+     ],
+     [
+      983.4071574414983,
+      6.581765584397374
+     ],
+     [
+      966.5981860556954,
+      12.59013835332911
+     ],
+     [
+      949.5928937024611,
+      18.018037980276574
+     ],
+     [
+      932.4113195882557,
+      22.85906817407283
+     ],
+     [
+      915.0737106517279,
+      27.107524216356296
+     ],
+     [
+      897.6004977045208,
+      30.758399684067683
+     ],
+     [
+      880.0122713553988,
+      33.80739234906889
+     ],
+     [
+      862.3297577460684,
+      36.25090924793187
+     ],
+     [
+      844.5737941272861,
+      38.086070915922505
+     ],
+     [
+      826.7653043040334,
+      39.310714780190665
+     ],
+     [
+      808.9252739786964,
+      39.923397708167386
+     ],
+     [
+      791.0747260213035,
+      39.923397708167386
+     ],
+     [
+      773.2346956959664,
+      39.310714780190665
+     ],
+     [
+      755.4262058727137,
+      38.086070915922505
+     ],
+     [
+      737.6702422539314,
+      36.25090924793187
+     ],
+     [
+      719.9877286446011,
+      33.80739234906889
+     ],
+     [
+      702.399502295479,
+      30.758399684067683
+     ],
+     [
+      684.926289348272,
+      27.107524216356296
+     ],
+     [
+      667.5886804117442,
+      22.859068174072775
+     ],
+     [
+      650.4071062975388,
+      18.018037980276517
+     ],
+     [
+      633.4018139443045,
+      12.590138353329053
+     ],
+     [
+      616.5928425585016,
+      6.581765584397317
+     ],
+     [
+      600,
+      0
+     ],
+     [
+      600,
+      200
+     ],
+     [
+      0,
+      200
+     ]
+    ],
+    [
+     [
+      100,
+      -100
+     ],
+     [
+      200,
+      -100
+     ],
+     [
+      200,
+      100
+     ],
+     [
+      100,
+      100
+     ]
+    ]
+   ],
+   "box": [
+    0,
+    1000,
+    -200,
+    200
+   ],
+   "mid": [
+    2500,
+    -3000,
+    494
+   ],
+   "r": 538.5499048370541
+  },
+  {
+   "id": "bp1.plate",
+   "th": 25,
+   "polys": null,
+   "box": [
+    0,
+    450,
+    -200,
+    200
+   ],
+   "mid": [
+    0,
+    0,
+    12.5
+   ],
+   "r": 301.2992698298487
+  },
+  {
+   "id": "bp2.plate",
+   "th": 25,
+   "polys": null,
+   "box": [
+    0,
+    450,
+    -200,
+    200
+   ],
+   "mid": [
+    6000,
+    0,
+    12.5
+   ],
+   "r": 301.2992698298487
+  },
+  {
+   "id": "ep1.plate",
+   "th": 20,
+   "polys": null,
+   "box": [
+    0,
+    398.77999999999975,
+    -90,
+    90
+   ],
+   "mid": [
+    164.93999999999997,
+    0,
+    2800.61
+   ],
+   "r": 218.98943376336663
+  },
+  {
+   "id": "ep2.plate",
+   "th": 20,
+   "polys": null,
+   "box": [
+    0,
+    398.77999999999975,
+    -90,
+    90
+   ],
+   "mid": [
+    6000,
+    14.699,
+    2800.61
+   ],
+   "r": 218.98943376336663
+  },
+  {
+   "id": "s1.tread1",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    127.5,
+    0,
+    173.47058823529412
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread2",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    407.5,
+    0,
+    349.94117647058823
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread3",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    687.5,
+    0,
+    526.4117647058823
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread4",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    967.5,
+    0,
+    702.8823529411765
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread5",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    1247.5,
+    0,
+    879.3529411764706
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread6",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    1527.5,
+    0,
+    1055.8235294117646
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread7",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    1807.5,
+    0,
+    1232.2941176470588
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread8",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    2087.5,
+    0,
+    1408.764705882353
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread9",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    2367.5,
+    0,
+    1585.235294117647
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread10",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    2647.5,
+    0,
+    1761.7058823529412
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread11",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    2927.5,
+    0,
+    1938.1764705882354
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread12",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    3207.5,
+    0,
+    2114.6470588235293
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread13",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    3487.5,
+    0,
+    2291.1176470588234
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread14",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    3767.5,
+    0,
+    2467.5882352941176
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread15",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    4047.5,
+    0,
+    2644.0588235294117
+   ],
+   "r": 522.7477881349666
+  },
+  {
+   "id": "s1.tread16",
+   "th": 6,
+   "polys": null,
+   "box": [
+    0,
+    1000,
+    -152.5,
+    152.5
+   ],
+   "mid": [
+    4327.5,
+    0,
+    2820.529411764706
+   ],
+   "r": 522.7477881349666
+  }
+ ],
+ "snap_cases": [
+  {
+   "p": [
+    500,
+    -2000,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    -6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     500,
+     -2000,
+     -6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    0
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 6,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -1880,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    -50,
+    -2000,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    1200,
+    -2000,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    0,
+    -1950,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     0,
+     -1950,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    1050,
+    -2000,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    100
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "on": "bp1.plate"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    6.000001
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0.000001000000000139778,
+    "move": 0.000001000000000139778,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    2500,
+    0,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     0,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2500,
+    100,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     100,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2500,
+    -150,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     -150,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2600,
+    50,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2600,
+     50,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    50,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2800,
+    120,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2800,
+    180,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2150,
+    0,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2200,
+    -200,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2200,
+     -200,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2500,
+    0,
+    -6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     0,
+     -6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2500,
+    0,
+    0
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 6,
+    "p": [
+     2500,
+     0,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    500,
+    -4000,
+    2000
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     500,
+     -4000,
+     2000
+    ],
+    "on": "r2"
+   }
+  },
+  {
+   "p": [
+    500,
+    -3997,
+    1994.8038475772933
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 5.999999999999902,
+    "p": [
+     500,
+     -3994,
+     1989.6076951545867
+    ],
+    "on": "r2"
+   }
+  },
+  {
+   "p": [
+    500,
+    -3893.0769515458674,
+    2054.8038475772933
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    500,
+    -3994,
+    1989.6076951545867
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     500,
+     -3994,
+     1989.6076951545867
+    ],
+    "on": "r2"
+   }
+  },
+  {
+   "p": [
+    -20,
+    -3997,
+    1994.8038475772933
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2500,
+    -3000,
+    506
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2500,
+    -3000,
+    512
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2500,
+    -3000,
+    500
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     -3000,
+     500
+    ],
+    "on": "shapeTop"
+   }
+  },
+  {
+   "p": [
+    2800,
+    10,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2800,
+     10,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    45,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2800,
+    29,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2800,
+     29,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    35,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2800,
+     35,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    42,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 2.0766022918326144,
+    "move": 2.0766022918326144,
+    "p": [
+     2800,
+     39.923397708167386,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    43.5,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 3.5766022918326144,
+    "move": 3.5766022918326144,
+    "p": [
+     2800,
+     39.923397708167386,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    46,
+    6
+   ],
+   "tol": 5,
+   "out": null
+  },
+  {
+   "p": [
+    2400,
+    20,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2400,
+     20,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2500,
+    6.581765584397374,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     6.581765584397374,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2500,
+    28,
+    6
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2500,
+     28,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    6.5
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 0.5,
+    "move": 0.5,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    7.4
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 1.4000000000000004,
+    "move": 1.4000000000000004,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    8.4
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 2.4000000000000004,
+    "move": 2.4000000000000004,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    8.5
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 2.5,
+    "move": 2.5,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    10
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 4,
+    "move": 4,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    11
+   ],
+   "tol": 5,
+   "out": {
+    "dist": 5,
+    "move": 5,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    2800,
+    10,
+    6
+   ],
+   "tol": 30,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2800,
+     10,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    2800,
+    10,
+    6
+   ],
+   "tol": 15,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     2800,
+     10,
+     6
+    ],
+    "on": "shape"
+   }
+  },
+  {
+   "p": [
+    500,
+    -1880,
+    6
+   ],
+   "tol": 25,
+   "out": {
+    "dist": 20,
+    "move": 20,
+    "p": [
+     500,
+     -1900,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -1880,
+    6
+   ],
+   "tol": 20,
+   "out": {
+    "dist": 20,
+    "move": 20,
+    "p": [
+     500,
+     -1900,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    10
+   ],
+   "tol": 4,
+   "out": {
+    "dist": 4,
+    "move": 4,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    500,
+    -2000,
+    12
+   ],
+   "tol": 6,
+   "out": {
+    "dist": 6,
+    "move": 6,
+    "p": [
+     500,
+     -2000,
+     6
+    ],
+    "on": "r1"
+   }
+  },
+  {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "tol": 1,
+   "out": {
+    "dist": 0,
+    "move": 0,
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "on": "bp1.plate"
+   }
+  }
+ ],
+ "plan_cases": [
+  {
+   "existing": [
+    {
+     "p": [
+      500,
+      -2000,
+      6
+     ]
+    },
+    {
+     "p": [
+      500,
+      -2000,
+      6.4
+     ]
+    },
+    {
+     "p": [
+      12345,
+      0,
+      0
+     ]
+    }
+   ],
+   "src": "500,-2000,6\n499.8,-2000,6\n-500,-2000,6\n500,-2000,6,6,A\n600,-1900,6\n",
+   "tol": 5,
+   "out": {
+    "add": [
+     {
+      "p": [
+       600,
+       -1900,
+       6
+      ],
+      "on": "r1"
+     }
+    ],
+    "refused": [
+     {
+      "line": 1,
+      "text": "500, -2000, 6",
+      "why": "dup"
+     },
+     {
+      "line": 2,
+      "text": "499.8, -2000, 6",
+      "why": "dup"
+     },
+     {
+      "line": 3,
+      "text": "-500, -2000, 6",
+      "why": "off"
+     },
+     {
+      "line": 4,
+      "text": "A: 500, -2000, 6",
+      "why": "dup"
+     }
+    ]
+   }
+  },
+  {
+   "existing": [
+    {
+     "p": [
+      500,
+      -2000,
+      6
+     ]
+    },
+    {
+     "p": [
+      500,
+      -2000,
+      6.4
+     ]
+    },
+    {
+     "p": [
+      12345,
+      0,
+      0
+     ]
+    }
+   ],
+   "src": "2500,0,6\n2150,0,6\n2600,50,6,8,In L\n2800,50,6,8,In notch\n2500,-150,6,8,Outside\n",
+   "tol": 5,
+   "out": {
+    "add": [
+     {
+      "p": [
+       2500,
+       0,
+       6
+      ],
+      "on": "shape"
+     },
+     {
+      "p": [
+       2600,
+       50,
+       6
+      ],
+      "on": "shape",
+      "d": 8,
+      "name": "In L"
+     },
+     {
+      "p": [
+       2500,
+       -150,
+       6
+      ],
+      "on": "shape",
+      "d": 8,
+      "name": "Outside"
+     }
+    ],
+    "refused": [
+     {
+      "line": 2,
+      "text": "2150, 0, 6",
+      "why": "off"
+     },
+     {
+      "line": 4,
+      "text": "In notch: 2800, 50, 6",
+      "why": "off"
+     }
+    ]
+   }
+  },
+  {
+   "existing": [
+    {
+     "p": [
+      500,
+      -2000,
+      6
+     ]
+    },
+    {
+     "p": [
+      500,
+      -2000,
+      6.4
+     ]
+    },
+    {
+     "p": [
+      12345,
+      0,
+      0
+     ]
+    }
+   ],
+   "src": "z;y;x;d;name\n6;0;2500;6;S\n6,5;-2000;500;6,5;T\n",
+   "tol": 5,
+   "out": {
+    "add": [
+     {
+      "p": [
+       2500,
+       0,
+       6
+      ],
+      "on": "shape",
+      "d": 6,
+      "name": "S"
+     }
+    ],
+    "refused": [
+     {
+      "line": 3,
+      "text": "T: 500, -2000, 6.5",
+      "why": "dup"
+     }
+    ]
+   }
+  },
+  {
+   "existing": [
+    {
+     "p": [
+      500,
+      -2000,
+      6
+     ]
+    },
+    {
+     "p": [
+      500,
+      -2000,
+      6.4
+     ]
+    },
+    {
+     "p": [
+      12345,
+      0,
+      0
+     ]
+    }
+   ],
+   "src": "x,y,z\n0,-2000,6\n1000,-2000,6\n1000,-2000,6\n",
+   "tol": 5,
+   "out": {
+    "add": [
+     {
+      "p": [
+       0,
+       -2000,
+       6
+      ],
+      "on": "r1"
+     },
+     {
+      "p": [
+       1000,
+       -2000,
+       6
+      ],
+      "on": "r1"
+     }
+    ],
+    "refused": [
+     {
+      "line": 4,
+      "text": "1000, -2000, 6",
+      "why": "dup"
+     }
+    ]
+   }
+  },
+  {
+   "existing": [
+    {
+     "p": [
+      500,
+      -2000,
+      6
+     ]
+    },
+    {
+     "p": [
+      500,
+      -2000,
+      6.4
+     ]
+    },
+    {
+     "p": [
+      12345,
+      0,
+      0
+     ]
+    }
+   ],
+   "src": "500,-2000,6,0,bad\n500,-2000,6,101,bad\nbad,0,0\n1,2\n2500,0,6\n",
+   "tol": 5,
+   "out": {
+    "add": [
+     {
+      "p": [
+       2500,
+       0,
+       6
+      ],
+      "on": "shape"
+     }
+    ],
+    "refused": [
+     {
+      "line": 1,
+      "text": "500,-2000,6,0,bad",
+      "why": "diameter"
+     },
+     {
+      "line": 2,
+      "text": "500,-2000,6,101,bad",
+      "why": "diameter"
+     },
+     {
+      "line": 3,
+      "text": "bad,0,0",
+      "why": "number"
+     },
+     {
+      "line": 4,
+      "text": "1,2",
+      "why": "number"
+     }
+    ]
+   }
+  },
+  {
+   "existing": null,
+   "src": "500,-2000,6\n600,-1950,6\n",
+   "tol": 5,
+   "out": {
+    "add": [
+     {
+      "p": [
+       500,
+       -2000,
+       6
+      ],
+      "on": "r1"
+     },
+     {
+      "p": [
+       600,
+       -1950,
+       6
+      ],
+      "on": "r1"
+     }
+    ],
+    "refused": []
+   }
+  },
+  {
+   "existing": [],
+   "src": "500,-1880,6\n",
+   "tol": 25,
+   "out": {
+    "add": [
+     {
+      "p": [
+       500,
+       -1900,
+       6
+      ],
+      "on": "r1"
+     }
+    ],
+    "refused": []
+   }
+  },
+  {
+   "existing": [],
+   "src": "500,-2000,6\n",
+   "tol": 0,
+   "out": {
+    "add": [
+     {
+      "p": [
+       500,
+       -2000,
+       6
+      ],
+      "on": "r1"
+     }
+    ],
+    "refused": []
+   }
+  }
+ ],
+ "plan_max": {
+  "existing_len": 19999,
+  "src": "500,-2000,6\n600,-1950,6\n700,-1900,6\n",
+  "summary": {
+   "add": [
+    {
+     "p": [
+      500,
+      -2000,
+      6
+     ],
+     "on": "r1"
+    }
+   ],
+   "refused": [
+    {
+     "line": 2,
+     "text": "600, -1950, 6",
+     "why": "max"
+    },
+    {
+     "line": 3,
+     "text": "700, -1900, 6",
+     "why": "max"
+    }
+   ]
+  }
+ }
+}

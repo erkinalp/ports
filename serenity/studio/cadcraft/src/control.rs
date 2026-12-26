@@ -689,6 +689,13 @@ impl Tools for Win<'_> {
         if slug == "civilcraft" {
             return civil_defs(self.app);
         }
+        if slug == "detailcraft" {
+            // 0.16.0: the window registers all of DetailCraft's tools (agents.js detailTools, cc_detail::agents), not the 0.5 list.
+            return cc_detail::agents::tool_defs()
+                .iter()
+                .map(|t| ToolDef::new(t.name, t.group, t.title, t.description, t.input_schema.clone()))
+                .collect();
+        }
         if LIVE_APPS.contains(&slug) {
             return cc_mcp::defs::live_defs(slug);
         }
@@ -969,7 +976,9 @@ mod tests {
         let mut app = UiApp::default();
         app.run("detail.sample", &cc_ui_egui::Params::default()).unwrap();
         let list = ask(&mut c, &mut app, json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}));
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 13, "windows_list + DetailCraft's 12");
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 33, "windows_list + DetailCraft's 32");
+        let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"footing_check") && names.contains(&"connection_autopilot"), "{names:?}");
         let info = call(&mut c, &mut app, "app_info", json!({}));
         assert_eq!(info["structuredContent"]["members"], 11, "{info}");
         assert_eq!(info["structuredContent"]["busy"], Value::Null);

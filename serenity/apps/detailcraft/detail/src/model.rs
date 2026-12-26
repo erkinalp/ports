@@ -5,6 +5,7 @@
 //! warnings, ids made unique, a newer version refused). Millimetres, z up.
 
 use crate::connections::defaults_of;
+use crate::corbel::clean_corbels;
 use crate::geom::{add, frame, mul};
 use crate::i18n::{F, t, t0};
 use crate::js::{
@@ -16,9 +17,10 @@ use crate::plate_shape::{clean_outline, fit_outline, is_rectangle};
 use crate::profiles::{clean_custom, get_profile, get_profile_str, plate_name};
 use crate::read_typed::{ConnSrc, MemberSrc, Src};
 use crate::rebar::{clean_footing, footing_defaults};
-use crate::stair::{clean_stair, stair_defaults};
+use crate::stair::{clean_stair_value, stair_defaults};
 use crate::state::{is_beam_end_v, members_of_v};
 use crate::store::State;
+use crate::weld_list::{CLASSES, MAX_SPOTS, clean_spot, clean_treatments, clean_weld_qc};
 use serde_json::{Map, Value, json};
 
 pub const FORMAT: &str = "detailcraft";
@@ -274,6 +276,9 @@ fn with_used_phases(phases: &[Value], state: &State) -> Vec<Value> {
     for x in arr(state.get("stairs")) {
         add(x, &mut out, &mut ns);
     }
+    for x in arr(state.get("plant")) {
+        add(x, &mut out, &mut ns);
+    }
     for x in arr(state.get("rc").and_then(|r| r.get("elements"))) {
         add(x, &mut out, &mut ns);
     }
@@ -524,6 +529,184 @@ pub struct Tx<'a> {
     pub s: &'a mut State,
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// 0.12: a file an add-on importer read (api.files.importer), turned into a model
+
+/// Why an imported hole or cut was not kept (`cleanHole` / `cleanCut` said no): the code of its message,
+/// `'import.loss.<code>'` in the language files. A hole with a slot run is kept as a round hole and reported as
+/// `'hole-slot'` by [`model_from_import`] (the model has no slots yet).
+pub fn import_loss_code(what: &str, v: Option<&Value>) -> &'static str {
+    if what == "cut" {
+        // v && v.kind && v.kind !== 'cope'
+        let kind = v.and_then(Value::as_object).and_then(|m| m.get("kind"));
+        let hit = kind.is_some_and(|k| truthy(Some(k)) && k.as_str() != Some("cope"));
+        return if hit { "cut-kind" } else { "cut-other" };
+    }
+    let o = v.and_then(Value::as_object);
+    let face_ok = o.and_then(|m| m.get("face")).and_then(Value::as_str).is_some_and(|f| ["web", "top", "bottom", "plate"].contains(&f));
+    if !face_ok {
+        return "hole-face";
+    }
+    let d = num(o.and_then(|m| m.get("d")));
+    if d == 0.0 { "hole-mark" } else { "hole-size" }
+}
+/// The losses of [`model_from_import`] as one line of text (empty when nothing was lost).
+pub fn import_loss_text(losses: Option<&Value>) -> String {
+    let items = losses.map(|l| arr(Some(l))).unwrap_or(&[]);
+    if items.is_empty() {
+        return String::new();
+    }
+    let parts: Vec<String> = items
+        .iter()
+        .map(|l| {
+            let code = l.get("code").map_or_else(|| "undefined".to_string(), crate::js::to_js_string);
+            let mut vars: Vec<(&str, F)> = Vec::new();
+            if let Some(v) = l.get("n").filter(|v| !v.is_null()) {
+                vars.push(("n", f_of_value(Some(v))));
+            }
+            t(&format!("import.loss.{code}"), &vars)
+        })
+        .collect();
+    t("import.loss.lead", &[("list", F::S(parts.join("; ")))])
+}
+/// A JS value as an i18n fill (a number stays a number; anything else is its `String()`).
+fn f_of_value(v: Option<&Value>) -> F {
+    match v {
+        Some(Value::Number(x)) => F::N(x.as_f64().unwrap_or(f64::NAN)),
+        None => F::S("undefined".into()),
+        Some(x) => F::S(to_js_string(x)),
+    }
+}
+/// What [`model_from_import`] gives: the model, how many holes and cuts it refused, the importer's notes that still
+/// apply (not the ones that said a contour was lost, for the parts whose contour came in), and why a hole or cut was
+/// not kept as the file had it: `[{ code, n }]`.
+#[derive(Clone, Debug)]
+pub struct ImportOutcome {
+    pub model: Model,
+    pub dropped: usize,
+    pub notes: Vec<Value>,
+    pub losses: Vec<Value>,
+}
+/// A part an add-on importer read (`got = { name, members: [{ type, profile, fallback?, material, name, length,
+/// holes: [{ face, x, y, d, slot?, run?, cone? }], cuts: [cope], outline?, contourNote? }], notes: [text] }`).
+/// `fallback` is a custom profile (`addProfile`) for a profile name the catalogue does not know. The members stand
+/// end to end along x, 1 m apart. Throws a plain message when a member cannot be made.
+pub fn model_from_import(got: Option<&Value>) -> Res<ImportOutcome> {
+    let name = clean_text(field(got, "name"), 60);
+    let mut m = Model::new(if name.is_empty() { empty_state_default() } else { empty_state(&name) });
+    let mut dropped = 0usize;
+    let mut x0 = 0.0f64;
+    let mut drawn_notes: Vec<Value> = Vec::new();
+    let mut lost: Vec<(String, f64)> = Vec::new();
+    let members: Vec<Value> = arr(field(got, "members")).to_vec();
+    m.change("import", |tx| {
+        let lose = |lost: &mut Vec<(String, f64)>, code: &str| {
+            if let Some(e) = lost.iter_mut().find(|(c, _)| c == code) {
+                e.1 += 1.0;
+            } else {
+                lost.push((code.to_string(), 1.0));
+            }
+        };
+        for p in &members {
+            let mut profile = match field(Some(p), "profile") {
+                Some(v) if truthy(Some(v)) => to_js_string(v),
+                _ => String::new(),
+            };
+            let mut profile_val = Value::from(profile.clone());
+            if get_profile_str(&profile, &tx.profiles()).is_none() {
+                let Some(fb) = field(Some(p), "fallback").filter(|v| truthy(Some(*v))) else {
+                    return Err(t("model.err.profile-unknown", &[("name", F::S(profile.clone()))]));
+                };
+                tx.add_profile(Some(fb))?;
+                profile_val = fb.get("name").cloned().unwrap_or(Value::Null);
+            }
+            // FX.852: a plate with its true contour: the outline's box is the part; holes keep their place on the steel
+            let mut length = num(field(Some(p), "length"));
+            let mut outline: Option<Value> = None;
+            let mut off = [0.0f64, 0.0];
+            let pr0 = if field(Some(p), "type").and_then(Value::as_str) == Some("plate")
+                && field(Some(p), "outline").is_some_and(|o| truthy(Some(o)))
+            {
+                get_profile_str(&profile, &tx.profiles())
+            } else {
+                None
+            };
+            if let Some(p0) = pr0 {
+                let c = clean_outline(field(Some(p), "outline").unwrap_or(&Value::Null));
+                if c.get("error").is_none() {
+                    let fit = fit_outline(c.get("outline").unwrap_or(&Value::Null));
+                    outline = fit.get("outline").cloned();
+                    length = num(fit.get("L"));
+                    off = [num(fit.get("dx")), num(fit.get("dy"))];
+                    profile = plate_name(p0.t(), num(fit.get("w")));
+                    profile_val = Value::from(profile.clone());
+                    if let Some(note) = field(Some(p), "contourNote").filter(|v| truthy(Some(*v))) {
+                        drawn_notes.push(note.clone());
+                    }
+                }
+            }
+            let mut mv = Map::new();
+            mv.insert("type".into(), field(Some(p), "type").cloned().unwrap_or(Value::Null));
+            mv.insert("profile".into(), profile_val);
+            mv.insert("material".into(), field(Some(p), "material").cloned().unwrap_or(Value::Null));
+            mv.insert("name".into(), field(Some(p), "name").cloned().unwrap_or(Value::Null));
+            mv.insert("start".into(), json!([x0, 0, 0]));
+            mv.insert("end".into(), json!([x0 + length, 0, 0]));
+            if let Some(o) = &outline {
+                mv.insert("outline".into(), o.clone());
+            }
+            let id = tx.add_member(Some(&Value::Object(mv)))?;
+            let id_v = Value::from(to_js_string(&id));
+            let pr = get_profile_str(&profile, &tx.profiles());
+            let faces: Vec<&str> = match pr.as_deref() {
+                Some(pf) if pf.kind == "L" => vec!["web", "bottom"],
+                _ => crate::profiles::hole_faces(pr.as_deref()),
+            };
+            for h in arr(field(Some(p), "holes")) {
+                let h_ok = truthy(Some(h));
+                let face_ok = h.get("face").and_then(Value::as_str).is_some_and(|f| faces.contains(&f));
+                if h_ok && !face_ok {
+                    dropped += 1;
+                    lose(&mut lost, "hole-face");
+                    continue;
+                }
+                let mut hv = spread(Some(h), None);
+                let nx = h.get("x").map_or(f64::NAN, crate::js::to_number) - off[0];
+                let ny = h.get("y").map_or(f64::NAN, crate::js::to_number) - off[1];
+                hv.insert("x".into(), n(nx));
+                hv.insert("y".into(), n(ny));
+                match tx.add_hole(Some(&id_v), Some(&Value::Object(hv))) {
+                    Ok(_) => {
+                        if h_ok && (truthy(h.get("slot")) || truthy(h.get("run"))) {
+                            lose(&mut lost, "hole-slot");
+                        }
+                    }
+                    Err(_) => {
+                        dropped += 1;
+                        lose(&mut lost, import_loss_code("hole", Some(h)));
+                    }
+                }
+            }
+            for c in arr(field(Some(p), "cuts")) {
+                if tx.add_cut(Some(&id_v), Some(c)).is_err() {
+                    dropped += 1;
+                    lose(&mut lost, import_loss_code("cut", Some(c)));
+                }
+            }
+            x0 += length + 1000.0;
+        }
+        Ok(())
+    })?;
+    // the import is the starting point: no undo step back to an empty model
+    m.undo_stack.clear();
+    m.redo_stack.clear();
+    // FX.852: the notes that said a contour was lost, for the parts whose contour came in
+    let notes: Vec<Value> =
+        arr(field(got, "notes")).iter().filter(|nn| !drawn_notes.iter().any(|k| strict_eq(Some(k), Some(*nn)))).cloned().collect();
+    let losses: Vec<Value> = lost.into_iter().map(|(code, n)| json!({ "code": code, "n": n })).collect();
+    Ok(ImportOutcome { model: m, dropped, notes, losses })
+}
+
 fn vec3(p: Option<&Value>) -> Res<Value> {
     let a = match p {
         Some(Value::Array(a)) if a.len() == 3 => a,
@@ -615,6 +798,10 @@ fn shape_fields(mem: &mut Map<String, Value>, src: &Value) {
         && ["web", "top", "bottom"].contains(&v)
     {
         mem.insert("role".into(), Value::from(v));
+    }
+    // FX.1099: left out of the erection plan
+    if src.get("noLift") == Some(&Value::Bool(true)) {
+        mem.insert("noLift".into(), Value::from(true));
     }
     if let Some(b) = src.get("builtup").filter(|v| truthy(Some(v))) {
         let c = crate::builtup::clean_builtup(b);
@@ -798,6 +985,14 @@ fn clean_hole_s<S: Src>(h: &S) -> Option<JObj> {
     o.0.push((JStr::S("x"), JVal::num(x)));
     o.0.push((JStr::S("y"), JVal::num(y)));
     o.0.push((JStr::S("d"), JVal::num(d)));
+    // FX.1154: optional; a cone that does not fit this hole is dropped, never kept
+    let cv = h.get("cone").map(|c| c.js_value().into_owned());
+    if let Some(cone) = crate::prep::clean_cone(cv.as_ref()) {
+        let big = num(cone.get("D"));
+        if big > d {
+            o.0.push((JStr::S("cone"), JVal::from_value(&cone)));
+        }
+    }
     Some(o)
 }
 fn clean_cut_s<S: Src>(c: &S) -> Option<JObj> {
@@ -1101,6 +1296,16 @@ impl Tx<'_> {
         mem.insert("cuts".into(), json!([]));
         mem.insert("holes".into(), json!([]));
         mem.insert("phase".into(), n(phase));
+        // 0.8 round 3 (EG.6): a piece of a placed framing panel; 0.13 FX.745: `<plant id>:<key>`, a member a plant
+        // steel record made
+        if let Some(p) = field(m, "panel").filter(|v| truthy(Some(*v))) {
+            let v = clean_text(Some(p), 40);
+            mem.insert("panel".into(), Value::from(v));
+        }
+        if let Some(g) = field(m, "gen").filter(|v| truthy(Some(*v))) {
+            let v = clean_text(Some(g), 60);
+            mem.insert("gen".into(), Value::from(v));
+        }
         shape_fields(&mut mem, m.unwrap_or(&Value::Null));
         if let Some(a) = mem.get("attach").and_then(Value::as_str).map(str::to_string)
             && !self.recs("members").iter().any(|x| strict_eq(x.get("id"), Some(&Value::from(a.as_str()))))
@@ -1131,6 +1336,14 @@ impl Tx<'_> {
         if field(patch, "rotation").is_some() {
             next.insert("rotation".into(), n(num(field(patch, "rotation"))));
         }
+        if field(patch, "noLift").is_some() {
+            // FX.1099: only `true` keeps it
+            if field(patch, "noLift") == Some(&Value::Bool(true)) {
+                next.insert("noLift".into(), Value::from(true));
+            } else {
+                next.remove("noLift");
+            }
+        }
         let mut ph = None;
         if field(patch, "phase").is_some() {
             let p = clean_phase(field(patch, "phase"));
@@ -1150,7 +1363,7 @@ impl Tx<'_> {
         let reshaped = !field(patch, "rigid").is_some_and(|v| truthy(Some(v)))
             && (field(patch, "outline").is_some() || (field(patch, "profile").is_some() && field(patch, "profile") != cur.get("profile")));
         check_member(&mut next, &custom)?;
-        for k in ["outline", "attach", "weld", "builtup", "role", "asmAs"] {
+        for k in ["outline", "attach", "weld", "builtup", "role", "asmAs", "noLift"] {
             if next.get(k).is_none_or(Value::is_null) {
                 next.remove(k);
             }
@@ -1161,7 +1374,7 @@ impl Tx<'_> {
             && let Some(m) = list.get_mut(idx)
         {
             let mm = jm_of(m);
-            for k in ["outline", "attach", "weld", "builtup", "role", "asmAs"] {
+            for k in ["outline", "attach", "weld", "builtup", "role", "asmAs", "noLift"] {
                 mm.0.retain(|(key, _)| key.as_str() != k);
             }
             for (k, v) in next {
@@ -1780,7 +1993,7 @@ impl Tx<'_> {
         if x.is_none_or(Value::is_null) {
             return Err(format!("Cannot read properties of {} (reading 'tread')", if x.is_none() { "undefined" } else { "null" }));
         }
-        let r = clean_stair(&Self::stair_input(&stair_defaults(), x)).map_err(|e| t("stair.err.field", &[("name", F::from(e))]))?;
+        let r = clean_stair_value(&Self::stair_input(&stair_defaults(), x)).map_err(|e| t("stair.err.field", &[("name", F::from(e))]))?;
         let phase = clean_phase(field(x, "phase")).unwrap_or(1.0);
         self.ensure_phase(phase);
         let st = self.st();
@@ -1789,7 +2002,9 @@ impl Tx<'_> {
         }
         let mut o = Map::new();
         o.insert("id".into(), Value::from(id.clone()));
-        o.extend(r.fields());
+        if let Value::Object(m) = r {
+            o.extend(m);
+        }
         o.insert("phase".into(), n(phase));
         self.st().arr_mut("stairs").push(Value::Object(o));
         Ok(Value::from(id))
@@ -1797,7 +2012,7 @@ impl Tx<'_> {
     pub fn update_stair(&mut self, id: Option<&Value>, patch: Option<&Value>) -> Res<()> {
         let i = self.list("stairs").iter().position(|x| strict_eq(x.get("id"), id)).ok_or_else(|| t0("stair.err.gone"))?;
         let x = self.list("stairs").get(i).cloned().unwrap_or(Value::Null);
-        let r = clean_stair(&Self::stair_input(&x, patch)).map_err(|e| t("stair.err.field", &[("name", F::from(e))]))?;
+        let r = clean_stair_value(&Self::stair_input(&x, patch)).map_err(|e| t("stair.err.field", &[("name", F::from(e))]))?;
         let phase = if field(patch, "phase").is_some() {
             clean_phase(field(patch, "phase"))
         } else {
@@ -1807,7 +2022,9 @@ impl Tx<'_> {
         self.ensure_phase(phase);
         let mut o = Map::new();
         o.insert("id".into(), id.cloned().unwrap_or(Value::Null));
-        o.extend(r.fields());
+        if let Value::Object(m) = r {
+            o.extend(m);
+        }
         o.insert("phase".into(), n(phase));
         if let Some(slot) = self.st().arr_mut("stairs").get_mut(i) {
             *slot = Value::Object(o);
@@ -1854,6 +2071,243 @@ impl Tx<'_> {
         }
         self.st().arr_mut("profiles").push(r);
         Ok(())
+    }
+    /// `dropBuiltup(mainId)` (FX.852): the sizes a tapered beam was made from are forgotten; the plates and their
+    /// assembly stay.
+    pub fn drop_builtup(&mut self, main_id: Option<&Value>) {
+        if let Some(list) = self.st().held_mut("members")
+            && let Some(m) = list.iter_mut().find(|x| strict_eq(x.get("id"), main_id))
+            && m.get("builtup").is_some_and(|b| truthy(Some(b)))
+        {
+            jm_of(m).0.retain(|(k, _)| k.as_str() != "builtup");
+        }
+    }
+
+    // ---- 0.14 MW.659: weld execution class and treatment, spot welds (weld-list.js) ----
+    /// `_weldQc(fn)`: changes a copy of the record, cleans it and keeps it (or takes it out when it says nothing).
+    /// A stored record that is not an object is treated as no record (a script-made state; the JS throws on it).
+    fn weld_qc_edit(&mut self, f: impl FnOnce(&mut Map<String, Value>)) {
+        let mut q = match self.s.get("weldQc") {
+            Some(Value::Object(m)) => m.clone(),
+            _ => Map::new(),
+        };
+        f(&mut q);
+        match clean_weld_qc(&Value::Object(q)) {
+            Some(c) => {
+                self.st().insert("weldQc", c);
+            }
+            None => self.st().remove("weldQc"),
+        }
+    }
+    /// `setWeldClass(cls)`: the project's execution class (`''` = not said).
+    pub fn set_weld_class(&mut self, cls: Option<&Value>) {
+        self.weld_qc_edit(|q| {
+            if includes(&CLASSES, cls) {
+                let v = cls.and_then(Value::as_str).unwrap_or("").to_string();
+                q.insert("cls".into(), Value::from(v));
+            } else {
+                q.remove("cls");
+            }
+        });
+    }
+    /// `setWeldOverride(scope, id, patch)`: scope `'conn'` (a connection id) or `'asm'` (an assembly's main part
+    /// id); patch `{ cls?, treatment? }`, `''` = as above it.
+    pub fn set_weld_override(&mut self, scope: Option<&Value>, id: Option<&Value>, patch: Option<&Value>) {
+        let key = if scope.and_then(Value::as_str) == Some("asm") { "asm" } else { "conn" };
+        let idk = key_of(id);
+        self.weld_qc_edit(|q| {
+            let mut all: Map<String, Value> = match q.get(key) {
+                Some(Value::Object(m)) => m.clone(),
+                Some(v) if truthy(Some(v)) => return, // the JS throws on a truthy non-object; nothing is kept here
+                _ => Map::new(),
+            };
+            let merged = spread(all.get(&idk), patch);
+            all.insert(idk.clone(), Value::Object(merged));
+            q.insert(key.to_string(), Value::Object(all));
+        });
+    }
+    /// MW.705: the same patch on many `[{ scope, id }]` at once (one pass over the record).
+    pub fn set_weld_overrides(&mut self, list: Option<&Value>, patch: Option<&Value>) -> Res<()> {
+        let items: &[Value] = match list {
+            Some(Value::Array(a)) => a,
+            _ => return Err("list is not iterable".to_string()),
+        };
+        let mut pairs: Vec<(&'static str, String)> = Vec::with_capacity(items.len());
+        for el in items {
+            let Some(o) = el.as_object() else {
+                return Err(format!("Cannot destructure property 'scope' of '{}' as it is not an object.", to_js_string(el)));
+            };
+            let scope = o.get("scope");
+            let key = if scope.and_then(Value::as_str) == Some("asm") { "asm" } else { "conn" };
+            pairs.push((key, key_of(o.get("id"))));
+        }
+        self.weld_qc_edit(|q| {
+            for (key, idk) in &pairs {
+                let mut all: Map<String, Value> = match q.get(*key) {
+                    Some(Value::Object(m)) => m.clone(),
+                    Some(v) if truthy(Some(v)) => continue,
+                    _ => Map::new(),
+                };
+                let merged = spread(all.get(idk), patch);
+                all.insert(idk.clone(), Value::Object(merged));
+                q.insert((*key).to_string(), Value::Object(all));
+            }
+        });
+        Ok(())
+    }
+    /// `setWeldTreatments(list)`: the project's treatment list; null = the usual ones again.
+    pub fn set_weld_treatments(&mut self, list: Option<&Value>) {
+        self.weld_qc_edit(|q| {
+            if list.is_some_and(|l| truthy(Some(l))) {
+                let t: Vec<Value> = clean_treatments(list).into_iter().map(Value::from).collect();
+                q.insert("treatments".into(), Value::Array(t));
+            } else {
+                q.remove("treatments");
+            }
+        });
+    }
+    /// `addSpotWelds(list)`: each a spot weld `{ p, on, d?, name? }` from an untrusted list (cleaned; ids `q<n>`).
+    pub fn add_spot_welds(&mut self, list: Option<&Value>) -> Res<()> {
+        let items: &[Value] = match list {
+            Some(Value::Array(a)) => a,
+            Some(v) if !truthy(Some(v)) => &[],
+            _ => return Err("list is not iterable".to_string()),
+        };
+        let mut out: Vec<Value> = match self.s.get("spotWelds") {
+            Some(Value::Array(a)) => a.clone(),
+            Some(v) if truthy(Some(v)) => return Err("spotWelds is not iterable".to_string()),
+            _ => Vec::new(),
+        };
+        for w in items {
+            let Some(c) = clean_spot(w) else { continue };
+            if out.len() >= MAX_SPOTS {
+                continue;
+            }
+            let id = self.next_id("q");
+            let mut o = Map::new();
+            o.insert("id".into(), Value::from(id));
+            if let Value::Object(cm) = c {
+                o.extend(cm);
+            }
+            out.push(Value::Object(o));
+        }
+        if !out.is_empty() {
+            self.st().insert("spotWelds", Value::Array(out));
+        }
+        Ok(())
+    }
+    /// `removeSpotWelds(ids)`: ids = null removes them all.
+    pub fn remove_spot_welds(&mut self, ids: Option<&Value>) {
+        let set = ids.filter(|v| truthy(Some(*v))).map(|v| arr(Some(v)).to_vec());
+        let out: Vec<Value> = match set {
+            None => Vec::new(),
+            Some(set) => arr(self.s.get("spotWelds")).iter().filter(|w| !set_has(&set, w.get("id"))).cloned().collect(),
+        };
+        if !out.is_empty() {
+            self.st().insert("spotWelds", Value::Array(out));
+        } else {
+            self.st().remove("spotWelds");
+        }
+    }
+
+    // ---- 0.16 FX.1153 / FX.1154: edge preparations and cone holes (prep.js) ----
+    /// `addPrep(memberId, g)`: an edge preparation on a plate (prep.js). Replaces the one already on that edge.
+    /// Returns its id.
+    pub fn add_prep(&mut self, member: Option<&Value>, g: Option<&Value>) -> Res<Value> {
+        let idx = self.recs("members").iter().position(|x| strict_eq(x.get("id"), member)).ok_or_else(|| t0("model.err.member-gone"))?;
+        let m = self.recs("members").get(idx).map(JVal::to_value).unwrap_or(Value::Null);
+        let prof = match (
+            m.get("type").and_then(Value::as_str) == Some("plate"),
+            get_profile(&m.get("profile").cloned().unwrap_or(Value::Null), &self.profiles()),
+        ) {
+            (true, Some(p)) if p.kind == "PL" => p,
+            _ => return Err(t0("prep.err.not-plate")),
+        };
+        let mut rec = crate::prep::clean_prep(g).ok_or_else(|| t0("prep.err.values"))?;
+        // `m.outline?.pts?.length || 4`
+        let n_edges = match m.get("outline").and_then(Value::as_object).and_then(|o| o.get("pts")) {
+            Some(Value::Array(a)) => a.len(),
+            Some(Value::String(t)) => t.encode_utf16().count(),
+            _ => 0,
+        };
+        let edges = if n_edges > 0 { n_edges as f64 } else { 4.0 };
+        if let Some(why) = crate::prep::prep_problem(&rec, prof.t(), edges) {
+            return Err(t0(why));
+        }
+        let keep: Vec<Value> = arr(m.get("preps")).iter().filter(|x| !strict_eq(x.get("edge"), rec.get("edge"))).cloned().collect();
+        if keep.len() >= crate::prep::MAX_PREPS {
+            return Err(t0("prep.err.values"));
+        }
+        let id = self.next_id("g");
+        if let Some(o) = rec.as_object_mut() {
+            o.insert("id".into(), Value::from(id.clone()));
+        }
+        let mut newlist = keep;
+        newlist.push(rec);
+        if let Some(list) = self.st().held_mut("members")
+            && let Some(mv) = list.get_mut(idx)
+        {
+            jm_of(mv).insert(JStr::S("preps"), JVal::Arr(newlist.iter().map(JVal::from_value).collect()));
+        }
+        Ok(Value::from(id))
+    }
+    /// `removePrep(memberId, prepId)`: one edge preparation taken off (the member keeps its others).
+    pub fn remove_prep(&mut self, member: Option<&Value>, prep: Option<&Value>) {
+        if let Some(list) = self.st().held_mut("members")
+            && let Some(mv) = list.iter_mut().find(|x| strict_eq(x.get("id"), member))
+        {
+            let mm = jm_of(mv);
+            if !mm.get("preps").is_some_and(|v| truthy(Some(v))) {
+                return;
+            }
+            let Some(JVal::Arr(a)) = mm.get("preps") else { return };
+            let keep: Vec<JVal> = a.iter().filter(|g| !strict_eq(g.get("id"), prep)).cloned().collect();
+            if keep.is_empty() {
+                mm.0.retain(|(k, _)| k.as_str() != "preps");
+            } else if let Some(JVal::Arr(slot)) = mm.get_mut("preps") {
+                *slot = keep;
+            }
+        }
+    }
+    /// FX.1154: a cone on a hole (`cone = { D, angle, side }`), or none (a falsy cone).
+    pub fn set_hole_cone(&mut self, member: Option<&Value>, hole: Option<&Value>, cone: Option<&Value>) -> Res<()> {
+        let idx = self.recs("members").iter().position(|x| strict_eq(x.get("id"), member)).ok_or_else(|| t0("model.err.member-gone"))?;
+        let m = self.recs("members").get(idx).map(JVal::to_value).unwrap_or(Value::Null);
+        let holes: Vec<Value> = match m.get("holes") {
+            Some(Value::Array(a)) => a.clone(),
+            Some(_) => return Err("m.holes.find is not a function".to_string()),
+            None => return Err("Cannot read properties of undefined (reading 'find')".to_string()),
+        };
+        let hidx = holes.iter().position(|x| strict_eq(x.get("id"), hole)).ok_or_else(|| t0("model.err.member-gone"))?;
+        if !cone.is_some_and(|c| truthy(Some(c))) {
+            self.member_hole_mut(idx, hidx, |h| {
+                jm_of(h).0.retain(|(k, _)| k.as_str() != "cone");
+            });
+            return Ok(());
+        }
+        let c = crate::prep::clean_cone(cone).ok_or_else(|| t0("prep.err.values"))?;
+        if let Some(pf) = get_profile(&m.get("profile").cloned().unwrap_or(Value::Null), &self.profiles()) {
+            let hd = num(holes.get(hidx).and_then(|h| h.get("d")));
+            let face = holes.get(hidx).and_then(|h| h.get("face")).and_then(Value::as_str).unwrap_or("").to_string();
+            let wall = crate::prep::cone_wall(&crate::profiles::profile_json(&pf, false), &face);
+            if let Some(why) = crate::prep::cone_problem(hd, &c, wall) {
+                return Err(t0(why));
+            }
+        }
+        self.member_hole_mut(idx, hidx, |h| {
+            jm_of(h).insert(JStr::S("cone"), JVal::from_value(&c));
+        });
+        Ok(())
+    }
+    /// A stored member's hole, to change in place.
+    fn member_hole_mut(&mut self, midx: usize, hidx: usize, f: impl FnOnce(&mut JVal)) {
+        if let Some(ms) = self.st().held_mut("members")
+            && let Some(mv) = ms.get_mut(midx)
+            && let Some(JVal::Arr(holes)) = jm_of(mv).get_mut("holes")
+            && let Some(h) = holes.get_mut(hidx)
+        {
+            f(h);
+        }
     }
 
     /// Runs one Tx method by name with JSON arguments (the scripts' and the harness's way in).
@@ -1979,8 +2433,53 @@ impl Tx<'_> {
                 self.add_profile(g(0))?;
                 None
             }
+            "dropBuiltup" => {
+                self.drop_builtup(g(0));
+                None
+            }
+            "setWeldClass" => {
+                self.set_weld_class(g(0));
+                None
+            }
+            "setWeldOverride" => {
+                self.set_weld_override(g(0), g(1), g(2));
+                None
+            }
+            "setWeldOverrides" => {
+                self.set_weld_overrides(g(0), g(1))?;
+                None
+            }
+            "setWeldTreatments" => {
+                self.set_weld_treatments(g(0));
+                None
+            }
+            "addSpotWelds" => {
+                self.add_spot_welds(g(0))?;
+                None
+            }
+            "removeSpotWelds" => {
+                self.remove_spot_welds(g(0));
+                None
+            }
+            "addPrep" => Some(self.add_prep(g(0), g(1))?),
+            "removePrep" => {
+                self.remove_prep(g(0), g(1));
+                None
+            }
+            "setHoleCone" => {
+                self.set_hole_cone(g(0), g(1), g(2))?;
+                None
+            }
             _ => return Err(format!("tx.{op} is not a function")),
         })
+    }
+}
+
+/// `String(id)` of a property key (absent = `undefined`).
+fn key_of(v: Option<&Value>) -> String {
+    match v {
+        None => "undefined".to_string(),
+        Some(x) => to_js_string(x),
     }
 }
 
@@ -2104,6 +2603,12 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
         }
         v
     };
+    // 0.13 FX.745: a member keeps its `gen` tag only while the record it names is in this file (a paste brings none)
+    let mut plant_ids: std::collections::HashSet<String, cc_m3d::omap::FxBuild> = std::collections::HashSet::default();
+    for x in crate::js::arr(j.get("plant")) {
+        let idv = field(Some(x), "id").filter(|v| truthy(Some(*v))).map_or_else(String::new, to_js_string);
+        plant_ids.insert(idv);
+    }
     let mut members: Vec<JVal> = Vec::with_capacity(members_in.len());
     let mut dropped = 0usize;
     // whether a profile name is one (getProfile against the file's own profiles, which stay as they are here)
@@ -2146,6 +2651,29 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
                 holes.push(JVal::Obj(k));
             }
         }
+        // FX.1153: a plate's edge preparations from an untrusted file; only on plates, one per edge, ids made unique
+        let mut preps: Vec<JVal> = Vec::new();
+        if Src::get(m, "type").and_then(Jsv::js_str) == Some("plate") {
+            let mut seen: Vec<Value> = Vec::new();
+            for g in m.raw_list("preps", crate::prep::MAX_PREPS) {
+                let Some(mut k) = crate::prep::clean_prep(Some(&g)) else { continue };
+                let edge = k.get("edge").cloned().unwrap_or(Value::Null);
+                if seen.iter().any(|x| strict_eq(Some(x), Some(&edge))) {
+                    continue;
+                }
+                seen.push(edge);
+                let id = uid(clean_text(g.get("id"), 20), "g");
+                if let Some(o) = k.as_object_mut() {
+                    o.insert("id".into(), Value::from(id));
+                }
+                preps.push(JVal::from_value(&k));
+            }
+        }
+        let panel = Src::get(m, "panel").filter(|v| crate::js::truthy(Some(*v))).map(|v| clean_text(Some(v), 40));
+        let gen_tag = match Src::get(m, "gen").and_then(Jsv::js_str) {
+            Some(g) if plant_ids.contains(g.split(':').next().unwrap_or("")) => Some(clean_text(Src::get(m, "gen"), 60)),
+            _ => None,
+        };
         let phase = clean_phase(Src::get(m, "phase")).unwrap_or(1.0);
         // checkMember: the profile is one, the material and position are (made so above), the rotation a number
         // (num || 0 is one unless it is ±∞), start and end apart
@@ -2175,8 +2703,17 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
         mem.0.push((JStr::S("cuts"), JVal::Arr(cuts)));
         mem.0.push((JStr::S("holes"), JVal::Arr(holes)));
         mem.0.push((JStr::S("phase"), JVal::num(phase)));
+        if !preps.is_empty() {
+            mem.0.push((JStr::S("preps"), JVal::Arr(preps)));
+        }
+        if let Some(p) = panel {
+            mem.0.push((JStr::S("panel"), JVal::Str(JStr::from_string(p))));
+        }
+        if let Some(g) = gen_tag {
+            mem.0.push((JStr::S("gen"), JVal::Str(JStr::from_string(g))));
+        }
         let mut srcv = Map::new();
-        for k in ["id", "outline", "attach", "weld", "asmAs", "role", "builtup"] {
+        for k in ["id", "outline", "attach", "weld", "asmAs", "role", "noLift", "builtup"] {
             if let Some(v) = Src::get(m, k) {
                 srcv.insert(k.to_string(), v.js_value().into_owned());
             }
@@ -2309,16 +2846,44 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     }
     let mut stairs = Vec::new();
     for x in list_of(j.get("stairs"), 2000) {
-        match clean_stair(x) {
+        match clean_stair_value(x) {
             Ok(r) => {
                 let mut o = Map::new();
                 o.insert("id".into(), Value::from(uid(clean_text(field(Some(x), "id"), 20), "s")));
-                o.extend(r.fields());
+                if let Value::Object(m) = r {
+                    o.extend(m);
+                }
                 o.insert("phase".into(), n(clean_phase(field(Some(x), "phase")).unwrap_or(1.0)));
                 stairs.push(Value::Object(o));
             }
             Err(e) => warnings.push(t("model.warn.stair", &[("name", F::from(e))])),
         }
+    }
+    // 0.13 FX.745: plant steel records (plantsteel.js checks every field); the key exists only when there is one
+    let mut plant: Vec<Value> = Vec::new();
+    for x in list_of(j.get("plant"), 2000) {
+        let rec = field(Some(x), "rec").and_then(crate::plantsteel::clean);
+        let Some(rec) = rec else {
+            warnings.push(t0("model.warn.plant"));
+            continue;
+        };
+        let det: Vec<Value> = arr(field(Some(x), "detached"))
+            .iter()
+            .take(5000)
+            .map(|k| clean_text(Some(k), 40))
+            .filter(|v| !v.is_empty())
+            .map(Value::from)
+            .collect();
+        let id = uid(clean_text(field(Some(x), "id"), 20), "w");
+        let mut o = Map::new();
+        o.insert("id".into(), Value::from(id));
+        o.insert("kind".into(), rec.get("kind").cloned().unwrap_or(Value::Null));
+        o.insert("rec".into(), rec);
+        o.insert("phase".into(), n(clean_phase(field(Some(x), "phase")).unwrap_or(1.0)));
+        if !det.is_empty() {
+            o.insert("detached".into(), Value::Array(det));
+        }
+        plant.push(Value::Object(o));
     }
     let mut ph: Vec<Value> = Vec::new();
     for p in list_of(j.get("phases"), 999) {
@@ -2334,15 +2899,8 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     s.set_records("footings", footings);
     put(&mut s, "bolts", Value::Array(bolts));
     put(&mut s, "stairs", Value::Array(stairs));
-    // 0.8 EG.51: supplier stock and lead-time rows kept in the file (only when the file has them)
-    let supply_v = j.get("supply").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
-    if let Some(sp) = crate::supply::read_supply(&supply_v) {
-        put(&mut s, "supply", sp);
-    }
-    // 0.8 EG.5: foundation soil settings and column loads kept in the file
-    let foundation_v = j.get("foundation").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
-    if let Some(fd) = crate::foundation::clean_foundation(&foundation_v) {
-        put(&mut s, "foundation", fd);
+    if !plant.is_empty() {
+        put(&mut s, "plant", Value::Array(plant));
     }
     // 0.9 RC.1: the reinforced concrete structure (rc-detail.js cleanRc: settings, elements, loose bars, mesh types)
     let rc_in = j.get("rc").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
@@ -2384,6 +2942,39 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     }
     if tpls.as_array().is_some_and(|a| !a.is_empty()) {
         put(&mut s, "connTemplates", tpls);
+    }
+    // 0.8 EG.5: foundation soil settings and column loads kept in the file
+    let foundation_v = j.get("foundation").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
+    if let Some(fd) = crate::foundation::clean_foundation(&foundation_v) {
+        put(&mut s, "foundation", fd);
+    }
+    // 0.14 MW.1055: concrete corbels (corbel.js checks every field); nothing written when there is none
+    let cbl = clean_corbels(j.get("corbels").unwrap_or(&Value::Null));
+    if !cbl.is_empty() {
+        put(&mut s, "corbels", Value::Array(cbl));
+    }
+    // 0.8 EG.51: supplier stock and lead-time rows kept in the file (only when the file has them)
+    let supply_v = j.get("supply").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
+    if let Some(sp) = crate::supply::read_supply(&supply_v) {
+        put(&mut s, "supply", sp);
+    }
+    // 0.14 MW.659: the weld execution class, overrides and treatments, and the spot welds (weld-list.js)
+    if let Some(wq) = clean_weld_qc(j.get("weldQc").unwrap_or(&Value::Null)) {
+        put(&mut s, "weldQc", wq);
+    }
+    let mut spots: Vec<Value> = Vec::new();
+    for w in list_of(j.get("spotWelds"), MAX_SPOTS) {
+        let Some(c) = clean_spot(w) else { continue };
+        let id = uid(clean_text(field(Some(w), "id"), 20), "q");
+        let mut o = Map::new();
+        o.insert("id".into(), Value::from(id));
+        if let Value::Object(cm) = c {
+            o.extend(cm);
+        }
+        spots.push(Value::Object(o));
+    }
+    if !spots.is_empty() {
+        put(&mut s, "spotWelds", Value::Array(spots));
     }
     put(&mut s, "issues", Value::Array(list_of(j.get("issues"), 20000).iter().filter_map(clean_issue).map(Value::Object).collect()));
     let seq0 = crate::js::or(num(j.get("seq")), 1.0);
@@ -2922,5 +3513,261 @@ mod mitre_model_tests {
         assert_eq!(conns[1].b_end, "end");
         assert_eq!(conns[1].p("mGap"), 3.0);
         assert_eq!(conns[1].p("plates"), 0.0);
+    }
+}
+
+/// 0.16.0 / 0.14 additions to the model (modelFromImport, the weld QC and spot welds, edge preparations and cone
+/// holes, corbels, generator stairs, plant records, the member `panel`/`gen`/`noLift` fields): expected values are a
+/// Node run of the reference (`tests/data/model_oracle.json`; model.js at detailcraft-v0.16.0 with the 0.16.0 English
+/// catalog): 9 imports, 54 loss codes, 6 loss texts, 4 files read (`weldQcSpotCorbels`, `memberFields`, `plantBad`,
+/// `genMemberOnly`) and 47 edits on a starter model.
+#[cfg(test)]
+mod model_016_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+    fn oracle() -> Value {
+        serde_json::from_str(include_str!("../tests/data/model_oracle.json")).unwrap_or(Value::Null)
+    }
+
+    #[test]
+    fn model_from_import_oracle() {
+        let o = oracle();
+        for c in o["lossCodes"].as_array().into_iter().flatten() {
+            let what = c["what"].as_str().unwrap_or("");
+            assert_eq!(Value::from(import_loss_code(what, c.get("v"))), c["code"], "importLossCode {c}");
+        }
+        for c in o["lossTexts"].as_array().into_iter().flatten() {
+            assert_eq!(import_loss_text(c.get("losses")), c["text"].as_str().unwrap_or(""), "importLossText {c}");
+        }
+        for c in o["imports"].as_array().into_iter().flatten() {
+            let name = c["name"].as_str().unwrap_or("");
+            let r = &c["result"];
+            let res = model_from_import(c.get("got"));
+            if let Some(err) = r.get("error") {
+                assert_eq!(res.err().as_deref(), err.as_str(), "{name}: the error");
+                continue;
+            }
+            let out = res.unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(Value::from(out.dropped), r["dropped"], "{name}: dropped");
+            assert_eq!(norm(&Value::Array(out.notes.clone())), norm(&r["notes"]), "{name}: notes");
+            assert_eq!(norm(&Value::Array(out.losses.clone())), norm(&r["losses"]), "{name}: losses");
+            assert_eq!(
+                import_loss_text(Some(&Value::Array(out.losses.clone()))),
+                r["lossText"].as_str().unwrap_or(""),
+                "{name}: loss text"
+            );
+            assert_eq!(norm(&out.model.state.to_value()), norm(&r["state"]), "{name}: state");
+            assert_eq!(out.model.to_json(), r["json"].as_str().unwrap_or(""), "{name}: json");
+            assert_eq!(out.model.can_undo(), r["canUndo"].as_bool().unwrap_or(false), "{name}: canUndo");
+            assert_eq!(out.model.version, r["version"].as_u64().unwrap_or(0), "{name}: version");
+        }
+    }
+
+    #[test]
+    fn model_read_weld_prep_corbel_plant_oracle() {
+        let o = oracle();
+        for c in o["reads"].as_array().into_iter().flatten() {
+            let name = c["name"].as_str().unwrap_or("");
+            let file = serde_json::to_string(&c["file"]).unwrap_or_default();
+            let r = &c["result"];
+            // the typed read of the text and the plain JSON read agree, and are the reference's
+            let (state, warnings) = read_model(&Value::String(file.clone())).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let (state_j, warnings_j) = read_model_json(&file).unwrap_or_else(|e| panic!("{name} json: {e}"));
+            assert_eq!(norm(&state_j.to_value()), norm(&state.to_value()), "{name}: typed read agrees with the JSON read");
+            assert_eq!(warnings_j, warnings, "{name}: same warnings both ways");
+            let wv = Value::Array(warnings.iter().map(|w| Value::from(w.as_str())).collect());
+            assert_eq!(wv, r["warnings"], "{name}: warnings");
+            assert_eq!(norm(&state.to_value()), norm(&r["state"]), "{name}: state");
+            let mut m = Model::new(starter_state("X"));
+            m.load(&Value::String(file)).unwrap_or_else(|e| panic!("{name}: load {e}"));
+            assert_eq!(m.to_json(), r["json"].as_str().unwrap_or(""), "{name}: json");
+        }
+    }
+
+    #[test]
+    fn model_edits_weld_prep_corbel_stair_oracle() {
+        let o = oracle();
+        let mut edit = Model::new(starter_state("E"));
+        let mut log: Vec<Value> = Vec::new();
+        let run = |edit: &mut Model, log: &mut Vec<Value>, label: &str, op: &str, args: Vec<Value>| -> Option<String> {
+            let res = edit.change(label, |tx| tx.call(op, &args));
+            match res {
+                Ok(Some(v)) => {
+                    log.push(json!({ "op": op, "ok": norm(&v) }));
+                    v.as_str().map(str::to_string)
+                }
+                Ok(None) => {
+                    log.push(json!({ "op": op, "ok": null }));
+                    None
+                }
+                Err(e) => {
+                    log.push(json!({ "op": op, "error": e }));
+                    None
+                }
+            }
+        };
+        let id = |x: Option<String>| x.unwrap_or_default();
+        let plate = id(run(
+            &mut edit,
+            &mut log,
+            "add plate",
+            "addMember",
+            vec![
+                json!({ "type": "plate", "profile": "PL20x200", "material": "A36", "name": "P1", "start": [0, 0, 0], "end": [0, 0, 300] }),
+            ],
+        ));
+        let beam = id(run(
+            &mut edit,
+            &mut log,
+            "add beam",
+            "addMember",
+            vec![
+                json!({ "type": "beam", "profile": "W12x50", "material": "A992", "name": "B1", "start": [1000, 0, 0], "end": [5000, 0, 0], "panel": "PNL1", "gen": "w1:k1", "noLift": true }),
+            ],
+        ));
+        run(
+            &mut edit,
+            &mut log,
+            "add beam 2",
+            "addMember",
+            vec![
+                json!({ "type": "beam", "profile": "W12x50", "material": "A992", "name": "B2", "start": [1000, 3000, 0], "end": [5000, 3000, 0], "gen": "zz:k", "noLift": false }),
+            ],
+        );
+        run(&mut edit, &mut log, "noLift off", "updateMember", vec![json!(beam), json!({ "noLift": false })]);
+        run(&mut edit, &mut log, "noLift on", "updateMember", vec![json!(beam), json!({ "noLift": true })]);
+        run(&mut edit, &mut log, "panel off", "updateMember", vec![json!(beam), json!({ "panel": null })]);
+        run(&mut edit, &mut log, "panel on", "updateMember", vec![json!(beam), json!({ "panel": "P2" })]);
+        let p1 = run(
+            &mut edit,
+            &mut log,
+            "prep 1",
+            "addPrep",
+            vec![json!(plate), json!({ "edge": 0, "type": "v", "angle": 45, "land": 2, "gap": 1, "side": "near" })],
+        );
+        run(
+            &mut edit,
+            &mut log,
+            "prep dup edge",
+            "addPrep",
+            vec![json!(plate), json!({ "edge": 0, "type": "bevel", "angle": 30, "land": 0, "gap": 0, "side": "far" })],
+        );
+        run(
+            &mut edit,
+            &mut log,
+            "prep 2",
+            "addPrep",
+            vec![json!(plate), json!({ "edge": 3, "type": "double-v", "angle": 60, "land": 1, "gap": 2 })],
+        );
+        run(&mut edit, &mut log, "prep beam", "addPrep", vec![json!(beam), json!({ "edge": 0, "type": "v", "angle": 45, "land": 2 })]);
+        run(&mut edit, &mut log, "prep bad", "addPrep", vec![json!(plate), json!({ "edge": 0, "type": "x", "angle": 45, "land": 2 })]);
+        run(
+            &mut edit,
+            &mut log,
+            "prep edge gone",
+            "addPrep",
+            vec![json!(plate), json!({ "edge": 9, "type": "v", "angle": 45, "land": 2 })],
+        );
+        run(&mut edit, &mut log, "prep land", "addPrep", vec![json!(plate), json!({ "edge": 1, "type": "v", "angle": 45, "land": 25 })]);
+        run(&mut edit, &mut log, "prep gone", "addPrep", vec![json!("nope"), json!({ "edge": 0, "type": "v", "angle": 45, "land": 2 })]);
+        run(&mut edit, &mut log, "prep remove", "removePrep", vec![json!(plate), json!(p1)]);
+        let p3 = run(
+            &mut edit,
+            &mut log,
+            "_prep3",
+            "addPrep",
+            vec![json!(plate), json!({ "edge": 1, "type": "bevel", "angle": 20, "land": 0, "gap": 0, "side": "far" })],
+        );
+        run(&mut edit, &mut log, "prep remove last", "removePrep", vec![json!(plate), json!(p3)]);
+        let hole =
+            id(run(&mut edit, &mut log, "hole", "addHole", vec![json!(plate), json!({ "face": "plate", "x": 10, "y": 0, "d": 18 })]));
+        run(&mut edit, &mut log, "cone off", "setHoleCone", vec![json!(plate), json!(hole), Value::Null]);
+        run(&mut edit, &mut log, "cone wide", "setHoleCone", vec![json!(plate), json!(hole), json!({ "D": 10 })]);
+        run(&mut edit, &mut log, "cone", "setHoleCone", vec![json!(plate), json!(hole), json!({ "D": 30, "angle": 90, "side": "far" })]);
+        run(&mut edit, &mut log, "cone deep", "setHoleCone", vec![json!(plate), json!(hole), json!({ "D": 100, "angle": 20 })]);
+        run(&mut edit, &mut log, "cone bad", "setHoleCone", vec![json!(plate), json!(hole), json!({ "D": 30, "angle": 5 })]);
+        run(&mut edit, &mut log, "cone no hole", "setHoleCone", vec![json!(plate), json!("h999"), json!({ "D": 30 })]);
+        run(&mut edit, &mut log, "cone no member", "setHoleCone", vec![json!("nope"), json!(hole), json!({ "D": 30 })]);
+        run(&mut edit, &mut log, "weld class", "setWeldClass", vec![json!("EXC2")]);
+        run(&mut edit, &mut log, "weld class bad", "setWeldClass", vec![json!("EXC9")]);
+        run(&mut edit, &mut log, "weld class 2", "setWeldClass", vec![json!("EXC3")]);
+        run(
+            &mut edit,
+            &mut log,
+            "weld override",
+            "setWeldOverride",
+            vec![json!("conn"), json!("j1"), json!({ "cls": "EXC2", "treatment": "flush" })],
+        );
+        run(
+            &mut edit,
+            &mut log,
+            "weld overrides",
+            "setWeldOverrides",
+            vec![
+                json!([{ "scope": "conn", "id": "j1" }, { "scope": "asm", "id": beam }, { "scope": "x", "id": "j2" }]),
+                json!({ "treatment": "peened" }),
+            ],
+        );
+        run(&mut edit, &mut log, "weld override asm", "setWeldOverride", vec![json!("asm"), json!(beam), json!({ "cls": "EXC4" })]);
+        run(&mut edit, &mut log, "weld override bad id", "setWeldOverride", vec![json!("conn"), json!("Bad Id"), json!({ "cls": "EXC2" })]);
+        run(&mut edit, &mut log, "weld treatments", "setWeldTreatments", vec![json!(["Flush", "flush", "", "Peened", "Flush"])]);
+        run(&mut edit, &mut log, "weld treatments null", "setWeldTreatments", vec![Value::Null]);
+        run(&mut edit, &mut log, "weld treatments empty", "setWeldTreatments", vec![json!([])]);
+        run(
+            &mut edit,
+            &mut log,
+            "spot",
+            "addSpotWelds",
+            vec![json!([
+                { "p": [0, 0, 0], "on": plate, "d": 12, "name": "S1" },
+                { "p": [1, 2, 3], "on": beam },
+                { "p": [1] },
+                "x",
+                { "p": [0, 0, 0], "on": "bad on" },
+                { "p": [0, 0, 0], "on": beam, "name": "  " }
+            ])],
+        );
+        let spot1: Vec<String> =
+            arr(edit.state.get("spotWelds")).iter().filter_map(|w| w.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+        run(&mut edit, &mut log, "spot remove one", "removeSpotWelds", vec![json!([spot1.first().cloned().unwrap_or_default()])]);
+        run(&mut edit, &mut log, "spot remove bad ids", "removeSpotWelds", vec![json!("x")]);
+        run(&mut edit, &mut log, "spot remove all", "removeSpotWelds", vec![Value::Null]);
+        run(&mut edit, &mut log, "spot add", "addSpotWelds", vec![json!([{ "p": [5, 5, 5], "on": beam, "d": 20 }])]);
+        run(&mut edit, &mut log, "spot remove none", "removeSpotWelds", vec![json!(["nope"])]);
+        let gs = id(run(
+            &mut edit,
+            &mut log,
+            "gen stair",
+            "addStair",
+            vec![json!({ "gen": 1, "rule": "ibc", "rise": 3200, "width": 1100, "treadType": "chequer" })],
+        ));
+        run(
+            &mut edit,
+            &mut log,
+            "gen stair update",
+            "updateStair",
+            vec![json!(gs), json!({ "dir": 90, "rise": 3600, "landings": 1, "landingDepth": 1100 })],
+        );
+        run(&mut edit, &mut log, "straight stair", "addStair", vec![json!({ "rise": 3000, "width": 1000 })]);
+        run(&mut edit, &mut log, "gen stair bad", "addStair", vec![json!({ "gen": 1, "rise": 5 })]);
+        run(&mut edit, &mut log, "gen stair rm", "removeStairs", vec![json!([gs])]);
+
+        assert_eq!(norm(&Value::Array(log)), norm(&o["edits"]["log"]), "the edit log");
+        assert_eq!(norm(&edit.state.to_value()), norm(&o["edits"]["state"]), "the state after the edits");
+        assert_eq!(edit.to_json(), o["edits"]["json"].as_str().unwrap_or(""), "the saved text");
+        let undo: Vec<Value> = edit.undo_stack.iter().map(|s| Value::from(s.label.as_str())).collect();
+        assert_eq!(Value::Array(undo), o["edits"]["undo"], "the undo labels");
     }
 }

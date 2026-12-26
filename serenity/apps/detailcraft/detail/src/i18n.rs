@@ -22,6 +22,11 @@ pub static DC_0140: cc_lang::Catalog = cc_lang::Catalog::new(
     include_str!("../../../../assets/lang/detailcraft/0.14.0/en.json"),
     include_str!("../../../../assets/lang/detailcraft/0.14.0/es-MX.json"),
 );
+/// The strings DetailCraft 0.16.0's catalogs add to or change from 0.14.0's; laid over in the same way.
+pub static DC_0160: cc_lang::Catalog = cc_lang::Catalog::new(
+    include_str!("../../../../assets/lang/detailcraft/0.16.0/en.json"),
+    include_str!("../../../../assets/lang/detailcraft/0.16.0/es-MX.json"),
+);
 
 /// A key the 0.5 catalog lacks: 0.14.0's additions first, then 0.12.1's, each in the language now (es-MX, then English).
 fn later(key: &str) -> Option<&'static serde_json::Value> {
@@ -29,7 +34,7 @@ fn later(key: &str) -> Option<&'static serde_json::Value> {
     let pick = |c: &'static cc_lang::Catalog| -> Option<&'static serde_json::Value> {
         if es { c.es().get(key).or_else(|| c.en().get(key)) } else { c.en().get(key) }
     };
-    pick(&DC_0140).or_else(|| pick(&DC_0121))
+    pick(&DC_0160).or_else(|| pick(&DC_0140)).or_else(|| pick(&DC_0121))
 }
 
 fn text_of(v: &F) -> String {
@@ -115,8 +120,14 @@ mod tests {
         // the 0.14.0 overlay carries every key the 0.14 catalog adds to 0.5, and changed older keys win
         assert_eq!(t0("xf.move.cancel"), "Move canceled.");
         assert_eq!(t0("app.export.cutdxf.none"), "There are no plates to cut.");
+        // the 0.16.0 overlay carries the weld list's words (weld-list.js 0.16.0)
+        assert_eq!(t0("weld.treat.as-welded"), "As welded");
+        assert_eq!(t0("weld.col.size"), "Size (mm)");
+        assert_eq!(t0("weld.kind.spot"), "Spot");
         cc_lang::with(cc_lang::Locale::EsMx, || {
             assert_eq!(t0("app.export.cutdxf.none"), "No hay placas para cortar.");
+            assert_eq!(t0("weld.treat.as-welded"), "Tal como soldada");
+            assert_eq!(t0("weld.col.size"), "Tamaño (mm)");
         });
     }
 }

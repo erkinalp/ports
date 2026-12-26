@@ -8,12 +8,14 @@
 
 use crate::build::{Built, Hole, Part};
 use crate::display::{Item, Pen, To};
-use crate::geom::{V3, add, dot, mul, to_local, to_world};
+use crate::field_details::{FieldGroup, FieldView, field_types};
+use crate::geom::{V3, add, dot, mul, sub, to_local, to_world};
 use crate::i18n::{F, t, t0};
 use crate::js::{Obj, atan2, cos, hypot, jnum, max, max_of, min, min_of, num_to_string, round, sin, to_fixed};
 use crate::marks::Marks;
 use crate::paper::{DEFAULT_PAPER, Paper, paper_of};
 use crate::pdf::text_width;
+use crate::solidview::{ViewInput, view_of};
 use crate::state::Conn;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -183,7 +185,13 @@ impl S {
         });
     }
     fn c(&mut self, c: [f64; 2], r: f64, pen: &Pen) {
-        self.items.push(Item::Circle { c, r, w: pen.w, dash: pen.dash.clone(), fill: Some(false) });
+        self.c_fill(c, r, pen, false);
+    }
+    fn c_fill(&mut self, c: [f64; 2], r: f64, pen: &Pen, fill: bool) {
+        self.items.push(Item::Circle { c, r, w: pen.w, dash: pen.dash.clone(), fill: Some(fill) });
+    }
+    fn open(&self, ctx: &Ctx, b: &BoxP) -> bool {
+        on_sheet(ctx, b) && !self.taken.iter().any(|t| overlap(t, b))
     }
     fn rect(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, pen: &Pen) {
         self.p(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]], pen, true);
@@ -288,12 +296,42 @@ impl S {
         self.labels.push(s.to_string());
         self.taken.push(text_box(s, x, y, h, o));
     }
-    fn label_free(&mut self, s: &str, cands: &[(f64, f64, To)], h: f64) {
-        let free = cands.iter().find(|(x, y, o)| {
-            let b = text_box(s, *x, *y, h, *o);
-            !self.taken.iter().any(|t| overlap(t, &b))
-        });
-        if let Some(&(x, y, o)) = free.or_else(|| cands.first()) {
+    fn label_free(&mut self, ctx: &Ctx, s: &str, cands: &[(f64, f64, To)], h: f64, at: Option<&[[f64; 2]]>) {
+        let open: Vec<(f64, f64, To)> = cands
+            .iter()
+            .copied()
+            .filter(|&(x, y, o)| {
+                let b = text_box(s, x, y, h, o);
+                !self.taken.iter().any(|t| overlap(t, &b))
+            })
+            .collect();
+        let free = open.iter().copied().find(|&(x, y, o)| !lines_at(self, s, x, y, h, o, 0.0));
+        let led = if free.is_none() {
+            at.and_then(|at| {
+                if open.is_empty() {
+                    leader_spot(self, ctx, s, h, at, true, LEADER_MAX).or_else(|| leader_spot(self, ctx, s, h, at, false, LEADER_MAX))
+                } else {
+                    leader_spot(self, ctx, s, h, at, true, LEADER_NEAR)
+                }
+            })
+        } else {
+            None
+        };
+        if let Some(ld) = led {
+            self.c_fill(ld.at, 0.4, &Pen::new(0.18), true);
+            self.p(vec![ld.at, ld.end], &Pen::new(0.18), false);
+            self.label(s, ld.x, ld.y, h, ld.o);
+            let n = (ld.r / 3.0).ceil();
+            let k = |i: f64| -> [f64; 2] { [ld.at[0] + (ld.end[0] - ld.at[0]) * i / n, ld.at[1] + (ld.end[1] - ld.at[1]) * i / n] };
+            let mut i = 0.0;
+            while i < n {
+                let (p, q) = (k(i), k(i + 1.0));
+                self.taken.push(BoxP { x0: min(p[0], q[0]), x1: max(p[0], q[0]), y0: min(p[1], q[1]), y1: max(p[1], q[1]) });
+                i += 1.0;
+            }
+            return;
+        }
+        if let Some((x, y, o)) = free.or_else(|| open.first().copied()).or_else(|| cands.first().copied()) {
             self.label(s, x, y, h, o);
         }
     }
@@ -806,6 +844,7 @@ fn draw_prims(ctx: &Ctx, s: &mut S, built: &Built, prims: &[Prim], m: &dyn Fn([f
             s.region(format!("footing:{}", f.f.id), q);
         }
     }
+    let boxes: Vec<[f64; 4]> = mapped.iter().map(|q| bb4(q)).collect();
     let mut done: Vec<String> = Vec::new();
     for pr in prims {
         if pr.tag.is_empty() {
@@ -847,7 +886,31 @@ fn draw_prims(ctx: &Ctx, s: &mut S, built: &Built, prims: &[Prim], m: &dyn Fn([f
                     ));
                 }
             }
-            s.label_free(&text, &cands, 2.2);
+            let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            let ats: Vec<[f64; 2]> = [0.0, 0.25, -0.25, 0.4, -0.4].iter().map(|k| [mid[0] + tx * k * len, mid[1] + ty * k * len]).collect();
+            let alone: Vec<[f64; 2]> = ats
+                .iter()
+                .copied()
+                .filter(|q| {
+                    !prims.iter().enumerate().any(|(i, o)| {
+                        let Some(oi) = o.part else { return false };
+                        if Some(oi) == pr.part || i >= boxes.len() {
+                            return false;
+                        }
+                        let bx = boxes[i];
+                        if !(bx[0] < q[0] + 1.0 && bx[2] > q[0] - 1.0 && bx[1] < q[1] + 1.0 && bx[3] > q[1] - 1.0) {
+                            return false;
+                        }
+                        let mp = &mapped[i];
+                        let n = mp.len();
+                        let lim = n + usize::from(o.is_loop);
+                        let bb = BoxP { x0: q[0] - 1.0, x1: q[0] + 1.0, y0: q[1] - 1.0, y1: q[1] + 1.0 };
+                        mp.iter().enumerate().any(|(j, p)| j + 1 < lim && crosses_box(*p, mp[(j + 1) % n], &bb))
+                    })
+                })
+                .collect();
+            let at: Vec<[f64; 2]> = if alone.is_empty() { ats } else { alone };
+            s.label_free(ctx, &text, &cands, 2.2, Some(&at));
         } else {
             let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
             for p in pr.pts.iter().map(|p| m(*p)) {
@@ -856,7 +919,9 @@ fn draw_prims(ctx: &Ctx, s: &mut S, built: &Built, prims: &[Prim], m: &dyn Fn([f
                 y0 = min(y0, p[1]);
                 y1 = max(y1, p[1]);
             }
+            let at = [[(x0 + x1) / 2.0, (y0 + y1) / 2.0]];
             s.label_free(
+                ctx,
                 &text,
                 &[
                     (x1 + 1.0, y1 + 0.8, To::left()),
@@ -867,6 +932,7 @@ fn draw_prims(ctx: &Ctx, s: &mut S, built: &Built, prims: &[Prim], m: &dyn Fn([f
                     (x0 - 1.0, y0 - 6.0, To::right()),
                 ],
                 2.2,
+                Some(&at),
             );
         }
     }
@@ -901,6 +967,7 @@ pub struct Raw {
     pub s: S,
     pub asm: Option<Asm>,
     pub rods: Option<Value>,
+    pub field: Option<Value>,
 }
 
 fn grids(state: &crate::store::State, k: &str) -> Vec<(String, f64)> {
@@ -1007,7 +1074,7 @@ fn plan_sheet(
         2.0,
         To::left(),
     );
-    Some(Raw { id: format!("plan:{}", level.0), kind: "plan", title, scale: ratio(sc), s, asm: None, rods: None })
+    Some(Raw { id: format!("plan:{}", level.0), kind: "plan", title, scale: ratio(sc), s, asm: None, rods: None, field: None })
 }
 
 fn elevation_sheet(
@@ -1082,7 +1149,16 @@ fn elevation_sheet(
         2.0,
         To::left(),
     );
-    Some(Raw { id: format!("elevation:{axis}:{}", grid.0), kind: "elevation", title, scale: ratio(sc), s, asm: None, rods: None })
+    Some(Raw {
+        id: format!("elevation:{axis}:{}", grid.0),
+        kind: "elevation",
+        title,
+        scale: ratio(sc),
+        s,
+        asm: None,
+        rods: None,
+        field: None,
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1608,6 +1684,7 @@ fn assembly_sheet(ctx: &Ctx, built: &Built, marks: &Marks, row: &crate::marks::A
         s,
         asm: Some(g),
         rods: None,
+        field: None,
     })
 }
 
@@ -1897,6 +1974,7 @@ fn anchor_sheet(ctx: &Ctx, state: &crate::store::State, built: &Built, marks: &M
         );
         let text = format!("{}{off}", lookup(&pat_mark, &pat_key(g)));
         s.label_free(
+            ctx,
             &text,
             &[
                 (x1 + 1.0, y1 + 0.8, To::left()),
@@ -1905,6 +1983,7 @@ fn anchor_sheet(ctx: &Ctx, state: &crate::store::State, built: &Built, marks: &M
                 (x0 - 1.0, y0 - 3.0, To::right()),
             ],
             2.2,
+            None,
         );
     }
     let lowest = min_of(groups.iter().map(|g| g.top));
@@ -1919,7 +1998,787 @@ fn anchor_sheet(ctx: &Ctx, state: &crate::store::State, built: &Built, marks: &M
     let count = groups.iter().fold(0usize, |a, g| a.saturating_add(g.rods.len()));
     let rods =
         json!({ "marks": rod_mark.iter().map(|x| x.1.clone()).collect::<Vec<_>>(), "count": count, "rows": rod_rows, "plates": bp_rows });
-    Some(Raw { id: "anchor".into(), kind: "anchor", title: t0("dwg.anchor.title"), scale: ratio(sc), s, asm: None, rods: Some(rods) })
+    Some(Raw {
+        id: "anchor".into(),
+        kind: "anchor",
+        title: t0("dwg.anchor.title"),
+        scale: ratio(sc),
+        s,
+        asm: None,
+        rods: Some(rods),
+        field: None,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Field connections (0.16.0)
+
+const LEADER_NEAR: f64 = 20.0;
+const LEADER_MAX: f64 = 40.0;
+
+/// A label spot for a leader: where the label goes, its text options, the leader's two ends and its length.
+struct Leader {
+    x: f64,
+    y: f64,
+    o: To,
+    at: [f64; 2],
+    end: [f64; 2],
+    r: f64,
+}
+
+/// Inside the frame and under the sheet's heading.
+fn on_sheet(ctx: &Ctx, b: &BoxP) -> bool {
+    b.x0 > 11.0 && b.x1 < ctx.sheet.w - 11.0 && b.y1 < ctx.sheet.h - 26.0
+}
+
+enum NearItem {
+    Circle { c: [f64; 2], r: f64 },
+    Line { p: [f64; 2], q: [f64; 2] },
+}
+
+/// The line segments and circles drawn so far whose box comes within `r` of x, y.
+fn items_near(s: &S, x: f64, y: f64, r: f64) -> Vec<NearItem> {
+    let mut out: Vec<NearItem> = Vec::new();
+    let hit = |x0: f64, y0: f64, x1: f64, y1: f64| -> bool { x0 <= x + r && x1 >= x - r && y0 <= y + r && y1 >= y - r };
+    for it in &s.items {
+        match it {
+            Item::Circle { c, r: rr, .. } => {
+                if hit(c[0] - rr, c[1] - rr, c[0] + rr, c[1] + rr) {
+                    out.push(NearItem::Circle { c: *c, r: *rr });
+                }
+            }
+            Item::Path { pts, closed, .. } => {
+                let n = pts.len();
+                for i in 0..n {
+                    let p = pts[i];
+                    let q = if i + 1 < n {
+                        Some(pts[i + 1])
+                    } else if *closed {
+                        pts.first().copied()
+                    } else {
+                        None
+                    };
+                    if let Some(q) = q
+                        && hit(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]))
+                    {
+                        out.push(NearItem::Line { p, q });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// True when the segment p–q meets the box.
+fn crosses_box(p: [f64; 2], q: [f64; 2], b: &BoxP) -> bool {
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (v, d, lo, hi) in [(p[0], q[0] - p[0], b.x0, b.x1), (p[1], q[1] - p[1], b.y0, b.y1)] {
+        if d.abs() < 1e-9 {
+            if v <= lo || v >= hi {
+                return false;
+            }
+            continue;
+        }
+        let m = (lo - v) / d;
+        let n = (hi - v) / d;
+        t0 = max(t0, min(m, n));
+        t1 = min(t1, max(m, n));
+    }
+    t1 > t0
+}
+
+/// True when a line or circle of the sheet runs through the letters of a label put at x, y, or within pad mm of them.
+fn lines_at(s: &S, text: &str, x: f64, y: f64, h: f64, o: To, pad: f64) -> bool {
+    let w = text_width(text, h, o.bold);
+    let a = if o.rot == 0.0 || o.rot.is_nan() { 0.0 } else { o.rot };
+    let (c, sn) = (cos(a), sin(a));
+    let dx = match o.align {
+        "center" => -w / 2.0,
+        "right" => -w,
+        _ => 0.0,
+    };
+    let l = |p: [f64; 2]| -> [f64; 2] { [(p[0] - x) * c + (p[1] - y) * sn, (y - p[1]) * -c - (p[0] - x) * sn] };
+    let bx = BoxP { x0: dx - pad, x1: dx + w + pad, y0: -pad, y1: 0.72 * h + pad };
+    let r = w + h + pad;
+    for it in items_near(s, x, y, r) {
+        match it {
+            NearItem::Circle { c: cc, r: rr } => {
+                let q = l(cc);
+                let near = hypot(max(bx.x0 - q[0], max(0.0, q[0] - bx.x1)), max(bx.y0 - q[1], max(0.0, q[1] - bx.y1)));
+                let far = hypot(max(q[0] - bx.x0, bx.x1 - q[0]), max(q[1] - bx.y0, bx.y1 - q[1]));
+                if near < rr && far > rr {
+                    return true;
+                }
+            }
+            NearItem::Line { p, q } => {
+                if crosses_box(l(p), l(q), &bx) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// The shortest leader from one of the points `ats` to a place for a level label: the label and the leader clear of the
+/// taken boxes, and with clear_lines the label clear of the lines drawn. None when there is none within reach.
+fn leader_spot(s: &S, ctx: &Ctx, text: &str, h: f64, ats: &[[f64; 2]], clear_lines: bool, reach: f64) -> Option<Leader> {
+    let far = reach + text_width(text, h, false) + 2.0;
+    let taken: Vec<BoxP> = s
+        .taken
+        .iter()
+        .filter(|t| ats.iter().any(|q| t.x0 < q[0] + far && t.x1 > q[0] - far && t.y0 < q[1] + far && t.y1 > q[1] - far))
+        .copied()
+        .collect();
+    let mut r = 5.0f64;
+    while r <= reach {
+        for at in ats {
+            for i in 0..24 {
+                let a = (i as f64 + 0.5) * PI / 12.0;
+                let end = [at[0] + r * cos(a), at[1] + r * sin(a)];
+                let right = end[0] >= at[0];
+                let x = end[0] + if right { 0.6 } else { -0.6 };
+                let y = end[1] - 0.36 * h;
+                let o = if right { To::left() } else { To::right() };
+                let b = text_box(text, x, y, h, o);
+                if b.x0 < ctx.area.x0 || b.x1 > ctx.area.x1 || b.y0 < ctx.area.y0 || b.y1 > ctx.area.y1 {
+                    continue;
+                }
+                if taken.iter().any(|t| {
+                    overlap(t, &b)
+                        || (crosses_box(*at, end, t)
+                            && !overlap(t, &BoxP { x0: at[0] - 0.01, x1: at[0] + 0.01, y0: at[1] - 0.01, y1: at[1] + 0.01 }))
+                }) {
+                    continue;
+                }
+                if clear_lines && lines_at(s, text, x, y, h, o, 0.7) {
+                    continue;
+                }
+                return Some(Leader { x, y, o, at: *at, end, r });
+            }
+        }
+        r += 1.5;
+    }
+    None
+}
+
+/// A field fillet weld (AWS A2.4): the flag at the knee stands for site work. Arrow at tip, reference line to the right (dir 1) or left.
+fn field_weld(s: &mut S, tip: [f64; 2], size: f64, dir: f64) {
+    let k = [tip[0] + dir * 7.0, tip[1] + 9.0];
+    let x0 = min(k[0], k[0] + dir * 14.0);
+    let a = atan2(9.0, dir * 7.0);
+    let (ca, sa) = (cos(a), sin(a));
+    let pen = Pen::new(0.18);
+    s.p(vec![tip, k, [k[0] + dir * 14.0, k[1]]], &pen, false);
+    s.pf(
+        vec![
+            tip,
+            [tip[0] + 1.6 * ca - 0.55 * sa, tip[1] + 1.6 * sa + 0.55 * ca],
+            [tip[0] + 1.6 * ca + 0.55 * sa, tip[1] + 1.6 * sa - 0.55 * ca],
+        ],
+        &pen,
+        true,
+        true,
+    );
+    for sg in [1.0f64, -1.0] {
+        s.p(vec![[x0 + 7.0, k[1]], [x0 + 7.0, k[1] + sg * 2.6], [x0 + 9.6, k[1]]], &pen, false);
+        s.t(&num_to_string(size), x0 + 6.2, if sg > 0.0 { k[1] + 0.8 } else { k[1] - 2.6 }, 2.0, To::right());
+    }
+    s.p(vec![k, [k[0], k[1] + 5.5]], &pen, false);
+    s.pf(vec![[k[0], k[1] + 5.5], [k[0] + dir * 3.0, k[1] + 4.5], [k[0], k[1] + 3.5]], &pen, true, true);
+    s.taken.push(BoxP { x0: x0 - 0.5, x1: x0 + 14.5, y0: k[1] - 3.2, y1: k[1] + 6.0 });
+}
+
+/// Where a detail view's model coordinates map on the sheet.
+struct DR {
+    cx: f64,
+    cy: f64,
+    n: f64,
+    mx: f64,
+    my: f64,
+    o: V3,
+    v: FieldView,
+}
+impl DR {
+    fn x(&self, x: f64) -> f64 {
+        self.cx + (x - self.mx) / self.n
+    }
+    fn y(&self, y: f64) -> f64 {
+        self.cy + (y - self.my) / self.n
+    }
+    fn m(&self, p: [f64; 2]) -> [f64; 2] {
+        [self.x(p[0]), self.y(p[1])]
+    }
+    fn loc(&self, p: V3) -> [f64; 2] {
+        let q = sub(p, self.o);
+        [dot(q, self.v.r), dot(q, self.v.u)]
+    }
+}
+
+/// One view of a connection at (cx, cy) on the sheet, at 1:n: its lines, its members' marks, and the bolts' dimensions.
+#[allow(clippy::too_many_arguments)]
+fn detail_view(
+    s: &mut S,
+    ctx: &Ctx,
+    g: &FieldGroup,
+    v: &FieldView,
+    cx: f64,
+    cy: f64,
+    n: f64,
+    marks: &Marks,
+    main: bool,
+    built: &Built,
+) -> DR {
+    let mx = (v.win[0] + v.win[1]) / 2.0;
+    let my = (v.win[2] + v.win[3]) / 2.0;
+    let dr = DR { cx, cy, n, mx, my, o: g.o, v: v.clone() };
+    let out = view_of(&g.solids, &ViewInput { o: g.o, r: v.r, u: v.u, n: v.n, win: v.win, near: v.near });
+    for l in &out.lines {
+        s.p(vec![dr.m(l[0]), dr.m(l[1])], &st_outline(), false);
+    }
+    let (rx0, rx1, ry0, ry1) = (dr.x(v.win[0]), dr.x(v.win[1]), dr.y(v.win[2]), dr.y(v.win[3]));
+    let rect = [[rx0, ry0], [rx1, ry0], [rx1, ry1], [rx0, ry1]];
+    for &i in g.parts.iter().chain(g.plates.iter()) {
+        if let Some(p) = built.parts.get(i) {
+            s.region(format!("part:{}", p.id), &rect);
+        }
+    }
+    for l in &out.cut {
+        s.p(vec![dr.m(l[0]), dr.m(l[1])], &st_thick(), false);
+    }
+    for [ba, bb] in &out.breaks {
+        let a = dr.m(*ba);
+        let b = dr.m(*bb);
+        let l = hypot(b[0] - a[0], b[1] - a[1]);
+        if l == 0.0 || l.is_nan() {
+            continue;
+        }
+        let e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+        let q = |d: f64, o: f64| -> [f64; 2] { [a[0] + e[0] * d - e[1] * o, a[1] + e[1] * d + e[0] * o] };
+        s.p(
+            vec![
+                q(-1.5, 0.0),
+                q(l / 2.0 - 1.0, 0.0),
+                q(l / 2.0 - 0.4, 1.4),
+                q(l / 2.0 + 0.4, -1.4),
+                q(l / 2.0 + 1.0, 0.0),
+                q(l + 1.5, 0.0),
+            ],
+            &st_thin(),
+            false,
+        );
+    }
+    // bolts seen end on: their center lines, and the rows with the edges of the plate they go through
+    let on: Vec<usize> = g.bolts.iter().copied().filter(|&i| dot(built.bolts[i].axis, v.n).abs() > 0.99).collect();
+    let faced: Vec<usize> = g.plates.iter().copied().filter(|&i| dot(built.parts[i].frame.v, v.n).abs() > 0.99).collect();
+    for &bi in &on {
+        let b = &built.bolts[bi];
+        let l = dr.loc(b.head);
+        let (x, y) = (dr.x(l[0]), dr.y(l[1]));
+        let r = max(1.4, b.d / n + 0.6);
+        s.p(vec![[x - r, y], [x + r, y]], &st_center(), false);
+        s.p(vec![[x, y - r], [x, y + r]], &st_center(), false);
+    }
+    let low = dr.y(v.win[2]);
+    let left = dr.x(v.win[0]);
+    if !on.is_empty() && g.kind != "gusset" {
+        let at: Vec<[f64; 2]> = on.iter().map(|&i| dr.loc(built.bolts[i].head)).collect();
+        let near: Vec<usize> = faced
+            .iter()
+            .copied()
+            .filter(|&pi| {
+                let q: Vec<[f64; 2]> = crate::plate_shape::world_corners(&crate::solidview::part_value(&built.parts[pi]))
+                    .into_iter()
+                    .map(|c| dr.loc(c))
+                    .collect();
+                let x0 = q.iter().map(|c| c[0]).fold(f64::INFINITY, f64::min);
+                let x1 = q.iter().map(|c| c[0]).fold(f64::NEG_INFINITY, f64::max);
+                let y0 = q.iter().map(|c| c[1]).fold(f64::INFINITY, f64::min);
+                let y1 = q.iter().map(|c| c[1]).fold(f64::NEG_INFINITY, f64::max);
+                at.iter().any(|[x, y]| *x > x0 && *x < x1 && *y > y0 && *y < y1)
+            })
+            .collect();
+        let edge: Vec<[f64; 2]> = near
+            .iter()
+            .flat_map(|&pi| {
+                crate::plate_shape::world_corners(&crate::solidview::part_value(&built.parts[pi]))
+                    .into_iter()
+                    .map(|c| dr.loc(c))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let mut xs: Vec<f64> = at.iter().map(|q| q[0]).collect();
+        let mut ys: Vec<f64> = at.iter().map(|q| q[1]).collect();
+        if !edge.is_empty() {
+            xs.push(edge.iter().map(|q| q[0]).fold(f64::INFINITY, f64::min));
+            xs.push(edge.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max));
+            ys.push(edge.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min));
+            ys.push(edge.iter().map(|q| q[1]).fold(f64::NEG_INFINITY, f64::max));
+        }
+        let xs = uniq(xs, 1.0);
+        let ys = uniq(ys, 1.0);
+        if xs.len() > 1 {
+            s.chain_h(&xs, &|x| dr.x(x), low - 4.0, low - 1.0, -5.0, "field");
+        }
+        if ys.len() > 1 {
+            s.chain_v(&ys, &|y| dr.y(y), left - 4.0, left - 1.0, -5.0, "field");
+        }
+    }
+    if main {
+        for &pi in &g.parts {
+            let p = &built.parts[pi];
+            let a = dr.loc(crate::geom::to_world(&p.frame, 0.0, 0.0, 0.0, p.voff));
+            let b = dr.loc(crate::geom::to_world(&p.frame, p.length, 0.0, 0.0, p.voff));
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let l = hypot(d[0], d[1]);
+            if l < 1.0 {
+                continue;
+            }
+            let mut ks: Vec<[f64; 2]> = Vec::new();
+            for i in 0..2usize {
+                for w in [v.win[2 * i], v.win[2 * i + 1]] {
+                    if d[i].abs() <= 1e-6 {
+                        continue;
+                    }
+                    let k = (w - a[i]) / d[i];
+                    if !(k > 0.0 && k < 1.0) {
+                        continue;
+                    }
+                    let q = [a[0] + d[0] * k, a[1] + d[1] * k];
+                    if q[0] > v.win[0] - 1.0 && q[0] < v.win[1] + 1.0 && q[1] > v.win[2] - 1.0 && q[1] < v.win[3] + 1.0 {
+                        ks.push(q);
+                    }
+                }
+            }
+            if ks.is_empty() {
+                continue;
+            }
+            // beyond the cut: over it at the top, beside it on the right; on the left, over the member, clear of the dimensions
+            let text = format!("{} {}", marks.part_mark(&p.id).unwrap_or(""), p.profile_name);
+            let (x1, y1) = (dr.x(v.win[1]), dr.y(v.win[3]));
+            let ends: Vec<[f64; 2]> = ks.iter().map(|q| dr.m(*q)).collect();
+            let top = ends.iter().position(|q| q[1] > y1 - 1.0);
+            let right = ends.iter().position(|q| q[0] > x1 - 1.0);
+            let (qi, which) = if right.is_some() && d[0].abs() > d[1].abs() {
+                (right.unwrap_or(0), 0u8)
+            } else if let Some(t) = top {
+                (t, 1u8)
+            } else if let Some(r) = right {
+                (r, 0u8)
+            } else {
+                (0usize, 2u8)
+            };
+            let q = ends.get(qi).copied().unwrap_or([0.0, 0.0]);
+            let cands: Vec<(f64, f64, To)> = match which {
+                0 => vec![(q[0] + 2.0, q[1] - 0.8, To::left()), (q[0] + 2.0, q[1] + 3.0, To::left()), (q[0] + 2.0, q[1] - 4.6, To::left())],
+                1 => vec![(q[0], q[1] + 2.2, To::center())],
+                _ => vec![
+                    (q[0], min(y1 + 2.0, q[1] + p.profile.depth / 2.0 / n + 4.5 + 18.0 * (d[1] / d[0]).abs()), To::left()),
+                    (q[0], dr.y(v.win[2]) - 4.0, To::left()),
+                ],
+            };
+            s.label_free(ctx, &text, &cands, 2.2, None);
+        }
+    }
+    dr
+}
+
+/// The field connections, one detail of each kind, as many to a sheet as fit.
+fn field_sheets(ctx: &Ctx, state: &crate::store::State, built: &Built, marks: &Marks) -> Vec<Raw> {
+    let types = field_types(state, built, marks);
+    if types.is_empty() {
+        return Vec::new();
+    }
+    let aw = ctx.area.x1 - ctx.area.x0;
+    let ah = ctx.area.y1 - ctx.area.y0;
+    let cols = max(1.0, (aw / 180.0).floor());
+    let rows = max(1.0, (ah / 100.0).floor());
+    let cw = aw / cols;
+    let ch = ah / rows;
+    let per = (cols * rows) as usize;
+    let pages = types.len().div_ceil(per.max(1));
+    let mut out: Vec<Raw> = Vec::new();
+    for k in 0..pages {
+        let mut s = S::default();
+        frame_of_sheet(ctx, &mut s);
+        let mut scales: Vec<f64> = Vec::new();
+        let title = format!("{}{}", t0("sheet.field.title"), if pages > 1 { format!(" {} / {}", k + 1, pages) } else { String::new() });
+        s.t(&title, ctx.area.x0 + 2.0, ctx.area.y1 + 8.0, 3.5, To::left().bold());
+        s.t(&t0("sheet.field.sub"), ctx.area.x0 + 2.0, ctx.area.y1 + 3.5, 2.0, To::left());
+        let start = k * per;
+        let end = types.len().min(start + per);
+        let slice = types.get(start..end).unwrap_or(&[]);
+        for (i, g) in slice.iter().enumerate() {
+            let x0 = ctx.area.x0 + (i % cols as usize) as f64 * cw;
+            let y1 = ctx.area.y1 - 2.0 - (i / cols as usize) as f64 * ch;
+            let views: Vec<&FieldView> = std::iter::once(&g.main).chain(g.side.as_ref()).collect();
+            let mut notes: Vec<String> = Vec::new();
+            let mut bolts: Vec<(String, f64)> = Vec::new();
+            for &bi in &g.bolts {
+                let b = &built.bolts[bi];
+                let q = format!("{},{},{}", num_to_string(b.d), num_to_string(b.length), b.grade.as_str());
+                match bolts.iter_mut().find(|x| x.0 == q) {
+                    Some(e) => e.1 += 1.0,
+                    None => bolts.push((q, 1.0)),
+                }
+            }
+            for (q, n) in &bolts {
+                let parts: Vec<&str> = q.splitn(3, ',').collect();
+                let d = parts.first().copied().unwrap_or("").to_string();
+                let length = parts.get(1).copied().unwrap_or("").to_string();
+                let grade = parts.get(2).copied().unwrap_or("").to_string();
+                notes.push(t("sheet.loose.bolt", &[("n", F::N(*n)), ("d", F::S(d)), ("length", F::S(length)), ("grade", F::S(grade))]));
+            }
+            let mut sizes: Vec<f64> = Vec::new();
+            for &wi in &g.field_welds {
+                let sz = built.welds[wi].size;
+                if !sizes.contains(&sz) {
+                    sizes.push(sz);
+                }
+            }
+            for sz in sizes {
+                notes.push(t("sheet.field.weld", &[("size", F::N(sz))]));
+            }
+            let mut pl: Vec<(String, f64)> = Vec::new();
+            for &pi in &g.plates {
+                let p = &built.parts[pi];
+                let m = format!(
+                    "{}  {} x {}  {}",
+                    marks.part_mark(&p.id).unwrap_or("undefined"),
+                    p.profile_name,
+                    fmt(p.length),
+                    p.material.as_str()
+                );
+                match pl.iter_mut().find(|x| x.0 == m) {
+                    Some(e) => e.1 += 1.0,
+                    None => pl.push((m, 1.0)),
+                }
+            }
+            for (m, n) in &pl {
+                notes.push(format!("{} × {}", num_to_string(*n), m));
+            }
+            let wide: f64 = views.iter().map(|v| v.win[1] - v.win[0]).sum();
+            let high = views.iter().map(|v| v.win[3] - v.win[2]).fold(f64::NEG_INFINITY, f64::max);
+            let foot = 3.4 * (notes.len().min(5) as f64) + 5.0;
+            let n = SCALES
+                .iter()
+                .copied()
+                .find(|q| wide / q <= cw - 10.0 - 18.0 * views.len() as f64 && high / q <= ch - 26.0 - foot)
+                .unwrap_or(10000.0);
+            if !scales.contains(&n) {
+                scales.push(n);
+            }
+            let name = format!("D{}", k * per + i + 1);
+            let where_: Vec<String> = g
+                .places
+                .iter()
+                .map(|p| {
+                    format!(
+                        "{}\u{2013}{}{}",
+                        p.a,
+                        p.b.clone().unwrap_or_else(|| "undefined".to_string()),
+                        if p.n > 1.0 { format!(" ×{}", num_to_string(p.n)) } else { String::new() }
+                    )
+                })
+                .collect();
+            let mut list = String::new();
+            let mut shown = 0usize;
+            for w in &where_ {
+                let next = format!("{}{}{}", list, if shown > 0 { ", " } else { "" }, w);
+                if shown > 0 && text_width(&next, 2.1, false) > cw - 60.0 {
+                    break;
+                }
+                list = next;
+                shown += 1;
+            }
+            if shown < where_.len() {
+                list.push(' ');
+                list.push_str(&t("sheet.field.more", &[("n", F::N((where_.len() - shown) as f64))]));
+            }
+            s.c([x0 + 6.0, y1 - 4.5], 4.0, &Pen::new(0.35));
+            s.t(&name, x0 + 6.0, y1 - 5.4, 2.6, To::center().bold());
+            s.t(&format!("{}  {}", t(&format!("sheet.field.{}", g.kind), &[]), ratio(n)), x0 + 12.0, y1 - 4.0, 3.0, To::left().bold());
+            s.t(&format!("{}: {}", t("sheet.field.places", &[("n", F::N(g.count))]), list), x0 + 12.0, y1 - 8.0, 2.1, To::left());
+            let mut x = x0 + 4.0;
+            let free = (cw - 8.0 - 18.0 * views.len() as f64 - wide / n) / (views.len() as f64 + 1.0);
+            let cy = y1 - 13.0 - (ch - 26.0 - foot) / 2.0;
+            for (j, v) in views.iter().enumerate() {
+                x += free + 16.0;
+                let w = (v.win[1] - v.win[0]) / n;
+                let r = detail_view(&mut s, ctx, g, v, x + w / 2.0, cy, n, marks, j == 0, built);
+                if j > 0 && v.cut {
+                    s.t(&t0("sheet.field.section"), x + w / 2.0, cy + (v.win[3] - v.win[2]) / 2.0 / n + 2.0, 2.1, To::center().bold());
+                } else if j > 0 {
+                    s.t(&t0("sheet.view.top"), x + w / 2.0, cy + (v.win[3] - v.win[2]) / 2.0 / n + 2.0, 2.1, To::center().bold());
+                }
+                if j == 0 {
+                    for &wi in &g.field_welds {
+                        let wd = &built.welds[wi];
+                        let brace_idx = g.parts.iter().copied().find(|&pi| wd.between.iter().any(|b| b == &built.parts[pi].id));
+                        let plate_idx = g.plates.iter().copied().find(|&pi| wd.between.iter().any(|b| b == &built.parts[pi].id));
+                        let (Some(bi), Some(_pi)) = (brace_idx, plate_idx) else { continue };
+                        let brace = &built.parts[bi];
+                        let (st0, st1) = (brace.start, brace.end);
+                        let e = if crate::geom::len(sub(st0, g.o)) - crate::geom::len(sub(st1, g.o)) <= 0.0 { st0 } else { st1 };
+                        let q = r.loc(e);
+                        let side = brace.profile.depth / 2.0;
+                        let dir = r.loc(crate::geom::add(brace.frame.o, crate::geom::mul(brace.frame.x, brace.length)));
+                        let b0 = r.loc(brace.frame.o);
+                        let l = hypot(dir[0] - b0[0], dir[1] - b0[1]);
+                        let l = if l == 0.0 || l.is_nan() { 1.0 } else { l };
+                        let nrm = [-(dir[1] - b0[1]) / l, (dir[0] - b0[0]) / l];
+                        let sg = if nrm[1] >= 0.0 { 1.0 } else { -1.0 };
+                        let far = if crate::geom::len(sub(brace.start, g.o)) < crate::geom::len(sub(brace.end, g.o)) { 1.0 } else { -1.0 };
+                        let along = [(dir[0] - b0[0]) / l * far * 40.0, (dir[1] - b0[1]) / l * far * 40.0];
+                        field_weld(
+                            &mut s,
+                            [r.x(q[0] + along[0] + sg * nrm[0] * side), r.y(q[1] + along[1] + sg * nrm[1] * side)],
+                            wd.size,
+                            if nrm[0] * sg <= 0.0 { -1.0 } else { 1.0 },
+                        );
+                    }
+                }
+                x += w;
+            }
+            let mut y = y1 - ch + 4.0 + foot - 5.0;
+            for (j, note) in notes.iter().take(5).enumerate() {
+                s.t(note, x0 + 4.0, y, 2.1, To::left());
+                y -= 3.4;
+                if j == 4 && notes.len() > 5 {
+                    s.t("…", x0 + 4.0, y + 1.0, 2.1, To::left());
+                }
+            }
+        }
+        let field: Vec<Value> = slice
+            .iter()
+            .map(|g| {
+                let places: Vec<Value> = g
+                    .places
+                    .iter()
+                    .map(|p| {
+                        let mut m = serde_json::Map::new();
+                        m.insert("a".into(), Value::from(p.a.clone()));
+                        if let Some(b) = &p.b {
+                            m.insert("b".into(), Value::from(b.clone()));
+                        }
+                        m.insert("n".into(), json!(p.n));
+                        Value::Object(m)
+                    })
+                    .collect();
+                json!({ "type": g.kind, "count": g.count, "places": places })
+            })
+            .collect();
+        out.push(Raw {
+            id: format!("field:{}", k + 1),
+            kind: "field",
+            title,
+            scale: if scales.len() == 1 { ratio(scales[0]) } else { t0("sheet.field.scales") },
+            s,
+            asm: None,
+            rods: None,
+            field: Some(Value::Array(field)),
+        });
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stair sheets (0.10 SU.1814c)
+
+fn is_flight_stringer_left(key: &str) -> bool {
+    let Some(rest) = key.strip_prefix('f') else { return false };
+    let digits = rest.chars().take_while(|c| c.is_ascii_digit()).count();
+    digits > 0 && &rest[digits..] == "stringerL"
+}
+
+/// The generator stair's layout (steelstair.js `build`): what the shop sheet reads its own numbers from.
+fn stair_layout(state: &crate::store::State, st: &Value) -> Value {
+    let custom = crate::js::arr(state.get("profiles"));
+    crate::steelstair::build(st, &|name: &str| {
+        crate::profiles::get_profile_str(name, custom).map(|p| crate::profiles::profile_json(&p, true))
+    })
+}
+
+/// The stair sheet of a generator stair (0.10 SU.1814c): the left stringer of each flight drawn straight with its fixing
+/// holes (stations from the lower end, written out), and the tread detail: the section of one tread (a folded pan's
+/// return, the nosing) and the end flange with its holes.
+fn stair_sheet(ctx: &Ctx, state: &crate::store::State, built: &Built, marks: &Marks, st: &Value, _i: usize) -> Raw {
+    let g = stair_layout(state, st);
+    let mut s = S::default();
+    frame_of_sheet(ctx, &mut s);
+    let k = ctx.sheet.k;
+    let w = ctx.sheet.w;
+    let hs = ctx.sheet.h;
+    let td = crate::steelstair::tread_detail(&g);
+    let st_id = crate::js::string_of(st.get("id"));
+    let asm = marks.asm_mark(&format!("{st_id}.f1stringerL")).filter(|s| !s.is_empty()).unwrap_or(&st_id).to_string();
+    let title = t("sheet.stair.title", &[("id", F::S(asm.clone()))]);
+    s.t(&title, 22.0, hs - 18.0, 4.2, To::left().bold());
+    let nf = g.get("flights").and_then(Value::as_array).map_or(0.0, |a| a.len() as f64);
+    let nl = g.get("landings").and_then(Value::as_array).map_or(0.0, |a| a.len() as f64);
+    let gnum = |key: &str| crate::js::num(g.get(key));
+    let sub = t(
+        "sheet.stair.sub",
+        &[
+            ("rule", F::S(crate::js::s(g.get("rule")).to_string())),
+            ("n", F::N(gnum("n"))),
+            ("r", F::S(fmt(gnum("riser")))),
+            ("g", F::S(fmt(gnum("going")))),
+            ("pitch", F::N(round(gnum("pitch") * 10.0) / 10.0)),
+            ("f", F::N(nf)),
+            ("l", F::N(nl)),
+        ],
+    );
+    s.t(&sub, 22.0, hs - 24.0, 2.6, To::left());
+    // stringers: one bar per flight, the part's own length and the holes where its web has them
+    let parts: Vec<&Value> = g.get("parts").and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default();
+    let bars: Vec<&Value> = parts.iter().copied().filter(|p| is_flight_stringer_left(crate::js::s(p.get("key")))).collect();
+    let room = w - 28.0 - 28.0;
+    let max_len = bars.iter().map(|b| crate::js::num(b.get("length"))).fold(f64::NEG_INFINITY, f64::max);
+    let nx = pick_scale(max_len, room);
+    let mut y = hs - 36.0 * k;
+    s.t(&t0("sheet.stair.stringer"), 28.0, y, 2.8, To::left().bold());
+    for b in &bars {
+        let bkey = crate::js::s(b.get("key")).to_string();
+        let blen = crate::js::num(b.get("length"));
+        let part = built.get(&format!("{st_id}.{bkey}"));
+        let sd = part.map_or(250.0, |p| p.profile.depth);
+        let xf = |x: f64| 28.0 + x / nx;
+        let h = sd / nx;
+        let top = y - 10.0;
+        s.rect(28.0, top - h, xf(blen), top, &st_outline());
+        let holes: Vec<&Value> = b.get("holes").and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default();
+        for hole in &holes {
+            let hx = crate::js::num(hole.get("x"));
+            let hy = crate::js::num(hole.get("y"));
+            let hd = crate::js::num(hole.get("d"));
+            s.c([xf(hx), top - h / 2.0 - hy / nx], max(0.5, hd / 2.0 / nx), &Pen::new(0.25));
+        }
+        s.dim_h(28.0, xf(blen), top + 5.0, top, blen, "stringer", 0.0, None);
+        if holes.len() > 1 {
+            let j = 2usize.min(holes.len() - 1);
+            let x0 = crate::js::num(holes[0].get("x"));
+            let x1 = crate::js::num(holes[j].get("x"));
+            s.dim_h(xf(x0), xf(x1), top - h - 4.0, top - h, x1 - x0, "stringer", 0.0, None);
+        }
+        s.t(&format!("{}  {}  {}", bkey, crate::js::s(b.get("profileName")), fmt(blen)), 28.0, top - h - 10.0, 2.2, To::left());
+        let xs: Vec<String> = holes.iter().map(|hole| fmt(crate::js::num(hole.get("x")))).collect();
+        let mut r = 0usize;
+        while r * 14 < xs.len() {
+            let slice: Vec<String> = xs.iter().skip(r * 14).take(14).cloned().collect();
+            let line =
+                format!("{}{}", if r == 0 { format!("{}: ", t0("sheet.stair.stations")) } else { "    ".to_string() }, slice.join("  "));
+            s.t(&line, 28.0, top - h - 14.0 - r as f64 * 3.4, 2.0, To::left());
+            r += 1;
+        }
+        y = top - h - 22.0 - (xs.len() as f64 / 14.0).ceil() * 3.4;
+    }
+    // tread detail, 1:ns: the section (side) and the end flange (the tread seen from the stringer)
+    let tdepth = crate::js::num(td.get("depth"));
+    let ttype = crate::js::s(td.get("type")).to_string();
+    let tfold = crate::js::num(td.get("fold"));
+    let tt = crate::js::num(td.get("t"));
+    let nosing = crate::js::num(td.get("nosing"));
+    let tweak = crate::js::num(td.get("width"));
+    let bolted = crate::js::truthy(td.get("bolted"));
+    let hole_d = crate::js::num(td.get("holeD"));
+    let hole_at: Vec<f64> = crate::js::arr(td.get("holeAt")).iter().map(|v| crate::js::num(Some(v))).collect();
+    let bar = td.get("bar").filter(|v| v.is_object()).cloned();
+    let count = crate::js::num(td.get("count"));
+    let ns = pick_scale(max(tdepth, 60.0), 140.0);
+    let ox = 40.0f64;
+    let oy = max(70.0, y - 40.0 - tfold / ns);
+    let xf = |v: f64| ox + v / ns;
+    let yf = |v: f64| oy + v / ns;
+    s.t(&t0("sheet.stair.tread"), 28.0, yf(tt) + 14.0, 2.8, To::left().bold());
+    if ttype == "folded" {
+        s.p(
+            vec![
+                [xf(0.0), yf(-tfold)],
+                [xf(tt), yf(-tfold)],
+                [xf(tt), yf(0.0)],
+                [xf(tdepth), yf(0.0)],
+                [xf(tdepth), yf(tt)],
+                [xf(0.0), yf(tt)],
+            ],
+            &st_outline(),
+            true,
+        );
+    } else {
+        s.rect(xf(0.0), yf(0.0), xf(tdepth), yf(tt), &st_outline());
+    }
+    s.dim_h(xf(0.0), xf(tdepth), yf(if tfold != 0.0 { -tfold } else { 0.0 }) - 8.0, yf(0.0), tdepth, "tread", 0.0, None);
+    s.dim_v(yf(0.0), yf(tt), xf(tdepth) + 8.0, xf(tdepth), tt, "tread", 1.0, None);
+    if tfold != 0.0 {
+        s.dim_v(yf(-tfold), yf(0.0), xf(0.0) - 8.0, xf(0.0), tfold, "tread", -1.0, None);
+    }
+    s.t(&t("sheet.stair.tread.nosing", &[("n", F::N(nosing))]), xf(0.0), yf(tt) + 4.0, 2.1, To::left());
+    let fx = ox + tdepth / ns + 40.0;
+    let fh = if tfold != 0.0 { tfold } else { 40.0 };
+    s.rect(fx, yf(-fh), fx + tdepth / ns, yf(0.0), &st_outline());
+    if bolted {
+        for a in &hole_at {
+            s.c([fx + a / ns, yf(-fh / 2.0)], max(0.5, hole_d / 2.0 / ns), &Pen::new(0.25));
+        }
+    }
+    s.dim_h(fx, fx + tdepth / ns, yf(-fh) - 8.0, yf(-fh), tdepth, "tread", 0.0, None);
+    if bolted && !hole_at.is_empty() {
+        s.dim_h(fx, fx + hole_at[0] / ns, yf(0.0) + 6.0, yf(0.0), hole_at[0], "tread", 0.0, None);
+    }
+    let mut ny = yf(-(if tfold != 0.0 { tfold } else { 40.0 })) - 22.0;
+    let mut notes: Vec<String> = Vec::new();
+    notes.push(t(
+        "sheet.stair.tread.t",
+        &[
+            ("type", F::S(t0(&format!("app.stair.gen.tread.{ttype}")))),
+            ("t", F::N(tt)),
+            ("depth", F::S(fmt(tdepth))),
+            ("width", F::S(fmt(tweak))),
+            ("count", F::N(count)),
+        ],
+    ));
+    if tfold != 0.0 {
+        notes.push(t("sheet.stair.tread.fold", &[("fold", F::N(tfold))]));
+    }
+    if bolted {
+        notes.push(t(
+            "sheet.stair.tread.holes",
+            &[
+                ("d", F::N(hole_d)),
+                ("a", F::N(hole_at.first().copied().unwrap_or(f64::NAN))),
+                ("b", F::N(hole_at.get(1).copied().unwrap_or(f64::NAN))),
+            ],
+        ));
+    } else {
+        notes.push(t0("sheet.stair.tread.weld"));
+    }
+    if let Some(bar) = &bar {
+        notes.push(t(
+            "sheet.stair.tread.bar",
+            &[
+                ("depth", F::N(crate::js::num(bar.get("depth")))),
+                ("t", F::N(crate::js::num(bar.get("t")))),
+                ("pitch", F::N(crate::js::num(bar.get("pitch")))),
+            ],
+        ));
+    }
+    notes.push(t0("sheet.stair.note"));
+    for n in &notes {
+        s.t(n, 28.0, ny, 2.1, To::left());
+        ny -= 4.4;
+    }
+    Raw {
+        id: format!("stair:{}", st_id),
+        kind: "stair",
+        title,
+        scale: format!("{} / {}", ratio(nx), ratio(ns)),
+        s,
+        asm: None,
+        rods: None,
+        field: None,
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2164,6 +3023,7 @@ pub struct Sheet {
     pub labels: Vec<String>,
     pub asm: Option<Asm>,
     pub rods: Option<Value>,
+    pub field: Option<Value>,
     pub welds: Vec<WeldSym>,
     pub hash: String,
     pub rev: String,
@@ -2209,10 +3069,20 @@ pub fn drawing_set(
     if let Some(a) = anchor_sheet(&ctx, state, built, marks) {
         raw.push(a);
     }
+    raw.extend(field_sheets(&ctx, state, built, marks));
     let n_ga = raw.len();
     for a in &marks.assemblies {
         if let Some(s) = assembly_sheet(&ctx, built, marks, a) {
             raw.push(s);
+        }
+    }
+    for st in crate::js::arr(state.get("stairs")) {
+        if crate::js::truthy(st.get("gen")) {
+            let id = crate::js::string_of(st.get("id"));
+            if built.by_id.contains_key(&format!("{id}.f1stringerL")) {
+                let i = raw.len();
+                raw.push(stair_sheet(&ctx, state, built, marks, st, i));
+            }
         }
     }
     let (detail, ga) = part_prints(state, built, marks, fm);
@@ -2220,8 +3090,15 @@ pub fn drawing_set(
     let total = raw.len();
     let mut sheets = Vec::with_capacity(total);
     for (k, mut r) in raw.into_iter().enumerate() {
-        let number =
-            if r.kind == "assembly" { format!("A-{}", r.id.get("assembly:".len()..).unwrap_or("")) } else { format!("GA-{:02}", k + 1) };
+        let number = if r.kind == "assembly" {
+            format!("A-{}", r.id.get("assembly:".len()..).unwrap_or(""))
+        } else if r.kind == "stair" {
+            let base = r.id.get("stair:".len()..).unwrap_or("");
+            let asm = marks.asm_mark(&format!("{base}.f1stringerL")).filter(|s| !s.is_empty()).unwrap_or(base);
+            format!("ST-{asm}")
+        } else {
+            format!("GA-{:02}", k + 1)
+        };
         let hash = content_hash(&r.s.items);
         let log = crate::issues::sheet_log(issues, &r.id);
         let rev = log.last().map_or_else(String::new, |l| crate::js::string_of(l.get("rev")));
@@ -2243,7 +3120,13 @@ pub fn drawing_set(
         };
         let tb = Tb {
             title: r.title.clone(),
-            subtitle: if r.kind == "assembly" { t0("sheet.sub.assembly") } else { t0("sheet.sub.ga") },
+            subtitle: if r.kind == "assembly" {
+                t0("sheet.sub.assembly")
+            } else if r.kind == "stair" {
+                t0("sheet.sub.stair")
+            } else {
+                t0("sheet.sub.ga")
+            },
             number: number_shown,
             scale: r.scale.clone(),
             model: crate::js::string_of(state.get("name")),
@@ -2271,6 +3154,7 @@ pub fn drawing_set(
             labels: r.s.labels,
             asm: r.asm,
             rods: r.rods,
+            field: r.field,
             welds: r.s.welds,
             hash,
             rev,
@@ -2343,6 +3227,7 @@ pub fn sheet_json(built: &Built, s: &Sheet) -> Value {
         .set("labels", s.labels.clone())
         .opt("asm", s.asm.as_ref().map(|a| asm_json(built, a)))
         .opt("rods", s.rods.clone())
+        .opt("field", s.field.clone())
         .set(
             "welds",
             Value::Array(
@@ -2392,4 +3277,142 @@ pub fn footing_marks_of(m: &HashMap<String, String>) -> Vec<(String, String)> {
 /// `add`/`mul` re-exported for the kiss module (kept for API symmetry).
 pub fn shift(a: V3, b: V3, s: f64) -> V3 {
     add(a, mul(b, s))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::build::build;
+    use crate::marks::mark_parts;
+    use serde_json::{Value, json};
+
+    fn oracle() -> Value {
+        serde_json::from_str(include_str!("../tests/data/drawings_oracle.json")).unwrap_or(Value::Null)
+    }
+
+    fn close(a: &Value, b: &Value, rel: f64, abs: f64, path: &str) {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => {
+                let (x, y) = (x.as_f64().unwrap_or(0.0), y.as_f64().unwrap_or(0.0));
+                let d = (x - y).abs();
+                assert!(d <= abs + rel * x.abs().max(y.abs()), "{path}: {x} vs {y}");
+            }
+            (Value::Array(x), Value::Array(y)) => {
+                assert_eq!(x.len(), y.len(), "{path}: length {} vs {}", x.len(), y.len());
+                for (i, (u, v)) in x.iter().zip(y).enumerate() {
+                    close(u, v, rel, abs, &format!("{path}[{i}]"));
+                }
+            }
+            (Value::Object(x), Value::Object(y)) => {
+                assert_eq!(x.len(), y.len(), "{path}: key count {:?} vs {:?}", x.keys().collect::<Vec<_>>(), y.keys().collect::<Vec<_>>());
+                for k in x.keys() {
+                    assert!(y.contains_key(k), "{path}: key {k} not expected");
+                }
+                for k in y.keys() {
+                    assert!(x.contains_key(k), "{path}: key {k} missing");
+                }
+                for (k, u) in x {
+                    close(u, &y[k], rel, abs, &format!("{path}.{k}"));
+                }
+            }
+            _ => assert_eq!(a, b, "{path}"),
+        }
+    }
+
+    fn raw_sheet(r: &Raw) -> Value {
+        let dims: Vec<Value> = r.s.dims.iter().map(|d| json!({ "dir": d.dir, "value": d.value, "view": d.view })).collect();
+        let welds: Vec<Value> =
+            r.s.welds.iter().map(|w| json!({ "x": w.x, "y": w.y, "size": w.size, "allAround": w.all_around })).collect();
+        let mut o = json!({
+            "id": r.id,
+            "kind": r.kind,
+            "title": r.title,
+            "scale": r.scale,
+            "items": Value::Array(r.s.items.iter().map(|it| it.j()).collect()),
+            "dims": dims,
+            "labels": r.s.labels,
+            "welds": welds
+        });
+        if let Some(f) = &r.field {
+            o["field"] = f.clone();
+        }
+        o
+    }
+
+    fn without_sort_key(v: &Value) -> Value {
+        let mut v = v.clone();
+        if let Some(o) = v.as_object_mut() {
+            o.remove("sortKey");
+        }
+        v
+    }
+
+    /// Expected values are a Node run of the reference (`tests/data/drawings_oracle.json`; drawings.js + field-details.js +
+    /// solidview.js + build.js + marks.js + model.js at detailcraft-v0.16.0 with the 0.5/0.12.1/0.14.0/0.16.0 en
+    /// catalogs): fieldSheets, stairSheet (generator stairs), and drawingSet's field and stair sheets.
+    #[test]
+    fn drawings_016_oracle() {
+        let o = oracle();
+        let st = crate::store::State::from_value(o["state"].clone());
+        let built = build(&st).expect("build");
+        let marks = mark_parts(&built, 1.0, false);
+        let ctx = Ctx::new(DEFAULT_PAPER, true);
+
+        // fieldSheets: the field connections, grouped, sorted and laid out on as many sheets as they need
+        let got = field_sheets(&ctx, &st, &built, &marks);
+        let exp = o["field_sheets"].as_array().cloned().unwrap_or_default();
+        assert_eq!(got.len(), exp.len(), "field sheet count");
+        for (i, (r, e)) in got.iter().zip(&exp).enumerate() {
+            close(&raw_sheet(r), &without_sort_key(e), 1e-7, 1e-5, &format!("field[{i}]"));
+        }
+
+        // stairSheet: the left stringer of each flight and the tread detail (chequer, folded bolted, grating)
+        let exp_st = o["stair_sheets"].as_array().cloned().unwrap_or_default();
+        let stairs = crate::js::arr(st.get("stairs"));
+        assert_eq!(stairs.len(), exp_st.len(), "stair count");
+        for (i, stv) in stairs.iter().enumerate() {
+            let r = stair_sheet(&ctx, &st, &built, &marks, stv, i);
+            close(&raw_sheet(&r), &without_sort_key(&exp_st[i]), 1e-7, 1e-5, &format!("stair[{i}]"));
+        }
+
+        // drawingSet: the field sheets after the anchor plan, the stair sheets after the assemblies, their numbers
+        // (GA-/A-/ST-), title blocks and content hashes
+        let set = drawing_set(&st, &built, &marks, None, "2026-12-24", "A3", true);
+        let sum = &o["set_summary"];
+        assert_eq!(Value::from(set.ga_count), sum["gaCount"]);
+        assert_eq!(Value::from(set.paper), sum["paper"]);
+        let sheets = set_json(&built, &set);
+        let got_sheets = sheets["sheets"].as_array().cloned().unwrap_or_default();
+        let exp_sheets = sum["sheets"].as_array().cloned().unwrap_or_default();
+        assert_eq!(got_sheets.len(), exp_sheets.len(), "sheet count");
+        for (i, (g, e)) in got_sheets.iter().zip(&exp_sheets).enumerate() {
+            let pick = json!({ "id": g["id"], "kind": g["kind"], "number": g["number"], "title": g["title"], "scale": g["scale"] });
+            let epick = json!({ "id": e["id"], "kind": e["kind"], "number": e["number"], "title": e["title"], "scale": e["scale"] });
+            close(&pick, &epick, 0.0, 0.0, &format!("set[{i}]"));
+            if matches!(e["kind"].as_str(), Some("field" | "stair")) {
+                assert_eq!(g["hash"], e["hash"], "set[{i}] hash");
+                assert_eq!(g["number"], e["number"], "set[{i}] number");
+            }
+        }
+        // the full items of the new sheets in the set
+        let exp_new = o["set_new_sheets"].as_array().cloned().unwrap_or_default();
+        let got_new: Vec<Value> = got_sheets
+            .iter()
+            .filter(|s| matches!(s["kind"].as_str(), Some("field" | "stair")))
+            .map(|s| {
+                json!({
+                    "id": s["id"], "kind": s["kind"], "title": s["title"], "scale": s["scale"],
+                    "field": s["field"], "items": s["items"], "dims": s["dims"], "labels": s["labels"], "welds": s["welds"]
+                })
+            })
+            .collect();
+        assert_eq!(got_new.len(), exp_new.len(), "new sheet count");
+        for (i, (g, e)) in got_new.iter().zip(&exp_new).enumerate() {
+            let expected = json!({
+                "id": e["id"], "kind": e["kind"], "title": e["title"], "scale": e["scale"],
+                "field": e["field"], "items": e["items"], "dims": e["dims"], "labels": e["labels"], "welds": e["welds"]
+            });
+            close(g, &expected, 1e-7, 1e-5, &format!("set_new[{i}]"));
+        }
+    }
 }
