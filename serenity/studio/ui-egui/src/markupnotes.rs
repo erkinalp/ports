@@ -10,6 +10,9 @@
 //!   - The pasteboard is the desk around the sheet: a markup wholly on it (`offPage`) counts as a note whatever it is.
 //!     "Show the pasteboard" boxes the sheet and every non-shared markup beside it and zooms to that; a Copy area
 //!     snapshot is placed beside the sheet (the `onToBoard` hand-off of `areacopy-ui.js`).
+//!   - The pnotes block's "Save a clean copy" button (`pnotes.clean`, 0.16.0 `notes-ui.js` `btn('clean', …)`) runs
+//!     `save-ui.js` `saveClean` through [`PdfView::save_clean`] (markupslip.rs, MRK-015): a copy to send with no
+//!     notes, private notes or pasteboard items.
 //!
 //! Commands (`markup.notes`): `open` / `close` / `toggle` (the Notes tab), `shown:on|off`, `board`, `scope:regular|
 //! note|private` (the selection), `new:regular|note|private` (what new markups are) and the port's direct
@@ -20,8 +23,9 @@
 //! file" words are always `pnotes.send.note` (no project host store is announced); the file read/write of notes
 //! (`/MarkupCraftNotes`) is not wired into the PDF writer/reader yet, so a save keeps neither plain nor sealed notes
 //! and `packFor`/`stateFor`/`restore` are not called by Save or recovery here; the pnotes block's Save a clean copy
-//! button belongs to MRK-012 (save-ui `saveClean`); a sealed blob is adopted onto the current file's pages (sealed
-//! markups carry a page index), which is exact for one file and approximate when several files' blobs are mixed.
+//! button (`pnotes.clean`) is MRK-015's `save_clean` (save-ui.js `saveClean`); a sealed blob is adopted onto the
+//! current file's pages (sealed markups carry a page index), which is exact for one file and approximate when
+//! several files' blobs are mixed.
 
 use cc_markup::i18n::{Fill, t, t0};
 use cc_markup::model::Markup;
@@ -133,6 +137,7 @@ enum PnotesAct {
     Lock,
     More,
     Forget,
+    Clean,
     Jump(String),
 }
 
@@ -821,6 +826,12 @@ impl PdfView {
         });
         ui.label(RichText::new(t0("pnotes.send.h")).strong().color(tok.text_strong));
         ui.label(RichText::new(t0("pnotes.send.note")).small().color(tok.text_dim));
+        // 0.16.0 save-ui.js saveClean: the "Save a clean copy" button (0.9 NOTES.1), after the "Sending this file" words
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(crate::shell::Btn::new(t0("pnotes.clean"))).clicked() {
+                act = Some(PnotesAct::Clean);
+            }
+        });
         ui.label(RichText::new(t0("pnotes.list.h")).strong().color(tok.text_strong));
         if mine.is_empty() {
             ui.label(RichText::new(t0("pnotes.list.empty")).small().color(tok.text_dim));
@@ -860,6 +871,11 @@ impl PdfView {
             }
             Some(PnotesAct::Forget) => {
                 self.tools.notes_prompt = Some(NotesPrompt::new(PromptMode::Forget, PromptThen::None));
+            }
+            Some(PnotesAct::Clean) => {
+                if let Err(e) = self.save_clean() {
+                    self.tools.message = e;
+                }
             }
             Some(PnotesAct::Jump(id)) => {
                 if !self.store.notes_shown {

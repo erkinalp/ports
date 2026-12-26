@@ -1171,8 +1171,14 @@ impl PdfView {
     pub fn pages_menu(&mut self, ui: &mut egui::Ui) {
         ui.menu_button(t0("pages.menu"), |ui| {
             let mut act: Option<&'static str> = None;
-            // ui.inc's File › Pages: Print…, Save a flattened copy…, Slip-sheet a revised set…, then the page tools
-            for (k, label) in [("print-pages", "pages.print_pages"), ("save-flat", "pages.save_flat"), ("slip-sheet", "pages.slip_sheet")] {
+            // ui.inc's File group: Print…, Save a flattened copy…, Save a clean copy… (input.cmd.file.save-clean),
+            // Slip-sheet a revised set…, then the page tools
+            for (k, label) in [
+                ("print-pages", "pages.print_pages"),
+                ("save-flat", "pages.save_flat"),
+                ("save-clean", "input.cmd.file.save-clean"),
+                ("slip-sheet", "pages.slip_sheet"),
+            ] {
                 if ui.add(crate::shell::Btn::new(t0(label))).clicked() {
                     act = Some(k);
                 }
@@ -1212,6 +1218,11 @@ impl PdfView {
                     "insert-pdf" => self.want_pick = Some("insert-pdf"),
                     "slip-sheet" => self.want_pick = Some("slip"),
                     "save-flat" => self.flat_start(),
+                    "save-clean" => {
+                        if let Err(e) = self.save_clean() {
+                            self.tools.message = e;
+                        }
+                    }
                     "print-pages" => {
                         if let Err(e) = self.print_start(true) {
                             self.tools.message = e;

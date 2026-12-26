@@ -69,9 +69,10 @@
 //! - `markup.filter` name = `key=value` (sheet: "" | current | a sheet key; author, status, type, layer, space, field,
 //!   sort); `markup.jump` name = a row of the list (0-based) or a markup id; `markup.export` name = csv | xlsx | pdf.
 //! - `markup.slip` name = open:PATH[|PATH] (the revised set joins; the review opens) | skip:on|off | stamp:on|off |
-//!   ok | ok:I,J… | cancel; `markup.flatten` (the window) | all | sel | cancel; `markup.print` (this sheet, or the window
-//!   with several sheets) | pages (the window) | sheet | file | set | pages:LIST | cancel; `markup.close` (the unsaved
-//!   question when there are changes) | discard | save | cancel.
+//!   ok | ok:I,J… | cancel; `markup.flatten` (the window) | all | sel | cancel; `markup.clean` (MRK-015: the clean copy,
+//!   0.16.0 `save-ui.js` `saveClean`: no notes, private notes or pasteboard items, "<name> (clean).pdf" to the outbox);
+//!   `markup.print` (this sheet, or the window with several sheets) | pages (the window) | sheet | file | set |
+//!   pages:LIST | cancel; `markup.close` (the unsaved question when there are changes) | discard | save | cancel.
 //! - `markup.prop` name = `field:<column key>=value`: the selected markup's value in a custom column.
 //! - `markup.sidecar` name = `save` (the tasks file `<name>.markups.json` to the host's save) | `open:PATH` (read a
 //!   tasks file through the host and put its tasks on the markups it names; one undo step).
@@ -1044,7 +1045,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "tasks_set" => p.tasks_set_command(&name),
         "tasks_check" => p.tasks_check_command(&name),
         "tasks_list" => p.tasks_list_command(&name),
-        "markup.slip" | "markup.flatten" | "markup.print" | "markup.close" => p.slip_run(id, &name),
+        "markup.slip" | "markup.flatten" | "markup.clean" | "markup.print" | "markup.close" => p.slip_run(id, &name),
         "markup.cal" => {
             // the calibrate line's real distance (in the sheet's unit, else feet-and-inches), then Set scale
             let key = p.sheet_key();

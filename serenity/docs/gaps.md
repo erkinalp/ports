@@ -110,7 +110,8 @@ What landed, and what each item leaves open:
   tool UI and `content-clip`'s `copyContent`/`isolateState` (below); MRK-006 landed the Copy area tool UI
   (below); MRK-008 landed the Notes-tab tools UI (below); MRK-011 landed the Notes UI (below); MRK-012 landed the
   touch pointer and wheel pad (below); MRK-013 landed the Layers UI (below); MRK-014 landed the New blank pages
-  UI (below); still open: the Save a clean copy UI (MRK-015). Spec gaps: content
+  UI (below); MRK-015 landed the Save a clean copy UI (below) — the MarkupCraft 0.16.0 queue (MRK-001…MRK-015) is
+  complete: every slice's engine and UI is in, and what each leaves open is listed under it. Spec gaps: content
   streams are decoded by this crate's writer-side decoder (Flate and unfiltered; LZW, ASCIIHex, ASCII85 and
   RunLength report "unreadable content stream" where pdf-lib decodes them), `parse_ops` stops at a token budget
   where the JS has no limit, `apply_edits` refuses a direct (unreferenced) form XObject (`direct-form`) instead of
@@ -332,10 +333,12 @@ What landed, and what each item leaves open:
     `pnotes.send.note` (no project store is announced); the PDF writer/reader does not yet write or read
     `/MarkupCraftNotes`, so Save neither packs plain notes nor their sealed blobs, recovery's `stateFor`/`restore`
     are not wired, and `packFor`'s delete-on-save of private notes is not called; the pnotes block's Save a clean
-    copy button (`pnotes.clean`) belongs to the later save-ui slice (`saveClean`); a sealed blob is adopted onto the current
+    copy button (`pnotes.clean`) landed in MRK-015 (below: `save_clean`, which filters notes, private notes and the
+    pasteboard through `clean_copy` and `is_shared_markup`); a sealed blob is adopted onto the current
     file's pages (exact for one file, approximate when blobs of several files share one sealed list); the off-page
-    half of `isShared` is applied by `PdfView` (drawing/picking/notes), while `Store::on_sheet`/`all` filter by scope
-    only, so a scope-less markup drawn wholly beside the sheet can still appear in a list/export; the tag font is
+    half of `isShared` is applied by `PdfView` (drawing/picking/notes, and save_clean), while `Store::on_sheet`/`all`
+    filter by scope only, so a scope-less markup drawn wholly beside the sheet can still appear in a list/export or
+    in Save's copy (save_clean leaves it out); the tag font is
     egui's bold proportional face where the JS asks for `600 10px system-ui, sans-serif`; `notes_lock` files the
     sealed blob directly (no uid write for a file with no uid yet) and `seal`/`adopt`/`file` keep English status
     lines where the JS has the save-driven paths; `UiRng` is a deterministic xorshift seeded from the store's clock
@@ -452,6 +455,34 @@ What landed, and what each item leaves open:
     `cc-doc-new` document-details start (DI.1, not ported); the dialog's Create button submits (no Enter binding);
     the created file goes into the recent files through `open_file` as any opened PDF (the JS opens through
     `openFiles`).
+
+- **MarkupCraft Save a clean copy UI (MRK-015; 0.16.0 `save-ui.js` 188–207 `saveClean`, 0.9 NOTES.1; over
+  `cc_markup::notes::clean_copy`).** The last item of the 0.16.0 queue. `studio/ui-egui/src/markupslip.rs`
+  `PdfView::save_clean` is `saveClean`:
+  - **The clean set** (`clean_markups`): the open file's markups through `cc_markup::notes::clean_copy` (no notes,
+    no private notes) and then through `PdfView::is_shared_markup`, which drops every markup wholly on the
+    pasteboard (`offPage` counts as a note whatever it is; the view knows the pages, `Store::on_sheet` does not).
+    The markups are written over a clone of the store with only those markups left in, through the same
+    `PdfFile::bake_with` as Save (scale, typed sheet names, layers, columns, field records, bookmarks, shell and the
+    page-content working copy travel as Save writes them; `Flatten::None`, as the JS `saveClean` passes only
+    `burn: true` — the port has no "flatten into the page when saved" flag, so nothing is flattened). Nothing in
+    the open file changes; the outbox carries the PDF and `pnotes.clean.done` is the status line (`tools.message`).
+  - **The name**: `<name> (clean).pdf`, from `pnotes.clean.file` with the stem stripped of `.pdf` and
+    " (marked up)" (case ignored) as saveFlat's copies are (`stem`), exactly the JS.
+  - **The entry points**: the Notes tab's `pnotes` block gets the `pnotes.clean` button (`notes-ui.js`
+    `btn('clean', …)` after the "Sending this file" words, calling `save_clean`); the File group's Pages menu
+    gains "Save a clean copy…" (`input.cmd.file.save-clean`) beside Save a flattened copy…; the command is
+    `markup.clean` (no name; any other name is refused). `input.cmd.file.save-clean`, `input.lbl.ribbon.clean`,
+    `pnotes.clean`, `pnotes.clean.file` and `pnotes.clean.done` are already in the 0.14.0 MarkupCraft catalog
+    overlay (en and es-MX), so no new overlay was needed; the ribbon button `input.lbl.ribbon.clean` itself has no
+    ribbon in this port (there is no MarkupCraft input profile yet).
+  - **Tests**: `markupslip` 3 unit tests (the stem; `save_clean` over a regular markup, a plain note, a private
+    note and a pasteboard markup: the outbox name and `pnotes.clean.done`, the copy read back holds only the
+    regular on-page markup, the open file untouched; `markup.clean` running it and refusing other names).
+  - **Spec gaps**: no `busy('save.loading' / 'save.saving')` line (the write is immediate, as saveFlat and the
+    other ported save paths); a failed write returns the writer's error to the status bar instead of the JS
+    `ask(save.failed, …)` dialog; the `input-markupcraft.js` key/menu profile (the ribbon's Clean copy button and
+    the File menu's key binding) is not ported.
 
 ## Against 0.15.0
 

@@ -4,6 +4,37 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-26 — MarkupCraft 0.16.0: Save a clean copy UI (MRK-015)
+
+- `MRK-015`: **Save a clean copy UI** (0.16.0 `save-ui.js` 188–207 `saveClean`, 0.9 NOTES.1; over the already ported
+  `cc_markup::notes::clean_copy`; the last item of MarkupCraft's 0.16.0 queue):
+  - **Clean copy** (`studio/ui-egui/src/markupslip.rs`, beside saveFlat): `PdfView::clean_markups` cleans the open
+    file's markups with `cc_markup::notes::clean_copy` (no notes, no private notes) and then drops everything wholly
+    on the pasteboard through `PdfView::is_shared_markup` (`offPage`); `PdfView::save_clean` writes over a clone of
+    the store with only those markups through the same `PdfFile::bake_with` as Save (`Flatten::None`; the JS passes
+    only `burn: true`, and the port has no flatten-when-saved flag), names the PDF `<name> (clean).pdf` from
+    `pnotes.clean.file` on the `stem` (strips `.pdf` and " (marked up)"), puts it in the outbox for the host to save
+    and sets `pnotes.clean.done` in the status line. The open file is untouched.
+  - **Entry points**: the Notes tab's `pnotes` block draws the `pnotes.clean` button after the "Sending this file"
+    words (`notes-ui.js` `btn('clean', …)`); the File group's Pages menu gains "Save a clean copy…"
+    (`input.cmd.file.save-clean`) beside Save a flattened copy…; the command is `markup.clean` (empty name; any
+    other name is refused; documented in `pdfcmd.rs`).
+  - **i18n**: no overlay needed — `pnotes.clean`, `pnotes.clean.file`, `pnotes.clean.done`,
+    `input.cmd.file.save-clean` and `input.lbl.ribbon.clean` are already in the 0.14.0 MarkupCraft catalog overlay
+    (`en.json`, `es-MX.json`).
+  - **Docs**: `docs/gaps.md` ("Against 0.16.0") gains the MRK-015 bullet and marks the MarkupCraft 0.16.0 queue
+    (MRK-001…MRK-015) complete; MRK-011's gap note about the clean button is updated; the forward-port doc's queue
+    sentence is updated; `ROADMAP.md` records the slice.
+  - Tests: `markupslip` 3 unit tests (the stem; `save_clean` over a regular markup, a plain note, a private note and
+    a pasteboard markup — the outbox name and `pnotes.clean.done`, the copy read back holds only the regular
+    on-page markup, the open file untouched; `markup.clean` running it and refusing other names). cc-ui-egui
+    `cargo check --locked` clean; lib tests (`markupslip`, `markupnotes`) and `lang_keys` pass;
+    `cargo fmt --all -- --check` clean.
+  - Spec gaps (in `docs/gaps.md`, "Against 0.16.0"): no busy line (`save.loading` / `save.saving`); a failed write
+    goes to the status bar instead of the `ask(save.failed, …)` dialog; the `input-markupcraft.js` key/menu profile
+    (the ribbon's Clean copy button, the File menu's key binding) is not ported, so `input.lbl.ribbon.clean` has no
+    button of its own; the 0.16.0 catalog additions beyond this slice are still not laid over (the 0.15.0 note).
+
 ## 2026-12-26 — MarkupCraft 0.16.0: New blank pages UI (MRK-014)
 
 - `MRK-014`: **New blank pages dialog UI** (0.16.0 `blank-ui.js` `askBlank` / `newBlank`, over the already ported

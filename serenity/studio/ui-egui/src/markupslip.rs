@@ -1,10 +1,13 @@
-//! MarkupCraft's slip-sheet, flattened copy, print and Close the set (M9.25), ported from markupcraft.js: slipSheet (the
-//! revised set opens beside the old one, each new sheet is paired with the old sheet of the same number — cc-markup
-//! slip `match_sheets` — and, in one undo step, the old sheets' markups are carried onto the new ones with their
-//! replies, statuses and punch items, the scale copied where the paper is the same, the old sheets stamped
-//! "Superseded"), saveFlat (a copy of the open file with every markup, or the selected ones, drawn into its pages),
-//! printSheets (this sheet, this file, the whole set or some pages, the markups drawn in, one PDF handed to the host to
-//! print) and closeSet (the unsaved question, then everything closed). Each action is the JS handler with 0.5's words.
+//! MarkupCraft's slip-sheet, flattened copy, clean copy, print and Close the set (M9.25; 0.9 NOTES.1; 0.16.0
+//! `save-ui.js`), ported from markupcraft.js: slipSheet (the revised set opens beside the old one, each new sheet is
+//! paired with the old sheet of the same number — cc-markup slip `match_sheets` — and, in one undo step, the old
+//! sheets' markups are carried onto the new ones with their replies, statuses and punch items, the scale copied where
+//! the paper is the same, the old sheets stamped "Superseded"), saveFlat (a copy of the open file with every markup,
+//! or the selected ones, drawn into its pages), saveClean (0.16.0 save-ui.js 188–207: "A copy to send": the markups
+//! as they are, with no notes, no private notes and nothing on the pasteboard — `cc_markup::notes::clean_copy` plus
+//! the view's pasteboard test — written through the same writer as Save), printSheets (this sheet, this file, the
+//! whole set or some pages, the markups drawn in, one PDF handed to the host to print) and closeSet (the unsaved
+//! question, then everything closed). Each action is the JS handler with 0.5's words.
 
 use cc_io_markup::write::Flatten;
 use cc_markup::i18n::{Fill, t, t0};
@@ -315,6 +318,35 @@ impl PdfView {
         Ok(())
     }
 
+    // ---- clean copy ----
+
+    /// The markups that may leave in a clean copy: no notes, no private notes (0.9 NOTES.1:
+    /// `cc_markup::notes::clean_copy`) and nothing wholly on the pasteboard (`offPage` counts as a note whatever it
+    /// is; the view knows the pages, `Store::on_sheet` does not). The file's markups, cleaned, in drawing order.
+    fn clean_markups(&self) -> Vec<cc_markup::model::Markup> {
+        let all: Vec<cc_markup::model::Markup> = self.store.everything().into_iter().cloned().collect();
+        cc_markup::notes::clean_copy(&all).into_iter().filter(|m| self.is_shared_markup(m)).collect()
+    }
+
+    /// saveClean (0.16.0 `save-ui.js` 188–207; 0.9 NOTES.1): "A copy to send": the markups as they are, no notes, no
+    /// private notes, nothing on the pasteboard. The cleaned markups are written over a copy of the store (so the
+    /// file's scale, typed names, layers, columns, field records, bookmarks and shell travel as Save writes them)
+    /// through the same writer as Save, never flattening; the PDF joins the outbox as "<name> (clean).pdf"
+    /// (`pnotes.clean.file`) with `pnotes.clean.done` in the status line. Nothing is changed in the open file.
+    pub fn save_clean(&mut self) -> Result<(), String> {
+        self.settle();
+        let now = self.now();
+        let links = self.link_sheets();
+        let mut store = self.store.clone();
+        let clean = self.clean_markups();
+        store.markups = clean.into_iter().map(|m| (m.id.clone(), m)).collect();
+        let (_, bytes, _) = self.cur.bake_with(&store, now, None, &links, Flatten::None)?;
+        let file = format!("{}.pdf", t("pnotes.clean.file", &[("name", Fill::S(stem(&self.cur.name)))]));
+        self.outbox.push((file.clone(), bytes));
+        self.tools.message = t("pnotes.clean.done", &[("file", Fill::S(file))]);
+        Ok(())
+    }
+
     // ---- print ----
 
     /// printSheets(choose): with several sheets (or Pages… chosen) the window asks what to print; else this sheet.
@@ -372,10 +404,14 @@ impl PdfView {
         self.fdlg = Some(FDialog::Unsaved);
     }
 
-    /// The commands of this module: `markup.slip`, `markup.flatten`, `markup.print`, `markup.close`.
+    /// The commands of this module: `markup.slip`, `markup.flatten`, `markup.clean`, `markup.print`, `markup.close`.
     pub fn slip_run(&mut self, id: &str, name: &str) -> Result<(), String> {
         match id {
             "markup.slip" => self.slip_act(name),
+            "markup.clean" => match name {
+                "" => self.save_clean(),
+                n => Err(format!("markup.clean: unknown choice {n} (no name)")),
+            },
             "markup.flatten" => match name {
                 "" => {
                     self.flat_start();
@@ -546,11 +582,66 @@ impl PdfView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pdfview::PdfFile;
+    use serde_json::json;
+
+    fn blank() -> Vec<u8> {
+        cc_io_markup::pages::blank_pdf(Some(&json!({ "paper": "letter", "grid": "none", "pages": 1 })), "", 0.0)
+    }
+
+    fn fresh() -> PdfView {
+        let mut v = PdfView::open("a (marked up).pdf", &blank()).unwrap();
+        v.set_zoom(1.0);
+        v.clock = Some(1_791_806_400_000.0);
+        v
+    }
+
+    fn add(v: &mut PdfView, fields: Value) -> String {
+        let f = fields.as_object().cloned().unwrap_or_default();
+        v.store.change("add", |tx| Ok(tx.add_fields(&f)?.id)).unwrap_or_default()
+    }
 
     #[test]
     fn copies_are_named_from_the_stem() {
         assert_eq!(stem("Set A (Marked Up).PDF"), "Set A");
         assert_eq!(stem("plan.pdf"), "plan");
         assert_eq!(stem("plan"), "plan");
+    }
+
+    #[test]
+    fn save_clean_writes_only_regular_on_page_markups() {
+        let mut v = fresh();
+        // a regular markup on the sheet, a plain note, a private note, and a regular markup wholly on the pasteboard
+        let keep = add(&mut v, json!({"sheet":"f1:0","type":"rect","rect":[10.0,10.0,50.0,40.0]}));
+        let note = add(&mut v, json!({"sheet":"f1:0","type":"note","scope":"note","text":"n","rect":[10.0,10.0,40.0,40.0]}));
+        let private = add(&mut v, json!({"sheet":"f1:0","type":"rect","scope":"private","rect":[20.0,20.0,60.0,60.0]}));
+        let board = add(&mut v, json!({"sheet":"f1:0","type":"rect","rect":[900.0,900.0,950.0,950.0]}));
+        assert!(v.off_page(v.store.get(&board).unwrap()), "the last one is on the pasteboard");
+        assert!(v.save_clean().is_ok());
+        assert_eq!(v.outbox.len(), 1);
+        let (name, bytes) = &v.outbox[0];
+        // <name> (clean).pdf: " (marked up)" and ".pdf" stripped, pnotes.clean.file's name fill
+        assert_eq!(name, &format!("{}.pdf", t("pnotes.clean.file", &[("name", Fill::S("a".to_string()))])));
+        assert_eq!(name, "a (clean).pdf");
+        assert_eq!(v.tools.message, t("pnotes.clean.done", &[("file", Fill::S(name.clone()))]));
+        // the copy holds only the regular on-page markup; the open file keeps all four
+        let mut store = cc_markup::model::Store::default();
+        PdfFile::read("c1", name, bytes, &mut store).unwrap();
+        let left: Vec<&cc_markup::model::Markup> = store.everything();
+        assert_eq!(left.len(), 1, "notes, private notes and pasteboard items are left out");
+        assert!(!left[0].is_note() && !left[0].is_private());
+        for id in [&keep, &note, &private, &board] {
+            assert!(v.store.get(id).is_some(), "the open file is unchanged");
+        }
+    }
+
+    #[test]
+    fn clean_command_runs_save_clean_and_refuses_other_names() {
+        let mut v = fresh();
+        add(&mut v, json!({"sheet":"f1:0","type":"rect","rect":[10.0,10.0,50.0,40.0]}));
+        v.slip_run("markup.clean", "").unwrap();
+        assert_eq!(v.outbox.len(), 1);
+        assert_eq!(v.outbox[0].0, "a (clean).pdf");
+        assert!(v.slip_run("markup.clean", "all").is_err(), "only the plain action exists");
     }
 }
