@@ -703,7 +703,7 @@ fn import_reprojects_and_refuses() {
     assert!((c[0].as_f64().unwrap() - 3_114_000.0).abs() < 10_000.0 && (c[1].as_f64().unwrap() - 10_070_000.0).abs() < 10_000.0, "{c}");
     assert!((c[2].as_f64().unwrap() - 150.5 / (1200.0 / 3937.0)).abs() < 1e-9);
     assert!(
-        notes.iter().any(|n| n.contains("elevations converted from metres")) && notes.iter().any(|n| n.contains("converted from WGS 84")),
+        notes.iter().any(|n| n.contains("elevations converted from meters")) && notes.iter().any(|n| n.contains("converted from WGS 84")),
         "{notes:?}"
     );
     // latitude/longitude point rows
