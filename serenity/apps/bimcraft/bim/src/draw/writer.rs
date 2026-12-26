@@ -164,6 +164,8 @@ pub struct W<'a> {
     styled: Option<HashMap<u64, Vec<Id>>>,
     styles: Option<HashMap<String, Id>>,
     mats: Option<HashMap<String, Id>>,
+    origin: Option<Id>,
+    op: Option<Id>,
 }
 
 impl<'a> W<'a> {
@@ -186,6 +188,8 @@ impl<'a> W<'a> {
             styled: None,
             styles: None,
             mats: None,
+            origin: None,
+            op: None,
         })
     }
 
@@ -361,6 +365,40 @@ impl<'a> W<'a> {
     }
     pub fn dir3(&mut self, x: f64, y: f64, z: f64) -> R<Id> {
         self.make("IFCDIRECTION", vec![JV::L(vec![JV::Num(x), JV::Num(y), JV::Num(z)])])
+    }
+    /// `polyline3(points)`: an IfcPolyline in mm, its coordinates rounded to 6 decimals in file units.
+    pub fn polyline3(&mut self, points: &[[f64; 3]]) -> R<Id> {
+        let mut pts = Vec::with_capacity(points.len());
+        for p in points {
+            let pt = self.point3(round6(self.u(p[0])), round6(self.u(p[1])), round6(self.u(p[2])))?;
+            pts.push(JV::H(pt));
+        }
+        self.make("IFCPOLYLINE", vec![JV::L(pts)])
+    }
+    /// `origin()`: the shared IfcAxis2Placement3D at (0, 0, 0) a representation map points at.
+    pub fn origin(&mut self) -> R<Id> {
+        if let Some(o) = self.origin {
+            return Ok(o);
+        }
+        let p = self.point3(0.0, 0.0, 0.0)?;
+        let o = self.make("IFCAXIS2PLACEMENT3D", vec![JV::H(p), JV::Null, JV::Null])?;
+        self.origin = Some(o);
+        Ok(o)
+    }
+    /// `operator()`: the identity IfcCartesianTransformationOperator3D a mapped item stands on (one per writer, as
+    /// IfcPlacer keeps `_op`; `shapeFor` makes its mapped items with it).
+    pub fn operator(&mut self) -> R<Id> {
+        if let Some(o) = self.op {
+            return Ok(o);
+        }
+        let p = self.point3(0.0, 0.0, 0.0)?;
+        let o = self.make("IFCCARTESIANTRANSFORMATIONOPERATOR3D", vec![JV::Null, JV::Null, JV::H(p), JV::Null, JV::Null])?;
+        self.op = Some(o);
+        Ok(o)
+    }
+    /// Forget the cached `defs(id)` index (after the relations it read are dropped by hand).
+    pub fn clear_defs(&mut self) {
+        self.defs = None;
     }
 
     // ---- psets ----

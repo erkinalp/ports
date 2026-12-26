@@ -512,6 +512,7 @@ dependencies = [
  "cc-cad",
  "cc-civil",
  "cc-clock",
+ "cc-detail",
  "cc-interop",
  "cc-io-dwg",
  "cc-io-ifc",

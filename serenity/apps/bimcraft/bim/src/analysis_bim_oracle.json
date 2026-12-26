@@ -1,0 +1,1153 @@
+{
+ "box": {
+  "materialKind": [
+   [
+    "Concrete",
+    "concrete"
+   ],
+   [
+    "BETON",
+    "concrete"
+   ],
+   [
+    "Hormigón",
+    "concrete"
+   ],
+   [
+    "cement",
+    "concrete"
+   ],
+   [
+    "Wood",
+    "timber"
+   ],
+   [
+    "Timber",
+    "timber"
+   ],
+   [
+    "GLULAM",
+    "timber"
+   ],
+   [
+    "madera",
+    "timber"
+   ],
+   [
+    "Holz",
+    "timber"
+   ],
+   [
+    "CLT",
+    "timber"
+   ],
+   [
+    "steel",
+    "steel"
+   ],
+   [
+    "",
+    "steel"
+   ],
+   [
+    "MyConcreteMix",
+    "concrete"
+   ],
+   [
+    "CLTY",
+    "steel"
+   ]
+  ],
+  "rolledIShape": [
+   {
+    "names": [
+     "IPE 300"
+    ],
+    "dims": {
+     "d": 300,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": "IPE300"
+   },
+   {
+    "names": [
+     "HE 200 A"
+    ],
+    "dims": {
+     "d": 190,
+     "bf": 200,
+     "tw": 6.5,
+     "tf": 10
+    },
+    "out": "HEA200"
+   },
+   {
+    "names": [
+     "W12x26"
+    ],
+    "dims": {
+     "d": 309.87999999999994,
+     "bf": 164.846,
+     "tw": 5.842,
+     "tf": 9.652
+    },
+    "out": "W12x26"
+   },
+   {
+    "names": [
+     "W12x26"
+    ],
+    "dims": {
+     "d": 304.79999999999995,
+     "bf": 164.846,
+     "tw": 5.842,
+     "tf": 9.652
+    },
+    "out": null
+   },
+   {
+    "names": [
+     "IPE 300"
+    ],
+    "dims": {
+     "d": 301,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": "IPE300"
+   },
+   {
+    "names": [
+     "PLATE GIRDER"
+    ],
+    "dims": {
+     "d": 300,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": null
+   },
+   {
+    "names": [
+     "IPE 300"
+    ],
+    "dims": {
+     "d": 300.6,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": "IPE300"
+   },
+   {
+    "names": [
+     "IPE 300"
+    ],
+    "dims": {
+     "d": 306,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": null
+   },
+   {
+    "names": [
+     "",
+     "IPE 300"
+    ],
+    "dims": {
+     "d": 300,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": "IPE300"
+   },
+   {
+    "names": [
+     "ipe300"
+    ],
+    "dims": {
+     "d": 300,
+     "bf": 150,
+     "tw": 7.1,
+     "tf": 10.7
+    },
+    "out": "IPE300"
+   }
+  ]
+ },
+ "mm": {
+  "ifc": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n#1=IFCSIUNIT($,.LENGTHUNIT.,.MILLI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n#3=IFCCARTESIANPOINT((0.,0.,0.));\n#4=IFCAXIS2PLACEMENT3D(#3,$,$);\n#5=IFCLOCALPLACEMENT($,#4);\n#6=IFCISHAPEPROFILEDEF(.AREA.,'IPE 300',$,150.,300.,7.1,10.7,15.,$,$);\n#7=IFCCARTESIANPOINT((1000.,2000.,0.));\n#8=IFCAXIS2PLACEMENT3D(#7,$,$);\n#9=IFCLOCALPLACEMENT(#5,#8);\n#10=IFCDIRECTION((0.,0.,1.));\n#11=IFCEXTRUDEDAREASOLID(#6,$,#10,3000.);\n#12=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#11));\n#13=IFCPRODUCTDEFINITIONSHAPE($,$,(#12));\n#14=IFCBEAM('BEAM-IPE',$,'B1',$,'IPE300',#9,#13,$,$);\n#15=IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,$,$,400.,300.,10.,$,15.);\n#16=IFCCARTESIANPOINT((0.,0.,0.));\n#17=IFCAXIS2PLACEMENT3D(#16,$,$);\n#18=IFCLOCALPLACEMENT(#5,#17);\n#19=IFCDIRECTION((0.,0.,1.));\n#20=IFCEXTRUDEDAREASOLID(#15,$,#19,3000.);\n#21=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#20));\n#22=IFCPRODUCTDEFINITIONSHAPE($,$,(#21));\n#23=IFCCOLUMN('COL-RHS',$,'C1',$,'COL300',#18,#22,$,$);\n#24=IFCCOLUMNTYPE('CT1',$,'COL300',$,$,$,$,$,$,$);\n#25=IFCRELDEFINESBYTYPE('RT1',$,$,$,(#23),#24);\n#26=IFCMATERIAL('Beton',$,$);\n#27=IFCMATERIALLAYER(#26,0.2,$,$,$,$,$);\n#28=IFCMATERIALLAYERSET((#27),$,$);\n#29=IFCMATERIALLAYERSETUSAGE(#28,.AXIS3.,.POSITIVE.,0.,$);\n#30=IFCRELASSOCIATESMATERIAL('M29',$,$,$,(#24),#29);\n#31=IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,$,$,50.,5.);\n#32=IFCCARTESIANPOINT((0.,0.,0.));\n#33=IFCDIRECTION((1.,0.,0.));\n#34=IFCDIRECTION((0.,1.,0.));\n#35=IFCAXIS2PLACEMENT3D(#32,#33,#34);\n#36=IFCDIRECTION((0.,1.,0.));\n#37=IFCEXTRUDEDAREASOLID(#31,#35,#36,0.);\n#38=IFCCARTESIANPOINT((0.,0.,0.));\n#39=IFCDIRECTION((1.,0.,0.));\n#40=IFCDIRECTION((0.,1.,0.));\n#41=IFCAXIS2PLACEMENT3D(#38,#39,#40);\n#42=IFCDIRECTION((0.,0.,1.));\n#43=IFCEXTRUDEDAREASOLID(#31,#41,#42,2500.);\n#44=IFCCARTESIANPOINT((0.,500.,0.));\n#45=IFCAXIS2PLACEMENT3D(#44,$,$);\n#46=IFCLOCALPLACEMENT(#5,#45);\n#47=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#43));\n#48=IFCPRODUCTDEFINITIONSHAPE($,$,(#47));\n#49=IFCMEMBER('BRACE-1',$,'X1',$,$,#46,#48,$,$);\n#50=IFCMATERIAL('Wood',$,$);\n#51=IFCMATERIALLIST((#50));\n#52=IFCRELASSOCIATESMATERIAL('M51',$,$,$,(#49),#51);\n#53=IFCCARTESIANPOINT((0.,0.,0.));\n#54=IFCCARTESIANPOINT((200.,0.,0.));\n#55=IFCCARTESIANPOINT((200.,100.,0.));\n#56=IFCCARTESIANPOINT((0.,100.,0.));\n#57=IFCCARTESIANPOINT((0.,0.,0.));\n#58=IFCPOLYLINE((#53,#54,#55,#56,#57));\n#59=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#58);\n#60=IFCCARTESIANPOINT((0.,0.,0.));\n#61=IFCCARTESIANPOINT((400.,0.,0.));\n#62=IFCCARTESIANPOINT((400.,300.,0.));\n#63=IFCCARTESIANPOINT((0.,300.,0.));\n#64=IFCCARTESIANPOINT((0.,0.,0.));\n#65=IFCPOLYLINE((#60,#61,#62,#63,#64));\n#66=IFCCARTESIANPOINT((100.,100.,0.));\n#67=IFCCARTESIANPOINT((200.,100.,0.));\n#68=IFCCARTESIANPOINT((200.,200.,0.));\n#69=IFCCARTESIANPOINT((100.,200.,0.));\n#70=IFCCARTESIANPOINT((100.,100.,0.));\n#71=IFCPOLYLINE((#66,#67,#68,#69,#70));\n#72=IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,#65,(#71));\n#73=IFCCARTESIANPOINT((0.,0.,100.));\n#74=IFCAXIS2PLACEMENT3D(#73,$,$);\n#75=IFCLOCALPLACEMENT(#5,#74);\n#76=IFCDIRECTION((0.,0.,1.));\n#77=IFCEXTRUDEDAREASOLID(#59,$,#76,2500.);\n#78=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#77));\n#79=IFCPRODUCTDEFINITIONSHAPE($,$,(#78));\n#80=IFCBEAM('BEAM-POLY',$,'P1',$,$,#75,#79,$,$);\n#81=IFCCARTESIANPOINT((0.,1000.,100.));\n#82=IFCAXIS2PLACEMENT3D(#81,$,$);\n#83=IFCLOCALPLACEMENT(#5,#82);\n#84=IFCDIRECTION((0.,0.,1.));\n#85=IFCEXTRUDEDAREASOLID(#72,$,#84,2500.);\n#86=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#85));\n#87=IFCPRODUCTDEFINITIONSHAPE($,$,(#86));\n#88=IFCBEAM('BEAM-POLYH',$,'P2',$,$,#83,#87,$,$);\n#89=IFCCARTESIANPOINTLIST2D(((0.,0.),(150.,0.),(150.,150.),(0.,150.)),$);\n#90=IFCINDEXEDPOLYCURVE(#89,((1.,2.,3.,4.,1.)),$);\n#91=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#90);\n#92=IFCCARTESIANPOINTLIST2D(((0.,0.),(120.,0.),(120.,80.),(0.,80.)),$);\n#93=IFCINDEXEDPOLYCURVE(#92,$,$);\n#94=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#93);\n#95=IFCCARTESIANPOINT((500.,0.,0.));\n#96=IFCAXIS2PLACEMENT3D(#95,$,$);\n#97=IFCLOCALPLACEMENT(#5,#96);\n#98=IFCDIRECTION((0.,0.,1.));\n#99=IFCEXTRUDEDAREASOLID(#91,$,#98,2000.);\n#100=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#99));\n#101=IFCPRODUCTDEFINITIONSHAPE($,$,(#100));\n#102=IFCBEAM('BEAM-IDX',$,'I1',$,$,#97,#101,$,$);\n#103=IFCCARTESIANPOINT((500.,1000.,0.));\n#104=IFCAXIS2PLACEMENT3D(#103,$,$);\n#105=IFCLOCALPLACEMENT(#5,#104);\n#106=IFCDIRECTION((0.,0.,1.));\n#107=IFCEXTRUDEDAREASOLID(#94,$,#106,2000.);\n#108=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#107));\n#109=IFCPRODUCTDEFINITIONSHAPE($,$,(#108));\n#110=IFCBEAM('BEAM-IDX2',$,'I2',$,$,#105,#109,$,$);\n#111=IFCISHAPEPROFILEDEF(.AREA.,$,$,100.,200.,5.,8.,$,$,$);\n#112=IFCDIRECTION((0.,0.,1.));\n#113=IFCEXTRUDEDAREASOLID(#111,$,#112,2000.);\n#114=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#113));\n#115=IFCCARTESIANPOINT((0.,0.,0.));\n#116=IFCAXIS2PLACEMENT3D(#115,$,$);\n#117=IFCREPRESENTATIONMAP(#116,#114);\n#118=IFCCARTESIANPOINT((5000.,0.,0.));\n#119=IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#118,1.,$);\n#120=IFCMAPPEDITEM(#117,#119);\n#121=IFCCARTESIANPOINT((0.,0.,0.));\n#122=IFCAXIS2PLACEMENT3D(#121,$,$);\n#123=IFCLOCALPLACEMENT(#5,#122);\n#124=IFCSHAPEREPRESENTATION($,'Body','MappedRepresentation',(#120));\n#125=IFCPRODUCTDEFINITIONSHAPE($,$,(#124));\n#126=IFCBEAM('BEAM-MAP',$,'M1',$,$,#123,#125,$,$);\n#127=IFCCARTESIANPOINT((0.,0.,0.));\n#128=IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#127,2.,$);\n#129=IFCMAPPEDITEM(#117,#128);\n#130=IFCCARTESIANPOINT((0.,0.,0.));\n#131=IFCAXIS2PLACEMENT3D(#130,$,$);\n#132=IFCLOCALPLACEMENT(#5,#131);\n#133=IFCSHAPEREPRESENTATION($,'Body','MappedRepresentation',(#129));\n#134=IFCPRODUCTDEFINITIONSHAPE($,$,(#133));\n#135=IFCBEAM('BEAM-MAP2',$,'M2',$,$,#132,#134,$,$);\n#136=IFCCARTESIANPOINT((0.,0.,0.));\n#137=IFCCARTESIANPOINT((100.,0.,0.));\n#138=IFCCARTESIANPOINT((100.,100.,0.));\n#139=IFCPOLYLINE((#136,#137,#138));\n#140=IFCCARTESIANPOINT((0.,0.,0.));\n#141=IFCAXIS2PLACEMENT3D(#140,$,$);\n#142=IFCLOCALPLACEMENT(#5,#141);\n#143=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#139));\n#144=IFCPRODUCTDEFINITIONSHAPE($,$,(#143));\n#145=IFCBEAM('BEAM-CURVE',$,'N1',$,$,#142,#144,$,$);\n#146=IFCISHAPEPROFILEDEF(.AREA.,$,$,100.,200.,5.,8.,$,$,$);\n#147=IFCDIRECTION((0.,0.,1.));\n#148=IFCEXTRUDEDAREASOLID(#146,$,#147,2000.);\n#149=IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,#148,$);\n#150=IFCCARTESIANPOINT((0.,0.,0.));\n#151=IFCAXIS2PLACEMENT3D(#150,$,$);\n#152=IFCLOCALPLACEMENT(#5,#151);\n#153=IFCSHAPEREPRESENTATION($,'Body','Clipping',(#149));\n#154=IFCPRODUCTDEFINITIONSHAPE($,$,(#153));\n#155=IFCBEAM('BEAM-CLIP',$,'K1',$,$,#152,#154,$,$);\n#156=IFCCARTESIANPOINT((0.,0.,0.));\n#157=IFCAXIS2PLACEMENT3D(#156,$,$);\n#158=IFCLOCALPLACEMENT(#5,#157);\n#159=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,100.,100.);\n#160=IFCDIRECTION((0.,0.,1.));\n#161=IFCEXTRUDEDAREASOLID(#159,$,#160,1000.);\n#162=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,100.,100.);\n#163=IFCDIRECTION((0.,0.,1.));\n#164=IFCEXTRUDEDAREASOLID(#162,$,#163,1000.);\n#165=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#161,#164));\n#166=IFCPRODUCTDEFINITIONSHAPE($,$,(#165));\n#167=IFCBEAM('BEAM-TWO',$,'T2',$,$,#158,#166,$,$);\n#168=IFCCARTESIANPOINT((0.,0.,0.));\n#169=IFCAXIS2PLACEMENT3D(#168,$,$);\n#170=IFCLOCALPLACEMENT(#5,#169);\n#171=IFCBEAM('BEAM-NOREP',$,'NO',$,$,#170,$,$,$);\n#172=IFCCARTESIANPOINT((0.,0.,0.));\n#173=IFCAXIS2PLACEMENT2D(#172,$);\n#174=IFCCIRCLE(#173,100.);\n#175=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#174);\n#176=IFCCARTESIANPOINT((0.,0.,0.));\n#177=IFCAXIS2PLACEMENT3D(#176,$,$);\n#178=IFCLOCALPLACEMENT(#5,#177);\n#179=IFCDIRECTION((0.,0.,1.));\n#180=IFCEXTRUDEDAREASOLID(#175,$,#179,1000.);\n#181=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#180));\n#182=IFCPRODUCTDEFINITIONSHAPE($,$,(#181));\n#183=IFCBEAM('BEAM-CIRCURVE',$,'CV',$,$,#178,#182,$,$);\n#184=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,100.,100.);\n#185=IFCDIRECTION((1.,0.,0.));\n#186=IFCEXTRUDEDAREASOLID(#184,$,#185,1000.);\n#187=IFCCARTESIANPOINT((0.,0.,0.));\n#188=IFCAXIS2PLACEMENT3D(#187,$,$);\n#189=IFCLOCALPLACEMENT(#5,#188);\n#190=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#186));\n#191=IFCPRODUCTDEFINITIONSHAPE($,$,(#190));\n#192=IFCBEAM('BEAM-NOTSQ',$,'NS',$,$,#189,#191,$,$);\n#193=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,100.,100.);\n#194=IFCDIRECTION((0.,0.,1.));\n#195=IFCEXTRUDEDAREASOLID(#193,$,#194,0.);\n#196=IFCCARTESIANPOINT((0.,0.,0.));\n#197=IFCAXIS2PLACEMENT3D(#196,$,$);\n#198=IFCLOCALPLACEMENT(#5,#197);\n#199=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#195));\n#200=IFCPRODUCTDEFINITIONSHAPE($,$,(#199));\n#201=IFCBEAM('BEAM-ZERO',$,'ZL',$,$,#198,#200,$,$);\n#202=IFCISHAPEPROFILEDEF(.AREA.,'HEA200',$,200.,190.,6.5,10.,18.,$,$);\n#203=IFCCARTESIANPOINT((0.,0.,0.));\n#204=IFCAXIS2PLACEMENT3D(#203,$,$);\n#205=IFCLOCALPLACEMENT(#5,#204);\n#206=IFCDIRECTION((0.,0.,1.));\n#207=IFCEXTRUDEDAREASOLID(#202,$,#206,3000.);\n#208=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#207));\n#209=IFCPRODUCTDEFINITIONSHAPE($,$,(#208));\n#210=IFCBEAM('BEAM-CUT',$,'CUT',$,$,#205,#209,$,$);\n#211=IFCPROPERTYSINGLEVALUE('CutPieces',$,IFCTEXT('500:1500'),$);\n#212=IFCPROPERTYSINGLEVALUE('AX',$,IFCREAL(0.),$);\n#213=IFCPROPERTYSINGLEVALUE('AY',$,IFCREAL(0.),$);\n#214=IFCPROPERTYSINGLEVALUE('BX',$,IFCREAL(4000.),$);\n#215=IFCPROPERTYSINGLEVALUE('BY',$,IFCREAL(0.),$);\n#216=IFCPROPERTYSINGLEVALUE('Bulge',$,IFCREAL(0.),$);\n#217=IFCPROPERTYSET('PS1',$,'CadCraft_Beam',$,(#211,#212,#213,#214,#215,#216));\n#218=IFCRELDEFINESBYPROPERTIES('RP1',$,$,$,(#210),#217);\n#219=IFCISHAPEPROFILEDEF(.AREA.,$,$,100.,200.,5.,8.,$,$,$);\n#220=IFCCARTESIANPOINT((0.,0.,0.));\n#221=IFCAXIS2PLACEMENT3D(#220,$,$);\n#222=IFCLOCALPLACEMENT(#5,#221);\n#223=IFCDIRECTION((0.,0.,1.));\n#224=IFCEXTRUDEDAREASOLID(#219,$,#223,2000.);\n#225=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#224));\n#226=IFCPRODUCTDEFINITIONSHAPE($,$,(#225));\n#227=IFCBEAM('BEAM-CURVED',$,'CB',$,$,#222,#226,$,$);\n#228=IFCPROPERTYSINGLEVALUE('Bulge',$,IFCREAL(0.1),$);\n#229=IFCPROPERTYSET('PS2',$,'CadCraft_Beam',$,(#228));\n#230=IFCRELDEFINESBYPROPERTIES('RP2',$,$,$,(#227),#229);\n#231=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,4000.,3000.);\n#232=IFCDIRECTION((0.,0.,1.));\n#233=IFCEXTRUDEDAREASOLID(#231,$,#232,200.);\n#234=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#233));\n#235=IFCPRODUCTDEFINITIONSHAPE($,$,(#234));\n#236=IFCCARTESIANPOINT((0.,0.,1000.));\n#237=IFCAXIS2PLACEMENT3D(#236,$,$);\n#238=IFCLOCALPLACEMENT(#5,#237);\n#239=IFCSLAB('SLAB-1',$,'S1',$,$,#238,#235,$,$);\n#240=IFCCARTESIANPOINT((0.,0.,0.));\n#241=IFCCARTESIANPOINT((4000.,0.,0.));\n#242=IFCCARTESIANPOINT((4000.,3000.,0.));\n#243=IFCCARTESIANPOINT((0.,3000.,0.));\n#244=IFCCARTESIANPOINT((0.,0.,0.));\n#245=IFCPOLYLINE((#240,#241,#242,#243,#244));\n#246=IFCCARTESIANPOINT((1000.,1000.,0.));\n#247=IFCCARTESIANPOINT((2000.,1000.,0.));\n#248=IFCCARTESIANPOINT((2000.,2000.,0.));\n#249=IFCCARTESIANPOINT((1000.,2000.,0.));\n#250=IFCCARTESIANPOINT((1000.,1000.,0.));\n#251=IFCPOLYLINE((#246,#247,#248,#249,#250));\n#252=IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,#245,(#251));\n#253=IFCDIRECTION((0.,0.,1.));\n#254=IFCEXTRUDEDAREASOLID(#252,$,#253,150.);\n#255=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#254));\n#256=IFCPRODUCTDEFINITIONSHAPE($,$,(#255));\n#257=IFCCARTESIANPOINT((0.,5000.,500.));\n#258=IFCAXIS2PLACEMENT3D(#257,$,$);\n#259=IFCLOCALPLACEMENT(#5,#258);\n#260=IFCSLAB('SLAB-2',$,'S2',$,$,#259,#256,$,$);\n#261=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,3000.,200.);\n#262=IFCDIRECTION((0.,0.,1.));\n#263=IFCEXTRUDEDAREASOLID(#261,$,#262,2800.);\n#264=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#263));\n#265=IFCPRODUCTDEFINITIONSHAPE($,$,(#264));\n#266=IFCCARTESIANPOINT((0.,0.,0.));\n#267=IFCAXIS2PLACEMENT3D(#266,$,$);\n#268=IFCLOCALPLACEMENT(#5,#267);\n#269=IFCWALL('WALL-1',$,'W1',$,$,#268,#265,$,$);\n#270=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,3000.,200.);\n#271=IFCCARTESIANPOINT((0.,0.,0.));\n#272=IFCDIRECTION((1.,0.,0.));\n#273=IFCDIRECTION((0.,1.,0.));\n#274=IFCAXIS2PLACEMENT3D(#271,#272,#273);\n#275=IFCDIRECTION((0.,0.,1.));\n#276=IFCEXTRUDEDAREASOLID(#270,#274,#275,2800.);\n#277=IFCCARTESIANPOINT((0.,0.,0.));\n#278=IFCAXIS2PLACEMENT3D(#277,$,$);\n#279=IFCLOCALPLACEMENT(#5,#278);\n#280=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#276));\n#281=IFCPRODUCTDEFINITIONSHAPE($,$,(#280));\n#282=IFCWALL('WALL-2',$,'W2',$,$,#279,#281,$,$);\n#283=IFCLSHAPEPROFILEDEF(.AREA.,$,$,3000.,2000.,200.,$,$,$);\n#284=IFCDIRECTION((0.,0.,1.));\n#285=IFCEXTRUDEDAREASOLID(#283,$,#284,2800.);\n#286=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#285));\n#287=IFCPRODUCTDEFINITIONSHAPE($,$,(#286));\n#288=IFCCARTESIANPOINT((0.,0.,0.));\n#289=IFCAXIS2PLACEMENT3D(#288,$,$);\n#290=IFCLOCALPLACEMENT(#5,#289);\n#291=IFCWALL('WALL-3',$,'W3',$,$,#290,#287,$,$);\n#292=IFCCARTESIANPOINT((0.,0.,0.));\n#293=IFCAXIS2PLACEMENT3D(#292,$,$);\n#294=IFCLOCALPLACEMENT(#5,#293);\n#295=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1000.,1000.);\n#296=IFCDIRECTION((0.,0.,1.));\n#297=IFCEXTRUDEDAREASOLID(#295,$,#296,10.);\n#298=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#297));\n#299=IFCPRODUCTDEFINITIONSHAPE($,$,(#298));\n#300=IFCSLAB('SLAB-STEEL',$,'SS',$,$,#294,#299,$,$);\n#301=IFCMATERIAL('Concrete C30/37',$,$);\n#302=IFCRELASSOCIATESMATERIAL('M301',$,$,$,(#239,#260),#301);\n#303=IFCMATERIAL('Hormigón',$,$);\n#304=IFCRELASSOCIATESMATERIAL('M303',$,$,$,(#269,#282,#291),#303);\n#305=IFCUSHAPEPROFILEDEF(.AREA.,'U200',$,200.,100.,8.5,13.5,$,$,$);\n#306=IFCCARTESIANPOINT((0.,0.,0.));\n#307=IFCAXIS2PLACEMENT3D(#306,$,$);\n#308=IFCLOCALPLACEMENT(#5,#307);\n#309=IFCDIRECTION((0.,0.,1.));\n#310=IFCEXTRUDEDAREASOLID(#305,$,#309,2000.);\n#311=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#310));\n#312=IFCPRODUCTDEFINITIONSHAPE($,$,(#311));\n#313=IFCBEAM('BEAM-U',$,'U1',$,$,#308,#312,$,$);\n#314=IFCTSHAPEPROFILEDEF(.AREA.,'T1',$,200.,150.,8.,12.,$,$,$,$,$);\n#315=IFCCARTESIANPOINT((0.,0.,0.));\n#316=IFCAXIS2PLACEMENT3D(#315,$,$);\n#317=IFCLOCALPLACEMENT(#5,#316);\n#318=IFCDIRECTION((0.,0.,1.));\n#319=IFCEXTRUDEDAREASOLID(#314,$,#318,2000.);\n#320=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#319));\n#321=IFCPRODUCTDEFINITIONSHAPE($,$,(#320));\n#322=IFCBEAM('BEAM-T',$,'T1',$,$,#317,#321,$,$);\n#323=IFCLSHAPEPROFILEDEF(.AREA.,'L1',$,100.,100.,10.,$,$,$);\n#324=IFCCARTESIANPOINT((0.,0.,0.));\n#325=IFCAXIS2PLACEMENT3D(#324,$,$);\n#326=IFCLOCALPLACEMENT(#5,#325);\n#327=IFCDIRECTION((0.,0.,1.));\n#328=IFCEXTRUDEDAREASOLID(#323,$,#327,2000.);\n#329=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#328));\n#330=IFCPRODUCTDEFINITIONSHAPE($,$,(#329));\n#331=IFCBEAM('BEAM-L',$,'L1',$,$,#326,#330,$,$);\n#332=IFCRECTANGLEPROFILEDEF(.AREA.,'RECT1',$,300.,150.);\n#333=IFCCARTESIANPOINT((0.,0.,0.));\n#334=IFCAXIS2PLACEMENT3D(#333,$,$);\n#335=IFCLOCALPLACEMENT(#5,#334);\n#336=IFCDIRECTION((0.,0.,1.));\n#337=IFCEXTRUDEDAREASOLID(#332,$,#336,2000.);\n#338=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#337));\n#339=IFCPRODUCTDEFINITIONSHAPE($,$,(#338));\n#340=IFCBEAM('BEAM-RECT',$,'R1',$,$,#335,#339,$,$);\n#341=IFCCIRCLEPROFILEDEF(.AREA.,'C1',$,60.);\n#342=IFCCARTESIANPOINT((0.,0.,0.));\n#343=IFCAXIS2PLACEMENT3D(#342,$,$);\n#344=IFCLOCALPLACEMENT(#5,#343);\n#345=IFCDIRECTION((0.,0.,1.));\n#346=IFCEXTRUDEDAREASOLID(#341,$,#345,2000.);\n#347=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#346));\n#348=IFCPRODUCTDEFINITIONSHAPE($,$,(#347));\n#349=IFCBEAM('BEAM-CIRC',$,'CI1',$,$,#344,#348,$,$);\n#350=IFCCARTESIANPOINT((0.,0.,3000.));\n#351=IFCDIRECTION((0.,0.,1.));\n#352=IFCDIRECTION((1.,0.,0.));\n#353=IFCAXIS2PLACEMENT3D(#350,#351,#352);\n#354=IFCLOCALPLACEMENT(#5,#353);\n#355=IFCCARTESIANPOINT((2000.,0.,0.));\n#356=IFCDIRECTION((0.,0.,1.));\n#357=IFCDIRECTION((0.8660254037844387,0.49999999999999994,0.));\n#358=IFCAXIS2PLACEMENT3D(#355,#356,#357);\n#359=IFCLOCALPLACEMENT(#354,#358);\n#360=IFCISHAPEPROFILEDEF(.AREA.,$,$,100.,200.,6.,10.,$,$,$);\n#361=IFCDIRECTION((0.,0.,1.));\n#362=IFCEXTRUDEDAREASOLID(#360,$,#361,2500.);\n#363=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#362));\n#364=IFCPRODUCTDEFINITIONSHAPE($,$,(#363));\n#365=IFCBEAM('BEAM-ROT',$,'R2',$,$,#359,#364,$,$);\nENDSEC;\nEND-ISO-10303-21;\n",
+  "out": {
+   "elements": [
+    {
+     "id": 14,
+     "gid": "BEAM-IPE",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "B1",
+     "a": [
+      1000,
+      2000,
+      0
+     ],
+     "b": [
+      1000,
+      2000,
+      3000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "IPE 300",
+      "A": 5389.24857822319,
+      "Iy": 83705379.2898335,
+      "Iz": 6038607.97315422,
+      "J": 199186.91786049944,
+      "roll": 0,
+      "shape": {
+       "kind": "I",
+       "d": 300,
+       "bf": 150,
+       "tw": 7.1,
+       "tf": 10.7,
+       "r": 15
+      }
+     },
+     "size": 300,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 80,
+     "gid": "BEAM-POLY",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "P1",
+     "a": [
+      100,
+      50,
+      100
+     ],
+     "b": [
+      100,
+      50,
+      2600
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "POLY",
+      "A": 20000,
+      "Iy": 16666666.666666666,
+      "Iz": 66666666.666666664,
+      "J": 48000000.00000001,
+      "roll": 0
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": true
+    },
+    {
+     "id": 88,
+     "gid": "BEAM-POLYH",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "P2",
+     "a": [
+      204.54545454545453,
+      1150,
+      100
+     ],
+     "b": [
+      204.54545454545453,
+      1150,
+      2600
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "POLY",
+      "A": 110000,
+      "Iy": 891666666.6666666,
+      "Iz": 1564393939.3939395,
+      "J": 1490293028.994448,
+      "roll": 0
+     },
+     "size": 400,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": true
+    },
+    {
+     "id": 102,
+     "gid": "BEAM-IDX",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "I1",
+     "a": [
+      575,
+      75,
+      0
+     ],
+     "b": [
+      575,
+      75,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "POLY",
+      "A": 22500,
+      "Iy": 42187500,
+      "Iz": 42187500,
+      "J": 75937500,
+      "roll": 0
+     },
+     "size": 150,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": true
+    },
+    {
+     "id": 110,
+     "gid": "BEAM-IDX2",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "I2",
+     "a": [
+      560,
+      1040,
+      0
+     ],
+     "b": [
+      560,
+      1040,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "POLY",
+      "A": 9600,
+      "Iy": 5120000,
+      "Iz": 11520000,
+      "J": 12760615.384615384,
+      "roll": 0
+     },
+     "size": 120,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": true
+    },
+    {
+     "id": 126,
+     "gid": "BEAM-MAP",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "M1",
+     "a": [
+      5000,
+      0,
+      0
+     ],
+     "b": [
+      5000,
+      0,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "I",
+      "A": 2520,
+      "Iy": 17349760,
+      "Iz": 1335250,
+      "J": 42133.333333333336,
+      "roll": 0,
+      "shape": {
+       "kind": "I",
+       "d": 200,
+       "bf": 100,
+       "tw": 5,
+       "tf": 8,
+       "r": 0,
+       "welded": true
+      }
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 155,
+     "gid": "BEAM-CLIP",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "K1",
+     "a": [
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "I",
+      "A": 2520,
+      "Iy": 17349760,
+      "Iz": 1335250,
+      "J": 42133.333333333336,
+      "roll": 0,
+      "shape": {
+       "kind": "I",
+       "d": 200,
+       "bf": 100,
+       "tw": 5,
+       "tf": 8,
+       "r": 0,
+       "welded": true
+      }
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 210,
+     "gid": "BEAM-CUT",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "CUT",
+     "a": [
+      0,
+      -3.59658777832569e-15,
+      -500
+     ],
+     "b": [
+      0,
+      -3.59658777832569e-15,
+      3500
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "HEA200",
+      "A": 5394.7115526414,
+      "Iy": 36993185.62222656,
+      "Iz": 13356560.734534949,
+      "J": 210489.02143841048,
+      "roll": 0,
+      "shape": {
+       "kind": "I",
+       "d": 190,
+       "bf": 200,
+       "tw": 6.5,
+       "tf": 10,
+       "r": 18
+      }
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 313,
+     "gid": "BEAM-U",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "U1",
+     "a": [
+      -16.131249250689365,
+      0,
+      0
+     ],
+     "b": [
+      -16.131249250689365,
+      0,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "U200",
+      "A": 4170.500000000002,
+      "Iy": 27186574.541666668,
+      "Iz": 4251466.199108072,
+      "J": 202203.10416666666,
+      "roll": 0
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 322,
+     "gid": "BEAM-T",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "T1",
+     "a": [
+      0,
+      48.479418886198545,
+      0
+     ],
+     "b": [
+      0,
+      48.479418886198545,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "T1",
+      "A": 3304.0000000000005,
+      "Iy": 12645085.933817593,
+      "Iz": 3383021.3333333335,
+      "J": 119509.33333333333,
+      "roll": 0
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 331,
+     "gid": "BEAM-L",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "L1",
+     "a": [
+      -21.31578947368421,
+      -21.31578947368421,
+      0
+     ],
+     "b": [
+      -21.31578947368421,
+      -21.31578947368421,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "L1",
+      "A": 1900.0000000000002,
+      "Iy": 2865833.333333333,
+      "Iz": 734254.3859649126,
+      "J": 63333.333333333336,
+      "roll": 45
+     },
+     "size": 100,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 340,
+     "gid": "BEAM-RECT",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "R1",
+     "a": [
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "RECT1",
+      "A": 45000,
+      "Iy": 84375000,
+      "Iz": 337500000,
+      "J": 231741210.9375,
+      "roll": 0
+     },
+     "size": 300,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 349,
+     "gid": "BEAM-CIRC",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "CI1",
+     "a": [
+      9.66555758677935e-16,
+      -3.5574621673562884e-16,
+      0
+     ],
+     "b": [
+      9.66555758677935e-16,
+      -3.5574621673562884e-16,
+      2000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "C1",
+      "A": 11291.574565965378,
+      "Iy": 10146105.504017927,
+      "Iz": 10146105.504017925,
+      "J": 20357520.395261858,
+      "roll": 0
+     },
+     "size": 120,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 365,
+     "gid": "BEAM-ROT",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "R2",
+     "a": [
+      2000,
+      0,
+      3000
+     ],
+     "b": [
+      2000,
+      0,
+      5500
+     ],
+     "U": [
+      0.8660254037844387,
+      0.49999999999999994,
+      0
+     ],
+     "V": [
+      -0.49999999999999994,
+      0.8660254037844387,
+      0
+     ],
+     "sec": {
+      "name": "I",
+      "A": 3080,
+      "Iy": 20982666.666666668,
+      "Iz": 1669906.6666666667,
+      "J": 80346.66666666667,
+      "roll": 0,
+      "shape": {
+       "kind": "I",
+       "d": 200,
+       "bf": 100,
+       "tw": 6,
+       "tf": 10,
+       "r": 0,
+       "welded": true
+      }
+     },
+     "size": 200,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    },
+    {
+     "id": 23,
+     "gid": "COL-RHS",
+     "cls": "IfcColumn",
+     "type": "column",
+     "name": "C1",
+     "a": [
+      -3.6192513998997345e-15,
+      -2.3163208959358295e-14,
+      0
+     ],
+     "b": [
+      -3.6192513998997345e-15,
+      -2.3163208959358295e-14,
+      3000
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "COL300",
+      "A": 13402.325159258064,
+      "Iy": 200603289.1779709,
+      "Iz": 312011168.41419077,
+      "J": 376223823.5294118,
+      "roll": 0
+     },
+     "size": 400,
+     "mat": {
+      "name": "Beton",
+      "kind": "concrete",
+      "E": 30000,
+      "G": 12500,
+      "rho": 2400
+     },
+     "approxJ": false
+    },
+    {
+     "id": 49,
+     "gid": "BRACE-1",
+     "cls": "IfcMember",
+     "type": "brace",
+     "name": "X1",
+     "a": [
+      0,
+      500,
+      3.319355960722906e-15
+     ],
+     "b": [
+      2500,
+      500,
+      3.319355960722906e-15
+     ],
+     "U": [
+      0,
+      1,
+      0
+     ],
+     "V": [
+      0,
+      0,
+      1
+     ],
+     "sec": {
+      "name": "CHS",
+      "A": 1489.8605330093233,
+      "Iy": 1682699.499822415,
+      "Iz": 1682699.4998224173,
+      "J": 3376230.3549047806,
+      "roll": 0
+     },
+     "size": 100,
+     "mat": {
+      "name": "Wood",
+      "kind": "timber",
+      "E": 11000,
+      "G": 690,
+      "rho": 500
+     },
+     "approxJ": false
+    }
+   ],
+   "skipped": [
+    {
+     "id": 135,
+     "gid": "BEAM-MAP2",
+     "cls": "IfcBeam",
+     "why": "scaled"
+    },
+    {
+     "id": 145,
+     "gid": "BEAM-CURVE",
+     "cls": "IfcBeam",
+     "why": "not-extrusion"
+    },
+    {
+     "id": 167,
+     "gid": "BEAM-TWO",
+     "cls": "IfcBeam",
+     "why": "solids"
+    },
+    {
+     "id": 171,
+     "gid": "BEAM-NOREP",
+     "cls": "IfcBeam",
+     "why": "no-body"
+    },
+    {
+     "id": 183,
+     "gid": "BEAM-CIRCURVE",
+     "cls": "IfcBeam",
+     "why": "curve"
+    },
+    {
+     "id": 192,
+     "gid": "BEAM-NOTSQ",
+     "cls": "IfcBeam",
+     "why": "not-square"
+    },
+    {
+     "id": 201,
+     "gid": "BEAM-ZERO",
+     "cls": "IfcBeam",
+     "why": "zero-length"
+    },
+    {
+     "id": 227,
+     "gid": "BEAM-CURVED",
+     "cls": "IfcBeam",
+     "why": "curved"
+    },
+    {
+     "id": 282,
+     "gid": "WALL-2",
+     "cls": "IfcWall",
+     "why": "not-vertical"
+    },
+    {
+     "id": 291,
+     "gid": "WALL-3",
+     "cls": "IfcWall",
+     "why": "plate-shape"
+    }
+   ],
+   "unit": "millimetre",
+   "slabs": [
+    {
+     "id": "SLAB-1",
+     "ref": "S1",
+     "outline": [
+      [
+       -2000,
+       -1500
+      ],
+      [
+       2000,
+       -1500
+      ],
+      [
+       2000,
+       1500
+      ],
+      [
+       -2000,
+       1500
+      ]
+     ],
+     "z": 1100,
+     "t": 200
+    },
+    {
+     "id": "SLAB-2",
+     "ref": "S2",
+     "outline": [
+      [
+       0,
+       5000
+      ],
+      [
+       4000,
+       5000
+      ],
+      [
+       4000,
+       8000
+      ],
+      [
+       0,
+       8000
+      ]
+     ],
+     "holes": [
+      [
+       [
+        1000,
+        6000
+       ],
+       [
+        2000,
+        6000
+       ],
+       [
+        2000,
+        7000
+       ],
+       [
+        1000,
+        7000
+       ]
+      ]
+     ],
+     "z": 575,
+     "t": 150
+    }
+   ],
+   "walls": [
+    {
+     "id": "WALL-1",
+     "ref": "W1",
+     "from": [
+      -1500,
+      0
+     ],
+     "to": [
+      1500,
+      0
+     ],
+     "z0": 0,
+     "z1": 2800,
+     "t": 200
+    }
+   ]
+  }
+ },
+ "feet": {
+  "ifc": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n#1=IFCSIUNIT($,.LENGTHUNIT.,$,.METRE.);\n#2=IFCMEASUREWITHUNIT(IFCREAL(0.3048),#1);\n#3=IFCCONVERSIONBASEDUNIT($,.LENGTHUNIT.,'FOOT',#2);\n#4=IFCUNITASSIGNMENT((#3));\n#5=IFCCARTESIANPOINT((0.,0.,0.));\n#6=IFCAXIS2PLACEMENT3D(#5,$,$);\n#7=IFCLOCALPLACEMENT($,#6);\n#8=IFCISHAPEPROFILEDEF(.AREA.,'W12x26',$,6.,12.,0.5,0.5,$,$,$);\n#9=IFCCARTESIANPOINT((0.,0.,0.));\n#10=IFCAXIS2PLACEMENT3D(#9,$,$);\n#11=IFCLOCALPLACEMENT(#7,#10);\n#12=IFCDIRECTION((0.,0.,1.));\n#13=IFCEXTRUDEDAREASOLID(#8,$,#12,10.);\n#14=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#13));\n#15=IFCPRODUCTDEFINITIONSHAPE($,$,(#14));\n#16=IFCBEAM('BEAM-FT',$,'F1',$,$,#11,#15,$,$);\nENDSEC;\nEND-ISO-10303-21;\n",
+  "out": {
+   "elements": [
+    {
+     "id": 16,
+     "gid": "BEAM-FT",
+     "cls": "IfcBeam",
+     "type": "beam",
+     "name": "F1",
+     "a": [
+      3.719298879896285e-14,
+      -2.789474159922214e-14,
+      0
+     ],
+     "b": [
+      3.719298879896285e-14,
+      -2.789474159922214e-14,
+      3048
+     ],
+     "U": [
+      1,
+      0,
+      0
+     ],
+     "V": [
+      0,
+      1,
+      0
+     ],
+     "sec": {
+      "name": "W12x26",
+      "A": 1068384.9600000018,
+      "Iy": 2191907985723.6514,
+      "Iz": 156346513009.5748,
+      "J": 8451162865.382403,
+      "roll": 0,
+      "shape": {
+       "kind": "I",
+       "d": 3657.6000000000004,
+       "bf": 1828.8000000000002,
+       "tw": 152.4,
+       "tf": 152.4,
+       "r": 0,
+       "welded": true
+      }
+     },
+     "size": 3657.6000000000004,
+     "mat": {
+      "name": "steel",
+      "kind": "steel",
+      "E": 200000,
+      "G": 77000,
+      "rho": 7850
+     },
+     "approxJ": false
+    }
+   ],
+   "skipped": [],
+   "unit": "foot",
+   "slabs": [],
+   "walls": []
+  }
+ }
+}

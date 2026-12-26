@@ -927,6 +927,147 @@ What landed, and what each item leaves open:
   entries (the JS reads the whole incoming array); `partMatrices`' repeat is capped at `dynamic::MAX_REPEAT`; NaN or
   infinite inputs are not in the oracle.
 
+- **BimCraft families (BIM-001 + BIM-002, `family-model` complete)**: the family recipe (0.6 DC.114) is in
+  `cc_bim::family_model` — `readFamily` (parameters, formulas, planes, solids box / extrude / revolve / sweep with
+  arrays, booleans, nested parts, connectors, hotspots, the 2D symbol, script declarations and stored builds, sizes,
+  notes, license, every `fam.err.*` refusal) and `evaluateFamily` (driven parameters, planes, solids, arcs, arrays,
+  nested parts turned in quarter turns, the Boolean tree, connectors, hotspots, symbol, script builds), with
+  `sizeValues` / `instanceValues` / `fullValues` / `hasInstance` / `sizeKey` / `defaultSizeName` / `cleanValue` /
+  `newFamilyKey`. BIM-002 adds the IFC writing half — `typePset` / `setTypePset`, `familyIndex` / `familyFor` /
+  `storeFamily`, `sizeTypeFor` / `sizeRows` / `makeType` / `writeSizeMaps`, `bodyItems` / `solidItem` / `nodeItem` /
+  `profileCurve` / `planeFrame` / `angleK`, `familyShape` / `footprint` / `planBounds` / `planeTo3`, `familyDetail` /
+  `detailForScale`, `projectMaterial` (the project material library read as far as a family reads it), `readInstance` /
+  `writeInstance`, `dropMap` / `keepBuild` / `forgetFamilyIndex`, `evalCtx`; the whole `family-categories` module
+  (27-row DC.123 list with `applyCategory` / `groupByCategory` / `filterByCategory` / `familyScheduleRows`);
+  `family-symbol` (read / eval / geometry); `family-script` (comment declarations, `clampInput`, `stampOf`, the
+  Lua/Python preludes, `sourceFor`, the starter scripts); and `cc_bim::family_starters` (the 0.16.0
+  `opening-types.js` table, `STARTER_KEYS` / `STARTER_FURNITURE` / `STARTER_FIXTURES`, `starterRecipe` and
+  `starterFamily`). JS-oracle tests (`family_model_oracle.json` and `family_write_oracle.json`) and writer tests on
+  the house sample pass (21 `family*` tests). Open: the sealed-worker script run (`family-script-run.js`), the family
+  UI (family-ui / family-editor), `family-edit` and `family-ops`, and the 0.14 opening kinds in the draw table
+  (`opening-kinds.js`; the family starters carry the 0.16.0 types themselves).
+- **BimCraft family editor (BIM-003, `family-edit` 1/2)**: `cc_bim::family_edit` — what the family editor does to a
+  recipe (0.6 DC.114): `names` and `usesOf` (every field that names a parameter, through formulas, solids, planes,
+  the symbol, hotspots, nested parts and connectors), the parameter editor (`addParam` / `freeParamKey` / `removeParam`
+  / `renameParam` / `setParam`, the word/number kind switch, the self-formula cycle refusal), the reference-plane
+  editor (`planeUses` / `freePlaneName` / `addPlane` / `setPlane` / `removePlane`), the solid editor (`addSolid` /
+  `removeSolid` / `duplicateSolid` / `setSolid` / `setSolidArray`, the array-count refusal), the Boolean editor
+  (`operands` / `addBoolean` / `removeBoolean` / `setBoolean`) and the connector editor (`addConnector` /
+  `setFixture` / `removeConnector` / `setConnector`); `cc_cad::expr::rename_in` (`renameIn`) so a rename follows
+  through every expression (and never a unit after a number). Every edit returns `EditResult` (`{ ok, fam, error, id,
+  name }`) and is read back by `readFamily` (`checked`). JS-oracle tests (`family_edit_oracle.json`, 310 cases,
+  generated with Node from the 0.16.0 `app/family-edit.js`).
+- **BimCraft family editor, 2/2 (BIM-004, `family-edit` complete)**: the rest of `cc_bim::family_edit` — hotspots
+  (`addHotspot` / `removeHotspot` / `setHotspot` / `dragHotspot`), nested parts (`addPart` / `removePart` / `setPart`),
+  the 2D symbol editor (`addSymbolPart` / `addHexagon` / `removeSymbolPart` / `duplicateSymbolPart` / `setSymbolPart` /
+  `setSymbolArray` / `setSymbolMode` / `moveSymbolPoint`), sketch points (`pointsOf` / `snap` / `cycleArc` /
+  `movePoint` / `insertPoint` / `removePoint` / `setBulge`) and the handles / drag solver (`boundsOf` /
+  `sizeHandles` / `solidHandles` / `inputsOf` / `solve1` / `hotspotHandles` / `dragHandle` / `fieldValue`).
+  JS-oracle tests (`family_edit_oracle.json`, 669 cases over 25 families, generated with Node from the 0.16.0
+  `app/family-edit.js`; 4 family-edit tests, 282 `cc-bim` lib tests pass). Still open: `family-ops` and the family UI
+  (`family-ui`, `family-editor`).
+- **BimCraft drafting, 1/2 (BIM-005, `drafting` lines and hatches)**: `cc_bim::drafting` — the 0.6 DC.117 core of
+  the 0.16.0 `app/drafting.js`: the six `PATTERNS` / `PATTERN_KEYS`, `isViewKey`, `cleanStyle`, `scaleOf` and
+  `kindOf`; `readDrafting`, `addDraftingIn`, `fillStyle`, `writeShape`, `check` (IfcAnnotation ObjectType Drafting,
+  FootPrint curve set for lines, IfcAnnotationFillArea with an IfcFillAreaStyle of hatchings or colour for hatches,
+  CadCraft_Drafting rows); `changeDrafting` (pattern, scale, style), `orderDrafting`, `moveDrafting`, `removeDrafting`,
+  `removeDraftingInViews`; `clipSegment`, `hatchSegments` (MAX_STROKES coarsening, concrete dots, insulation zigzags),
+  `patternFamilies` and `draftingItem`. JS-oracle tests (`drafting_oracle.json`: patterns, 8 clip cases, 19 hatch
+  cases, 6 operation sequences with the written IFC summary; 2 new tests, 284 `cc-bim` lib tests pass). The rest of
+  the module landed in BIM-006 (below).
+- **BimCraft drafting, 2/2 (BIM-006, `drafting` complete)**: `cc_bim::drafting` completes the 0.16.0 `app/drafting.js`
+  port: masking regions (`maskStyle`, `Edge`, `outsideSegment` / `outsideMasks`, MW.236); arcs, circles and bulge edges
+  (`arcPoints`, `arcThrough`, `arcFromRadius`, `bulgeThrough`, `cleanBulges`, `bulgePoints`, IfcCircle /
+  IfcTrimmedCurve, MW.562); the `insul` / `repeat` paths (MW.657, new `drafting_path`); splines and cutting
+  (IfcBSplineCurveWithKnots in IFC4 / chords in IFC2X3, `splineToPolyline`, `cutDrafting`, MW.660 / MW.717, new
+  `drafting_spline`); pattern origin / angle (MW.706, new `drafting_pattern`); detail pieces with stretch
+  (`readPieces`, `savePiece`, `placePiece`, `explodePiece`, `setPieceLength`, `plainItems`, `pieceHook` shape, new
+  `drafting_pieces`); `xformDraftingIn` / `setLinePointsIn` (MW.612); `putDrafting` / `TAG_PSET`; the project's own
+  `.pat` patterns (`readPatterns`, `writePatterns`, `fromPat`, `toPat`, `patSegments`, `patScale`, `swatchSvg`, new
+  `hatch_patterns`, MW.658); upright elevation / section views (`uprightPlace`, MW.689) and the whole `draftingItem`
+  (placed patterns, `arcEdge`, `spline`, `mask` / `noEdge`, `<pat>` lines). JS-oracle tests
+  (`apps/bimcraft/bim/src/drafting2_oracle.json`: paths, splines and cutting, pattern placement, bulges, `.pat`
+  parsing / clipping / SVG, pure pieces, and 6 operation sequences with the read items, results, IFC summary,
+  `draftingItem`, `outsideMasks`, `plainItems`, pieces and patterns; 2 new tests, 286 `cc-bim` lib tests pass). Still
+  open: `app/drafting-cut.js` (the Trim / Break plan helpers the UI and model-trim call) and the drafting UI
+  (`drafting-ui`, `drafting-views-ui`, `drafting-break-ui`, `drafting-explode`, `hatch-patterns-ui`).
+- **BimCraft family model ops, 1/2 (BIM-007, `family-ops`)**: new `cc_bim::family_ops` ports the reading and
+  family-management half of the 0.16.0 `app/family-ops.js`: `readFamilies` (project families from their IfcGroup +
+  CadCraft_Family recipe, starter door / window kinds from pre-family elements with their `legacy` sizes,
+  other programs' types grouped by `guessFamily` — occurrence name before a colon, type name before a colon, or
+  numbers taken out), `openingFamilies` and `unhostedFamilies`, `readFamilyElements` (placement, storey, rotation,
+  size values, instance values, category, host record), `familyFile` (recipe + sizes + recursive `uses`);
+  `newSize` / `renameSize` / `removeSizes` (with `dropType`); `duplicateFamily`, `newFamily`, `blankRecipe`,
+  `paperRecipe` (annotation head / tag / symbol), `applyCategoryKeepingHost`, `importFamily` / `importFamilies` /
+  `importOne` / `ensureUses`, `adoptInto`, `importRecipeInto`, `nestedKeys`, `dependentsOf`, `removeFamily`,
+  `freeKey`, `familyLibrary` and `readFamilyLibrary` (validated untrusted library with `uses` de-duplication).
+  JS-oracle tests (`apps/bimcraft/bim/src/family_ops_oracle.json`: 10 `blankRecipe` cases, 10 `readFamilyLibrary`
+  cases, the fresh house sample's reads, a Node-built model with project families, a paper head, placed elements and
+  foreign types (3 guess kinds + a broken family), and two operation sessions with step results, refusal keys, the
+  post-state family projections and the family library; 4 new tests, 290 `cc-bim` lib tests pass). The rest of
+  the module landed in BIM-008 (below).
+- **BimCraft family model ops, 2/2 (BIM-008, `family-ops` complete for the unhosted half)**: `cc_bim::family_ops`
+  adds the writing and placement half of the 0.16.0 `app/family-ops.js` — `saveFamily` with `sizeChanges` (rows
+  removed / changed / added from the Types tab; in-use and stale-row refusals; `fam.err.atsize` / `atsizeof` /
+  `host` / `changed` / `sizeused` / `sizetwice`), `regenFamily`, `reshape` (an element's own shape for its instance
+  parameters, else the mapped items of its size's maps), `setFamilyDetail` (project detail level, every family's
+  maps and elements made again); `placeFamily` / `placeFamilies` / `placeOne` (element class from the family's IFC
+  class, type relation, containment, instance values, ports), `retypeElements`, `resizeFamilyElements`,
+  `setFamilySize`, `setFamilyInstance`, `moveFamilyElement`, `removeFamilyElements`; the connector → port writing
+  (`elementPorts`, `writePorts`: IFC4 IfcDistributionPort nested on the element / IFC2X3 IfcDistributionPort +
+  IfcRelConnectsPortToElement, the system enum from `mep_equipment::system_type`, `CadCraft_Connector` with Key /
+  Domain / System / Size / Flow / Material / Fixture, placed with `axisFrame`, joined with `joinPorts`); and
+  `importSizes` / `sizesCsv` over new `cc_bim::family_csv` (`parseCsv`, `sizesFromCsv` with the family's own
+  `check`, `sizesToCsv`: BOM + CRLF, formula-looking cells quoted, labels, units, Yes / No, notes and line-named
+  refusals). The writer gains IfcPlacer's cached `operator()` for mapped items. Node-oracle tests
+  (`apps/bimcraft/bim/src/family_ops2_oracle.json`, generated with Node v26 from the 0.16.0 app: parseCsv cases, 11
+  sizesFromCsv cases, sizesToCsv, and two operation sessions on a Node-built model — placeFamily / placeFamilies /
+  moveFamilyElement / resizeFamilyElements / setFamilySize / setFamilyInstance / saveFamily with and without a Types
+  table / setFamilyDetail / removeFamilyElements / importSizes / sizesCsv — with results, refusal keys, post-state
+  family projections, elements, ports and the family file; plus a wall-hosted refusal test; 7 new tests, 297
+  `cc-bim` lib tests pass). Still open: the wall-hosted half of these ops — doors and windows of a family go through
+  the 0.16 `updateOpening` / `regenOpenings` / `changeOpenings` family paths (`model-openings.js`), which
+  `draw::openings` does not have yet (still the 0.14 one with no `family` / `values` / `instance`); `saveFamily`,
+  `setFamilyDetail`, `resizeFamilyElements`, `setFamilySize` and `setFamilyInstance` detect a wall-hosted family
+  with elements and refuse with a clear message before writing (families without elements behave as in the JS);
+  `placeOne`'s `hosting` waits on `family-host.js` (`buildScene` / `resolveHost` / `writeHost`); `pasteSizes` (the
+  Types tab's paste helper) and the JavaScript `joinJournals` split (one journal in Rust; `Journal::merge` already
+  is model-ui.js `mergeJournals`) are noted in the module header; the family UI (`family-ui`, `family-editor`)
+  remains unported.
+
+- **BimCraft structural frame analysis, 1/2 (BIM-009, `analysis-bim` reading half)**: new `cc_bim::analysis_bim`
+  ports the reading half of the 0.16.0 `app/analysis-bim.js` (0.6 LC.4) — `readFrameElements(W, api, mid)`:
+  `material_kind` (concrete / beton / béton / hormigón / cement → concrete; wood / timber / glulam / lumber / madera /
+  holz / clt → timber; else steel), `rolled_i_shape` (0.7 SU.878: a hot-rolled I-shape of the shared section table
+  — AISC W / S, EN 10365 IPE / HEA / HEB, UK UB / UC — whose name normalises (whitespace, case, `HE200A` → `HEA200`)
+  and whose d, bf, tw, tf agree within 1 % (at least 0.5 mm); else welded), and the element reader: length units
+  (SI prefixes, conversion factors such as feet / inches, with the model's unit name), local-placement chains (cached,
+  50 deep, axis placements 2D and 3D), the body solid (one `IfcExtrudedAreaSolid`, through an unscaled
+  `IfcMappedItem` with its representation map and origin, or the first operand of a boolean clipping / result;
+  the skip reasons `no-body`, `scaled`, `not-extrusion`, `solids`, `no-extrusion`, `curved`), profiles I (root
+  fillets, 6-step arcs), U, L, T, rectangle, rectangle tube (rounded corners, 8 steps), circle, round tube and any
+  closed outline (`IfcArbitraryClosedProfileDef` / `…WithVoids` over polylines or indexed polycurves with segments;
+  torsion constant estimated, `approxJ`; `curve` / `profile` skips), the extrusion through the section's centroid
+  (square check → `not-square`, depth → `zero-length`, sign by the profile normal), the section from its outline
+  (`A`, `Iy`, `Iz`, `J`, principal `roll`, the I `shape` record for the design checks), materials by name through the
+  element → type relation and the material usage / layer set / list chains, and the concrete slabs (outline
+  counter-clockwise, holes, level, thickness) and walls (centre line, thickness, height range; `not-vertical`,
+  `plate-shape` skips) that become plates. The frame math and the table are **reused from DetailCraft's engine**
+  (`cc_detail::frame_model::poly_section` / `torsion_j`, `cc_detail::sections::section_rows`), which adds the
+  `cc-bim` → `cc-detail` edge (layer 3 < layer 4); `torsionJ` for POLY (the Saint-Venant estimate) is local because
+  `cc-detail`'s port predates it. Node-oracle tests (`apps/bimcraft/bim/src/analysis_bim_oracle.json`, generated with
+  Node v26 from the 0.14.0 tree — the reading half is byte-identical to 0.16.0, only the imports changed — over two
+  hand-built IFC4 models: `materialKind` 14 cases, `rolledIShape` 10 cases, and `readFrameElements` on a
+  millimetre-legged model (16 elements across beam / column / brace, all profiles, mapped / clipped / cut / curved
+  solids, 10 skips, 2 slabs, 1 wall) and a feet model; 3 new tests, 300 `cc-bim` lib tests pass). Still open (slice
+  2/2): `frameOfElements` (`carryEnds`, nodes and splits, the `MERGE_TOL` / `SPLIT_TOL` rules, releases `beamEnds` /
+  `braces` / `ends`, column-foot supports, `bases`, own supports and springs, load cases with `totalLines` /
+  `totalsOf` / `totalNotes`), `analysedLengths`, `analysedAxes`, `sectionsOfElements`, `analyseIfc` (with
+  `solveFrame`), `readAnalysis` / `writeAnalysis`; and the helpers `frameOfElements` calls that are still
+  unported: `planPlates` (`analysis-bim-plates.js`), `lockAt` (`frame/frame-analytical.js`), `cleanAnalysis`
+  (`frame/frame-panel.js`) and `addPlates` / `floorLoadCases` (`frame/plate-bim.js`, ported in `cc_detail::plate_bim`
+  and reused then); the UI (`analysis-bim-ui`, `-view`, `-drag`, `-plates`) stays with the egui side.
+
 ## Against 0.15.0
 
 The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.
